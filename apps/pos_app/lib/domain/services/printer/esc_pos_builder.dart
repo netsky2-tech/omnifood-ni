@@ -18,6 +18,11 @@ class EscPosBuilder {
     : _encoder = EscPosTextEncoder(codePage ?? EscPosCodePage.wpc1252) {
     init();
     if (codePage != null) {
+      // FS . (0x1C, 0x2E) - cancel double-byte (Kanji/GB18030) character mode.
+      // Low-cost Chinese firmware often boots in a double-byte mode, and there
+      // a single-byte code page is ignored until the mode is cancelled. The
+      // command is documented for CJK models and ignored elsewhere.
+      _bytes.addAll([0x1C, 0x2E]);
       // ESC t n - select character code table.
       _bytes.addAll([0x1B, 0x74, codePage.tableNumber]);
     }

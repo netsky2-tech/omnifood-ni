@@ -1137,7 +1137,8 @@ class _EscPosCodePageField extends StatelessWidget {
           labelText: 'Tabla de caracteres',
           helperText:
               'Si los acentos salen como símbolos raros, cambie la tabla. '
-              'WPC1252 cubre todos los acentos del ticket.',
+              'CP850 cubre todos los acentos del ticket y funciona en '
+              'impresoras que ignoran el cambio de tabla.',
           helperMaxLines: 2,
           border: OutlineInputBorder(),
         ),

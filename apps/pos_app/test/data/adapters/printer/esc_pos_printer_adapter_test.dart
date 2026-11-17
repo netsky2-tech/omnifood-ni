@@ -226,9 +226,9 @@ void main() {
       expect(result.isSuccess, isTrue);
       final bytes = transport.sends.single;
       expect(
-        bytes.sublist(0, 5),
-        const [0x1B, 0x40, 0x1B, 0x74, 0x02],
-        reason: 'ESC @ must be followed by ESC t 2 (CP850, table 2)',
+        bytes.sublist(0, 7),
+        const [0x1B, 0x40, 0x1C, 0x2E, 0x1B, 0x74, 0x02],
+        reason: 'ESC @, FS . (cancel double-byte mode), ESC t 2 (CP850)',
       );
       expect(
         _containsSubsequence(bytes, const [0xA5, 0xA4]),
@@ -242,7 +242,7 @@ void main() {
       );
     });
 
-    test('selects the default WPC1252 code page (ESC t 16) when unset', () async {
+    test('selects the default CP850 code page (ESC t 2) when unset', () async {
       final transport = _FakeTransport();
       final adapter = EscPosPrinterAdapter(
         transport: transport,
@@ -259,9 +259,9 @@ void main() {
       expect(result.isSuccess, isTrue);
       final bytes = transport.sends.single;
       expect(
-        bytes.sublist(0, 5),
-        const [0x1B, 0x40, 0x1B, 0x74, 0x10],
-        reason: 'ESC @ must be followed by ESC t 16 (WPC1252, table 16)',
+        bytes.sublist(0, 7),
+        const [0x1B, 0x40, 0x1C, 0x2E, 0x1B, 0x74, 0x02],
+        reason: 'an unset profile must select CP850, the class-safe table',
       );
     });
 

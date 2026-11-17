@@ -34,7 +34,9 @@ mixin _$PrinterConfig {
   ///
   /// Only the generic ESC/POS transports send it: Sunmi and iPOS render text
   /// through their vendor SDK and keep their own encoding. Persisted as the
-  /// `printer_code_page` wire value of [EscPosCodePage].
+  /// `printer_code_page` wire value of [EscPosCodePage]; `CP850` is the
+  /// default because it is the only table that is safe on the low-cost 58 mm
+  /// Bluetooth class (see [EscPosCodePage]).
   String get codePage => throw _privateConstructorUsedError;
   int get copies => throw _privateConstructorUsedError;
   String get headerBusinessName => throw _privateConstructorUsedError;
@@ -417,7 +419,7 @@ class _$PrinterConfigImpl implements _PrinterConfig {
       this.networkPort = 9100,
       this.bluetoothAddress,
       this.bluetoothDeviceName,
-      this.codePage = 'WPC1252',
+      this.codePage = 'CP850',
       this.copies = 1,
       this.headerBusinessName = 'OMNIFOOD NI',
       this.headerLegalName,
@@ -464,7 +466,9 @@ class _$PrinterConfigImpl implements _PrinterConfig {
   ///
   /// Only the generic ESC/POS transports send it: Sunmi and iPOS render text
   /// through their vendor SDK and keep their own encoding. Persisted as the
-  /// `printer_code_page` wire value of [EscPosCodePage].
+  /// `printer_code_page` wire value of [EscPosCodePage]; `CP850` is the
+  /// default because it is the only table that is safe on the low-cost 58 mm
+  /// Bluetooth class (see [EscPosCodePage]).
   @override
   @JsonKey()
   final String codePage;
@@ -667,7 +671,9 @@ abstract class _PrinterConfig implements PrinterConfig {
   ///
   /// Only the generic ESC/POS transports send it: Sunmi and iPOS render text
   /// through their vendor SDK and keep their own encoding. Persisted as the
-  /// `printer_code_page` wire value of [EscPosCodePage].
+  /// `printer_code_page` wire value of [EscPosCodePage]; `CP850` is the
+  /// default because it is the only table that is safe on the low-cost 58 mm
+  /// Bluetooth class (see [EscPosCodePage]).
   String get codePage;
   @override
   int get copies;

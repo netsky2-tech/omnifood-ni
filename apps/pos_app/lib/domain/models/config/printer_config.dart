@@ -33,8 +33,10 @@ class PrinterConfig with _$PrinterConfig {
     ///
     /// Only the generic ESC/POS transports send it: Sunmi and iPOS render text
     /// through their vendor SDK and keep their own encoding. Persisted as the
-    /// `printer_code_page` wire value of [EscPosCodePage].
-    @Default('WPC1252') String codePage,
+    /// `printer_code_page` wire value of [EscPosCodePage]; `CP850` is the
+    /// default because it is the only table that is safe on the low-cost 58 mm
+    /// Bluetooth class (see [EscPosCodePage]).
+    @Default('CP850') String codePage,
     @Default(1) int copies,
     @Default('OMNIFOOD NI') String headerBusinessName,
     String? headerLegalName,

@@ -537,17 +537,18 @@ void main() {
       expect(config.codePage, 'CP437');
     });
 
-    test('an absent code page reads back as the WPC1252 default', () async {
+    test('an absent code page reads back as the CP850 default', () async {
       when(mockDao.getConfigByKey(any)).thenAnswer((_) async => null);
 
       final config = await service.getPrinterConfig();
 
       // Older builds never wrote printer_code_page: the absence must resolve
-      // to a printable table, never null and never an exception.
-      expect(config.codePage, 'WPC1252');
+      // to a printable table, never null and never an exception. CP850 is the
+      // class-safe default for low-cost 58 mm Bluetooth printers.
+      expect(config.codePage, 'CP850');
     });
 
-    test('an unknown persisted code page reads back as the WPC1252 default without failing', () async {
+    test('an unknown persisted code page reads back as the CP850 default without failing', () async {
       when(mockDao.getConfigByKey(any)).thenAnswer((_) async => null);
       when(mockDao.getConfigByKey(PrinterConfigService.codePageKey))
           .thenAnswer((_) async =>
@@ -555,7 +556,7 @@ void main() {
 
       final config = await service.getPrinterConfig();
 
-      expect(config.codePage, 'WPC1252');
+      expect(config.codePage, 'CP850');
     });
   });
 }

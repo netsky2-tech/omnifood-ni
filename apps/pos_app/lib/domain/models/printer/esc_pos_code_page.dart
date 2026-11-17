@@ -6,18 +6,31 @@
 /// the table is part of the terminal's printer profile and not an internal
 /// detail.
 ///
-/// [wpc1252] is the default because its `0xA0`-`0xFF` range is byte-identical to
-/// Latin-1, which is what [PrintableTextCodec] produces; [cp850] and [cp437]
-/// stay available for printers whose firmware only offers those tables.
+/// [cp850] is the default because it is the only table that satisfies both
+/// halves of the low-cost 58 mm Bluetooth class this transport targets:
+///
+/// - It covers every Latin-1 character the receipt can emit, including the
+///   uppercase accented vowels `Á Í Ó Ú` that [cp437] cannot show at all.
+/// - Its bytes for that set are **identical** to [cp437]'s, and `CP437` is the
+///   factory default on most of those printers. So a unit whose firmware
+///   ignores `ESC t 2` and stays on `CP437` still prints Spanish correctly
+///   instead of silently swapping letters.
+///
+/// [wpc1252] is offered for printers that do implement table 16, but it is not
+/// the default: low-cost units frequently ship with only a minimal code page
+/// subset, and their `ESC t 16` fallback would render Latin-1 bytes through
+/// `CP437`.
 enum EscPosCodePage {
-  /// Code table 0. Latin-1 accents are only partly available: uppercase
-  /// accented vowels other than `Ä`/`Å`/`É`/`Ö`/`Ü` do not exist in this table.
+  /// Code table 0. Latin-1 accents are only partly available: `Á Í Ó Ú` do not
+  /// exist in this table.
   cp437('CP437', 0, 'CP437 (inglés / EE. UU.)'),
 
-  /// Code table 2. Covers every Latin-1 character the receipt can emit.
+  /// Code table 2. Covers every Latin-1 character the receipt can emit, with
+  /// the same bytes `CP437` uses where both can print a character.
   cp850('CP850', 2, 'CP850 (multilingüe)'),
 
-  /// Code table 16. Byte-identical to Latin-1 above `0x9F`; the safe default.
+  /// Code table 16. Byte-identical to Latin-1 above `0x9F`; only use it when
+  /// the printer documents support for table 16.
   wpc1252('WPC1252', 16, 'WPC1252 (Latin-1)');
 
   const EscPosCodePage(this.wireValue, this.tableNumber, this.label);
@@ -32,7 +45,7 @@ enum EscPosCodePage {
   final String label;
 
   /// Table the ESC/POS adapters select when the profile does not name one.
-  static const EscPosCodePage defaultPage = EscPosCodePage.wpc1252;
+  static const EscPosCodePage defaultPage = EscPosCodePage.cp850;
 
   static EscPosCodePage? tryParse(String? value) {
     final normalized = value?.trim().toUpperCase();

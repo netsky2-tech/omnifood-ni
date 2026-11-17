@@ -25,9 +25,11 @@ void main() {
     });
 
     test('an unknown persisted value falls back to the default table', () {
-      expect(EscPosCodePage.fromConfig('SOMETHING_ELSE'), EscPosCodePage.wpc1252);
-      expect(EscPosCodePage.fromConfig(null), EscPosCodePage.wpc1252);
-      expect(EscPosCodePage.fromConfig('   '), EscPosCodePage.wpc1252);
+      // CP850 is the default because the low-cost 58 mm class often ships with
+      // only CP437/CP850 and its factory default table is CP437.
+      expect(EscPosCodePage.fromConfig('SOMETHING_ELSE'), EscPosCodePage.cp850);
+      expect(EscPosCodePage.fromConfig(null), EscPosCodePage.cp850);
+      expect(EscPosCodePage.fromConfig('   '), EscPosCodePage.cp850);
     });
   });
 

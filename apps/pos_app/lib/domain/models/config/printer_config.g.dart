@@ -19,7 +19,7 @@ _$PrinterConfigImpl _$$PrinterConfigImplFromJson(Map<String, dynamic> json) =>
       networkPort: json['networkPort'] as int? ?? 9100,
       bluetoothAddress: json['bluetoothAddress'] as String?,
       bluetoothDeviceName: json['bluetoothDeviceName'] as String?,
-      codePage: json['codePage'] as String? ?? 'WPC1252',
+      codePage: json['codePage'] as String? ?? 'CP850',
       copies: json['copies'] as int? ?? 1,
       headerBusinessName:
           json['headerBusinessName'] as String? ?? 'OMNIFOOD NI',

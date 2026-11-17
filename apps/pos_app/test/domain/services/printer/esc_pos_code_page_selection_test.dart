@@ -21,17 +21,18 @@ void main() {
       expect(bytes.contains(0x74), isFalse, reason: 'no ESC t must be emitted');
     });
 
-    test('a selected code page emits ESC t n right after the reset', () {
+    test('a selected code page cancels double-byte mode, then selects the table', () {
       final bytes = EscPosBuilder(
         codePage: EscPosCodePage.cp850,
       ).textLine('ñ').toBytes();
 
-      expect(bytes.sublist(0, 5), [
+      expect(bytes.sublist(0, 7), [
         0x1B, 0x40, // ESC @
+        0x1C, 0x2E, // FS . - cancel double-byte (Kanji/GB18030) mode
         0x1B, 0x74, 0x02, // ESC t 2 = PC850
       ]);
       expect(bytes.last, 0x0A);
-      expect(bytes.sublist(5, bytes.length - 1), [0xA4]);
+      expect(bytes.sublist(7, bytes.length - 1), [0xA4]);
     });
   });
 
@@ -49,8 +50,10 @@ void main() {
         codePage: EscPosCodePage.cp437,
       ).formatReceiptDocumentEscPos(_testPage());
 
+      // ESC @ | FS . | ESC t 0
       expect(bytes.sublist(0, 2), [0x1B, 0x40]);
-      expect(bytes.sublist(2, 5), [0x1B, 0x74, 0x00]);
+      expect(bytes.sublist(2, 4), [0x1C, 0x2E]);
+      expect(bytes.sublist(4, 7), [0x1B, 0x74, 0x00]);
     });
 
     test('80mm keeps the same table selection as 58mm', () {
@@ -63,8 +66,8 @@ void main() {
         codePage: EscPosCodePage.wpc1252,
       ).formatReceiptDocumentEscPos(_testPage());
 
-      expect(narrow.sublist(2, 5), [0x1B, 0x74, 0x10]);
-      expect(wide.sublist(2, 5), [0x1B, 0x74, 0x10]);
+      expect(narrow.sublist(4, 7), [0x1B, 0x74, 0x10]);
+      expect(wide.sublist(4, 7), [0x1B, 0x74, 0x10]);
       expect(wide, isNot(equals(narrow)));
     });
   });
