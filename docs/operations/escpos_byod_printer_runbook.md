@@ -29,6 +29,21 @@ transporte), datáfonos bancarios, KDS y sustitución de los adaptadores Sunmi/i
 solo agrega el transporte que faltaba. Una impresora rota nunca revierte ni bloquea la
 venta en SQLite: el error queda registrado y el ticket se puede reimprimir.
 
+### Perfil típico de la clase (58 mm portátil Bluetooth)
+
+Es contra este perfil que se diseñó el adaptador, no contra una marca:
+
+| Rasgo | Valor de la clase | Cómo lo cubre la app |
+|---|---|---|
+| Ancho / resolución | 58 mm, 203 dpi, **384 puntos** por línea | `logicalRasterWidth58mm = 384`, 32 columnas Font A |
+| Protocolo | ESC/POS (subconjunto), sin acuse de recibo | Se envían comandos estándar y se mide por el resultado del write |
+| Transporte | Bluetooth Classic SPP (equipos duales, además de BLE) | `ESCPOS_BLUETOOTH` por RFCOMM |
+| Tablas de caracteres | Subconjunto mínimo; **CP437 es el default de fábrica** en la mayoría; tabla 16 a menudo ausente | `printer_code_page`, default **CP850** |
+| Modo de doble byte | Muchos firmwares chinos arrancan en Kanji/GB18030 | `FS .` antes de `ESC t n` |
+| Búfer de recepción | Pequeño y sin control de flujo | Escritura por bloques de 2 KiB con `flush` y pausa |
+| Cortador | **No tiene**: el ticket se arranca a mano | `GS V` es no-op; el feed previo deja margen de arranque |
+| Emparejamiento | Nombre tipo `MTP-II`, PIN `0000` | Se empareja desde Ajustes de Android |
+
 ---
 
 ## 2. Configuración en la aplicación
@@ -72,11 +87,20 @@ ESC/POS no transmite Unicode: la impresora decodifica cada byte con una de sus t
 internas, seleccionada por `ESC t n`. Los mismos bytes pueden imprimir letras distintas
 en dos impresoras. Por eso la tabla es parte del perfil del terminal.
 
+Antes de seleccionar la tabla, el adaptador envía `FS .` (`0x1C 0x2E`): cancela el modo
+de doble byte (Kanji/GB18030) en el que muchos firmwares chinos arrancan, y sin eso la
+tabla de un byte se ignora. En modelos no CJK el comando se descarta.
+
 | Tabla | `ESC t` | Cobertura en el ticket |
 |---|---|---|
-| `WPC1252` (por defecto) | 16 | Idéntica a Latin-1 en `0xA0`–`0xFF`: cubre **todos** los acentos, `ñ`, `¿¡`, `°`, `ª`, `º` |
-| `CP850` | 2 | Cubre todo el conjunto latino del ticket con otros bytes |
-| `CP437` | 0 | **No tiene** `Á Í Ó Ú` (sí `É`); esas vocales se imprimen como `?` |
+| `CP850` (por defecto) | 2 | Cubre **todos** los acentos, `ñ`, `¿¡`, `°`, `ª`, `º` **y** `Á Í Ó Ú`. Sus bytes para ese conjunto son idénticos a los de CP437 |
+| `CP437` | 0 | Es el default de fábrica de la mayoría de equipos; **no tiene** `Á Í Ó Ú` (sí `É`), esas vocales se imprimen como `?` |
+| `WPC1252` | 16 | Idéntica a Latin-1 en `0xA0`–`0xFF`; usarla **solo** si el manual del equipo documenta la tabla 16 |
+
+Por qué CP850 y no WPC1252: un equipo de bajo costo que ignora `ESC t 16` imprime los
+bytes Latin-1 a través de CP437 y los acentos salen como otras letras (`á` → `ß`). Con
+CP850, si el equipo ignora `ESC t 2` y queda en CP437, el ticket en español sigue
+saliendo correcto porque ambos conjuntos comparten los mismos bytes.
 
 **Síntoma → acción**
 
@@ -115,10 +139,11 @@ En el terminal, configurar `IP` = la del host y `puerto` = `9100`, luego
 `Probar conexión` y `Impresión de prueba`. En el volcado deben aparecer, en orden:
 
 1. `1b 40` — `ESC @` (reset)
-2. `1b 74 10` — `ESC t 16` (tabla WPC1252; `02` para CP850, `00` para CP437)
-3. Texto del ticket y comandos de formato (`1b 61`, `1b 45`, `1d 21`)
-4. `1d 56 42 00` — corte de papel
-5. `1b 70 00 19 fa` — pulso de gaveta, solo al probar la gaveta o al cobrar en efectivo
+2. `1c 2e` — `FS .` (cancela el modo de doble byte)
+3. `1b 74 02` — `ESC t 2` (tabla CP850; `10` para WPC1252, `00` para CP437)
+4. Texto del ticket y comandos de formato (`1b 61`, `1b 45`, `1d 21`)
+5. `1d 56 42 00` — corte. En un equipo sin cortador es un no-op: el ticket se arranca a mano
+6. `1b 70 00 19 fa` — pulso de gaveta, solo al probar la gaveta o al cobrar en efectivo
 
 ---
 
@@ -141,7 +166,12 @@ Pruebas obligatorias por equipo:
 - [ ] Comanda de cocina con modificadores.
 - [ ] Corte X y corte Z.
 - [ ] Logo raster (si el perfil lo tiene habilitado).
-- [ ] Acentos y `ñ` correctos en la línea de caracteres de la prueba.
+- [ ] Acentos y `ñ` correctos en la línea de caracteres de la prueba, incluidos `Á Í Ó Ú`
+      en mayúscula.
+- [ ] Ticket largo (factura con muchos ítems) y ticket con logo: no se pierde el final del
+      ticket (búfer del equipo).
+- [ ] Ticket impreso y arrancado a mano sin que el equipo se erosione ni se trabe (equipos
+      sin cortador).
 - [ ] Apertura de gaveta por pulso (`ESC p`), con el fallo visible si la gaveta no responde.
 - [ ] Desconexión durante la venta: la venta se completa y el error de impresión es visible.
 - [ ] Reconexión y reimpresión sin reiniciar la aplicación.
@@ -152,7 +182,15 @@ Pruebas obligatorias por equipo:
 
 - Firmware distinto entre Xprinter, GOOJPRT y clones: el mismo comando puede comportarse
   distinto, en especial el corte y la gaveta.
-- Impresoras que solo exponen BLE no se pueden usar con este transporte.
+- Equipos que solo exponen BLE no se pueden usar con este transporte. La clase portátil
+  suele ser dual (SPP + BLE); un equipo puramente BLE requeriría un transporte GATT.
+- Tablas de caracteres: si el equipo ignora `ESC t`, la app depende de que su tabla por
+  defecto sea CP437 o CP850, que es el caso de esta clase pero no de toda impresora.
+- Firmware en modo de doble byte (Kanji/GB18030): mitigado con `FS .`; si un modelo no lo
+  implementa, el síntoma es texto chino en lugar de latino.
+- Ancho de papel mal configurado (58 vs 80 mm): alinea el layout, no el cabezal.
 - Android 12+ exige `BLUETOOTH_CONNECT`; sin él, listar o conectar falla con un mensaje
   de permiso.
 - El emparejamiento previo es responsabilidad del operador: el POS no descubre equipos.
+- No hay cortador en esta clase: el operador debe arrancar el ticket; la app deja el margen
+  de feed antes del corte.

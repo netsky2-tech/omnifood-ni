@@ -173,6 +173,23 @@ checklist de `docs/operations/escpos_byod_printer_runbook.md` §6.
    exige (el doc de origen ya lo permitía).
 4. **`UnavailablePrinterAdapter` eliminado.** Era el guard honesto de "no hay driver";
    con el adaptador real quedó sin consumidores y su prueba se retiró con él.
+5. **Default `CP850`, no `WPC1252`** (corregido tras investigar la clase objetivo: 58 mm
+   portátil Bluetooth de bajo costo). Esa clase suele traer un subconjunto mínimo de tablas,
+   con CP437 como default de fábrica y la tabla 16 a menudo ausente: si el equipo ignora
+   `ESC t 16`, los bytes Latin-1 se imprimen por CP437 y `á` sale como `ß`. CP850 cubre
+   todo el conjunto latino (`Á Í Ó Ú` incluidos, que CP437 no tiene) y comparte byte con
+   CP437 para todo lo que CP437 puede imprimir, así que un equipo que ignore `ESC t 2`
+   sigue imprimiendo el ticket en español correctamente.
+6. **`FS .` antes de `ESC t n`.** Muchos firmwares chinos arrancan en modo de doble byte
+   (Kanji/GB18030) y ahí la tabla de un byte se ignora. `FS .` cancela ese modo; en modelos
+   no CJK el comando se descarta.
+7. **Escritura por bloques en Bluetooth.** El búfer de recepción de esta clase es pequeño
+   y no hay acuse de recibo: un único write de una factura con logo puede desbordarlo y
+   perder el final del ticket. El handler envía 2 KiB por bloque con `flush` y una pausa
+   corta. Se hace en el lado nativo, que es donde vive el socket.
+8. **Cortador.** Esta clase no tiene cortador; `GS V` es un no-op documentado y el feed
+   previo deja margen para arrancar el ticket a mano. No se agrega un flag de "cortador"
+   hasta que un equipo con cortador lo requiera (YAGNI sobre el flujo fiscal).
 
 ## Checks
 
@@ -242,6 +259,14 @@ Notas de ejecución:
 - **L7 (nativo):** se eliminó el fallback deprecado `BluetoothAdapter.getDefaultAdapter()`;
   `BluetoothManager` es API 18+ y el `minSdk` del proyecto es 24, así que el fallback no
   era alcanzable y generaba warning de compilación.
+- **L8 (investigación de la clase objetivo, pedida por el usuario):** la impresora prevista
+  es una GOOJPRT PT-210 (58 mm portátil). Se investigó el estándar de su clase, no el
+  modelo: ESC/POS con subconjunto de tablas (CP437 de fábrica), **sin cortador**, Bluetooth
+  4.0 dual (SPP clásico disponible), 384 puntos por línea, búfer pequeño y firmwares que
+  pueden arrancar en modo GB18030. Resultado: el enfoque SPP + ESC/POS + 384 puntos estaba
+  alineado; se corrigieron tres cosas de nivel de clase — default de tabla a CP850,
+  `FS .` antes de `ESC t n`, y escritura por bloques en Bluetooth — más la documentación
+  del perfil de la clase en el runbook.
 
 ## Riesgos
 
