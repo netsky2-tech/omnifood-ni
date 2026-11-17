@@ -2015,7 +2015,7 @@ void main() {
     );
   });
 
-  group('processSale with a persisted escPosNetwork printer profile (#70 T1)', () {
+  group('processSale with a persisted escPosNetwork profile without endpoint', () {
     test(
         'records the printer failure in lastPrintError and still completes the sale (non-blocking)',
         () async {
@@ -2035,8 +2035,8 @@ void main() {
         ),
       ).thenAnswer((_) async {});
 
-      // A terminal that selected the removed 'Red TCP/IP' driver before the
-      // option was withdrawn still has it persisted in local_configs.
+      // A terminal that selected the network driver but never saved an
+      // endpoint still has ESCPOS_NETWORK persisted in local_configs.
       await fakeLocalConfigDao.saveConfig(
         LocalConfigEntity(
           key: PrinterConfigService.driverTypeKey,
@@ -2089,9 +2089,7 @@ void main() {
       expect(vm.errorMessage, isNull);
       expect(vm.cart, isEmpty);
       expect(vm.lastPrintError, isNotNull);
-      expect(vm.lastPrintError, contains('no está disponible'));
-      expect(vm.lastPrintError, contains('Sunmi V2s'));
-      expect(vm.lastPrintError, contains('Q80'));
+      expect(vm.lastPrintError, contains('IP configurada'));
       vm.dispose();
     });
   });
