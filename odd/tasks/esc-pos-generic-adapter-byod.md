@@ -208,7 +208,10 @@ Rama `feat/escpos-byod` (sin push ni PR). Cada slice compila y pasa `flutter ana
 | 2 | `c8d2b6e3` | Configuración de terminal (`codePage`, Bluetooth, red) + pantalla de hardware (ESP-04) |
 | 3 | `d53a6378` | Codificación ESC/POS por tabla de caracteres (ESP-02) |
 | 4 | `ec6c0895` | Transporte TCP + `EscPosPrinterAdapter` + resolver, retiro de `UnavailablePrinterAdapter` (ESP-01, ESP-02) |
-| 5 | este commit | Runbook de hardware + cierre documental de este feature doc (ESP-05 diferido) |
+| 5 | `6a34ff54` | Runbook de hardware + cierre documental de este feature doc (ESP-05 diferido) |
+| 6 | `825b66d8` | Ajuste al estándar de la clase: CP850 por defecto y `FS .` antes de `ESC t n` |
+| 7 | `753a5994` | Escritura Bluetooth por bloques de 2 KiB con `flush` y pausa |
+| 8 | este commit | Perfil de la clase 58 mm portátil en el runbook + registro de estos slices |
 
 Los slices 1 y 4 superan las ~400 líneas: el 1 incluye el canal nativo completo y el 4
 incluye el adaptador con sus 16 pruebas. Se mantuvieron juntos porque cada uno es una
