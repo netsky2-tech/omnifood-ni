@@ -24,6 +24,10 @@ class EscPosBluetoothHandler(
         private const val TAG = "NhilosPOSBluetooth"
         private const val CHANNEL_NAME = "com.nhilos.pos/escpos_bluetooth"
         private const val REQUEST_BLUETOOTH_PERMISSIONS = 4103
+
+        /** See [writeChunked]: the class's receive buffer is small. */
+        private const val WRITE_CHUNK_BYTES = 2048
+        private const val WRITE_CHUNK_DELAY_MS = 20L
         private val SPP_UUID: UUID =
             UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     }
@@ -210,8 +214,7 @@ class EscPosBluetoothHandler(
                 if (current == null || !current.isConnected) {
                     false
                 } else {
-                    current.outputStream.write(bytes)
-                    current.outputStream.flush()
+                    writeChunked(current, bytes)
                     true
                 }
             } catch (error: Exception) {
@@ -234,8 +237,7 @@ class EscPosBluetoothHandler(
         }
     }
 
-    private fun connectSocket(device: BluetoothDevice): BluetoothSocket {
-        val secure = device.createRfcommSocketToServiceRecord(SPP_UUID)
+    private fun connectSocket(device: BluetoothDevice): BluetoothSocket {        val secure = device.createRfcommSocketToServiceRecord(SPP_UUID)
         try {
             secure.connect()
             return secure
@@ -262,6 +264,29 @@ class EscPosBluetoothHandler(
     }
 
     private fun isConnected(): Boolean = socket?.isConnected == true
+
+    /**
+     * Sends the job in fixed chunks instead of one large write.
+     *
+     * Low-cost 58 mm thermal printers have a small receive buffer and no
+     * application-level acknowledgement: a single write of a whole receipt (or
+     * of a raster logo) can overflow it and the tail of the ticket is lost.
+     * Writing 2 KiB at a time with a flush and a short pause lets the printer
+     * drain its buffer, which is the accepted practice for this printer class.
+     */
+    private fun writeChunked(target: BluetoothSocket, bytes: ByteArray) {
+        val stream = target.outputStream
+        var offset = 0
+        while (offset < bytes.size) {
+            val end = minOf(offset + WRITE_CHUNK_BYTES, bytes.size)
+            stream.write(bytes, offset, end - offset)
+            stream.flush()
+            offset = end
+            if (offset < bytes.size) {
+                Thread.sleep(WRITE_CHUNK_DELAY_MS)
+            }
+        }
+    }
 
     @Synchronized
     private fun closeSocket() {
