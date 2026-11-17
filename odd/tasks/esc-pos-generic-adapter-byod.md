@@ -146,8 +146,10 @@ checklist de `docs/operations/escpos_byod_printer_runbook.md` §6.
       Pendiente: requiere hardware. El formateo 80 mm (40 columnas) está cubierto por pruebas.
 - [x] Corte X, corte Z y comanda usan el mismo renderizador (`Receipt58mmFormatter`),
       igual que Sunmi/iPOS.
-- [x] La gaveta emite el pulso `ESC p` cuando el perfil lo indica y el fallo de enlace es
-      visible. La apertura física sigue pendiente de ESP-05.
+- [x] La gaveta emite el pulso `ESC p` cuando el perfil lo indica, y el resultado declara
+      que el transporte **no confirma** la apertura (ni la UI la presenta como éxito físico).
+      La apertura física sigue pendiente de ESP-05; esta clase de equipo no tiene puerto de
+      cajón, así que el pulso se descarta en el equipo.
 - [x] `ESCPOS_NETWORK` imprime por TCP y deja de resolver a `UnavailablePrinterAdapter`
       (el adaptador se eliminó por quedar sin consumidores).
 - [x] Estados offline y de error se reflejan en la UI y en el resultado. "Sin papel" no se
@@ -190,6 +192,10 @@ checklist de `docs/operations/escpos_byod_printer_runbook.md` §6.
 8. **Cortador.** Esta clase no tiene cortador; `GS V` es un no-op documentado y el feed
    previo deja margen para arrancar el ticket a mano. No se agrega un flag de "cortador"
    hasta que un equipo con cortador lo requiera (YAGNI sobre el flujo fiscal).
+9. **Gaveta: pulso, no confirmación.** `openCashDrawer()` es una escritura ciega: el
+   transporte sabe que envió los bytes, no que exista una gaveta. El adaptador ESC/POS
+   devuelve `kEscPosDrawerPulseSentMessage` y la pantalla usa ámbar, nunca verde, para ese
+   resultado. En esta clase el pulso se descarta (no hay RJ11).
 
 ## Checks
 
@@ -211,7 +217,8 @@ Rama `feat/escpos-byod` (sin push ni PR). Cada slice compila y pasa `flutter ana
 | 5 | `6a34ff54` | Runbook de hardware + cierre documental de este feature doc (ESP-05 diferido) |
 | 6 | `825b66d8` | Ajuste al estándar de la clase: CP850 por defecto y `FS .` antes de `ESC t n` |
 | 7 | `753a5994` | Escritura Bluetooth por bloques de 2 KiB con `flush` y pausa |
-| 8 | este commit | Perfil de la clase 58 mm portátil en el runbook + registro de estos slices |
+| 8 | `5230c6f3` | Perfil de la clase 58 mm portátil en el runbook + registro de slices |
+| 9 | este commit | Gaveta: pulso enviado, sin confirmación física |
 
 Los slices 1 y 4 superan las ~400 líneas: el 1 incluye el canal nativo completo y el 4
 incluye el adaptador con sus 16 pruebas. Se mantuvieron juntos porque cada uno es una
@@ -270,6 +277,9 @@ Notas de ejecución:
   alineado; se corrigieron tres cosas de nivel de clase — default de tabla a CP850,
   `FS .` antes de `ESC t n`, y escritura por bloques en Bluetooth — más la documentación
   del perfil de la clase en el runbook.
+- **L9 (honestidad, decisión del usuario):** la prueba de gaveta reportaba éxito por escribir
+  el pulso. Se corrigió el contrato del adaptador y la UI: dice "pulso enviado, el transporte
+  no confirma si la gaveta abrió", con ámbar en lugar de verde. No depende del hardware.
 
 ## Riesgos
 

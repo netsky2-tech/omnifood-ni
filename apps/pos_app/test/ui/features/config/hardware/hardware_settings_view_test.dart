@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:pos_app/data/adapters/printer/esc_pos_printer_adapter.dart';
 import 'package:pos_app/domain/models/config/printer_config.dart';
 import 'package:pos_app/domain/models/config/tax_regime.dart';
 import 'package:pos_app/domain/models/sales/invoice.dart';
@@ -488,6 +489,39 @@ void main() {
       verify(mockPrinterPort.openCashDrawer()).called(1);
       expect(find.textContaining('Pulso de apertura'), findsWidgets);
     });
+
+    test(
+      'the drawer result on a generic ESC/POS transport never claims the drawer opened',
+      () async {
+        when(mockConfigService.getPrinterConfig()).thenAnswer(
+          (_) async => const PrinterConfig(
+            driverType: PrinterDriverType.escPosBluetooth,
+            bluetoothAddress: 'AA:BB:CC:DD:EE:FF',
+            paperWidthMm: 58,
+            headerBusinessName: 'NHILOS POS HW Test',
+            taxRegime: 'REGIMEN_GENERAL',
+          ),
+        );
+        when(mockPrinterPort.openCashDrawer()).thenAnswer(
+          (_) async => const PrinterResult(
+            isSuccess: true,
+            status: PrinterStatus.ready,
+            message: kEscPosDrawerPulseSentMessage,
+          ),
+        );
+
+        final viewModel = HardwareSettingsViewModel(
+          configService: configServiceSpy,
+          printerPort: mockPrinterPort,
+        );
+        await pumpEventQueue();
+
+        expect(await viewModel.testOpenDrawer(), isTrue);
+        expect(viewModel.statusMessage, contains('no confirma'));
+        expect(viewModel.statusMessage, isNot(contains('Gaveta abierta')));
+        viewModel.dispose();
+      },
+    );
   });
 
   group('HardwareSettingsViewModel printer profile state (L1-08b)', () {

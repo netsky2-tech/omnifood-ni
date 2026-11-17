@@ -127,6 +127,26 @@ void main() {
       expect(transport.sends.single, containsAllInOrder(const [0x1B, 0x70]));
     });
 
+    test(
+      'openCashDrawer success reports the pulse, never a confirmed drawer',
+      () async {
+        final adapter = EscPosPrinterAdapter(
+          transport: _FakeTransport(),
+          config: const PrinterConfig(
+            driverType: PrinterDriverType.escPosBluetooth,
+            bluetoothAddress: 'AA:BB',
+          ),
+        );
+
+        final result = await adapter.openCashDrawer();
+
+        expect(result.isSuccess, isTrue);
+        expect(result.message, kEscPosDrawerPulseSentMessage);
+        expect(result.message, contains('no confirma'));
+        expect(result.message, isNot(contains('Gaveta abierta')));
+      },
+    );
+
     test('honors config.copies for the receipt document', () async {
       final transport = _FakeTransport();
       final adapter = EscPosPrinterAdapter(

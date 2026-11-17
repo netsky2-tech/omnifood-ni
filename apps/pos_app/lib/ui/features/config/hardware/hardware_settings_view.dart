@@ -286,15 +286,32 @@ class HardwareSettingsView extends StatelessWidget {
                             : () async {
                                 final ok = await viewModel.testOpenDrawer();
                                 if (context.mounted) {
+                                  // A generic ESC/POS transport only writes a
+                                  // pulse: it cannot confirm that a drawer
+                                  // exists or opened, so the feedback never uses
+                                  // the green "success" colour for it.
+                                  final driver =
+                                      viewModel.config.driverType;
+                                  final cannotConfirm =
+                                      driver ==
+                                          PrinterDriverType.escPosNetwork ||
+                                      driver ==
+                                          PrinterDriverType.escPosBluetooth;
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
                                         viewModel.statusMessage ??
-                                            (ok ? 'Gaveta abierta' : 'Error'),
+                                            (ok
+                                                ? (cannotConfirm
+                                                      ? 'Pulso de apertura enviado; la gaveta no confirma'
+                                                      : 'Gaveta abierta')
+                                                : 'Error'),
                                       ),
-                                      backgroundColor: ok
-                                          ? Colors.green
-                                          : Colors.red,
+                                      backgroundColor: !ok
+                                          ? Colors.red
+                                          : cannotConfirm
+                                          ? Colors.orange
+                                          : Colors.green,
                                     ),
                                   );
                                 }

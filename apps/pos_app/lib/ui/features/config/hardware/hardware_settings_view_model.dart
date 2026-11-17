@@ -539,7 +539,10 @@ class HardwareSettingsViewModel extends ChangeNotifier {
     try {
       final result = await _printerPort.openCashDrawer();
       if (result.isSuccess) {
-        _statusMessage = 'Pulso de apertura de gaveta enviado';
+        // The adapter states what it can actually confirm: on a generic ESC/POS
+        // transport a pulse was written, not that a drawer opened.
+        _statusMessage =
+            result.message ?? 'Pulso de apertura de gaveta enviado';
         _isTesting = false;
         notifyListeners();
         return true;

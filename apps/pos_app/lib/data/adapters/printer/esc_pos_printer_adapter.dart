@@ -16,6 +16,16 @@ import '../../../domain/services/printer/receipt_layout_formatter.dart';
 import '../../../domain/services/printer/thermal_logo_processor.dart';
 import '../../../domain/services/sales/post_paid_feedback_service.dart';
 
+/// Message for the drawer result on a generic ESC/POS transport.
+///
+/// A pulse is a blind write: the transport learns that the bytes were sent, not
+/// that a drawer exists or opened. Portable 58 mm units of this class have no
+/// drawer port at all, so presenting `openCashDrawer()` success as "the drawer
+/// opened" would be a physical claim we cannot support.
+const String kEscPosDrawerPulseSentMessage =
+    'Pulso de apertura enviado. Este transporte no confirma si la gaveta '
+    'abrió: revise el cajón.';
+
 class EscPosPrinterAdapter implements PrinterPort {
   EscPosPrinterAdapter({required this.transport, required this.config});
 
@@ -229,7 +239,15 @@ class EscPosPrinterAdapter implements PrinterPort {
 
   @override
   Future<PrinterResult> openCashDrawer() async {
-    return _send(EscPosBuilder(codePage: codePage).kickDrawer().toBytes());
+    final bytes = EscPosBuilder(codePage: codePage).kickDrawer().toBytes();
+    final result = await _send(bytes);
+    if (!result.isSuccess) return result;
+    return PrinterResult(
+      isSuccess: true,
+      status: PrinterStatus.ready,
+      message: kEscPosDrawerPulseSentMessage,
+      printedBytes: bytes,
+    );
   }
 
   List<int> _textTicket(String text) {

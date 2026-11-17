@@ -42,6 +42,7 @@ Es contra este perfil que se diseñó el adaptador, no contra una marca:
 | Modo de doble byte | Muchos firmwares chinos arrancan en Kanji/GB18030 | `FS .` antes de `ESC t n` |
 | Búfer de recepción | Pequeño y sin control de flujo | Escritura por bloques de 2 KiB con `flush` y pausa |
 | Cortador | **No tiene**: el ticket se arranca a mano | `GS V` es no-op; el feed previo deja margen de arranque |
+| Cajón de dinero | **No tiene** puerto RJ11 | El pulso `ESC p` se envía y el resultado dice que no hay confirmación |
 | Emparejamiento | Nombre tipo `MTP-II`, PIN `0000` | Se empareja desde Ajustes de Android |
 
 ---
@@ -121,6 +122,8 @@ La conexión ESC/POS genérica solo sabe si el enlace (socket TCP o SPP) está d
   explícitamente y pide revisar el rollo antes de cobrar.
 - **No** se reporta estado de papel, temperatura de cabezal ni cola de impresión: el
   adaptador no inventa esas señales cuando el modelo no responde a `DLE EOT n`.
+- **Gaveta:** la prueba envía el pulso y responde en ámbar "pulso enviado, el transporte no
+  confirma si la gaveta abrió". Verde solo lo da un adaptador que sí pueda confirmarlo.
 - El simulador (`MOCK`) sigue siendo un doble de prueba y nunca debe usarse como
   evidencia de una impresión física exitosa.
 
