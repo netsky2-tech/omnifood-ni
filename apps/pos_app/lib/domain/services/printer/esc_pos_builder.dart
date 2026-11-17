@@ -1,4 +1,5 @@
-import 'dart:convert';
+import '../../models/printer/esc_pos_code_page.dart';
+import 'esc_pos_text_encoder.dart';
 import 'printable_text_codec.dart';
 
 enum EscPosAlign { left, center, right }
@@ -9,9 +10,20 @@ enum EscPosFontSize { normal, doubleWidth, doubleHeight, doubleSize }
 class EscPosBuilder {
   final List<int> _bytes = [];
 
-  EscPosBuilder() {
+  /// [codePage] selects the printer's character table with `ESC t n` and
+  /// encodes text for it. When omitted — the Sunmi and iPOS paths, which
+  /// render text through a vendor SDK — the byte stream stays exactly as it
+  /// was: no `ESC t` and Latin-1 text bytes.
+  EscPosBuilder({EscPosCodePage? codePage})
+    : _encoder = EscPosTextEncoder(codePage ?? EscPosCodePage.wpc1252) {
     init();
+    if (codePage != null) {
+      // ESC t n - select character code table.
+      _bytes.addAll([0x1B, 0x74, codePage.tableNumber]);
+    }
   }
+
+  final EscPosTextEncoder _encoder;
 
   /// ESC @ (0x1B, 0x40) - Reset and initialize printer.
   EscPosBuilder init() {
@@ -70,9 +82,9 @@ class EscPosBuilder {
     return this;
   }
 
-  /// Appends normalized text encoded strictly as Latin-1.
+  /// Appends normalized text encoded for the selected character table.
   EscPosBuilder text(String text) {
-    _bytes.addAll(latin1.encode(const PrintableTextCodec().normalize(text)));
+    _bytes.addAll(_encoder.encode(const PrintableTextCodec().normalize(text)));
     return this;
   }
 
