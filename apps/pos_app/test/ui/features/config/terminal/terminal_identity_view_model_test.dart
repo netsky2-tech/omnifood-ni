@@ -163,6 +163,7 @@ void main() {
         PrinterDriverType.sunmiV2s: 'Sunmi V2s',
         PrinterDriverType.mock: 'Simulador',
         PrinterDriverType.escPosNetwork: 'Red TCP/IP',
+        PrinterDriverType.escPosBluetooth: 'Bluetooth ESC/POS',
         PrinterDriverType.iPosQ80: 'Q80 / iPos',
       };
 

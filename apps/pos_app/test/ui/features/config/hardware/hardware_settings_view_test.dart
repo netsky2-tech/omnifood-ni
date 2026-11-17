@@ -609,22 +609,25 @@ void main() {
     });
   });
 
-  group('HardwareSettingsView removed network driver (#70 T1)', () {
-    testWidgets('does not offer the removed Red TCP/IP segment', (tester) async {
+  group('HardwareSettingsView generic ESC/POS drivers', () {
+    testWidgets('offers network and Bluetooth ESC/POS segments', (tester) async {
       await tester.pumpWidget(buildTestWidget());
       await tester.pumpAndSettle();
 
-      expect(find.text('Red TCP/IP'), findsNothing);
+      expect(find.text('Red TCP/IP'), findsOneWidget);
+      expect(find.text('Bluetooth ESC/POS'), findsOneWidget);
     });
 
     testWidgets(
-        'renders a persisted escPosNetwork profile as unsupported without throwing, and lets the operator pick a real driver',
+        'renders a persisted escPosNetwork profile as supported and lets the operator switch',
         (tester) async {
       tester.view.physicalSize = const Size(1024, 1400);
       tester.view.devicePixelRatio = 1.0;
-      addTearDown(() => tester.view.resetPhysicalSize());
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-      // A terminal that selected 'Red TCP/IP' before the option was removed.
       when(mockConfigService.getPrinterConfig()).thenAnswer(
         (_) async => const PrinterConfig(
           driverType: PrinterDriverType.escPosNetwork,
@@ -637,20 +640,13 @@ void main() {
       await tester.pumpWidget(buildTestWidget());
       await tester.pumpAndSettle();
 
-      // No exception escaped the build: a SegmentedButton whose selected
-      // value has no matching segment would have thrown by now.
       expect(tester.takeException(), isNull);
+      expect(find.text('Impresora de red (ESC/POS)'), findsOneWidget);
+      expect(find.text('IP o host'), findsOneWidget);
+      expect(find.textContaining('no está disponible'), findsNothing);
+      expect(find.text('Red TCP/IP'), findsOneWidget);
 
-      // The persisted profile is explained as unsupported, never presented
-      // as a working printer.
-      expect(find.textContaining('no está disponible'), findsWidgets);
-      // The real drivers are still selectable.
-      expect(find.text('Sunmi V2s'), findsOneWidget);
-      expect(find.text('Simulador'), findsOneWidget);
-      expect(find.text('Q80 / iPos'), findsOneWidget);
-
-      // The operator can pick a real driver; the selection persists.
-      await tester.tap(find.text('Simulador'));
+      await tester.tap(find.text('Sunmi V2s'));
       await tester.pumpAndSettle();
 
       verify(mockConfigService.savePrinterConfig(any)).called(1);

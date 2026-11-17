@@ -2,6 +2,7 @@ import 'dart:async';
 import '../../../data/daos/local_config_dao.dart';
 import '../../../data/models/local_config_entity.dart';
 import '../../models/config/printer_config.dart';
+import '../../models/printer/esc_pos_code_page.dart';
 
 /// Service for managing local hardware printer configuration and preferences.
 /// Persisted offline-first in SQLite table [local_configs].
@@ -15,6 +16,13 @@ class PrinterConfigService {
   static const String paperWidthMmKey = 'printer_paper_width_mm';
   static const String networkIpKey = 'printer_network_ip';
   static const String networkPortKey = 'printer_network_port';
+  static const String bluetoothAddressKey = 'printer_bluetooth_address';
+  static const String bluetoothDeviceNameKey = 'printer_bluetooth_name';
+
+  /// ESC/POS character code table (`ESC t n`) for the generic transports.
+  /// Absent on terminals configured by an older build: the adapter then uses
+  /// [EscPosCodePage.defaultPage] instead of failing to print.
+  static const String codePageKey = 'printer_code_page';
   static const String copiesKey = 'printer_copies';
   static const String headerBusinessNameKey = 'printer_header_business_name';
   static const String headerRucKey = 'printer_header_ruc';
@@ -133,6 +141,9 @@ class PrinterConfigService {
     final paperWidthEntity = await _configDao.getConfigByKey(paperWidthMmKey);
     final networkIpEntity = await _configDao.getConfigByKey(networkIpKey);
     final networkPortEntity = await _configDao.getConfigByKey(networkPortKey);
+    final bluetoothAddressEntity = await _configDao.getConfigByKey(bluetoothAddressKey);
+    final bluetoothNameEntity = await _configDao.getConfigByKey(bluetoothDeviceNameKey);
+    final codePageEntity = await _configDao.getConfigByKey(codePageKey);
     final copiesEntity = await _configDao.getConfigByKey(copiesKey);
     final bizNameEntity = await _configDao.getConfigByKey(headerBusinessNameKey) ??
         await _configDao.getConfigByKey('business_name');
@@ -153,6 +164,8 @@ class PrinterConfigService {
         driverType = PrinterDriverType.mock;
       } else if (driverEntity.value == 'ESCPOS_NETWORK') {
         driverType = PrinterDriverType.escPosNetwork;
+      } else if (driverEntity.value == 'ESCPOS_BLUETOOTH') {
+        driverType = PrinterDriverType.escPosBluetooth;
       } else if (driverEntity.value == 'IPOS_Q80') {
         driverType = PrinterDriverType.iPosQ80;
       } else {
@@ -171,6 +184,9 @@ class PrinterConfigService {
         : openDrawerEntity.value.trim().toLowerCase() == 'true';
     final paperWidth = int.tryParse(paperWidthEntity?.value ?? '') ?? 58;
     final networkPort = int.tryParse(networkPortEntity?.value ?? '') ?? 9100;
+    final networkIp = networkIpEntity?.value.trim();
+    final bluetoothAddress = bluetoothAddressEntity?.value.trim();
+    final bluetoothName = bluetoothNameEntity?.value.trim();
     final copies = int.tryParse(copiesEntity?.value ?? '') ?? 1;
     final logoWidth = int.tryParse(logoWidthEntity?.value ?? '');
     final logoHeight = int.tryParse(logoHeightEntity?.value ?? '');
@@ -185,8 +201,15 @@ class PrinterConfigService {
       autoPrintKitchen: autoKitchen,
       openDrawerOnCash: openDrawer,
       paperWidthMm: paperWidth,
-      networkIp: networkIpEntity?.value,
+      networkIp: networkIp == null || networkIp.isEmpty ? null : networkIp,
       networkPort: networkPort,
+      bluetoothAddress: bluetoothAddress == null || bluetoothAddress.isEmpty
+          ? null
+          : bluetoothAddress,
+      bluetoothDeviceName: bluetoothName == null || bluetoothName.isEmpty
+          ? null
+          : bluetoothName,
+      codePage: EscPosCodePage.fromConfig(codePageEntity?.value).wireValue,
       copies: copies,
       headerBusinessName: bizNameEntity?.value ?? 'OMNIFOOD NI',
       headerRuc: rucEntity?.value,
@@ -262,17 +285,30 @@ class PrinterConfigService {
       ));
     }
 
-    if (config.networkIp != null) {
-      await _configDao.saveConfig(LocalConfigEntity(
-        key: networkIpKey,
-        value: config.networkIp!,
-        description: 'Network printer IP address',
-      ));
-    }
+    await _configDao.saveConfig(LocalConfigEntity(
+      key: networkIpKey,
+      value: config.networkIp ?? '',
+      description: 'Network printer IP address',
+    ));
     await _configDao.saveConfig(LocalConfigEntity(
       key: networkPortKey,
       value: config.networkPort.toString(),
       description: 'Network printer port',
+    ));
+    await _configDao.saveConfig(LocalConfigEntity(
+      key: bluetoothAddressKey,
+      value: config.bluetoothAddress ?? '',
+      description: 'Bluetooth printer MAC address',
+    ));
+    await _configDao.saveConfig(LocalConfigEntity(
+      key: bluetoothDeviceNameKey,
+      value: config.bluetoothDeviceName ?? '',
+      description: 'Bluetooth printer display name',
+    ));
+    await _configDao.saveConfig(LocalConfigEntity(
+      key: codePageKey,
+      value: EscPosCodePage.fromConfig(config.codePage).wireValue,
+      description: 'ESC/POS character code table',
     ));
     await _configDao.saveConfig(LocalConfigEntity(
       key: copiesKey,
@@ -369,6 +405,8 @@ class PrinterConfigService {
         return 'MOCK';
       case PrinterDriverType.escPosNetwork:
         return 'ESCPOS_NETWORK';
+      case PrinterDriverType.escPosBluetooth:
+        return 'ESCPOS_BLUETOOTH';
       case PrinterDriverType.sunmiV2s:
         return 'SUNMI_V2S';
       case PrinterDriverType.iPosQ80:

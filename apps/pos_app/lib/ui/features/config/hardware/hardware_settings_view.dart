@@ -5,8 +5,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../../../domain/models/config/printer_config.dart';
 import '../../../../domain/models/config/tax_regime.dart';
+import '../../../../domain/models/printer/esc_pos_code_page.dart';
 import '../../../../domain/ports/printer_port.dart';
-import '../../../../data/adapters/printer/unavailable_printer_adapter.dart';
+import '../../../../data/adapters/printer/transports/bluetooth_esc_pos_transport.dart';
 import '../../../widgets/receipt_preview_dialog.dart';
 import 'hardware_settings_view_model.dart';
 
@@ -53,13 +54,6 @@ class HardwareSettingsView extends StatelessWidget {
                 _buildStatusCard(context, status, viewModel),
                 const SizedBox(height: 16),
 
-                // #70 T1: a persisted 'Red TCP/IP' profile has no working
-                // driver in this version. Never present it as a printer.
-                if (viewModel.isPersistedDriverUnsupported) ...[
-                  _buildUnsupportedDriverCard(context),
-                  const SizedBox(height: 16),
-                ],
-
                 // Driver Selection Card
                 Card(
                   child: Padding(
@@ -78,55 +72,69 @@ class HardwareSettingsView extends StatelessWidget {
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         const SizedBox(height: 12),
-                        SegmentedButton<PrinterDriverType>(
-                          segments: const [
-                            ButtonSegment(
-                              value: PrinterDriverType.sunmiV2s,
-                              label: Text('Sunmi V2s'),
-                              icon: Icon(Icons.phone_android),
-                            ),
-                            ButtonSegment(
-                              value: PrinterDriverType.mock,
-                              label: Text('Simulador'),
-                              icon: Icon(Icons.computer),
-                            ),
-                            ButtonSegment(
-                              value: PrinterDriverType.iPosQ80,
-                              label: Text('Q80 / iPos'),
-                              icon: Icon(Icons.point_of_sale),
-                            ),
-                          ],
-                          // #70 T1: a persisted escPosNetwork profile has no
-                          // matching segment (a SegmentedButton whose selected
-                          // value has no segment throws), so the configured
-                          // selection renders as empty until the operator
-                          // picks a real driver.
-                          emptySelectionAllowed: profileUnconfigured ||
-                              viewModel.isPersistedDriverUnsupported,
-                          selected: profileUnconfigured
-                              ? (viewModel.pendingDriverType == null
-                                  ? <PrinterDriverType>{}
-                                  : {viewModel.pendingDriverType!})
-                              : (viewModel.isPersistedDriverUnsupported
-                                  ? <PrinterDriverType>{}
-                                  : {config.driverType}),
-                          onSelectionChanged: profileUnconfigured
-                              ? (set) {
-                                  if (set.isNotEmpty) {
-                                    viewModel.selectDriverType(set.first);
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: SegmentedButton<PrinterDriverType>(
+                            segments: const [
+                              ButtonSegment(
+                                value: PrinterDriverType.sunmiV2s,
+                                label: Text('Sunmi V2s'),
+                                icon: Icon(Icons.phone_android),
+                              ),
+                              ButtonSegment(
+                                value: PrinterDriverType.iPosQ80,
+                                label: Text('Q80 / iPos'),
+                                icon: Icon(Icons.point_of_sale),
+                              ),
+                              ButtonSegment(
+                                value: PrinterDriverType.escPosNetwork,
+                                label: Text('Red TCP/IP'),
+                                icon: Icon(Icons.router),
+                              ),
+                              ButtonSegment(
+                                value: PrinterDriverType.escPosBluetooth,
+                                label: Text('Bluetooth ESC/POS'),
+                                icon: Icon(Icons.bluetooth),
+                              ),
+                              ButtonSegment(
+                                value: PrinterDriverType.mock,
+                                label: Text('Simulador'),
+                                icon: Icon(Icons.computer),
+                              ),
+                            ],
+                            emptySelectionAllowed: profileUnconfigured,
+                            selected: profileUnconfigured
+                                ? (viewModel.pendingDriverType == null
+                                      ? <PrinterDriverType>{}
+                                      : {viewModel.pendingDriverType!})
+                                : {config.driverType},
+                            onSelectionChanged: profileUnconfigured
+                                ? (set) {
+                                    if (set.isNotEmpty) {
+                                      viewModel.selectDriverType(set.first);
+                                    }
                                   }
-                                }
-                              : (set) {
-                                  if (set.isNotEmpty) {
-                                    viewModel.setDriverType(set.first);
-                                  }
-                                },
+                                : (set) {
+                                    if (set.isNotEmpty) {
+                                      viewModel.setDriverType(set.first);
+                                    }
+                                  },
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
+
+                if (config.driverType == PrinterDriverType.escPosNetwork) ...[
+                  _NetworkConfigCard(viewModel: viewModel, config: config),
+                  const SizedBox(height: 16),
+                ],
+                if (config.driverType == PrinterDriverType.escPosBluetooth) ...[
+                  _BluetoothConfigCard(viewModel: viewModel, config: config),
+                  const SizedBox(height: 16),
+                ],
 
                 // Automation & Printing Rules Card
                 Card(
@@ -342,46 +350,6 @@ class HardwareSettingsView extends StatelessWidget {
     );
   }
 
-  Widget _buildUnsupportedDriverCard(BuildContext context) {
-    return Card(
-      color: Colors.red.withOpacity(0.08),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.error_outline,
-                  color: Colors.red,
-                  size: 28,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Controlador configurado no disponible: Red TCP/IP',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.red.shade900,
-                        ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              '$kNetworkPrinterUnavailableMessage '
-              'Seleccione otro controlador en esta pantalla para poder '
-              'imprimir.',
-              style: TextStyle(fontSize: 12),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildUnconfiguredProfileCard(
     BuildContext context,
     HardwareSettingsViewModel viewModel,
@@ -481,6 +449,31 @@ class HardwareSettingsView extends StatelessWidget {
             'El terminal operará en modo simulado para no interrumpir ventas.';
         statusIcon = Icons.info;
         break;
+    }
+
+    // Generic ESC/POS transports only know whether the socket/SPP link is
+    // reachable. They cannot sense paper, head temperature or a queue, so the
+    // copy must never claim physical printer health.
+    final driver = viewModel.config.driverType;
+    if (driver == PrinterDriverType.escPosNetwork ||
+        driver == PrinterDriverType.escPosBluetooth) {
+      if (status == PrinterStatus.ready) {
+        statusColor = Colors.green;
+        statusTitle = 'Impresora ESC/POS conectada';
+        statusDescription =
+            'Conexión establecida. Este transporte no informa el estado del '
+            'papel; revise el rollo antes de cobrar.';
+        statusIcon = Icons.check_circle;
+      } else {
+        statusColor = Colors.blueGrey;
+        statusTitle = 'Impresora ESC/POS no alcanzable';
+        statusDescription = driver == PrinterDriverType.escPosNetwork
+            ? 'Revise la IP, el puerto y que la impresora esté encendida. '
+                  'La venta sigue operando; puede reimprimir cuando vuelva.'
+            : 'Revise que la impresora esté encendida y emparejada. '
+                  'La venta sigue operando; puede reimprimir cuando vuelva.';
+        statusIcon = Icons.print_disabled;
+      }
     }
 
     // Round-2 F-6: the mock adapter reports `ready` unconditionally (it is an
@@ -876,6 +869,285 @@ class HardwareSettingsView extends StatelessWidget {
             child: const Text('Validar y Guardar'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _NetworkConfigCard extends StatefulWidget {
+  const _NetworkConfigCard({required this.viewModel, required this.config});
+
+  final HardwareSettingsViewModel viewModel;
+  final PrinterConfig config;
+
+  @override
+  State<_NetworkConfigCard> createState() => _NetworkConfigCardState();
+}
+
+class _NetworkConfigCardState extends State<_NetworkConfigCard> {
+  late final TextEditingController _ipController;
+  late final TextEditingController _portController;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ipController = TextEditingController(text: widget.config.networkIp ?? '');
+    _portController = TextEditingController(
+      text: widget.config.networkPort.toString(),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _NetworkConfigCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((oldWidget.config.networkIp ?? '') !=
+        (widget.config.networkIp ?? '')) {
+      _ipController.text = widget.config.networkIp ?? '';
+    }
+    if (oldWidget.config.networkPort != widget.config.networkPort) {
+      _portController.text = widget.config.networkPort.toString();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ipController.dispose();
+    _portController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    final port = int.tryParse(_portController.text.trim()) ?? 9100;
+    await widget.viewModel.updateNetworkConfig(
+      ip: _ipController.text,
+      port: port,
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          widget.viewModel.statusMessage ?? 'Conexión de red guardada.',
+        ),
+        backgroundColor:
+            widget.viewModel.printerStatus == PrinterStatus.ready
+            ? Colors.green
+            : Colors.orange,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Impresora de red (ESC/POS)',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Conectá una impresora Ethernet/WiFi al mismo equipo. '
+              'El puerto típico es 9100.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _ipController,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'IP o host',
+                hintText: '192.168.1.50',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _portController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Puerto',
+                hintText: '9100',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: _saving ? null : _save,
+                  icon: const Icon(Icons.save),
+                  label: Text(_saving ? 'Guardando...' : 'Guardar conexión'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: widget.viewModel.isLoading
+                      ? null
+                      : () => widget.viewModel.refreshHardwareStatus(),
+                  icon: const Icon(Icons.network_check),
+                  label: const Text('Probar conexión'),
+                ),
+              ],
+            ),
+            if (widget.viewModel.statusMessage != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                widget.viewModel.statusMessage!,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+            _EscPosCodePageField(
+              viewModel: widget.viewModel,
+              config: widget.config,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BluetoothConfigCard extends StatelessWidget {
+  const _BluetoothConfigCard({required this.viewModel, required this.config});
+
+  final HardwareSettingsViewModel viewModel;
+  final PrinterConfig config;
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedAddress = config.bluetoothAddress;
+    final availableDevices = viewModel.bluetoothDevices
+        .where((device) => device.address != selectedAddress)
+        .toList();
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Impresora Bluetooth (ESC/POS)',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Empareje la impresora en Ajustes de Android. NHILOS solo '
+              'lista equipos ya emparejados; no hace descubrimiento.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: viewModel.isLoadingBluetoothDevices
+                      ? null
+                      : () => viewModel.loadBluetoothDevices(),
+                  icon: const Icon(Icons.bluetooth_searching),
+                  label: const Text('Buscar emparejadas'),
+                ),
+                if (selectedAddress != null)
+                  TextButton.icon(
+                    onPressed: () => viewModel.clearBluetoothDevice(),
+                    icon: const Icon(Icons.link_off),
+                    label: const Text('Olvidar'),
+                  ),
+              ],
+            ),
+            if (viewModel.isLoadingBluetoothDevices) ...[
+              const SizedBox(height: 12),
+              const LinearProgressIndicator(),
+            ],
+            if (viewModel.bluetoothMessage != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                viewModel.bluetoothMessage!,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: Colors.orange.shade900),
+              ),
+            ],
+            if (selectedAddress != null) ...[
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.print),
+                title: Text(
+                  config.bluetoothDeviceName ?? 'Impresora seleccionada',
+                ),
+                subtitle: Text(selectedAddress),
+              ),
+            ],
+            if (availableDevices.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              const Divider(),
+              ...availableDevices.map(
+                (BluetoothPrinterDevice device) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.bluetooth),
+                  title: Text(device.name),
+                  subtitle: Text(device.address),
+                  onTap: () => viewModel.setBluetoothDevice(device),
+                ),
+              ),
+            ],
+            _EscPosCodePageField(
+              viewModel: viewModel,
+              config: config,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Character table selector shared by both generic ESC/POS transports.
+///
+/// The printer decodes bytes through one of its own tables, so the operator has
+/// to tell us which one it offers. The card explains the symptom instead of
+/// assuming the operator knows what a code page is.
+class _EscPosCodePageField extends StatelessWidget {
+  const _EscPosCodePageField({required this.viewModel, required this.config});
+
+  final HardwareSettingsViewModel viewModel;
+  final PrinterConfig config;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: DropdownButtonFormField<EscPosCodePage>(
+        value: EscPosCodePage.fromConfig(config.codePage),
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'Tabla de caracteres',
+          helperText:
+              'Si los acentos salen como símbolos raros, cambie la tabla. '
+              'WPC1252 cubre todos los acentos del ticket.',
+          helperMaxLines: 2,
+          border: OutlineInputBorder(),
+        ),
+        items: [
+          for (final page in EscPosCodePage.values)
+            DropdownMenuItem(value: page, child: Text(page.label)),
+        ],
+        onChanged: (page) {
+          if (page != null) viewModel.setCodePage(page);
+        },
       ),
     );
   }

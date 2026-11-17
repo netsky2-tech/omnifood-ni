@@ -17,6 +17,9 @@ _$PrinterConfigImpl _$$PrinterConfigImplFromJson(Map<String, dynamic> json) =>
       paperWidthMm: json['paperWidthMm'] as int? ?? 58,
       networkIp: json['networkIp'] as String?,
       networkPort: json['networkPort'] as int? ?? 9100,
+      bluetoothAddress: json['bluetoothAddress'] as String?,
+      bluetoothDeviceName: json['bluetoothDeviceName'] as String?,
+      codePage: json['codePage'] as String? ?? 'WPC1252',
       copies: json['copies'] as int? ?? 1,
       headerBusinessName:
           json['headerBusinessName'] as String? ?? 'OMNIFOOD NI',
@@ -42,6 +45,9 @@ Map<String, dynamic> _$$PrinterConfigImplToJson(_$PrinterConfigImpl instance) =>
       'paperWidthMm': instance.paperWidthMm,
       'networkIp': instance.networkIp,
       'networkPort': instance.networkPort,
+      'bluetoothAddress': instance.bluetoothAddress,
+      'bluetoothDeviceName': instance.bluetoothDeviceName,
+      'codePage': instance.codePage,
       'copies': instance.copies,
       'headerBusinessName': instance.headerBusinessName,
       'headerLegalName': instance.headerLegalName,
@@ -60,6 +66,7 @@ Map<String, dynamic> _$$PrinterConfigImplToJson(_$PrinterConfigImpl instance) =>
 const _$PrinterDriverTypeEnumMap = {
   PrinterDriverType.sunmiV2s: 'SUNMI_V2S',
   PrinterDriverType.escPosNetwork: 'ESCPOS_NETWORK',
+  PrinterDriverType.escPosBluetooth: 'ESCPOS_BLUETOOTH',
   PrinterDriverType.mock: 'MOCK',
   PrinterDriverType.iPosQ80: 'IPOS_Q80',
 };
