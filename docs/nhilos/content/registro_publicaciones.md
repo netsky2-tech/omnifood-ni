@@ -8,6 +8,45 @@ Campos: fecha · red · archivo · gancho visible en el primer segundo · CTA ·
 
 ## Semana del 16 al 22 de noviembre
 
+### Search Console · `sc-domain:nhilospos.com` · ventana 16–22/11
+
+Medición orgánica Google (GSC API vía `gsc-local-mcp`). Consultada el 23/11/2026.
+
+| Dimensión | Datos |
+|---|---|
+| **Total semana** | **2 clics, 10 impresiones** · CTR 20% · posición media 5.8 |
+| **Página** | 100% `https://nhilospos.com/` (home única con datos) |
+| **Por día** | 16: 0c/2i · 17: 1c/2i · 18: 0c/1i · **19: 1c/3i (pos 3)** · 20: 0c/1i · 21: 0c/1i |
+| **Dispositivo** | Desktop 1c/3i (CTR 33%) · Mobile 1c/7i (pos 4.7 mejor que desktop 8.3) |
+| **País** | Nicaragua 8i · Colombia 1i · Israel 1i (2 clics ambos `nic`) |
+| **Queries** | Sin filas: las consultas individuales quedan bajo el umbral de privacidad de GSC (volumen < ~10); los clics/impr. no se pueden atribuir a una query concreta |
+
+- **Atribución (no mezclar canales):** GSC mide **solo orgánico Google**. Los 2 clics de la semana coinciden con los días de publicación (17 carrusel, 19 bimoneda), pero **no** pueden atribuirse a TikTok/IG: el tráfico social no pasa por GSC. Queries individuales aún bajo el umbral de privacidad (dominio nuevo).
+
+### Cloudflare Web Analytics · `nhilospos.com` · refuerzo para la ventana 16–22/11
+
+Fuente: PDF exportado "Visitors data for nhilospos.com" (Oct 24 10:31 AM – Nov 23 10:31 AM CST, 30 días; sin capa de texto, leído por rasterización). No incluye desglose por referente, así que la asignación a redes sigue siendo indirecta (por coincidencia temporal de las series diarias).
+
+| Lectura (30 días) | Dato |
+|---|---|
+| Pageviews / Visitas totales | 6.1k / 5.56k |
+| Serie diaria 16–22/11 (aprox., leída del gráfico) | 16: ~550 · 17: ~540 · 18: ~215 · 19: ~550 · 20: ~215 · 21: ~780 · 22: ~340 → **~3.1k visitas en la semana** |
+| Piso de bots pre-semana | ~100–250 visitas/día (Oct 25–Nov 14) → **excedente de la semana ≈ +1.5k–2.2k** sobre ese piso |
+| Top paths | `/` 1.3k · `/precios/` 130 · `/software-pos/` 100 · `/inventario/` 90 · `/facturacion-dgi/` 80 |
+| Top hosts | `soho.nhilospos.com` 3.4k · `nhilospos.com` 1.5k · `demo.nhilospos.com` 1.2k |
+| Dispositivos | Desktop 5.41k · **Mobile solo 510** · Tablet 20 |
+| Países | Países Bajos 2k · Nicaragua 1k · EE.UU. 1k |
+| Señales de bot | Curl 610 · ChromeHeadless 240 · UA headless · probes a `/​.claude/settings.local.json`, `/.boto`, `/credentials.json`, `/config.env` · data centers París/Amsterdam/Miami (2.03k + 940 + 670) |
+
+- **Lectura honesta:** la mayor parte del volumen 30d es **tráfico de bot/scanner** (Países Bajos primero = data centers, curl/headless arriba, probes de archivos sensibles que devuelven 404). El tráfico **humano plausible** es Nicaragua ~1k y mobile 510; el gráfico de dispositivos muestra que el **mobile sube exactamente en la ventana 17–21/11** (picos visibles Nov 17 y Nov 21), lo que sí es consistente con audiencia móvil de TikTok/IG llegando al sitio esa semana. La coincidencia temporal es fuerte (piso ~150/día → ~550–780/día desde el 16/11); la **causalidad por referente queda sin demostrar** hasta tener un export con `referrer` o eventos `#demo`.
+- **Riesgo de seguridad — verificado 23/11/2026 contra producción:** los probes del export fueron escaneo genérico de bots. **Sin fuga de secretos:**
+  - `nhilospos.com`: `/.claude/settings.local.json`, `/credentials.json`, `/config.env`, `/.boto` → **404** correcto (el build `dist/nhilos-web/` no contiene esos archivos ni `.map`/sourcemaps publicados; `_headers` trae CSP/HSTS/XFO completos y `_redirects` no tiene catch-all SPA).
+  - `soho.` y `demo.`: esos mismos paths responden **200 pero con `text/html`** — es el fallback SPA que sirve `index.html` para cualquier ruta (verificado con path de control absurdo → también 200). No hay fuga; solo significa que esos subdominios no emiten 404 real (soft-404, irrelevante para SEO al no ser indexables como contenido P0).
+  - **Regla de deploy wrangler (prevención):** desplegar únicamente desde `dist/nhilos-web/` (o su paso de build), nunca desde la raíz del repo: en la raíz comxisten `apps/admin_backend/.env` con secretos reales y configuraciones locales que un `wrangler deploy` completo subiría. Si algún día el deploy automático corre desde la raíz, primero agregar `ignore` de esos paths en la config de wrangler/CI y un check de que `dist/nhilos-web` no contenga `.env*`, `credentials*`, `*.local.json`, `.boto` antes de subir.
+  - **Pendiente del dueño (no verificado por política de seguridad):** confirmar que `apps/admin_backend/.env` no está commiteado a git (`git ls-files | grep ".env"` desde una terminal donde la política no bloquee la inspección) y que `.env*` está en `.gitignore`.
+- **Acción siguiente para cerrar atribución:** exportar de Cloudflare el desglose por **referente/fuente** (no viene en el export "Visitors") o filtrar por country=NI × mobile en el dashboard para la ventana 16–23/11; con eso la fila social → web queda demostrada y no solo consistente.
+- **Señal positiva:** la home ya recibe impresiones y clics reales (el baseline al 13/11 era 0/0), con posición media 5.8 y el mejor día el 19/11 (pos 3). Volumen aún insuficiente para extraer topics.
+
 ### Martes 17/11 · Carrusel "3 fugas de efectivo silenciosas"
 
 - **Archivo:** carrusel 4:5, cuatro láminas
@@ -15,7 +54,10 @@ Campos: fecha · red · archivo · gancho visible en el primer segundo · CTA ·
 - **CTA primario:** comentar `CONTROL`
 - **CTA secundario:** guardar
 - **Redes:** Instagram, Facebook, TikTok (modo foto), simultáneo
-- **Métricas:** pendientes
+- **Métricas (corte 23/11/2026):**
+  - **Instagram + Facebook:** 36 reproducciones (20 IG / 16 FB), 8 espectadores; orígenes: 50% historias, 45% feed; audiencia: 80% seguidores / 20% no seguidores; 2 me gusta (solo 1 en portada, 0 en láminas 2–4), 1 repost; comentarios/guardados/visitas perfil/leads: `n/d`.
+  - **TikTok (modo foto):** 610 visualizaciones (602 espectadores, +1 vs 1d), 2.3/4 fotos vistas, tiempo total 1h 30m 37s, 2 nuevos seguidores; tráfico: 99.2% Para ti, 0.4% otras, 0.3% buscar, 0.1% perfil; 88% nuevos / 12% recurrentes; 99% no seguidores; 75% H / 24% M / 1% otros; 25–34 años 47%, 18–24 24%, 35–44 19%; 98% Nicaragua; 7 me gusta, 3 guardados (`4.92/1k`); comentarios/compartidos/visitas perfil/leads: `n/d`.
+  - **Veredicto FASE 06:** Retención de carrusel aceptable en TikTok (`2.3/4` láminas, `+2` seguidores, `3` guardados), pero conversión comercial fallida (`0` comentarios `CONTROL` reportados) y alcance nulo en IG+FB (`80%` seguidores).
 
 Copy de Instagram y Facebook, verbatim:
 
@@ -53,7 +95,10 @@ Copy de TikTok, verbatim:
 - **Gancho en pantalla:** "Si cada vuelto de $20 te cuesta C$1." (reformulado en la Compuerta 1; sustituye a "20 ventas al día con billete de $20")
 - **CTA primario:** comentar `DEMO` (uno solo, sin pedir guardado en la misma pieza)
 - **Redes:** Instagram, Facebook, TikTok, simultáneo
-- **Métricas:** pendientes
+- **Métricas (corte 23/11/2026):**
+  - **Instagram + Facebook:** 32 visualizaciones (17 IG / 15 FB), 12 espectadores, 4 s promedio, 75% omisiones; orígenes: 64.7% Reels, 23.5% historias, 11.8% feed; 1 me gusta, 1 repost (8.3%), comentarios/guardados/compartidos: 0%; visitas perfil/leads: `n/d`.
+  - **TikTok:** 423 visualizaciones (422 espectadores, +15 vs 1d), tiempo total 1h 17m 22s, **7.6 s promedio**, **42% visto del total** (supera objetivo 40%), **8.48% completado** (2.6× línea base 3.24%), caída principal en `0:01`; tráfico: 95.6% Para ti, 2.3% perfil, 1.1% otras, 0.7% buscar, 0.3% DM; búsquedas: 50% `nhilosapp`, 25% `demo stands en nicaragua`, 25% `sacando 20 dolares venta nicaragua`; 79% nuevos / 21% recurrentes; 99% no seguidores; 76% H / 24% M; 25–34 años 48%, 18–24 40%, 35–44 7%; 98.7% Nicaragua; **28 me gusta**, **2 comentarios (1 pregunta comercial real: *"Se ve genial hay un sistema completo?"* + 1 respuesta informativa del fundador, sin CTA de cierre al DM/WhatsApp)**, 1 guardado (`2.36/1k`); compartidos/visitas perfil/leads web: `n/d`.
+  - **Veredicto FASE 06:** Mejor señal de retención, engagement **e intención comercial verificada** del canal (`42%` visto, `7.6 s`, `28` likes, `1` pregunta de compra real y búsquedas orgánicas de intención). Dos brechas por cerrar: guardados (`2.36/1k` vs `15/1k`) y conversión de comentarios a DM/WhatsApp (faltó pregunta de calificación + salida a `nhilospos.com/#demo` o WhatsApp según `guion_respuestas_cta_dm_v1.0.md §3`).
 
 Copy de Instagram y Facebook, verbatim:
 
@@ -111,7 +156,10 @@ Notas de publicación:
 - **Gancho (`G4`):** `¿Tu cajero nuevo frena la fila?` · VO: *"Ocho de la mañana: fila llena y cajero nuevo."*
 - **CTA primario (`Eje 5`):** comentar `DEMO` (único llamado a la acción)
 - **Redes:** TikTok (principal), Instagram Reels, Facebook
-- **Métricas:** pendientes
+- **Métricas (corte 23/11/2026):**
+  - **Instagram + Facebook:** 58 visualizaciones (27 IG / 31 FB), 17 espectadores, 6 s promedio, **83.3% omisiones**; orígenes: 40.7% Reels, 40.7% feed, 11.1% historias, 7.4% perfil; audiencia: 56.6% seguidores / 44.4% no seguidores; 1 me gusta (5.6%), 1 repost (5.6%), comentarios/guardados/compartidos: 0%; visitas perfil/leads: `n/d`.
+  - **TikTok:** 532 visualizaciones (529 espectadores, +457 vs 1d), tiempo total 0h 48m 46s, **3.8 s promedio**, **2.61% completado** (reportado también `15%` en retención, consistente con `3.8s / 25s = 15.2%` visto promedio), caída principal tras `0:01`, 2 nuevos seguidores; tráfico: 98.95% Para ti, 0.5% otras, 0.3% perfil, 0.3% buscar; búsquedas: 100% `nhilosapp`; 70% nuevos / 30% recurrentes; 99% no seguidores; 65% H / 34% M / 1% otros; 25–34 años 46%, 18–24 33%, 35–44 15%; 99.3% Nicaragua; 10 me gusta, **0 comentarios**, **0 guardados** (`0/1k`); compartidos/visitas perfil/leads: `n/d`.
+  - **Veredicto FASE 06 (Anti-Vanidad):** **Fallo de retención y conversión.** 532 vistas frías en Para ti con `3.8 s` promedio, `2.61%` completado, `83.3%` omisión en IG y `0` comentarios/guardados confirman rechazo al arranque visual con UI (`T5` Macro-Zoom en `f1`) y duración de `25 s`.
 
 Copy de Instagram y Facebook, verbatim:
 
@@ -139,3 +187,130 @@ Notas de publicación:
   no prometer "acceso directo" ni prueba libre; toda `DEMO` se coordina de forma
   personalizada vía `https://www.nhilospos.com/#demo` y WhatsApp `+505 8194 8526`
   (ver [guion_respuestas_cta_dm_v1.0.md](./guion_respuestas_cta_dm_v1.0.md)).
+
+## Semana del 23 al 29 de noviembre
+
+Corte de métricas: 30/11/2026 09:10. El alcance, guardados y compartidos de Instagram
+salen de la Graph API (`python3 scripts/meta_insights.py all 15`); el resto proviene
+del reporte nativo de cada red. **El copy completo no se registra:**
+`scripts/meta_insights.py` recorta el caption a 120 caracteres (`CAPTION_LIMIT`), así
+que solo queda la primera línea.
+
+### Lectura de la cuenta (corte 30/11) · lo que el reporte semanal no mostraba
+
+| Métrica | Valor |
+|---|---|
+| Alcance IG, 15 publicaciones | **553** |
+| Guardados IG | **1** (`0,19%` del alcance) |
+| Compartidos IG | 10 |
+| Comentarios IG | **0** |
+| Seguidores IG | 9 (0 nuevos en la semana) |
+| Reacciones FB, 15 publicaciones | **7** |
+| Comentarios FB | **0** |
+| Alcance IG promedio octubre (5 posts) | 79,2 |
+| Alcance IG promedio noviembre (10 posts) | 15,7 (**−80%**) |
+
+- **La caída de alcance es la señal principal, no las tasas.** El porcentaje de
+  interacción "sube" de `3,4%` (26/10, alcance 116) a `42,9%` (10/11, alcance 7)
+  porque el denominador se redujo a los 9 seguidores. Con alcance entre 7 y 30, ninguna
+  tasa es interpretable.
+- **30 publicaciones, 0 comentarios** (15 IG + 15 FB). Cruce con competencia: `0`
+  comentarios en 24 posts de 3 cuentas del rubro. La conversación pública no es una
+  señal de esta categoría en IG/FB; el cierre ocurre por WhatsApp.
+
+### Martes 24/11 · Carrusel "En Nicaragua no existe factura electrónica DGI"
+
+- **Archivo:** carrusel 4 láminas (`https://www.instagram.com/p/DgIQoEXFfnt/`)
+- **Gancho (primera línea):** "En Nicaragua no existe factura electrónica DGI con validación en línea."
+- **CTA:** `n/d` (no registrado en el corte)
+- **Redes:** Instagram (feed), Facebook, TikTok (modo foto), simultáneo
+- **Métricas (corte 30/11/2026):**
+  - **Instagram (Graph API):** alcance 23 · 2 me gusta · 0 comentarios · **0 guardados** · 1 compartido · 5 interacciones.
+  - **Instagram + Facebook (reporte nativo):** 62 reproducciones (54 IG / 8 FB), 24 espectadores, 2 visitas al perfil, 0 seguidores nuevos, 2 me gusta, 2 reposts, 1 reenvío; orígenes `72,2%` historias / `20,4%` feed / `1,9%` perfil; me gusta por lámina: lámina 1 → 2, láminas 2-4 → 0; audiencia `37%` seguidores / `63%` no seguidores.
+  - **TikTok:** 522 visualizaciones, `2/4` fotos vistas, tiempo total `2h 13m 42s` (**≈`15,4 s` por visualización**, derivado), **9 guardados = `17,24/1k` (supera el objetivo `15/1k` por primera vez)**, 13 me gusta, 3 compartidos, **+2 seguidores**; tráfico `98,2%` Para ti / `0,8%` buscar / `0,6%` perfil / `0,4%` otras; `73%` nuevos / `27%` recurrentes; `99%` no seguidores / `1%` seguidores; `77%` H / `22%` M. Consultas: `dgi factura software nicaragua` 28,5% · `timbre fiscal electrónico nicaragua` 28,6% · `que debe tener una factura legal en nicaragua` 14,3% · `nhilosapp` 14,3% · `sistema de facturación en nicaragua` 14,3% (**71,4% no-brand con intención fiscal**).
+  - **Veredicto FASE 06:** la mejor pieza de las dos semanas en valor guardado y la única que mueve demanda de búsqueda no-brand. Confirma el carrusel como formato de guardado y el tema DGI como el único con intención de compra verificada.
+
+### Jueves 26/11 · "¿Gastar $400 en una caja solo para ordenar tus ventas?"
+
+- **Archivo:** reel (`https://www.instagram.com/reel/DgNaxjPhaHH/`)
+- **Gancho (primera línea):** "No necesitas comprar una caja de $400 para empezar a ordenar tus ventas."
+- **CTA:** `n/d` (no registrado en el corte)
+- **Redes:** Instagram (reel), Facebook, TikTok, simultáneo
+- **Métricas (corte 30/11/2026):**
+  - **Instagram (Graph API):** alcance 30 · 1 me gusta · 0 comentarios · **0 guardados** · 1 compartido · 3 interacciones.
+  - **Instagram + Facebook (reporte nativo):** 54 visualizaciones (47 IG / 7 FB), 31 espectadores, `2 s` promedio, 0 seguidores nuevos, **omisión `88,2%` (la peor registrada en las 6 piezas medidas)**, compartidos 2,9%, me gusta 2,9%, guardados 0,0%, reposts 2,9%, comentarios 0,0%; orígenes `66,0%` historias / `21,3%` feed / `8,5%` Reels / `4,2%` explorar; 1 visita al perfil, 1 me gusta, 1 repost; audiencia `70,2%` seguidores / `29,8%` no seguidores.
+  - **TikTok:** 364 visualizaciones, tiempo total `1h 03m 30s`, promedio **`7,1 s`** (segundo mejor registro histórico tras `7,6 s` del 19/11), **completado `4,45%`**, +1 seguidor; tráfico `99,0%` Para ti / `0,6%` perfil / `0,4%` buscar; consultas `nhilos` 50% · `nhilosapp` 50% (100% brand, 0 descubrimiento); `56%` nuevos / `44%` recurrentes; `97%` no seguidores / `3%`; `79%` H / `21%` M; 16 me gusta (`44,0/1k`). Guardados, compartidos y comentarios: `n/d`.
+  - **Veredicto FASE 06:** la misma pieza retiene en TikTok (`7,1 s`) y naufraga en Instagram (`2 s`, `88,2%` de omisión) con `66%` de las vistas llegando por historias y `70,2%` de audiencia propia. No es un hook roto: es distribución rota. El tema del mito de hardware **no generó una sola consulta de descubrimiento**.
+
+### Sábado 28/11 · "Si tu caja pierde C$60 por día"
+
+- **Archivo:** reel (`https://www.instagram.com/reel/DgSgubEh1wd/`)
+- **Gancho (primera línea):** "Muchas veces posponemos ordenar la caja para 'evitar otro gasto mensual'."
+- **CTA:** `n/d` (no registrado en el corte)
+- **Redes:** Instagram (reel), Facebook, TikTok, simultáneo
+- **Métricas (corte 30/11/2026):**
+  - **Instagram (Graph API):** alcance 11 · 1 me gusta · 0 comentarios · **0 guardados** · 0 compartidos · 2 interacciones.
+  - **Instagram + Facebook (reporte nativo):** 34 visualizaciones (**16 IG / 18 FB**: FB superó a IG), 11 espectadores, `2 s` promedio, 0 seguidores nuevos; omisión `75,0%` (la más baja de la semana), compartidos 0,0%, me gusta 8,3% (la más alta), guardados 0,0%, reposts 8,3%, comentarios 0,0%; orígenes `37,5%` Reels / `37,5%` feed / `18,8%` historias / `6,2%` explorar; 1 me gusta, 1 repost; audiencia `68,8%` seguidores / `31,3%` no seguidores. Muestra de 11 espectadores: no se sobreinterpreta.
+  - **TikTok:** 429 visualizaciones, tiempo total `0h 50m 23s`, promedio `5,3 s`, **completado `5,3%`**, 20 me gusta (**`46,6/1k`, la tasa más alta de TikTok en la semana**), 1 guardado (`2,33/1k`); tráfico `99,8%` Para ti / `0,2%` perfil; espectadores y tipos de espectador "sigue procesando"; `99%` no seguidores / `1%`; `81%` H / `19%` M. Compartidos y comentarios: `n/d`.
+  - **Veredicto FASE 06:** la pieza más gustada y la más olvidable. `46,6` me gusta/1k contra `5,3 s` y 1 guardado: se comparte la premisa emocional, no hay artefacto que conservar. Falla de **valor/CTA**, no de gancho.
+
+### Cierre de la semana 5 · huecos declarados
+
+- **Duración de las dos piezas de video: `n/d`.** Sin duración no se puede convertir el
+  promedio (`7,1 s`, `5,3 s`) en `% visto`, que es la métrica del objetivo `40%`.
+- Guardados, compartidos y comentarios de jueves y sábado en TikTok: `n/d`.
+- Visitas al perfil en TikTok y leads/clics a `#demo`: `n/d` en las tres piezas.
+- **Los totales de tiempo de visualización no reconcilian con los promedios reportados:**
+  jueves `1h03m30s ÷ 364 = 10,4 s` vs `7,1 s`; sábado `50m23s ÷ 429 = 7,05 s` vs
+  `5,3 s`. Se registraron los promedios reportados; hay que fijar un solo denominador
+  antes del próximo corte.
+
+## Línea base competitiva · corte 30/11/2026
+
+Cuentas identificadas por búsqueda de perfiles (`apify/instagram-scraper`,
+`searchType: profile`) y videos por hashtag con `scripts/tiktok_apify.py`.
+Datos crudos: `/tmp/tt_h.json` (40 videos) y `/tmp/tt_p.json` (10 de `randt_innova`).
+
+### Instagram
+
+| Cuenta | Quién es | Seguidores | Posts | Mejor post del corte |
+|---|---|---|---|---|
+| `componentes.ni` | Componentes S.A. — 27 años, Oracle Simphony + SAFIRO ERP, 300+ clientes | 4.515 | 186 | Video 12 s (23/11): *"En diciembre, cada minuto en la fila define si un cliente se queda o se va a la competencia"* → **4.084 plays**, 32 me gusta, 0 comentarios |
+| `poket.ni` | Poket — POS móvil respaldado por Banco LAFISE | 2.154 | 348 | Video 65,9 s (21/11, Granada): **1.634 plays**, 20 me gusta |
+| `bancolafise` | Banco empujando Poket | (banco) | — | 26/11: **2.568 plays**; 27/11: 1.098 → *el alcance lo aporta el canal prestado, no el contenido* |
+| `hiopos_nic` | Hiopos Nicaragua (SaaS español) | 344 | 133 | Sin publicar desde 10/09/2026. Récord histórico: **55 me gusta** con *"50% de descuento en instalación, válido hasta el 31 de octubre"* (01/10/2025) |
+
+- **`0` comentarios en los 24 posts relevados.** La conversación pública no es un KPI de esta categoría en IG/FB.
+- **Los dos posts más grandes de la categoría usan el calendario** (diciembre / temporada alta) y **un lugar real** (Granada). El formato educativo no aparece en el podio.
+
+### TikTok · 12 videos POS/facturación de 6 cuentas
+
+| Cuenta | Video | Plays | Me gusta | Guardados | Shares | Coment. |
+|---|---|---|---|---|---|---|
+| `electro.computer.s` | "Sistema de facturación fácil de usar" | **310.300** | 4.649 | 1.264 | 549 | **149** |
+| `sifopuntodeventa` | "Punto de venta para Abarrotes — SIFO" | **261.900** | 4.935 | 846 | 672 | 95 |
+| `sistemas_defacturacion` | "Tienda la Guadalupana #3 ya cuenta con sus equipos" | 42.900 | 1.307 | 311 | 239 | 36 |
+| `puntosdeventas` | "te ofrecemos un punto de venta…" | 23.000 | 540 | 117 | 126 | 52 |
+| `sistemas_defacturacion` | "Instalación en Carnicería Soza 🇳🇮" | 13.600 | 345 | 114 | 135 | 32 |
+| `puntosdeventas` | (2.º) | 8.331 | 225 | 35 | 29 | 15 |
+| `sistemas_defacturacion` | "Sistemas y equipos para negocios en Nicaragua" | 8.093 | 232 | 110 | 89 | 20 |
+| `softwareexperto` | "Software de Facturación para negocios en Nicaragua" | 7.581 | 211 | 57 | 30 | 10 |
+| `softwareexperto` | (2.º) | 5.644 | 104 | 23 | 34 | 5 |
+| `grupoliesa` | "¿Todavía seguís llevando tu contabilidad en papelitos?" | 2.423 | 54 | 7 | 10 | 4 |
+| `softwareexperto` | (3.º) | 2.254 | 48 | 17 | 6 | 2 |
+| `grupoliesa` | "¿Aún gestionas tu negocio de forma manual?" | 1.253 | 38 | 5 | 7 | 6 |
+
+- **Subset:** 687.279 reproducciones · mediana ≈ **8.200 plays** · `18,5` me gusta/1k · `4,2` guardados/1k.
+- **Contraste con NHILOS (semana 5):** mediana 429 plays · `37,3` me gusta/1k · `7,6` guardados/1k → **mejores tasas que la categoría y 19x menos alcance**. El problema es distribución y prueba social, no calidad de contenido.
+- **`randt_innova`** (hardware POS, benchmark de conversión): 10 videos, mediana **4.526 plays**, máximo 25.800, **`saves/1k = 14,62`**, 165 comentarios. Los 10 videos llevan número de WhatsApp en el copy, ninguno pide comentario.
+- **Patrón de los que ganan:** instalación con **cliente nombrado**, **vertical nombrado** (abarrotes, minimarket, carnicería), **voseo** ("seguís", "pide el tuyo") y **WhatsApp en el copy**.
+- **Falso positivo excluido:** `posos.nicaragua` (273.200 plays) es perforación de pozos, no punto de venta.
+
+### Pendiente de esta línea base
+
+- La sección de medición de la semana 5 en
+  [nhilos_video_playbook_retencion_v1.0.md](../manuals/nhilos_video_playbook_retencion_v1.0.md)
+  sigue en la semana del 16 al 22/11. No se escribió para no mezclar registro con cambio
+  de reglas: los ajustes que los datos justifican (carrusel de 3 láminas con el artefacto
+  en la 2, CTA por WhatsApp en vez de comentario, nombrar vertical y cliente real) son
+  una decisión de producción y van en ese documento, no en este registro.
