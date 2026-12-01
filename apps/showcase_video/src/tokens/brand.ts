@@ -165,4 +165,39 @@ export const COMPOSITION_PRESETS = {
     fps: VIDEO_FPS,
     durationInFrames: 750, // 25.0s @ 30fps: hook G4 Macro-Zoom f1 (1.75x) + aritmética condicional T2 + UI real Handheld SKU 104 + cobro C$ 200 -> Vuelto C$ 100 + resolución esmeralda + cierre/loop f749==f0
   },
+  semana5CarruselDgi: {
+    id: 'Semana5CarruselDgi',
+    width: 1080,
+    height: 1350,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // Martes 24/11 · D14 DGI DT 09-2007 (4 láminas 4:5 IG/FB); exporta con remotion still
+  },
+  semana5CarruselDgiVertical: {
+    id: 'Semana5CarruselDgiVertical',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // Martes 24/11 · D14 DGI DT 09-2007 (4 láminas 9:16 TikTok Photo Mode)
+  },
+  semana5TelefonoD12: {
+    id: 'Semana5TelefonoD12',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 520, // Jueves 26/11 (Plan B Digital) · D12 · G1 · T2+T4+T5 breve+T2 · 17.33s @ 30fps
+  },
+  semana5RoiD8: {
+    id: 'Semana5RoiD8',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 500, // Sábado 28/11 · D8 · G3 · T2+T3 (Opción B sin precio fijo) · 16.67s @ 30fps
+  },
+  martes02Vuelto200Reel: {
+    id: 'Martes02Vuelto200Reel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 450, // Martes 02/12 · D2 · T1→T5→T1→Otro · El vuelto de C$200 (15.0s @ 30fps)
+  },
 } as const;
