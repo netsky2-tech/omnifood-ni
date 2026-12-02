@@ -570,7 +570,11 @@ class _CashShiftViewState extends State<CashShiftView> {
                     // T7 (unified close): the pre-gate + dialog live in
                     // showCloseShiftFlow so the sale screen's ⋮ Cerrar Caja
                     // entry runs the exact same Corte Z flow.
-                    onPressed: () => showCloseShiftFlow(context, vm),
+                    onPressed: () => showCloseShiftFlow(
+                      context,
+                      vm,
+                      usersById: _usersById,
+                    ),
                     icon: const Icon(Icons.lock),
                     label: const Text('Cerrar Turno (Corte Z)'),
                     style: ElevatedButton.styleFrom(
