@@ -1,4 +1,5 @@
 import { api, type ApiClientMethodOptions } from "@/lib/api";
+import { downloadBinaryFile } from "@/lib/download";
 import type {
   MonthlyFiscalSummary,
   VoidedInvoicesReport,
@@ -47,5 +48,39 @@ export function fetchZReportsExport(startDate?: string, endDate?: string, format
   return api.get<ZReportsExport>(
     `/sales/reports/export/z-reports${toQueryParams({ startDate, endDate, format })}`,
     opts,
+  );
+}
+
+export async function downloadSalesBookFile(params: {
+  startDate?: string;
+  endDate?: string;
+  format: "xlsx" | "pdf";
+}): Promise<void> {
+  const query = toQueryParams({
+    startDate: params.startDate,
+    endDate: params.endDate,
+    format: params.format,
+  });
+  const fileSuffix = `${params.startDate ?? "inicio"}_${params.endDate ?? "fin"}`;
+  await downloadBinaryFile(
+    `/sales/reports/export/sales-book${query}`,
+    `libro_ventas_${fileSuffix}.${params.format}`,
+  );
+}
+
+export async function downloadZReportsFile(params: {
+  startDate?: string;
+  endDate?: string;
+  format: "xlsx" | "pdf";
+}): Promise<void> {
+  const query = toQueryParams({
+    startDate: params.startDate,
+    endDate: params.endDate,
+    format: params.format,
+  });
+  const fileSuffix = `${params.startDate ?? "inicio"}_${params.endDate ?? "fin"}`;
+  await downloadBinaryFile(
+    `/sales/reports/export/z-reports${query}`,
+    `reportes_z_${fileSuffix}.${params.format}`,
   );
 }

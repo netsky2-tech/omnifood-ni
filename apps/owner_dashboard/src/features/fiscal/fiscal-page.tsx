@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { FileSpreadsheet, FileText } from "lucide-react";
 import { useSafeSearchParams } from "@/lib/safe-search-params";
 import { formatLocalDate } from "@/lib/utils";
 import { FreshnessBadge } from "@/components/freshness-badge";
 import { DateRangePicker, type DateRangeValue } from "@/components/date-range-picker";
+import { Button } from "@/components/ui/button";
 import { StatCard } from "@/components/ui/stat-card";
 import { LoadingState } from "@/components/ui/loading-state";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -13,6 +15,7 @@ import {
   useSalesBookExport,
   useZReportsExport,
 } from "./use-fiscal-reports";
+import { downloadSalesBookFile, downloadZReportsFile } from "./fiscal-api";
 import { toast } from "@/hooks/use-toast";
 import { getApiErrorMessage } from "@/lib/api-error";
 
@@ -255,6 +258,7 @@ function convertRowsToCsv(rows: Record<string, unknown>[]): string {
 function ExportsTab({ startDate, endDate }: { startDate?: string; endDate?: string }) {
   const salesBook = useSalesBookExport(startDate, endDate);
   const zReports = useZReportsExport(startDate, endDate);
+  const [pendingExport, setPendingExport] = useState<string | null>(null);
 
   const handleExportSalesBook = (format: "csv" | "json") => {
     if (!salesBook.data) return;
@@ -283,6 +287,27 @@ function ExportsTab({ startDate, endDate }: { startDate?: string; endDate?: stri
         title: "Error al exportar",
         description: getApiErrorMessage(err, "No se pudo generar el archivo de exportación"),
       });
+    }
+  };
+
+  const handleDownloadSalesBookServer = async (format: "xlsx" | "pdf") => {
+    if (!salesBook.data || salesBook.data.totalRecords === 0 || pendingExport !== null) return;
+    setPendingExport(`salesBook:${format}`);
+    try {
+      await downloadSalesBookFile({ startDate, endDate, format });
+      toast({
+        variant: "success",
+        title: `Libro de Ventas (${format.toUpperCase()})`,
+        description: `Se descargó el reporte fiscal en formato ${format.toUpperCase()}.`,
+      });
+    } catch (err) {
+      toast({
+        variant: "destructive",
+        title: "Error al exportar",
+        description: getApiErrorMessage(err, `No se pudo generar el archivo ${format.toUpperCase()} del Libro de Ventas`),
+      });
+    } finally {
+      setPendingExport(null);
     }
   };
 
@@ -316,22 +341,67 @@ function ExportsTab({ startDate, endDate }: { startDate?: string; endDate?: stri
     }
   };
 
+  const handleDownloadZReportsServer = async (format: "xlsx" | "pdf") => {
+    if (!zReports.data || zReports.data.totalRecords === 0 || pendingExport !== null) return;
+    setPendingExport(`zReports:${format}`);
+    try {
+      await downloadZReportsFile({ startDate, endDate, format });
+      toast({
+        variant: "success",
+        title: `Reportes Z (${format.toUpperCase()})`,
+        description: `Se descargó el arqueo de caja en formato ${format.toUpperCase()}.`,
+      });
+    } catch (err) {
+      toast({
+        variant: "destructive",
+        title: "Error al exportar",
+        description: getApiErrorMessage(err, `No se pudo generar el archivo ${format.toUpperCase()} de Reportes Z`),
+      });
+    } finally {
+      setPendingExport(null);
+    }
+  };
+
   if (salesBook.isLoading || zReports.isLoading) return <LoadingState />;
 
   return (
     <div className="space-y-6">
       <div className="rounded-lg border border-border bg-card p-6">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold uppercase text-muted-foreground">Libro de Ventas</h3>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleDownloadSalesBookServer("xlsx")}
+              disabled={!salesBook.data || salesBook.data.totalRecords === 0 || pendingExport !== null}
+              loading={pendingExport === "salesBook:xlsx"}
+              className="h-8 gap-1.5 text-xs font-medium"
+              aria-label="Exportar Libro de Ventas a Excel"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Excel</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleDownloadSalesBookServer("pdf")}
+              disabled={!salesBook.data || salesBook.data.totalRecords === 0 || pendingExport !== null}
+              loading={pendingExport === "salesBook:pdf"}
+              className="h-8 gap-1.5 text-xs font-medium"
+              aria-label="Exportar Libro de Ventas a PDF"
+            >
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>PDF</span>
+            </Button>
             <ExportButton
               label="CSV"
-              disabled={!salesBook.data || salesBook.data.totalRecords === 0}
+              disabled={!salesBook.data || salesBook.data.totalRecords === 0 || pendingExport !== null}
               onClick={() => handleExportSalesBook("csv")}
             />
             <ExportButton
               label="JSON"
-              disabled={!salesBook.data || salesBook.data.totalRecords === 0}
+              disabled={!salesBook.data || salesBook.data.totalRecords === 0 || pendingExport !== null}
               onClick={() => handleExportSalesBook("json")}
             />
           </div>
@@ -361,17 +431,41 @@ function ExportsTab({ startDate, endDate }: { startDate?: string; endDate?: stri
       </div>
 
       <div className="rounded-lg border border-border bg-card p-6">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold uppercase text-muted-foreground">Reportes Z</h3>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleDownloadZReportsServer("xlsx")}
+              disabled={!zReports.data || zReports.data.totalRecords === 0 || pendingExport !== null}
+              loading={pendingExport === "zReports:xlsx"}
+              className="h-8 gap-1.5 text-xs font-medium"
+              aria-label="Exportar Reportes Z a Excel"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Excel</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleDownloadZReportsServer("pdf")}
+              disabled={!zReports.data || zReports.data.totalRecords === 0 || pendingExport !== null}
+              loading={pendingExport === "zReports:pdf"}
+              className="h-8 gap-1.5 text-xs font-medium"
+              aria-label="Exportar Reportes Z a PDF"
+            >
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>PDF</span>
+            </Button>
             <ExportButton
               label="CSV"
-              disabled={!zReports.data || zReports.data.totalRecords === 0}
+              disabled={!zReports.data || zReports.data.totalRecords === 0 || pendingExport !== null}
               onClick={() => handleExportZReports("csv")}
             />
             <ExportButton
               label="JSON"
-              disabled={!zReports.data || zReports.data.totalRecords === 0}
+              disabled={!zReports.data || zReports.data.totalRecords === 0 || pendingExport !== null}
               onClick={() => handleExportZReports("json")}
             />
           </div>

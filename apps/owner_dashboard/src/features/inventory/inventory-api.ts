@@ -1,4 +1,5 @@
 import { api, type ApiClientMethodOptions } from "@/lib/api";
+import { downloadBinaryFile } from "@/lib/download";
 import type { Insumo } from "@/features/recipes/types";
 import type {
   ValuationReport,
@@ -15,6 +16,8 @@ import type {
   UpdateSupplierInput,
   PurchasePreviewResult,
   PlatformUomEntry,
+  CountSessionSummary,
+  CountSessionFilters,
 } from "./types";
 import {
   normalizeInventoryCoverage,
@@ -137,5 +140,33 @@ export function createManualPurchase(input: ManualPurchaseInput) {
   return api.post<{ purchaseDocument: PurchaseDocumentItem }>(
     "/inventory/purchases/manual",
     input,
+  );
+}
+
+export function fetchCountSessions(
+  filters: CountSessionFilters = {},
+  opts?: ApiClientMethodOptions,
+): Promise<CountSessionSummary[]> {
+  const query = toQueryParams({
+    from: filters.from,
+    to: filters.to,
+    limit: filters.limit,
+  });
+  const url = `/inventory/reports/count-sessions${query}`;
+  return opts
+    ? api.get<CountSessionSummary[]>(url, opts)
+    : api.get<CountSessionSummary[]>(url);
+}
+
+export async function downloadCountSessionPrintablePdf(
+  sessionId: string,
+): Promise<void> {
+  const sanitized =
+    sessionId
+      .replace(/[^A-Za-z0-9._-]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "sesion";
+  await downloadBinaryFile(
+    `/inventory/reports/count-sessions/${encodeURIComponent(sessionId)}/printable-list`,
+    `conteo-fisico-${sanitized}.pdf`,
   );
 }

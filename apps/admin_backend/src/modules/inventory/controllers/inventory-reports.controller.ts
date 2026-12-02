@@ -16,7 +16,10 @@ import {
   ApplyValuationWritedownDto,
   SetMarketPriceDto,
 } from '../dto/valuation.dto';
-import { CountSessionPrintableService } from '../services/count-session-printable.service';
+import {
+  CountSessionPrintableService,
+  type CountSessionSummaryItem,
+} from '../services/count-session-printable.service';
 import { GetTenantId } from '../../../core/decorators/tenant.decorator';
 import { TenantInterceptor } from '../../../core/database/rls.interceptor';
 import { AuthGuard } from '../../identity/guards/auth.guard';
@@ -177,6 +180,23 @@ export class InventoryReportsController {
     @GetTenantId() tenantId: string,
   ): Promise<InventoryAlertsSummaryDto> {
     return this.reportsService.getAlertsSummaryReport(tenantId);
+  }
+
+  @Get('count-sessions')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  // ENT-03 (issue #984): counts are a `inventory.retail` function (catalog §3).
+  @RequireCapability('inventory.retail')
+  async listCountSessions(
+    @GetTenantId() tenantId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('limit') limit?: string,
+  ): Promise<CountSessionSummaryItem[]> {
+    return this.countSessionPrintableService.listCountSessions(tenantId, {
+      from,
+      to,
+      limit: limit != null && limit !== '' ? Number(limit) : undefined,
+    });
   }
 
   /**

@@ -142,4 +142,87 @@ describe('CountSessionPrintableService', () => {
       service.buildPrintableCountList('tenant-1', 'missing'),
     ).rejects.toThrow(NotFoundException);
   });
+
+  describe('listCountSessions', () => {
+    const createQbMock = <T,>(result: T) => {
+      const qb = {
+        select: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
+        groupBy: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getMany: jest.fn().mockResolvedValue(result),
+        getRawMany: jest.fn().mockResolvedValue(result),
+      };
+      return qb;
+    };
+
+    it('returns empty array when no count sessions exist', async () => {
+      const sessionQb = createQbMock([]);
+      (
+        manager.getRepository(CountSession) as unknown as {
+          createQueryBuilder: jest.Mock;
+        }
+      ).createQueryBuilder = jest.fn().mockReturnValue(sessionQb);
+
+      const result = await service.listCountSessions('tenant-1');
+
+      expect(result).toEqual([]);
+      expect(sessionQb.take).toHaveBeenCalledWith(100);
+    });
+
+    it('returns mapped summaries with aggregated entry, line, and disputed counts', async () => {
+      const sessionRow = {
+        ...makeSession(),
+        created_at: new Date('2026-10-14T15:05:00.000Z'),
+      };
+      const sessionQb = createQbMock([sessionRow]);
+      const entryQb = createQbMock([
+        {
+          sessionId: 'CS/001 A',
+          entryCount: '5',
+          lineCount: '4',
+          disputedCount: '2',
+        },
+      ]);
+
+      (
+        manager.getRepository(CountSession) as unknown as {
+          createQueryBuilder: jest.Mock;
+        }
+      ).createQueryBuilder = jest.fn().mockReturnValue(sessionQb);
+      (
+        manager.getRepository(CountSessionEntry) as unknown as {
+          createQueryBuilder: jest.Mock;
+        }
+      ).createQueryBuilder = jest.fn().mockReturnValue(entryQb);
+
+      const result = await service.listCountSessions('tenant-1', {
+        from: '2026-10-01',
+        to: '2026-10-31',
+        limit: 25,
+      });
+
+      expect(sessionQb.take).toHaveBeenCalledWith(25);
+      expect(sessionQb.andWhere).toHaveBeenCalledTimes(2);
+      expect(result).toEqual([
+        {
+          id: 'CS/001 A',
+          warehouseId: 'wh-1',
+          warehouseName: 'Bodega Central',
+          status: 'POSTED',
+          notes: null,
+          cutoffAt: '2026-10-14T15:00:00.000Z',
+          postedAt: '2026-10-14T16:00:00.000Z',
+          createdAt: '2026-10-14T15:05:00.000Z',
+          entryCount: 5,
+          lineCount: 4,
+          disputedCount: 2,
+        },
+      ]);
+    });
+  });
 });

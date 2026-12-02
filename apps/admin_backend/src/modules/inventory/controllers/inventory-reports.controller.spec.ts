@@ -30,6 +30,7 @@ describe('InventoryReportsController', () => {
     } as unknown as jest.Mocked<InventoryReportsService>;
 
     const printableService = {
+      listCountSessions: jest.fn(),
       buildPrintableCountList: jest.fn(),
     } as unknown as jest.Mocked<CountSessionPrintableService>;
 
@@ -113,6 +114,51 @@ describe('InventoryReportsController', () => {
 
     expect(service.getValuationReport).toHaveBeenCalledWith('tenant-1');
     expect(result).toBe(mockReport);
+  });
+
+  describe('GET count-sessions (issue #1016)', () => {
+    const getPrintableService = (): jest.Mocked<CountSessionPrintableService> =>
+      (
+        controller as unknown as {
+          countSessionPrintableService: jest.Mocked<CountSessionPrintableService>;
+        }
+      ).countSessionPrintableService;
+
+    it('delegates listCountSessions with tenantId and parsed filters', async () => {
+      const expected = [
+        {
+          id: 'CS-001',
+          warehouseId: 'wh-1',
+          warehouseName: 'Bodega Central',
+          status: 'POSTED',
+          notes: null,
+          cutoffAt: '2026-10-14T15:00:00.000Z',
+          postedAt: '2026-10-14T16:00:00.000Z',
+          createdAt: '2026-10-14T15:05:00.000Z',
+          entryCount: 12,
+          lineCount: 10,
+          disputedCount: 1,
+        },
+      ];
+      getPrintableService().listCountSessions.mockResolvedValue(expected);
+
+      const result = await controller.listCountSessions(
+        'tenant-1',
+        '2026-10-01',
+        '2026-10-31',
+        '50',
+      );
+
+      expect(getPrintableService().listCountSessions).toHaveBeenCalledWith(
+        'tenant-1',
+        {
+          from: '2026-10-01',
+          to: '2026-10-31',
+          limit: 50,
+        },
+      );
+      expect(result).toBe(expected);
+    });
   });
 
   describe('GET count-sessions/:sessionId/printable-list (R19 T3)', () => {

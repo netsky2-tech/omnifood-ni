@@ -11,6 +11,7 @@ import {
   createSupplier,
   updateSupplier,
   createManualPurchase,
+  fetchCountSessions,
 } from "./inventory-api";
 import type {
   KardexFilters,
@@ -19,6 +20,7 @@ import type {
   CreateSupplierInput,
   UpdateSupplierInput,
   ManualPurchaseInput,
+  CountSessionFilters,
 } from "./types";
 
 export function useValuation() {
@@ -131,5 +133,14 @@ export function useCreateManualPurchase() {
         queryKey: ["inventory", tenantId, "purchases"],
       });
     },
+  });
+}
+
+export function useCountSessions(filters: CountSessionFilters = {}) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: ["inventory", tenantId, "countSessions", filters],
+    queryFn: ({ signal }) => fetchCountSessions(filters, { signal }),
+    staleTime: 2 * 60 * 1000,
   });
 }
