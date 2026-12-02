@@ -194,14 +194,22 @@ export class InboundSyncService {
       requestedTypes.has('restaurant_tables');
 
     const restaurantTopology = includeTopology
-      ? await this.fetchRestaurantTopologyDeltas(tenantId, entityManager)
+      ? await this.runWithSavepoint(entityManager, 'sp_inbound_topology', () =>
+          this.fetchRestaurantTopologyDeltas(tenantId, entityManager),
+        )
       : null;
 
     const bcnFx = includeFiscal
-      ? await this.fetchLatestBcnFxRate(entityManager)
+      ? await this.runWithSavepoint(entityManager, 'sp_inbound_bcn_fx', () =>
+          this.fetchLatestBcnFxRate(entityManager),
+        )
       : null;
     const highestSequenceNumber = includeFiscal
-      ? await this.fetchHighestInvoiceSequenceSafe(tenantId, entityManager)
+      ? await this.runWithSavepoint(
+          entityManager,
+          'sp_inbound_highest_seq',
+          () => this.fetchHighestInvoiceSequenceSafe(tenantId, entityManager),
+        )
       : null;
 
     const loyaltyPrograms = requestedTypes.has('loyaltyprograms')
@@ -668,152 +676,135 @@ export class InboundSyncService {
     restaurantAreas: InboundRestaurantAreaDeltaDto[];
     restaurantTables: InboundRestaurantTableDeltaDto[];
   } | null> {
-    try {
-      const repo =
-        entityManager?.getRepository(TenantTopologyRevision) ??
-        this.topologyRevisionRepository;
-      if (!repo) {
-        return null;
-      }
-
-      const latest = await repo.findOne({
-        where: { tenant_id: tenantId },
-        order: { revision: 'DESC' },
-      });
-
-      const topology = latest?.topology;
-      if (!topology || typeof topology !== 'object') {
-        return null;
-      }
-
-      const rawMode =
-        typeof topology.operationMode === 'string'
-          ? topology.operationMode.trim().toUpperCase()
-          : '';
-      if (rawMode === 'QSR' || rawMode === 'FOOD_PARK') {
-        return null;
-      }
-
-      const rawAreas = topology.areas;
-      if (!Array.isArray(rawAreas)) {
-        return null;
-      }
-
-      const restaurantAreas: InboundRestaurantAreaDeltaDto[] = [];
-      const restaurantTables: InboundRestaurantTableDeltaDto[] = [];
-
-      rawAreas.forEach((rawArea: unknown, index: number) => {
-        if (typeof rawArea !== 'object' || rawArea === null) {
-          return;
-        }
-        const area = rawArea as Record<string, unknown>;
-        const areaId =
-          this.readNonEmptyString(area.id) ??
-          this.readNonEmptyString(area.code);
-        if (!areaId) {
-          return;
-        }
-
-        const areaName = this.readNonEmptyString(area.name) ?? areaId;
-        const displayOrder =
-          this.readFiniteNumber(area.sortOrder) ??
-          this.readFiniteNumber(area.displayOrder) ??
-          index;
-        const isActive =
-          typeof area.isActive === 'boolean' ? area.isActive : true;
-
-        restaurantAreas.push({
-          id: areaId,
-          name: areaName,
-          displayOrder,
-          isActive,
-        });
-
-        const rawTables = area.tables;
-        if (!Array.isArray(rawTables)) {
-          return;
-        }
-
-        for (const rawTable of rawTables) {
-          if (typeof rawTable !== 'object' || rawTable === null) {
-            continue;
-          }
-          const table = rawTable as Record<string, unknown>;
-          const tableId =
-            this.readNonEmptyString(table.id) ??
-            this.readNonEmptyString(table.code);
-          if (!tableId) {
-            continue;
-          }
-
-          const tableNumber =
-            this.readNonEmptyString(table.tableNumber) ??
-            this.readNonEmptyString(table.name) ??
-            tableId;
-          const rawCapacity = this.readFiniteNumber(table.capacity);
-          const capacity =
-            rawCapacity !== null && rawCapacity > 0
-              ? Math.trunc(rawCapacity)
-              : 4;
-
-          restaurantTables.push({
-            id: tableId,
-            areaId,
-            tableNumber,
-            capacity,
-          });
-        }
-      });
-
-      return { restaurantAreas, restaurantTables };
-    } catch (error) {
-      this.logger.warn(
-        `Failed to fetch restaurant topology for tenant ${tenantId}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+    const repo =
+      entityManager?.getRepository(TenantTopologyRevision) ??
+      this.topologyRevisionRepository;
+    if (!repo) {
       return null;
     }
+
+    const latest = await repo.findOne({
+      where: { tenant_id: tenantId },
+      order: { revision: 'DESC' },
+    });
+
+    const topology = latest?.topology;
+    if (!topology || typeof topology !== 'object') {
+      return null;
+    }
+
+    const rawMode =
+      typeof topology.operationMode === 'string'
+        ? topology.operationMode.trim().toUpperCase()
+        : '';
+    if (rawMode === 'QSR' || rawMode === 'FOOD_PARK') {
+      return null;
+    }
+
+    const rawAreas = topology.areas;
+    if (!Array.isArray(rawAreas)) {
+      return null;
+    }
+
+    const restaurantAreas: InboundRestaurantAreaDeltaDto[] = [];
+    const restaurantTables: InboundRestaurantTableDeltaDto[] = [];
+
+    rawAreas.forEach((rawArea: unknown, index: number) => {
+      if (typeof rawArea !== 'object' || rawArea === null) {
+        return;
+      }
+      const area = rawArea as Record<string, unknown>;
+      const areaId =
+        this.readNonEmptyString(area.id) ?? this.readNonEmptyString(area.code);
+      if (!areaId) {
+        return;
+      }
+
+      const areaName = this.readNonEmptyString(area.name) ?? areaId;
+      const displayOrder =
+        this.readFiniteNumber(area.sortOrder) ??
+        this.readFiniteNumber(area.displayOrder) ??
+        index;
+      const isActive =
+        typeof area.isActive === 'boolean' ? area.isActive : true;
+
+      restaurantAreas.push({
+        id: areaId,
+        name: areaName,
+        displayOrder,
+        isActive,
+      });
+
+      const rawTables = area.tables;
+      if (!Array.isArray(rawTables)) {
+        return;
+      }
+
+      for (const rawTable of rawTables) {
+        if (typeof rawTable !== 'object' || rawTable === null) {
+          continue;
+        }
+        const table = rawTable as Record<string, unknown>;
+        const tableId =
+          this.readNonEmptyString(table.id) ??
+          this.readNonEmptyString(table.code);
+        if (!tableId) {
+          continue;
+        }
+
+        const tableNumber =
+          this.readNonEmptyString(table.tableNumber) ??
+          this.readNonEmptyString(table.name) ??
+          tableId;
+        const rawCapacity = this.readFiniteNumber(table.capacity);
+        const capacity =
+          rawCapacity !== null && rawCapacity > 0 ? Math.trunc(rawCapacity) : 4;
+
+        restaurantTables.push({
+          id: tableId,
+          areaId,
+          tableNumber,
+          capacity,
+        });
+      }
+    });
+
+    return { restaurantAreas, restaurantTables };
   }
 
   private async fetchLatestBcnFxRate(
     entityManager?: EntityManager,
   ): Promise<{ rate: number; effectiveDate: string } | null> {
-    try {
-      const manager = entityManager ?? this.productRepository?.manager;
-      if (!manager || typeof manager.query !== 'function') {
-        return null;
-      }
-
-      const rawRows: unknown = await manager.query(
-        'SELECT effective_date, rate_nio FROM inventory_bcn_fx_rates ORDER BY effective_date DESC LIMIT 1',
-      );
-      const rows = Array.isArray(rawRows)
-        ? (rawRows as Array<{ effective_date?: unknown; rate_nio?: unknown }>)
-        : [];
-      const first = rows[0];
-      if (!first) {
-        return null;
-      }
-
-      const rate = Number(first.rate_nio);
-      if (!Number.isFinite(rate) || rate <= 0) {
-        return null;
-      }
-
-      const rawDate = first.effective_date;
-      const effectiveDate =
-        rawDate instanceof Date
-          ? rawDate.toISOString().slice(0, 10)
-          : typeof rawDate === 'string'
-            ? rawDate.trim()
-            : '';
-
-      return { rate, effectiveDate };
-    } catch (error) {
-      this.logger.warn(
-        `Failed to fetch BCN FX rate: ${error instanceof Error ? error.message : String(error)}`,
-      );
+    const manager = entityManager ?? this.productRepository?.manager;
+    if (!manager || typeof manager.query !== 'function') {
       return null;
     }
+
+    const rawRows: unknown = await manager.query(
+      'SELECT effective_date, rate_nio FROM inventory_bcn_fx_rates ORDER BY effective_date DESC LIMIT 1',
+    );
+    const rows = Array.isArray(rawRows)
+      ? (rawRows as Array<{ effective_date?: unknown; rate_nio?: unknown }>)
+      : [];
+    const first = rows[0];
+    if (!first) {
+      return null;
+    }
+
+    const rate = Number(first.rate_nio);
+    if (!Number.isFinite(rate) || rate <= 0) {
+      return null;
+    }
+
+    const rawDate = first.effective_date;
+    const effectiveDate =
+      rawDate instanceof Date
+        ? rawDate.toISOString().slice(0, 10)
+        : typeof rawDate === 'string'
+          ? rawDate.trim()
+          : '';
+
+    return { rate, effectiveDate };
   }
 
   private async fetchHighestInvoiceSequenceSafe(
@@ -823,9 +814,55 @@ export class InboundSyncService {
     if (!entityManager || typeof entityManager.query !== 'function') {
       return null;
     }
+    return readHighestInvoiceSequence(entityManager, tenantId);
+  }
+
+  private async runWithSavepoint<T>(
+    entityManager: EntityManager | undefined,
+    savepointName: string,
+    fn: () => Promise<T | null>,
+  ): Promise<T | null> {
+    if (!entityManager || typeof entityManager.query !== 'function') {
+      try {
+        return await fn();
+      } catch (error) {
+        this.logger.warn(
+          `Optional inbound read (${savepointName}) skipped: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        return null;
+      }
+    }
+
+    let savepointCreated = false;
     try {
-      return await readHighestInvoiceSequence(entityManager, tenantId);
+      await entityManager.query(`SAVEPOINT ${savepointName}`);
+      savepointCreated = true;
     } catch {
+      savepointCreated = false;
+    }
+
+    try {
+      const result = await fn();
+      if (savepointCreated) {
+        try {
+          await entityManager.query(`RELEASE SAVEPOINT ${savepointName}`);
+        } catch {
+          // Ignore mock or non-transactional release errors.
+        }
+      }
+      return result;
+    } catch (error) {
+      if (savepointCreated) {
+        try {
+          await entityManager.query(`ROLLBACK TO SAVEPOINT ${savepointName}`);
+          await entityManager.query(`RELEASE SAVEPOINT ${savepointName}`);
+        } catch {
+          // Ignore rollback errors outside an active transaction.
+        }
+      }
+      this.logger.warn(
+        `Optional inbound read (${savepointName}) skipped: ${error instanceof Error ? error.message : String(error)}`,
+      );
       return null;
     }
   }
