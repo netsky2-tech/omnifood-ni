@@ -106,3 +106,21 @@ no existe, ni ticket que no se imprimió.
 
 El guardado y el comentario van primero: son la señal de que el contenido vale
 algo, y hoy están en cero absoluto.
+
+---
+
+## Plan semanal · 24 al 29 de noviembre de 2026 (Etapa 2 · Cadencia Opción A)
+
+Cadencia fijada: **Martes · Jueves · Sábado** (48 h entre piezas para evitar canibalización en TikTok; lunes reservado para FASE 06 y producción).
+
+| Día | Pieza & Título (`R10`) | 5 Ejes (`D · G · T · CTA`) | Formato / Duración | Plan B operativo |
+|---|---|---|---|---|
+| **Martes 24/11** | *"En Nicaragua no existe factura electrónica DGI: esto es lo que sí te revisan"* | `D14` (libre) · `G2` · `T4` (tabla verificable) · `CONTROL` | Carrusel 4:5 (IG/FB) + Modo Foto 4 láminas (TikTok) | — (100% digital en Remotion) |
+| **Jueves 26/11** | *"¿Necesitas comprar una caja de $400 para ordenar tus ventas?"* | `D12` (libre) · `G1` · `T1` (mesa + teléfono + billete real) + `T5` breve post-5s · `DEMO` | Video 9:16 · `15–18 s` (TikTok principal, IG/FB ext.) | **Plan B (si no se puede grabar `T1`):** mantener `D12` + `G1` + `15–18 s` en formato digital **`T4` (tarjeta comparativa de costo de hardware vs teléfono) + `T2` (cifras cinéticas)**, cero `T5` en `0–3s`, y mover el rodaje `T1` a la semana siguiente. |
+| **Sábado 28/11** | *"Si tu caja pierde C$60 al día, ya estás pagando un POS sin tenerlo"* | `D8` (libre) · `G3` · `T2` (tipografía cinética) + `T3` (gráfico vectorial limpio) · `DEMO` | Video 9:16 · `15–18 s` (TikTok principal, IG/FB ext.) | — (100% digital en Remotion; dejar programado el viernes) |
+
+### Reglas activas de esta semana
+- **Cero `T5` (UI) en `0–3 s`** en todas las piezas (incluye Macro-Zoom).
+- **Duración digital `15–18 s`** (no `25 s`).
+- **CTA único (`Eje 5`):** `CONTROL` el martes; `DEMO` jueves y sábado (siempre **demo personalizada** vía `nhilospos.com/#demo` → WhatsApp `+505 8194 8526`, nunca "acceso directo").
+- **Objetivos de cierre de semana:** Guardados `>= 10–15/1k` en carrusel, `% visto >= 40%` y completado `>= 12–15%` en videos, y `>= 3` conversaciones/comentarios comerciales.

@@ -859,7 +859,104 @@ Verificado con Playwright en cuatro escenarios: normal (20/20 reveals ocultos ha
 
 El test `scripts/__tests__/nhilos-web-auditoria-2026-11-20.test.mjs` entró al repositorio desde otra sesión de trabajo y pasa 16/16 con el estado actual. No se duplicó ni se reescribió desde esta pasada.
 
-### Pendiente para el cierre (no desplegado desde esta pasada)
+### Verificación en producción (build b2555fc8a971)
 
-- El `dist` local incluye este gate, pero **no** las siete capturas nuevas (`dsh_foodpark_*`, `pos_comideria_*`) que la otra sesión commiteó después: hay que reconstruir antes de publicar.
-- `/facturacion-dgi/` e `/inventario/` sirven hoy **dos `btn-primary`** en el hero ("Solicitar una demo" a `/demo/` y "Revisar mi caso con un especialista" a WhatsApp). Es un cruce de dos decisiones, no una jerarquía: uno de los dos debe bajar a `btn-secondary`.
+Desplegado y comprobado en `https://nhilospos.com/`: `html.js` y `reveal-ready` presentes, 20/20 `.reveal` ocultos antes del scroll, hero visible y sin overflow horizontal; el home a 390 sirve 147 KB de imágenes y 6 AVIF; los derivados y `security.txt` responden 200.
+
+Los dos errores de consola son de Cloudflare (inline de Web Analytics y beacon externo contra `script-src`), diferidos por el owner al dashboard.
+
+Corrección de una lectura previa: en `/facturacion-dgi/` e `/inventario/` **no** hay dos primarios en el hero. El `btn-primary` "Solicitar una demo" es el CTA global del header; el hero tiene WhatsApp como primario y `/demo/` en `btn-secondary`. La jerarquía es correcta.
+
+Las siete capturas nuevas (`dsh_foodpark_*`, `pos_comideria_*`) devuelven 404 porque ninguna página las referencia todavía: el build no publica material sin uso.
+
+---
+
+## 21. Consolidación de `/precios/` (2026-11-25)
+
+### Diagnóstico
+
+La escalera completa (mensualidad y setup de Esencial, Operación y Pro) aparecía cinco veces en la misma página: en el hero, en la sección "¿Cuánto cuesta?", en la tabla comparativa, en las fichas por plan y en la FAQ. El cuerpo visible tenía 62 marcas `US$`. La sección "¿Cuánto cuesta?" era un duplicado literal del hero, no una respuesta nueva.
+
+### Qué cambió
+
+- `#cuanto` deja de repetir la escalera y pasa a explicar las cuatro palancas que mueven el número: plan base, terminales, packs y cuentas de propietario. El H2 se conserva.
+- El lead del hero ya no repite "desde US$49": la cifra sigue en el H1 y en la tira de precios.
+- El lead de packs ya no repite "US$39 al mes cada uno": la cifra sigue en el H2 y en cada pack.
+- La FAQ "¿Cuánto cuesta NHILOS POS al mes?" resume a "desde US$49 al mes" y deriva el resto a capacidad. El texto visible y el `acceptedAnswer` del JSON-LD se cambiaron juntos (paridad S7).
+
+### Resultado
+
+| Métrica | Antes | Después |
+|---|---|---|
+| Marcas `US$` en el cuerpo visible | 62 | 49 (−21 %) |
+| Apariciones de la escalera completa | 5 | 4 |
+| `#cuanto` a 1440 | 1 029 px | 830 px (dos columnas) |
+| `#cuanto` a 390 | 1 228 px | 1 228 px (una columna) |
+| `overflow-x` | 0 | 0 |
+
+Build `85330877e850`. `328/328` tests, incluidos S1, S2, S5, G1 y la paridad FAQ/JSON-LD.
+
+### Lo que no se tocó, y por qué
+
+- H1, `title`, `meta description`, `price-strip` y los H3 de plan: fijados por S1/S2/B2.
+- `f-price` y la línea "Arrancar cuesta": son la fuente de verdad del guard G1, decisión del fundador.
+- La tabla comparativa: es la fuente canónica de la escalera.
+- Los cuatro metadatos sociales (`og:` y `twitter:`) repiten el `title`/`description` a propósito.
+
+---
+
+## 22. FAQ: acordeón donde la retícula se apila (2026-11-25)
+
+### Problema medido (390 px, antes)
+
+| Página | Alto de `#faq` | Preguntas | Siguiente bloque |
+|---|---|---|---|
+| `/` | 4 029 px | 10 | `#demo` |
+| `/precios/` | 1 945 px | 7 | `#cotiza` |
+| `/facturacion-dgi/` | 2 324 px | 7 | `#demo` |
+| `/inventario/` | 2 428 px | 7 | `#demo` |
+
+En el home eran casi cinco pantallas de preguntas antes de la demo.
+
+### Solución
+
+`site.js` monta un disclosure por pregunta cuando la retícula se apila (`≤900px`, el mismo breakpoint del grid). El botón vive dentro del `<h3>`, con `aria-expanded` y `aria-controls`; la primera pregunta arranca abierta y cada una se abre y cierra sin cerrar las demás. En escritorio se desmonta y queda el grid de dos columnas.
+
+El HTML fuente no cambia: sin JS todas las respuestas siguen visibles, y el texto indexable es el mismo. La prohibición de `<details>/<summary>` de `/precios/` se respeta: no se usa ese elemento.
+
+### Resultado
+
+| Página (390 px) | Antes | Después |
+|---|---|---|
+| `/` | 4 029 px | 1 479 px (−2 550) |
+| `/precios/` | 1 945 px | 1 057 px (−888) |
+
+`overflow-x` 0, JSON-LD de la FAQ intacto (7 preguntas), 10 botones en el home y 7 en precios, `328/328` tests. Build `a9214cc8dd06`.
+
+### Límite
+
+En el home, con una respuesta abierta, la sección sigue midiendo ~1 479 px. Cerrar la primera por defecto la dejaría en ~1 200, pero el patrón se descubre peor. Se mantiene la primera abierta.
+
+---
+
+## 23. FAQ de `/demo/` y `/sin-internet/`: el contenedor huérfano (2026-11-25)
+
+### Diagnóstico
+
+Las dos páginas usan `class="faq-grid"`, que no tenía ninguna regla CSS: computaba `display: block`. Consecuencia doble: las 7 respuestas se apilaban abiertas en móvil (1 810 y 2 126 px) y tampoco había grid de dos columnas en escritorio (1 453 y 1 581 px, una sola columna).
+
+### Corrección
+
+- `.faq-grid` entra en las reglas de `.faq-wrap` (marco) y `.faq-cells` (grid de dos columnas, una a ≤900).
+- El selector del acordeón de `site.js` pasa a `.faq-cells, .faq-grid`.
+
+Sin cambios de HTML ni de los tests: las celdas y el JSON-LD quedan igual.
+
+### Resultado
+
+| Página | 390 antes | 390 después | 1440 antes | 1440 después |
+|---|---|---|---|---|
+| `/demo/` | 1 810 px | 937 px | 1 453 px, 1 col | 1 096 px, 2 col |
+| `/sin-internet/` | 2 126 px | 1 108 px | 1 581 px, 1 col | 1 224 px, 2 col |
+
+`overflow-x` 0, `328/328` tests. Build `e9cc6391ffa7`.

@@ -75,10 +75,55 @@ Antes de la sesión:
 ---
 
 ## 4. Recordatorio para comentarios `CONTROL`
-*(Ejemplo: carruseles educativos de auditoría de caja)*
+*(Ejemplo: carruseles educativos de auditoría de caja y certeza fiscal DGI)*
 
-- **Entregable exacto:** lista de verificación / guía práctica de auditoría de caja (no saltar directo a vender demo).
-- **Cierre suave al final del DM:** *"Si en algún momento quieres ver cómo NHILOS automatiza ese cierre con arqueo ciego, avísame y coordinamos una demo personalizada."*
+- **Entregable exacto:** lista de verificación / guía práctica prometida en la pieza (no saltar directo a vender demo).
+- **Cierre suave al final del DM:** *"Si en algún momento quieres ver cómo NHILOS automatiza ese control en caja, avísame y coordinamos una demo personalizada."*
+
+### 4.1. Kit listo para el Carrusel `D14` · DGI (`DT 09-2007` — Martes 24/11)
+
+#### A. Respuesta pública cuando alguien comenta `CONTROL` (en < 15 min)
+
+- **Instagram / Facebook:**
+  > ¡Listo! Te envié por mensaje directo la lista de verificación completa de facturación computarizada (DT 09-2007) para que la revises con tu caja y tu contador.
+
+- **TikTok** *(en TikTok muchas cuentas bloquean DM si no se siguen mutuamente)*:
+  > ¡Listo! Si tienes los mensajes directos abiertos ya te la paso por ahí; si TikTok no deja escribirte, mándanos la palabra **CONTROL** al WhatsApp `+505 8194 8526` y te enviamos la lista de verificación al instante.
+
+#### B. Mensaje directo / WhatsApp con el entregable completo (copiar y pegar)
+
+> Hola, gracias por comentar **CONTROL**. Aquí tienes la lista práctica de verificación para revisar tu caja y tu sistema frente a la **Disposición Técnica 09-2007** y el **art. 143 de la Ley 822** en Nicaragua:
+>
+> **1. Lo que debe garantizar tu sistema POS:**
+> - [ ] **Consecutivo correlativo inalterable:** asigna el siguiente número automáticamente, sin saltos, sin duplicados y sin botón para editar folios.
+> - [ ] **Cero borrado de facturas:** ninguna venta emitida puede eliminarse de la base de datos.
+> - [ ] **Anulación mismo día con rastro:** si hay error de captura o ticket duplicado en el día, exige motivo formal, autorización de supervisor y conserva el folio marcado como `ANULADA`.
+> - [ ] **Bloqueo de fechas pasadas + Nota de Crédito:** impide anular facturas de días anteriores y exige Nota de Crédito con consecutivo propio vinculada a la factura original.
+> - [ ] **Reportes exportables:** permite descargar libros de ventas, anulaciones y notas de crédito por turno y fecha para entregarlos a tu contador.
+> - [ ] **Operación sin internet sin romper folios:** si se cae la red, la caja sigue facturando en orden y sincroniza sin duplicar al reconectar.
+>
+> **2. Lo que gestiona tu negocio con tu contador ante la DGI:**
+> - [ ] Carta de autorización vigente para Sistema de Facturación Computarizada (SFC).
+> - [ ] Prefijo, serie y rango de folios autorizados cargados correctamente antes de emitir.
+> - [ ] Datos fiscales vigentes en cabecera/pie del comprobante (RUC, razón social, dirección).
+> - [ ] Archivo y resguardo de comprobantes y reportes por el plazo legal que confirme tu contador.
+>
+> Si quieres leer la división completa paso a paso con tu contador, también la dejamos pública aquí: https://www.nhilospos.com/facturacion-dgi/
+>
+> *(Nota: esta lista es una guía operativa, no asesoría legal ni tributaria; cualquier trámite o declaración se confirma con tu contador).*
+>
+> Si en algún momento quieres ver cómo **NHILOS POS** maneja esta mecánica en una operación como la tuya, avísame y coordinamos una demo personalizada.
+
+#### C. Respuestas rápidas a preguntas orgánicas frecuentes en este post
+
+- ***"¿Ustedes hacen el trámite / carta ante la DGI?"***
+  > No hacemos trámites ni representamos ante la DGI — la carta de autorización, el código y la numeración siempre pertenecen a tu negocio como contribuyente. Lo que sí te damos en NHILOS POS es la mecánica técnica lista (correlativos inalterables, cero borrado, anulaciones auditadas, Notas de Crédito y libros exportables) para que tu contador trabaje en orden.
+
+- ***"¿Y si mi negocio es Cuota Fija?"***
+  > La DT 09-2007 aplica a negocios que emiten facturación computarizada en régimen general; si estás en Cuota Fija, tu contador te confirma qué comprobantes te corresponden. Aun así, llevar control interno de caja, bimoneda, arqueo ciego e inventario te ordena la operación desde hoy y te deja listo si más adelante cambias de régimen.
+
+- ***"¿Cuánto cuesta / qué incluye el sistema?"***
+  > Los planes arrancan desde US$49/mes y puedes ver el detalle completo en `nhilospos.com/precios/`. Si nos cuentas qué tipo de negocio tienes y cuántas cajas manejas (por DM o al WhatsApp `+505 8194 8526`), te armamos una demo personalizada con tu operación real.
 
 ---
 
