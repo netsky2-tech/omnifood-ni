@@ -52,7 +52,10 @@ import '../../models/inventory/kardex_recalculate_queue_entity.dart';
 import 'package:dio/dio.dart';
 
 class InventoryRepositoryImpl
-    implements InventoryRepository, InventorySyncMetadataRepository {
+    implements
+        InventoryRepository,
+        InventorySyncMetadataRepository,
+        BoundedMovementRepository {
   final InsumoDao insumoDao;
   final RecipeDao recipeDao;
   final MovementDao movementDao;
@@ -417,6 +420,62 @@ class InventoryRepositoryImpl
   Future<List<InventoryMovement>> getUnsyncedMovements() async {
     final entities = await movementDao.findUnsyncedMovements();
     return entities.map(InventoryMapper.toMovementDomain).toList();
+  }
+
+  @override
+  Future<InventoryMovement?> getMovementById(String id) async {
+    final entity = await movementDao.findMovementById(id);
+    return entity == null ? null : InventoryMapper.toMovementDomain(entity);
+  }
+
+  @override
+  Future<List<InventoryMovement>> getMovementsPage({
+    required int limit,
+    int offset = 0,
+  }) async {
+    final entities = await movementDao.findMovementsPage(limit, offset);
+    return entities
+        .map(InventoryMapper.toMovementDomain)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<List<InventoryMovement>> getMovementsByDateRange({
+    required DateTime from,
+    required DateTime to,
+    required int limit,
+    int offset = 0,
+  }) async {
+    // Pad SQL bounds by ±1 day so timezone offsets in stored ISO strings
+    // never clip boundary rows before Dart performs exact comparison.
+    final fromIso = from.subtract(const Duration(days: 1)).toIso8601String();
+    final toIso = to.add(const Duration(days: 1)).toIso8601String();
+    final entities = await movementDao.findMovementsByDateRange(
+      fromIso,
+      toIso,
+      limit,
+      offset,
+    );
+    return entities
+        .map(InventoryMapper.toMovementDomain)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<List<InventoryMovement>> getUnsyncedGenericOutboxMovementsLimited(
+    int limit,
+  ) async {
+    final entities = await movementDao.findUnsyncedGenericOutboxMovementsLimited(
+      limit,
+    );
+    return entities
+        .map(InventoryMapper.toMovementDomain)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<int> countUnsyncedGenericOutboxMovements() async {
+    return (await movementDao.countUnsyncedGenericOutboxMovements()) ?? 0;
   }
 
   @override

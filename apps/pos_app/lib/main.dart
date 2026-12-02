@@ -600,6 +600,7 @@ void main() async {
   final storedTenantSlug = await tenantConfigService.getTenantSlug();
   final initialRoute = resolveStartupRoute(storedTenantSlug);
   final isTerminalLinked = initialRoute == '/';
+  RetentionMaintenance? retentionMaintenance;
   if (isTerminalLinked) {
     connectivityService.start();
     // ENT-04: load the last stored snapshot (local SQLite, cheap, awaited)
@@ -624,14 +625,15 @@ void main() async {
         printerPort: PrinterResolver.resolve(retentionPrinterConfig),
         auditRepository: auditRepository,
       );
-      final retentionMaintenance = RetentionMaintenance(
+      final retentionInstance = RetentionMaintenance(
         database: database,
         durablePrintService: durablePrintService,
       );
-      unawaited(retentionMaintenance.runOnce(now: DateTime.now()));
+      retentionMaintenance = retentionInstance;
+      unawaited(retentionInstance.runOnce(now: DateTime.now()));
       Timer.periodic(
         const Duration(hours: 24),
-        (_) => unawaited(retentionMaintenance.runOnce(now: DateTime.now())),
+        (_) => unawaited(retentionInstance.runOnce(now: DateTime.now())),
       );
     } catch (e) {
       developer.log(
@@ -904,6 +906,7 @@ void main() async {
         Provider<SalesRepositoryImpl>.value(value: salesRepository),
         Provider<DgiNumberingService>.value(value: numberingService),
         Provider<SyncService>.value(value: syncService),
+        Provider<RetentionMaintenance?>.value(value: retentionMaintenance),
         // ENT-05: the plan snapshot the BohRouteGuard reads to decide the
         // premium-locked state. `load()` already ran at startup (before
         // runApp, awaited when linked; failures degrade to `empty()`), so
