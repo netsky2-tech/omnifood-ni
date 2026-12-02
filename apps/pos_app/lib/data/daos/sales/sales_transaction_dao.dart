@@ -60,6 +60,23 @@ abstract class SalesTransactionDao {
   Future<List<InvoiceEntity>> getCreditNotesByRelatedId(String relatedId);
 
   @Query(
+    "UPDATE restaurant_tables SET status = 'DISPONIBLE', current_ticket_id = NULL, active_guests = NULL, opened_at = NULL WHERE id = (SELECT table_id FROM hold_tickets WHERE id = :holdTicketId)",
+  )
+  Future<void> releaseTableForHoldTicket(String holdTicketId);
+
+  @Query('DELETE FROM hold_ticket_items WHERE hold_ticket_id = :holdTicketId')
+  Future<void> deleteHoldTicketItemsByTicketId(String holdTicketId);
+
+  @Query('DELETE FROM hold_tickets WHERE id = :holdTicketId')
+  Future<void> deleteHoldTicketById(String holdTicketId);
+
+  Future<void> _liquidateHoldTicketInTx(String holdTicketId) async {
+    await releaseTableForHoldTicket(holdTicketId);
+    await deleteHoldTicketItemsByTicketId(holdTicketId);
+    await deleteHoldTicketById(holdTicketId);
+  }
+
+  @Query(
     'SELECT COALESCE(MAX(source_sequence), 0) + 1 FROM invoices WHERE terminal_id = :terminalId AND source_sequence > 0',
   )
   Future<int?> getNextInvoiceSourceSequence(String terminalId);
@@ -163,6 +180,55 @@ abstract class SalesTransactionDao {
     String nextDgiSequence,
     bool shouldFail,
   ) async {
+    await _executeSaleWithDgiBody(
+      invoice,
+      items,
+      modifiers,
+      payments,
+      movements,
+      auditLog,
+      null,
+      shouldFail,
+    );
+  }
+
+  /// Atomically persists a sale, advances the DGI sequence, and liquidates
+  /// [holdTicketId] (releasing any occupied table and deleting the hold ticket
+  /// + its items) inside a single SQLite transaction.
+  @transaction
+  Future<void> executeSaleWithDgiAndHoldLiquidationTransaction(
+    InvoiceEntity invoice,
+    List<InvoiceItemEntity> items,
+    List<InvoiceItemModifierEntity> modifiers,
+    List<PaymentEntity> payments,
+    List<MovementEntity> movements,
+    AuditLogEntity? auditLog,
+    String nextDgiSequence,
+    String holdTicketId,
+    bool shouldFail,
+  ) async {
+    await _executeSaleWithDgiBody(
+      invoice,
+      items,
+      modifiers,
+      payments,
+      movements,
+      auditLog,
+      holdTicketId,
+      shouldFail,
+    );
+  }
+
+  Future<void> _executeSaleWithDgiBody(
+    InvoiceEntity invoice,
+    List<InvoiceItemEntity> items,
+    List<InvoiceItemModifierEntity> modifiers,
+    List<PaymentEntity> payments,
+    List<MovementEntity> movements,
+    AuditLogEntity? auditLog,
+    String? holdTicketId,
+    bool shouldFail,
+  ) async {
     final current = await getDgiConfig('dgi_current_number');
     final sequence = int.tryParse(current ?? '');
     if (sequence == null || sequence < 1) {
@@ -186,6 +252,9 @@ abstract class SalesTransactionDao {
       false,
     );
     await advanceDgiCurrentNumber((sequence + 1).toString());
+    if (holdTicketId != null && holdTicketId.trim().isNotEmpty) {
+      await _liquidateHoldTicketInTx(holdTicketId);
+    }
     if (shouldFail) {
       throw Exception('Forced failure for testing');
     }
@@ -205,6 +274,65 @@ abstract class SalesTransactionDao {
     FulfillmentRecordEntity fulfillment,
     List<PrintJobEntity> printJobs,
     OutboxEventEntity outbox,
+    bool shouldFail,
+  ) async {
+    await _executeFulfillmentSaleBody(
+      invoice,
+      items,
+      modifiers,
+      payments,
+      movements,
+      auditLog,
+      fulfillment,
+      printJobs,
+      outbox,
+      null,
+      shouldFail,
+    );
+  }
+
+  /// Atomically persists the local fulfillment checkout aggregate and
+  /// liquidates [holdTicketId] inside the same SQLite transaction.
+  @transaction
+  Future<void> executeFulfillmentSaleWithHoldLiquidationTransaction(
+    InvoiceEntity invoice,
+    List<InvoiceItemEntity> items,
+    List<InvoiceItemModifierEntity> modifiers,
+    List<PaymentEntity> payments,
+    List<MovementEntity> movements,
+    AuditLogEntity? auditLog,
+    FulfillmentRecordEntity fulfillment,
+    List<PrintJobEntity> printJobs,
+    OutboxEventEntity outbox,
+    String holdTicketId,
+    bool shouldFail,
+  ) async {
+    await _executeFulfillmentSaleBody(
+      invoice,
+      items,
+      modifiers,
+      payments,
+      movements,
+      auditLog,
+      fulfillment,
+      printJobs,
+      outbox,
+      holdTicketId,
+      shouldFail,
+    );
+  }
+
+  Future<void> _executeFulfillmentSaleBody(
+    InvoiceEntity invoice,
+    List<InvoiceItemEntity> items,
+    List<InvoiceItemModifierEntity> modifiers,
+    List<PaymentEntity> payments,
+    List<MovementEntity> movements,
+    AuditLogEntity? auditLog,
+    FulfillmentRecordEntity fulfillment,
+    List<PrintJobEntity> printJobs,
+    OutboxEventEntity outbox,
+    String? holdTicketId,
     bool shouldFail,
   ) async {
     final replay = await findReplay(outbox.tenantId, outbox.idempotencyKey);
@@ -265,6 +393,9 @@ abstract class SalesTransactionDao {
         attempts: outbox.attempts,
       ),
     );
+    if (holdTicketId != null && holdTicketId.trim().isNotEmpty) {
+      await _liquidateHoldTicketInTx(holdTicketId);
+    }
     if (shouldFail) throw Exception('Forced failure for testing');
   }
 

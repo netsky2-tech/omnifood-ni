@@ -827,6 +827,7 @@ class _SaleViewState extends State<SaleView> with WidgetsBindingObserver, RouteA
 
 
   void _showRecallTicketsDialog(BuildContext context) {
+    context.read<SaleViewModel>().loadHoldTickets();
     showDialog(
       context: context,
       builder: (context) => const RecallTicketsDialog(),

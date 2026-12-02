@@ -110,6 +110,22 @@ void main() {
       await database.invoiceItemDao.insertItems(items);
       await database.paymentDao.insertPayments(payments);
     });
+    when(mockTransactionDao.executeSaleWithDgiAndHoldLiquidationTransaction(
+            any, any, any, any, any, any, any, any, any))
+        .thenAnswer((invocation) async {
+      final inv = invocation.positionalArguments[0] as InvoiceEntity;
+      final items = invocation.positionalArguments[1] as List<InvoiceItemEntity>;
+      final payments = invocation.positionalArguments[3] as List<PaymentEntity>;
+      final holdTicketId = invocation.positionalArguments[7] as String;
+      await database.invoiceDao.insertInvoice(inv);
+      await database.invoiceItemDao.insertItems(items);
+      await database.paymentDao.insertPayments(payments);
+      final ticket = await database.holdTicketDao.getHoldTicketById(holdTicketId);
+      if (ticket?.tableId != null) {
+        await database.restaurantTableDao.releaseTable(ticket!.tableId!);
+      }
+      await database.holdTicketDao.deleteHoldTicketWithItems(holdTicketId);
+    });
 
     when(mockAuthRepo.getCurrentUser()).thenAnswer(
       (_) async => const User(

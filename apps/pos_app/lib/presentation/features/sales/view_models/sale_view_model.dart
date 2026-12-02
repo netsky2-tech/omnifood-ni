@@ -1732,12 +1732,15 @@ class SaleViewModel extends ChangeNotifier {
     }
   }
 
+  bool _isDisposed = false;
+
   HoldTicket? _activeLoadedHoldTicket;
   HoldTicket? get activeLoadedHoldTicket => _activeLoadedHoldTicket;
   String? get activeTableId => _activeLoadedHoldTicket?.tableId;
 
   Future<void> loadHoldTickets() async {
     _holdTickets = await _tableOrderService.getAllOpenOrders();
+    if (_isDisposed) return;
     notifyListeners();
   }
 
@@ -2355,6 +2358,9 @@ class SaleViewModel extends ChangeNotifier {
         ? _terminalId.trim()
         : 'TERM-01';
 
+    final liquidatedTicket = _activeLoadedHoldTicket;
+    var liquidatedAtomically = false;
+
     try {
       final prepService = CheckoutInventoryPreparationService(_database);
       final prepResult = await prepService.prepare(
@@ -2365,11 +2371,24 @@ class SaleViewModel extends ChangeNotifier {
         terminalId: effectiveTerminalId,
       );
 
-      await _salesRepository.saveSale(
-        invoice: prepResult.invoice,
-        items: prepResult.items,
-        payments: payments,
-      );
+      final salesRepository = _salesRepository;
+      if (liquidatedTicket != null &&
+          salesRepository is AtomicHoldTicketSaleRepository) {
+        await (salesRepository as AtomicHoldTicketSaleRepository)
+            .saveSaleLiquidatingHoldTicket(
+              invoice: prepResult.invoice,
+              items: prepResult.items,
+              payments: payments,
+              holdTicketId: liquidatedTicket.id,
+            );
+        liquidatedAtomically = true;
+      } else {
+        await salesRepository.saveSale(
+          invoice: prepResult.invoice,
+          items: prepResult.items,
+          payments: payments,
+        );
+      }
 
       // Fire-and-forget: trigger cloud sync after 3s debounce
       // (batches rapid consecutive sales into one sync pass)
@@ -2531,11 +2550,9 @@ class SaleViewModel extends ChangeNotifier {
       }
       final invoiceToProcess = savedInvoice ?? invoice;
 
-      if (_activeLoadedHoldTicket != null) {
+      if (liquidatedTicket != null) {
         // Issue #785 (legacy-path parity): a sale resumed from a hold ticket
-        // must reach the kitchen exactly like a direct counter sale. Dispatch
-        // BEFORE liquidation so the kitchen comanda exists even if the hold
-        // liquidation fails.
+        // must reach the kitchen exactly like a direct counter sale.
         await _dispatchCartToKitchen(
           invoiceId: invoiceId,
           invoiceNumber: invoiceToProcess.number,
@@ -2543,7 +2560,9 @@ class SaleViewModel extends ChangeNotifier {
           effectiveCustomerName: effectiveCustomerName,
           waiterName: user.name,
         );
-        await _tableOrderService.liquidateOrder(_activeLoadedHoldTicket!.id);
+        if (!liquidatedAtomically) {
+          await _tableOrderService.liquidateOrder(liquidatedTicket.id);
+        }
         _activeLoadedHoldTicket = null;
         // K1 (device verification): liquidateOrder deletes the SQLite row, but
         // _holdTickets is the list the recall dialog renders. Without this
@@ -2709,7 +2728,7 @@ class SaleViewModel extends ChangeNotifier {
             timestamp: DateTime.now(),
             items: items,
             buzzerNumber: int.tryParse(effectiveBuzzer ?? ''),
-            tableName: _activeLoadedHoldTicket?.name,
+            tableName: liquidatedTicket?.name ?? _activeLoadedHoldTicket?.name,
           );
         }
       } catch (e) {
@@ -3413,6 +3432,7 @@ class SaleViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
     _syncDebounceTimer?.cancel();
     _syncSubscription?.cancel();
     super.dispose();
