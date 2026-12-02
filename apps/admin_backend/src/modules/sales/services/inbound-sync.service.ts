@@ -301,9 +301,7 @@ export class InboundSyncService {
             bcnOfficialExchangeRateDate: bcnFx.effectiveDate,
           }
         : {}),
-      ...(highestSequenceNumber !== null
-        ? { highestSequenceNumber }
-        : {}),
+      ...(highestSequenceNumber !== null ? { highestSequenceNumber } : {}),
     };
 
     const humanAuthorization = await this.resolveHumanAuthorization(
@@ -324,9 +322,7 @@ export class InboundSyncService {
             bcnOfficialExchangeRateDate: bcnFx.effectiveDate,
           }
         : {}),
-      ...(highestSequenceNumber !== null
-        ? { highestSequenceNumber }
-        : {}),
+      ...(highestSequenceNumber !== null ? { highestSequenceNumber } : {}),
       ...(humanAuthorization === undefined ? {} : { humanAuthorization }),
     };
   }
@@ -807,7 +803,9 @@ export class InboundSyncService {
       const effectiveDate =
         rawDate instanceof Date
           ? rawDate.toISOString().slice(0, 10)
-          : String(rawDate ?? '').trim();
+          : typeof rawDate === 'string'
+            ? rawDate.trim()
+            : '';
 
       return { rate, effectiveDate };
     } catch (error) {

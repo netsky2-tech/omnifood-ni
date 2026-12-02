@@ -100,21 +100,28 @@ export class TenantTopologyRevisionService {
       trimmedTenantId,
     ]);
 
-    const rows = (await manager.query(
+    const rawRows: unknown = await manager.query(
       'SELECT tenant_id AS "tenantId", contract_version AS "contractVersion", revision, topology, hash FROM tenant_topology_revisions WHERE tenant_id = $1 ORDER BY revision DESC LIMIT 1',
       [trimmedTenantId],
-    )) as TopologyRevisionRow[];
+    );
+    const rows = Array.isArray(rawRows)
+      ? (rawRows as TopologyRevisionRow[])
+      : [];
 
     const current = rows[0];
     if (!current || !current.topology) {
       return { registered: false, revision: 0 };
     }
 
-    const rawDevices = current.topology.devices;
+    const rawDevices: unknown = current.topology.devices;
     const alreadyRegistered =
       Array.isArray(rawDevices) &&
       rawDevices.some((entry: unknown) => {
-        if (typeof entry === 'object' && entry !== null && 'deviceId' in entry) {
+        if (
+          typeof entry === 'object' &&
+          entry !== null &&
+          'deviceId' in entry
+        ) {
           const dev = entry as { deviceId?: unknown };
           return (
             typeof dev.deviceId === 'string' &&
@@ -128,7 +135,9 @@ export class TenantTopologyRevisionService {
       return { registered: false, revision: current.revision };
     }
 
-    const existingDevices = Array.isArray(rawDevices) ? rawDevices : [];
+    const existingDevices: unknown[] = Array.isArray(rawDevices)
+      ? (rawDevices as unknown[])
+      : [];
     const nextDevices: unknown[] = [
       ...existingDevices,
       {
