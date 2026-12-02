@@ -6,6 +6,7 @@ import '../models/inventory/product_entity.dart';
 import '../models/local_config_entity.dart';
 import '../ports/activation_priming_port.dart';
 import 'fiscal_inbox_handler.dart';
+import 'restaurant_topology_hydration.dart';
 import 'sales/dgi_numbering_service_impl.dart';
 import '../../core/utils/numeric_utils.dart';
 
@@ -190,6 +191,43 @@ class ActivationPrimingService {
       );
     }
 
+    // 3c. Auto-initialize local DGI sequence ONLY when absent (< 1), never
+    //     overwriting an existing terminal cursor.
+    if (proposedSequence == null || proposedSequence < 1) {
+      final existingPrefixRow =
+          await _database.localConfigDao.getConfigByKey('dgi_prefix');
+      final nextStart = payload.highestSequenceNumber >= 0
+          ? payload.highestSequenceNumber + 1
+          : 1;
+      await DgiNumberingServiceImpl(
+        _database.localConfigDao,
+      ).initializeRange(
+        prefix: existingPrefixRow?.value ?? '',
+        start: nextStart,
+      );
+    }
+
+    // 3d. BCN official exchange rate projection (when delivered by priming).
+    final bcnRate = payload.bcnOfficialExchangeRate;
+    if (bcnRate != null && bcnRate.isFinite && bcnRate > 0) {
+      await _database.localConfigDao.saveConfig(
+        LocalConfigEntity(
+          key: 'bcn_official_exchange_rate',
+          value: bcnRate.toString(),
+          description: 'Projected BCN official exchange rate from priming',
+        ),
+      );
+    }
+
+    // 3e. Restaurant areas & tables topology projection (RESTAURANT / HYBRID).
+    if (payload.restaurantAreas != null) {
+      await RestaurantTopologyHydration.apply(
+        _database,
+        areas: payload.restaurantAreas!,
+        tables: payload.restaurantTables ?? const [],
+      );
+    }
+
     // 4. Record that priming happened — under the DISTINCT priming key. The
     //    inbound sync cursor `last_inbound_sync_version` is deliberately not
     //    touched: priming delivers a subset of delta types, and advancing
@@ -238,10 +276,13 @@ class ActivationPrimingService {
     final currentSeq = int.tryParse(currentSeqRow?.value.trim() ?? '');
     final fxRow = await _database.localConfigDao
         .getConfigByKey(FiscalProjectionKeys.commercialExchangeRate);
+    final bcnFxRow = await _database.localConfigDao
+        .getConfigByKey('bcn_official_exchange_rate');
     final hasFx = (fxRow?.value.trim().isNotEmpty ?? false);
+    final hasBcnFx = (bcnFxRow?.value.trim().isNotEmpty ?? false);
     final hasSeq = currentSeq != null && currentSeq >= 1;
 
-    if (hasSeq && hasFx) {
+    if (hasSeq && hasFx && hasBcnFx) {
       return false;
     }
 

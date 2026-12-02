@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
@@ -36,6 +37,7 @@ import {
   isValidUuid,
   normalizeHardwareFingerprint,
 } from '../utils/terminal-recovery-code';
+import { TenantTopologyRevisionService } from '../../fulfillment/services/tenant-topology-revision.service';
 
 /**
  * Pre-auth device linking codes (issue #556 stage 3, founder design).
@@ -232,7 +234,11 @@ export function asQueryRows<T>(result: unknown): T[] {
 
 @Injectable()
 export class DeviceLinkingService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Optional()
+    private readonly tenantTopologyRevisionService?: TenantTopologyRevisionService,
+  ) {}
 
   /**
    * Generates a linking code for the caller's tenant. The plaintext is
@@ -509,7 +515,11 @@ export class DeviceLinkingService {
 
       let reactivationChallengeId: string | undefined;
 
-      if (normalizedFingerprint || replacesTerminalId) {
+      if (
+        normalizedFingerprint ||
+        replacesTerminalId ||
+        this.tenantTopologyRevisionService
+      ) {
         await bindTenantContext(manager, tenantId);
 
         if (normalizedFingerprint) {
@@ -546,6 +556,14 @@ export class DeviceLinkingService {
           });
           const savedChallenge = await challengeRepo.save(challenge);
           reactivationChallengeId = savedChallenge.id;
+        }
+
+        if (this.tenantTopologyRevisionService) {
+          await this.tenantTopologyRevisionService.ensureDeviceRegistered(
+            manager,
+            tenantId,
+            effectiveDeviceId,
+          );
         }
       }
 

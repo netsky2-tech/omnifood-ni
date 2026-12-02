@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, type QueryRunner } from 'typeorm';
+import { createHash } from 'crypto';
+import { DataSource, type EntityManager, type QueryRunner } from 'typeorm';
 import { bindTenantContext } from '../../../core/database/tenant-transaction';
 import { TopologyRevisionConflictError } from '../domain/topology-revision-conflict.error';
 
@@ -77,6 +78,86 @@ export class TenantTopologyRevisionService {
         hash: input.hash,
       };
     });
+  }
+
+  /**
+   * Ensures `deviceId` is present in `topology.devices` when the tenant
+   * already has a provisioned topology (e.g. RESTAURANT / HYBRID modes).
+   * Must be called inside a tenant-bound transaction (`bindTenantContext`).
+   */
+  async ensureDeviceRegistered(
+    manager: EntityManager,
+    tenantId: string,
+    deviceId: string,
+  ): Promise<{ registered: boolean; revision: number }> {
+    const trimmedTenantId = tenantId?.trim();
+    const trimmedDeviceId = deviceId?.trim();
+    if (!trimmedTenantId || !trimmedDeviceId) {
+      return { registered: false, revision: 0 };
+    }
+
+    await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      trimmedTenantId,
+    ]);
+
+    const rows = (await manager.query(
+      'SELECT tenant_id AS "tenantId", contract_version AS "contractVersion", revision, topology, hash FROM tenant_topology_revisions WHERE tenant_id = $1 ORDER BY revision DESC LIMIT 1',
+      [trimmedTenantId],
+    )) as TopologyRevisionRow[];
+
+    const current = rows[0];
+    if (!current || !current.topology) {
+      return { registered: false, revision: 0 };
+    }
+
+    const rawDevices = current.topology.devices;
+    const alreadyRegistered =
+      Array.isArray(rawDevices) &&
+      rawDevices.some((entry: unknown) => {
+        if (typeof entry === 'object' && entry !== null && 'deviceId' in entry) {
+          const dev = entry as { deviceId?: unknown };
+          return (
+            typeof dev.deviceId === 'string' &&
+            dev.deviceId.trim() === trimmedDeviceId
+          );
+        }
+        return false;
+      });
+
+    if (alreadyRegistered) {
+      return { registered: false, revision: current.revision };
+    }
+
+    const existingDevices = Array.isArray(rawDevices) ? rawDevices : [];
+    const nextDevices: unknown[] = [
+      ...existingDevices,
+      {
+        deviceId: trimmedDeviceId,
+        role: 'POS',
+        registeredAt: new Date().toISOString(),
+      },
+    ];
+    const nextTopology: Record<string, unknown> = {
+      ...current.topology,
+      devices: nextDevices,
+    };
+    const nextHash = createHash('sha256')
+      .update(JSON.stringify(nextTopology))
+      .digest('hex');
+    const nextRevision = current.revision + 1;
+
+    await manager.query(
+      'INSERT INTO tenant_topology_revisions (tenant_id, contract_version, revision, topology, hash) VALUES ($1, $2, $3, $4, $5)',
+      [
+        trimmedTenantId,
+        current.contractVersion,
+        nextRevision,
+        nextTopology,
+        nextHash,
+      ],
+    );
+
+    return { registered: true, revision: nextRevision };
   }
 
   private assertTenantId(tenantId: string): void {

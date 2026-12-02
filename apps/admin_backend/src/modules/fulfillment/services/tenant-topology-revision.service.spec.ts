@@ -87,4 +87,94 @@ describe('TenantTopologyRevisionService (unit)', () => {
     expect(runner.commitTransaction).toHaveBeenCalled();
     expect(runner.release).toHaveBeenCalled();
   });
+
+  describe('ensureDeviceRegistered (#1007)', () => {
+    it('returns no-op when tenant has no provisioned topology (QSR)', async () => {
+      const manager = {
+        query: jest.fn().mockResolvedValue([]),
+      } as unknown as import('typeorm').EntityManager;
+      const service = new TenantTopologyRevisionService({} as DataSource);
+
+      const res = await service.ensureDeviceRegistered(
+        manager,
+        'tenant-qsr',
+        'dev-1',
+      );
+
+      expect(res).toEqual({ registered: false, revision: 0 });
+      expect(manager.query).toHaveBeenCalledTimes(2);
+    });
+
+    it('returns no-op when canonical device is already in topology.devices', async () => {
+      const manager = {
+        query: jest
+          .fn()
+          .mockResolvedValueOnce([]) // advisory lock
+          .mockResolvedValueOnce([
+            {
+              tenantId: 'tenant-rest',
+              contractVersion: 1,
+              revision: 2,
+              topology: topology('dev-1'),
+              hash: 'hash-2',
+            },
+          ]),
+      } as unknown as import('typeorm').EntityManager;
+      const service = new TenantTopologyRevisionService({} as DataSource);
+
+      const res = await service.ensureDeviceRegistered(
+        manager,
+        'tenant-rest',
+        'dev-1',
+      );
+
+      expect(res).toEqual({ registered: false, revision: 2 });
+      expect(manager.query).toHaveBeenCalledTimes(2);
+    });
+
+    it('appends canonical device and inserts immutable revision N+1 when missing', async () => {
+      const manager = {
+        query: jest
+          .fn()
+          .mockResolvedValueOnce([]) // advisory lock
+          .mockResolvedValueOnce([
+            {
+              tenantId: 'tenant-rest',
+              contractVersion: 1,
+              revision: 1,
+              topology: {
+                operationMode: 'RESTAURANT',
+                channels: ['KDS_AND_PRINT'],
+                devices: [],
+                areas: [{ code: 'SALON_PRINCIPAL', name: 'Salón', tables: [] }],
+              },
+              hash: 'hash-1',
+            },
+          ])
+          .mockResolvedValueOnce([]), // insert
+      } as unknown as import('typeorm').EntityManager;
+      const service = new TenantTopologyRevisionService({} as DataSource);
+
+      const res = await service.ensureDeviceRegistered(
+        manager,
+        'tenant-rest',
+        'android-pos-01',
+      );
+
+      expect(res).toEqual({ registered: true, revision: 2 });
+      expect(manager.query).toHaveBeenCalledTimes(3);
+      const insertCall = (manager.query as jest.Mock).mock.calls[2];
+      expect(insertCall[0]).toContain('INSERT INTO tenant_topology_revisions');
+      expect(insertCall[1][0]).toBe('tenant-rest');
+      expect(insertCall[1][2]).toBe(2);
+      const insertedTopology = insertCall[1][3] as {
+        devices: Array<{ deviceId: string; role: string }>;
+      };
+      expect(insertedTopology.devices).toHaveLength(1);
+      expect(insertedTopology.devices[0].deviceId).toBe('android-pos-01');
+      expect(insertedTopology.devices[0].role).toBe('POS');
+      expect(typeof insertCall[1][4]).toBe('string');
+      expect((insertCall[1][4] as string).length).toBe(64);
+    });
+  });
 });

@@ -1153,6 +1153,15 @@ export async function seedProspectDemo(
     restaurantTablesSeeded = Number(topologySeed.topology.tableCount ?? 0);
   }
 
+  // 8b. Seed today's BCN official FX rate idempotently so newly linked terminals
+  // receive a valid official rate without overwriting an existing real rate.
+  await deps.dataSource.query(
+    `INSERT INTO inventory_bcn_fx_rates (id, effective_date, rate_nio)
+     VALUES (gen_random_uuid(), CURRENT_DATE, $1)
+     ON CONFLICT (effective_date) DO NOTHING`,
+    [config.fx],
+  );
+
   // 9. Opening inventory/kardex + open cash shift + historical invoices
   const opsSummary = await runInTenantTransaction(
     deps.dataSource,

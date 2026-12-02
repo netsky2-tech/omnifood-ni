@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import type { EntityManager } from 'typeorm';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { InboundSyncService } from './inbound-sync.service';
 import {
@@ -3134,6 +3135,113 @@ describe('InboundSyncService', () => {
 
       expect(response.deltas.insumos).toHaveLength(1);
       expect(response.deltas.insumos[0].id).toBe('ins-resale-1');
+    });
+
+    it('projects restaurantAreas, restaurantTables, bcnOfficialExchangeRate, and highestSequenceNumber (#1007)', async () => {
+      const baseManager = buildDefaultBoundManager() as unknown as EntityManager;
+      const topologyRepo = {
+        findOne: jest.fn().mockResolvedValue({
+          tenant_id: 'tenant-rest',
+          revision: 1,
+          topology: {
+            operationMode: 'RESTAURANT',
+            areas: [
+              {
+                code: 'SALON_PRINCIPAL',
+                name: 'Salón Principal',
+                sortOrder: 0,
+                tables: [
+                  { code: 'M-01', name: 'M-01', capacity: 4 },
+                  { code: 'M-02', name: 'M-02', capacity: 6 },
+                ],
+              },
+              {
+                code: 'TERRAZA',
+                name: 'Terraza',
+                sortOrder: 1,
+                tables: [{ code: 'T-01', name: 'T-01', capacity: 2 }],
+              },
+            ],
+          },
+        }),
+      };
+
+      const boundManager = {
+        getRepository: jest.fn((entity: unknown) => {
+          if (
+            typeof entity === 'function' &&
+            entity.name === 'TenantTopologyRevision'
+          ) {
+            return topologyRepo;
+          }
+          return baseManager.getRepository(entity as never);
+        }),
+        query: jest.fn(async (sql: string) => {
+          if (sql.includes('inventory_bcn_fx_rates')) {
+            return [{ effective_date: '2026-12-02', rate_nio: '36.6243' }];
+          }
+          if (sql.includes('MAX')) {
+            return [{ maxSeq: '14' }];
+          }
+          return [];
+        }),
+      } as unknown as EntityManager;
+
+      const response = await service.getInboundDeltas(
+        'tenant-rest',
+        { types: 'topology,fiscal' },
+        undefined,
+        boundManager,
+      );
+
+      expect(response.deltas.restaurantAreas).toEqual([
+        { id: 'SALON_PRINCIPAL', name: 'Salón Principal', displayOrder: 0, isActive: true },
+        { id: 'TERRAZA', name: 'Terraza', displayOrder: 1, isActive: true },
+      ]);
+      expect(response.deltas.restaurantTables).toEqual([
+        { id: 'M-01', areaId: 'SALON_PRINCIPAL', tableNumber: 'M-01', capacity: 4 },
+        { id: 'M-02', areaId: 'SALON_PRINCIPAL', tableNumber: 'M-02', capacity: 6 },
+        { id: 'T-01', areaId: 'TERRAZA', tableNumber: 'T-01', capacity: 2 },
+      ]);
+      expect(response.bcnOfficialExchangeRate).toBe(36.6243);
+      expect(response.bcnOfficialExchangeRateDate).toBe('2026-12-02');
+      expect(response.highestSequenceNumber).toBe(14);
+    });
+
+    it('omits restaurantAreas and restaurantTables when operationMode is QSR (#1007)', async () => {
+      const baseManager = buildDefaultBoundManager() as unknown as EntityManager;
+      const topologyRepo = {
+        findOne: jest.fn().mockResolvedValue({
+          tenant_id: 'tenant-qsr',
+          revision: 1,
+          topology: {
+            operationMode: 'QSR',
+            areas: [{ code: 'SALON', name: 'Salón', tables: [] }],
+          },
+        }),
+      };
+
+      const boundManager = {
+        getRepository: jest.fn((entity: unknown) => {
+          if (
+            typeof entity === 'function' &&
+            entity.name === 'TenantTopologyRevision'
+          ) {
+            return topologyRepo;
+          }
+          return baseManager.getRepository(entity as never);
+        }),
+      } as unknown as EntityManager;
+
+      const response = await service.getInboundDeltas(
+        'tenant-qsr',
+        { types: 'topology' },
+        undefined,
+        boundManager,
+      );
+
+      expect(response.deltas.restaurantAreas).toBeUndefined();
+      expect(response.deltas.restaurantTables).toBeUndefined();
     });
   });
 });
