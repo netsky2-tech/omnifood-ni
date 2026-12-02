@@ -38,6 +38,16 @@ class CreditNoteRefundLine {
   });
 }
 
+abstract class AtomicHoldTicketSaleRepository {
+  Future<void> saveSaleLiquidatingHoldTicket({
+    required Invoice invoice,
+    required List<InvoiceItem> items,
+    required List<Payment> payments,
+    required String holdTicketId,
+    FulfillmentCheckoutContext? fulfillmentContext,
+  });
+}
+
 abstract class SalesRepository {
   Future<void> saveSale({
     required Invoice invoice,

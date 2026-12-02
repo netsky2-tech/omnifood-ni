@@ -22,6 +22,8 @@ import 'package:pos_app/domain/models/sales/cashier_session.dart' as _i20;
 import 'package:pos_app/domain/models/sales/hold_ticket.dart' as _i17;
 import 'package:pos_app/domain/models/sales/payment.dart' as _i21;
 import 'package:pos_app/domain/models/sales/promotion.dart' as _i16;
+import 'package:pos_app/domain/models/sync/quarantined_sync_document.dart'
+    as _i28;
 import 'package:pos_app/domain/models/user.dart' as _i25;
 import 'package:pos_app/domain/repositories/audit_repository.dart' as _i9;
 import 'package:pos_app/domain/repositories/auth_repository.dart' as _i24;
@@ -2008,6 +2010,41 @@ class MockSyncService extends _i1.Mock implements _i10.SyncService {
         returnValue: _i18.Future<int>.value(0),
         returnValueForMissingStub: _i18.Future<int>.value(0),
       ) as _i18.Future<int>);
+
+  @override
+  _i18.Future<int> getQuarantinedCount() => (super.noSuchMethod(
+        Invocation.method(
+          #getQuarantinedCount,
+          [],
+        ),
+        returnValue: _i18.Future<int>.value(0),
+        returnValueForMissingStub: _i18.Future<int>.value(0),
+      ) as _i18.Future<int>);
+
+  @override
+  _i18.Future<List<_i28.QuarantinedSyncDocument>> getQuarantinedDocuments() =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getQuarantinedDocuments,
+          [],
+        ),
+        returnValue: _i18.Future<List<_i28.QuarantinedSyncDocument>>.value(
+            <_i28.QuarantinedSyncDocument>[]),
+        returnValueForMissingStub:
+            _i18.Future<List<_i28.QuarantinedSyncDocument>>.value(
+                <_i28.QuarantinedSyncDocument>[]),
+      ) as _i18.Future<List<_i28.QuarantinedSyncDocument>>);
+
+  @override
+  _i18.Future<void> retryQuarantinedDocument(String? invoiceId) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #retryQuarantinedDocument,
+          [invoiceId],
+        ),
+        returnValue: _i18.Future<void>.value(),
+        returnValueForMissingStub: _i18.Future<void>.value(),
+      ) as _i18.Future<void>);
 
   @override
   _i18.Future<Duration?> getOldestPendingItemAge() => (super.noSuchMethod(

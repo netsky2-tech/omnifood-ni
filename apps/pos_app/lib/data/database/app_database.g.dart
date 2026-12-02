@@ -4784,6 +4784,26 @@ class _$SalesTransactionDao extends SalesTransactionDao {
   }
 
   @override
+  Future<void> releaseTableForHoldTicket(String holdTicketId) async {
+    await _queryAdapter.queryNoReturn(
+        'UPDATE restaurant_tables SET status = \'DISPONIBLE\', current_ticket_id = NULL, active_guests = NULL, opened_at = NULL WHERE id = (SELECT table_id FROM hold_tickets WHERE id = ?1)',
+        arguments: [holdTicketId]);
+  }
+
+  @override
+  Future<void> deleteHoldTicketItemsByTicketId(String holdTicketId) async {
+    await _queryAdapter.queryNoReturn(
+        'DELETE FROM hold_ticket_items WHERE hold_ticket_id = ?1',
+        arguments: [holdTicketId]);
+  }
+
+  @override
+  Future<void> deleteHoldTicketById(String holdTicketId) async {
+    await _queryAdapter.queryNoReturn('DELETE FROM hold_tickets WHERE id = ?1',
+        arguments: [holdTicketId]);
+  }
+
+  @override
   Future<int?> getNextInvoiceSourceSequence(String terminalId) async {
     return _queryAdapter.query(
         'SELECT COALESCE(MAX(source_sequence), 0) + 1 FROM invoices WHERE terminal_id = ?1 AND source_sequence > 0',
@@ -5046,6 +5066,49 @@ class _$SalesTransactionDao extends SalesTransactionDao {
   }
 
   @override
+  Future<void> executeSaleWithDgiAndHoldLiquidationTransaction(
+    InvoiceEntity invoice,
+    List<InvoiceItemEntity> items,
+    List<InvoiceItemModifierEntity> modifiers,
+    List<PaymentEntity> payments,
+    List<MovementEntity> movements,
+    AuditLogEntity? auditLog,
+    String nextDgiSequence,
+    String holdTicketId,
+    bool shouldFail,
+  ) async {
+    if (database is sqflite.Transaction) {
+      await super.executeSaleWithDgiAndHoldLiquidationTransaction(
+          invoice,
+          items,
+          modifiers,
+          payments,
+          movements,
+          auditLog,
+          nextDgiSequence,
+          holdTicketId,
+          shouldFail);
+    } else {
+      await (database as sqflite.Database)
+          .transaction<void>((transaction) async {
+        final transactionDatabase = _$AppDatabase(changeListener)
+          ..database = transaction;
+        await transactionDatabase.salesTransactionDao
+            .executeSaleWithDgiAndHoldLiquidationTransaction(
+                invoice,
+                items,
+                modifiers,
+                payments,
+                movements,
+                auditLog,
+                nextDgiSequence,
+                holdTicketId,
+                shouldFail);
+      });
+    }
+  }
+
+  @override
   Future<void> executeFulfillmentSaleTransaction(
     InvoiceEntity invoice,
     List<InvoiceItemEntity> items,
@@ -5086,6 +5149,55 @@ class _$SalesTransactionDao extends SalesTransactionDao {
                 fulfillment,
                 printJobs,
                 outbox,
+                shouldFail);
+      });
+    }
+  }
+
+  @override
+  Future<void> executeFulfillmentSaleWithHoldLiquidationTransaction(
+    InvoiceEntity invoice,
+    List<InvoiceItemEntity> items,
+    List<InvoiceItemModifierEntity> modifiers,
+    List<PaymentEntity> payments,
+    List<MovementEntity> movements,
+    AuditLogEntity? auditLog,
+    FulfillmentRecordEntity fulfillment,
+    List<PrintJobEntity> printJobs,
+    OutboxEventEntity outbox,
+    String holdTicketId,
+    bool shouldFail,
+  ) async {
+    if (database is sqflite.Transaction) {
+      await super.executeFulfillmentSaleWithHoldLiquidationTransaction(
+          invoice,
+          items,
+          modifiers,
+          payments,
+          movements,
+          auditLog,
+          fulfillment,
+          printJobs,
+          outbox,
+          holdTicketId,
+          shouldFail);
+    } else {
+      await (database as sqflite.Database)
+          .transaction<void>((transaction) async {
+        final transactionDatabase = _$AppDatabase(changeListener)
+          ..database = transaction;
+        await transactionDatabase.salesTransactionDao
+            .executeFulfillmentSaleWithHoldLiquidationTransaction(
+                invoice,
+                items,
+                modifiers,
+                payments,
+                movements,
+                auditLog,
+                fulfillment,
+                printJobs,
+                outbox,
+                holdTicketId,
                 shouldFail);
       });
     }

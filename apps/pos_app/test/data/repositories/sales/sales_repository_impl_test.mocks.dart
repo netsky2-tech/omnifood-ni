@@ -1922,6 +1922,39 @@ class MockSalesTransactionDao extends _i1.Mock
       ) as _i53.Future<List<_i58.InvoiceEntity>>);
 
   @override
+  _i53.Future<void> releaseTableForHoldTicket(String? holdTicketId) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #releaseTableForHoldTicket,
+          [holdTicketId],
+        ),
+        returnValue: _i53.Future<void>.value(),
+        returnValueForMissingStub: _i53.Future<void>.value(),
+      ) as _i53.Future<void>);
+
+  @override
+  _i53.Future<void> deleteHoldTicketItemsByTicketId(String? holdTicketId) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #deleteHoldTicketItemsByTicketId,
+          [holdTicketId],
+        ),
+        returnValue: _i53.Future<void>.value(),
+        returnValueForMissingStub: _i53.Future<void>.value(),
+      ) as _i53.Future<void>);
+
+  @override
+  _i53.Future<void> deleteHoldTicketById(String? holdTicketId) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #deleteHoldTicketById,
+          [holdTicketId],
+        ),
+        returnValue: _i53.Future<void>.value(),
+        returnValueForMissingStub: _i53.Future<void>.value(),
+      ) as _i53.Future<void>);
+
+  @override
   _i53.Future<int?> getNextInvoiceSourceSequence(String? terminalId) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -2135,6 +2168,37 @@ class MockSalesTransactionDao extends _i1.Mock
       ) as _i53.Future<void>);
 
   @override
+  _i53.Future<void> executeSaleWithDgiAndHoldLiquidationTransaction(
+    _i58.InvoiceEntity? invoice,
+    List<_i59.InvoiceItemEntity>? items,
+    List<_i60.InvoiceItemModifierEntity>? modifiers,
+    List<_i61.PaymentEntity>? payments,
+    List<_i64.MovementEntity>? movements,
+    _i66.AuditLogEntity? auditLog,
+    String? nextDgiSequence,
+    String? holdTicketId,
+    bool? shouldFail,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #executeSaleWithDgiAndHoldLiquidationTransaction,
+          [
+            invoice,
+            items,
+            modifiers,
+            payments,
+            movements,
+            auditLog,
+            nextDgiSequence,
+            holdTicketId,
+            shouldFail,
+          ],
+        ),
+        returnValue: _i53.Future<void>.value(),
+        returnValueForMissingStub: _i53.Future<void>.value(),
+      ) as _i53.Future<void>);
+
+  @override
   _i53.Future<void> executeFulfillmentSaleTransaction(
     _i58.InvoiceEntity? invoice,
     List<_i59.InvoiceItemEntity>? items,
@@ -2160,6 +2224,41 @@ class MockSalesTransactionDao extends _i1.Mock
             fulfillment,
             printJobs,
             outbox,
+            shouldFail,
+          ],
+        ),
+        returnValue: _i53.Future<void>.value(),
+        returnValueForMissingStub: _i53.Future<void>.value(),
+      ) as _i53.Future<void>);
+
+  @override
+  _i53.Future<void> executeFulfillmentSaleWithHoldLiquidationTransaction(
+    _i58.InvoiceEntity? invoice,
+    List<_i59.InvoiceItemEntity>? items,
+    List<_i60.InvoiceItemModifierEntity>? modifiers,
+    List<_i61.PaymentEntity>? payments,
+    List<_i64.MovementEntity>? movements,
+    _i66.AuditLogEntity? auditLog,
+    _i68.FulfillmentRecordEntity? fulfillment,
+    List<_i68.PrintJobEntity>? printJobs,
+    _i68.OutboxEventEntity? outbox,
+    String? holdTicketId,
+    bool? shouldFail,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #executeFulfillmentSaleWithHoldLiquidationTransaction,
+          [
+            invoice,
+            items,
+            modifiers,
+            payments,
+            movements,
+            auditLog,
+            fulfillment,
+            printJobs,
+            outbox,
+            holdTicketId,
             shouldFail,
           ],
         ),

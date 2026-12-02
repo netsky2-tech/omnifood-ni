@@ -40,7 +40,10 @@ import 'package:pos_app/domain/models/fulfillment/fulfillment_checkout_context.d
 import 'package:pos_app/domain/models/sync/quarantined_sync_document.dart';
 
 class SalesRepositoryImpl
-    implements SalesRepository, SalesQuarantineRepository {
+    implements
+        SalesRepository,
+        SalesQuarantineRepository,
+        AtomicHoldTicketSaleRepository {
   static const String _quarantineReasonsConfigKey = 'sync_quarantine_reasons';
   @override
   Future<void> acknowledgeSaleSync({
@@ -164,6 +167,38 @@ class SalesRepositoryImpl
     required List<InvoiceItem> items,
     required List<Payment> payments,
     FulfillmentCheckoutContext? fulfillmentContext,
+  }) {
+    return _saveSaleInternal(
+      invoice: invoice,
+      items: items,
+      payments: payments,
+      fulfillmentContext: fulfillmentContext,
+    );
+  }
+
+  @override
+  Future<void> saveSaleLiquidatingHoldTicket({
+    required Invoice invoice,
+    required List<InvoiceItem> items,
+    required List<Payment> payments,
+    required String holdTicketId,
+    FulfillmentCheckoutContext? fulfillmentContext,
+  }) {
+    return _saveSaleInternal(
+      invoice: invoice,
+      items: items,
+      payments: payments,
+      fulfillmentContext: fulfillmentContext,
+      holdTicketId: holdTicketId,
+    );
+  }
+
+  Future<void> _saveSaleInternal({
+    required Invoice invoice,
+    required List<InvoiceItem> items,
+    required List<Payment> payments,
+    FulfillmentCheckoutContext? fulfillmentContext,
+    String? holdTicketId,
   }) async {
     if (fulfillmentContext != null) {
       await _validateFulfillmentContext(fulfillmentContext);
@@ -309,31 +344,63 @@ class SalesRepositoryImpl
         : await _legacyMovements(resolvedItems, updatedInvoice);
 
     try {
+      final hasHoldTicket =
+          holdTicketId != null && holdTicketId.trim().isNotEmpty;
       if (fulfillmentContext != null) {
         onFulfillmentCheckoutContextReady?.call(fulfillmentContext);
-        await transactionDao.executeFulfillmentSaleTransaction(
-          invoiceEntity,
-          itemEntities,
-          modifierEntities,
-          paymentEntities,
-          movementEntities,
-          null,
-          _fulfillment(updatedInvoice, fulfillmentContext, resolvedItems),
-          _printJobs(updatedInvoice, fulfillmentContext, resolvedItems),
-          _outbox(updatedInvoice, fulfillmentContext),
-          false,
-        );
+        if (hasHoldTicket) {
+          await transactionDao.executeFulfillmentSaleWithHoldLiquidationTransaction(
+            invoiceEntity,
+            itemEntities,
+            modifierEntities,
+            paymentEntities,
+            movementEntities,
+            null,
+            _fulfillment(updatedInvoice, fulfillmentContext, resolvedItems),
+            _printJobs(updatedInvoice, fulfillmentContext, resolvedItems),
+            _outbox(updatedInvoice, fulfillmentContext),
+            holdTicketId,
+            false,
+          );
+        } else {
+          await transactionDao.executeFulfillmentSaleTransaction(
+            invoiceEntity,
+            itemEntities,
+            modifierEntities,
+            paymentEntities,
+            movementEntities,
+            null,
+            _fulfillment(updatedInvoice, fulfillmentContext, resolvedItems),
+            _printJobs(updatedInvoice, fulfillmentContext, resolvedItems),
+            _outbox(updatedInvoice, fulfillmentContext),
+            false,
+          );
+        }
       } else {
-        await transactionDao.executeSaleWithDgiTransaction(
-          invoiceEntity,
-          itemEntities,
-          modifierEntities,
-          paymentEntities,
-          movementEntities,
-          null, // Audit log is written separately
-          nextDgiSequence,
-          false,
-        );
+        if (hasHoldTicket) {
+          await transactionDao.executeSaleWithDgiAndHoldLiquidationTransaction(
+            invoiceEntity,
+            itemEntities,
+            modifierEntities,
+            paymentEntities,
+            movementEntities,
+            null, // Audit log is written separately
+            nextDgiSequence,
+            holdTicketId,
+            false,
+          );
+        } else {
+          await transactionDao.executeSaleWithDgiTransaction(
+            invoiceEntity,
+            itemEntities,
+            modifierEntities,
+            paymentEntities,
+            movementEntities,
+            null, // Audit log is written separately
+            nextDgiSequence,
+            false,
+          );
+        }
       }
 
       await auditRepository.log(
