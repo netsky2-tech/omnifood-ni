@@ -21,6 +21,8 @@ import { Semana5CarruselDgiVertical } from './compositions/Semana5CarruselDgiVer
 import { Semana5TelefonoD12 } from './compositions/Semana5TelefonoD12';
 import { Semana5RoiD8 } from './compositions/Semana5RoiD8';
 import { Martes02Vuelto200Reel } from './compositions/Martes02Vuelto200Reel';
+import { Jueves03CarruselCierre } from './compositions/Jueves03CarruselCierre';
+import { Jueves03CarruselCierreVertical } from './compositions/Jueves03CarruselCierreVertical';
 import { MetricsShowcase } from './compositions/MetricsShowcase';
 import { COMPOSITION_PRESETS } from './tokens/brand';
 import './styles/global.css';
@@ -272,6 +274,26 @@ export const RemotionRoot: React.FC = () => {
         fps={COMPOSITION_PRESETS.martes02Vuelto200Reel.fps}
         width={COMPOSITION_PRESETS.martes02Vuelto200Reel.width}
         height={COMPOSITION_PRESETS.martes02Vuelto200Reel.height}
+      />
+
+      {/* 24. Carrusel Estático 4:5 - Jueves 03/12: Los 5 números del cierre de diciembre (3 láminas) */}
+      <Composition
+        id={COMPOSITION_PRESETS.jueves03CarruselCierre.id}
+        component={Jueves03CarruselCierre}
+        durationInFrames={COMPOSITION_PRESETS.jueves03CarruselCierre.durationInFrames}
+        fps={COMPOSITION_PRESETS.jueves03CarruselCierre.fps}
+        width={COMPOSITION_PRESETS.jueves03CarruselCierre.width}
+        height={COMPOSITION_PRESETS.jueves03CarruselCierre.height}
+      />
+
+      {/* 25. Carrusel Estático 9:16 - Jueves 03/12: variante nativa TikTok Photo Mode (3 láminas) */}
+      <Composition
+        id={COMPOSITION_PRESETS.jueves03CarruselCierreVertical.id}
+        component={Jueves03CarruselCierreVertical}
+        durationInFrames={COMPOSITION_PRESETS.jueves03CarruselCierreVertical.durationInFrames}
+        fps={COMPOSITION_PRESETS.jueves03CarruselCierreVertical.fps}
+        width={COMPOSITION_PRESETS.jueves03CarruselCierreVertical.width}
+        height={COMPOSITION_PRESETS.jueves03CarruselCierreVertical.height}
       />
     </>
   );

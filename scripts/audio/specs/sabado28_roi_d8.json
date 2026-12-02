@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "fps": 30,
+  "video": "apps/showcase_video/out/semana5_sabado28_roi_d8_raw.mp4",
+  "voice_track": "@video",
+  "output": "apps/showcase_video/out/semana5_sabado28_roi_d8_final.mp4",
+  "loudness": {
+    "target_lufs": -14,
+    "true_peak_db": -1,
+    "lra": 6
+  },
+  "sfx_cues": [
+    {
+      "cue_id": "hook-60-hit",
+      "frame": 26,
+      "kind": "hit",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 120,
+        "duration_s": 0.14
+      },
+      "gain_db": -13
+    },
+    {
+      "cue_id": "hook-punch-hit",
+      "frame": 69,
+      "kind": "hit",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 105,
+        "duration_s": 0.16
+      },
+      "gain_db": -12
+    },
+    {
+      "cue_id": "beat1-whoosh",
+      "frame": 126,
+      "kind": "whoosh",
+      "source": {
+        "type": "openverse",
+        "query": "whoosh",
+        "role": "whoosh"
+      },
+      "gain_db": -16,
+      "length_s": 0.52
+    },
+    {
+      "cue_id": "pill-vuelto-pop",
+      "frame": 133,
+      "kind": "tone",
+      "source": {
+        "type": "synth",
+        "preset": "tone",
+        "freq_hz": 784,
+        "duration_s": 0.08
+      },
+      "gain_db": -19
+    },
+    {
+      "cue_id": "pill-cobro-pop",
+      "frame": 164,
+      "kind": "tone",
+      "source": {
+        "type": "synth",
+        "preset": "tone",
+        "freq_hz": 880,
+        "duration_s": 0.08
+      },
+      "gain_db": -19
+    },
+    {
+      "cue_id": "total-1800-hit",
+      "frame": 202,
+      "kind": "hit",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 115,
+        "duration_s": 0.16
+      },
+      "gain_db": -12
+    },
+    {
+      "cue_id": "beat2-whoosh",
+      "frame": 251,
+      "kind": "whoosh",
+      "source": {
+        "type": "openverse",
+        "query": "whoosh",
+        "role": "whoosh"
+      },
+      "gain_db": -16,
+      "length_s": 0.52
+    },
+    {
+      "cue_id": "bar-nhilos-chime",
+      "frame": 294,
+      "kind": "tone",
+      "source": {
+        "type": "synth",
+        "preset": "tone",
+        "freq_hz": 1046,
+        "duration_s": 0.10
+      },
+      "gain_db": -18
+    },
+    {
+      "cue_id": "control-badge-chime",
+      "frame": 353,
+      "kind": "tone",
+      "source": {
+        "type": "synth",
+        "preset": "tone",
+        "freq_hz": 1175,
+        "duration_s": 0.10
+      },
+      "gain_db": -18
+    },
+    {
+      "cue_id": "beat3-cta-chime",
+      "frame": 404,
+      "kind": "tone",
+      "source": {
+        "type": "synth",
+        "preset": "tone",
+        "freq_hz": 1396,
+        "duration_s": 0.14
+      },
+      "gain_db": -17
+    }
+  ],
+  "license_manifest": "assets/sfx/licenses.json"
+}

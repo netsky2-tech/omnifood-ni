@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "fps": 30,
+  "video": "apps/showcase_video/out/martes02_vuelto_200_digital_raw.mp4",
+  "voice_track": "@video",
+  "output": "apps/showcase_video/out/martes02_vuelto_200_digital_final.mp4",
+  "loudness": {
+    "target_lufs": -14,
+    "true_peak_db": -1,
+    "lra": 6
+  },
+  "sfx_cues": [
+    {
+      "cue_id": "hook-impact-hit",
+      "frame": 6,
+      "kind": "hit",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 110,
+        "duration_s": 0.12
+      },
+      "gain_db": -16
+    },
+    {
+      "cue_id": "to-prueba-whoosh",
+      "frame": 147,
+      "kind": "whoosh",
+      "source": {
+        "type": "openverse",
+        "query": "whoosh",
+        "role": "whoosh"
+      },
+      "gain_db": -18,
+      "length_s": 0.45
+    },
+    {
+      "cue_id": "to-resumen-whoosh",
+      "frame": 327,
+      "kind": "whoosh",
+      "source": {
+        "type": "openverse",
+        "query": "whoosh",
+        "role": "whoosh"
+      },
+      "gain_db": -18,
+      "length_s": 0.45
+    },
+    {
+      "cue_id": "to-cta-whoosh",
+      "frame": 479,
+      "kind": "whoosh",
+      "source": {
+        "type": "openverse",
+        "query": "whoosh",
+        "role": "whoosh"
+      },
+      "gain_db": -18,
+      "length_s": 0.45
+    }
+  ],
+  "license_manifest": "assets/sfx/licenses.json"
+}

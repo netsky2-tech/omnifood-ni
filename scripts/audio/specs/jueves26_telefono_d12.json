@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "fps": 30,
+  "video": "apps/showcase_video/out/semana5_jueves26_telefono_d12_raw.mp4",
+  "voice_track": "@video",
+  "output": "apps/showcase_video/out/semana5_jueves26_telefono_d12_final.mp4",
+  "loudness": {
+    "target_lufs": -14,
+    "true_peak_db": -1,
+    "lra": 6
+  },
+  "sfx_cues": [
+    {
+      "cue_id": "strike-400-hit",
+      "frame": 34,
+      "kind": "hit",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 110,
+        "duration_s": 0.16
+      },
+      "gain_db": -12
+    },
+    {
+      "cue_id": "beat1-whoosh",
+      "frame": 100,
+      "kind": "whoosh",
+      "source": {
+        "type": "openverse",
+        "query": "whoosh",
+        "role": "whoosh"
+      },
+      "gain_db": -16,
+      "length_s": 0.55
+    },
+    {
+      "cue_id": "beat1-card2-pop",
+      "frame": 148,
+      "kind": "tone",
+      "source": {
+        "type": "synth",
+        "preset": "tone",
+        "freq_hz": 880,
+        "duration_s": 0.09
+      },
+      "gain_db": -18
+    },
+    {
+      "cue_id": "beat2-whoosh",
+      "frame": 241,
+      "kind": "whoosh",
+      "source": {
+        "type": "openverse",
+        "query": "whoosh",
+        "role": "whoosh"
+      },
+      "gain_db": -16,
+      "length_s": 0.55
+    },
+    {
+      "cue_id": "check-offline",
+      "frame": 245,
+      "kind": "tone",
+      "source": {
+        "type": "synth",
+        "preset": "tone",
+        "freq_hz": 1046,
+        "duration_s": 0.08
+      },
+      "gain_db": -19
+    },
+    {
+      "cue_id": "check-inventario",
+      "frame": 277,
+      "kind": "tone",
+      "source": {
+        "type": "synth",
+        "preset": "tone",
+        "freq_hz": 1175,
+        "duration_s": 0.08
+      },
+      "gain_db": -19
+    },
+    {
+      "cue_id": "check-dgi",
+      "frame": 310,
+      "kind": "tone",
+      "source": {
+        "type": "synth",
+        "preset": "tone",
+        "freq_hz": 1318,
+        "duration_s": 0.09
+      },
+      "gain_db": -19
+    },
+    {
+      "cue_id": "beat3-cta-chime",
+      "frame": 456,
+      "kind": "tone",
+      "source": {
+        "type": "synth",
+        "preset": "tone",
+        "freq_hz": 1396,
+        "duration_s": 0.14
+      },
+      "gain_db": -17
+    }
+  ],
+  "license_manifest": "assets/sfx/licenses.json"
+}

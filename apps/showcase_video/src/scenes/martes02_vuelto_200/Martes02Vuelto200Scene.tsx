@@ -9,128 +9,207 @@ import {
   useVideoConfig,
 } from 'remotion';
 import { NhilosLogo } from '../../components/NhilosLogo';
-import { NHILOS_BRAND } from '../../tokens/brand';
+
+const FONT_INTER = "'Inter', system-ui, sans-serif";
 
 const COLORS = {
   bgDeep: '#00253B',
   bgMid: '#003757',
+  bgEdge: '#001B2C',
+  cardBg: 'rgba(0, 31, 51, 0.90)',
   emerald: '#00BF81',
-  emeraldBorder: 'rgba(0, 191, 129, 0.58)',
+  emeraldTint: 'rgba(0, 191, 129, 0.14)',
+  emeraldBorder: 'rgba(0, 191, 129, 0.48)',
   amber: '#F59E0B',
-  amberBorder: 'rgba(245, 158, 11, 0.50)',
+  amberTint: 'rgba(245, 158, 11, 0.12)',
+  amberBorder: 'rgba(245, 158, 11, 0.45)',
   white: '#FFFFFF',
   muted: '#C7D7E2',
-  scrim: 'rgba(0, 28, 46, 0.80)',
+  subtle: '#94A3B8',
 } as const;
 
-const SafeScrimTitle: React.FC<{
-  borderColor: string;
-  enterDelay?: number;
-  placement?: 'top' | 'bottom';
-  children: React.ReactNode;
-}> = ({ borderColor, enterDelay = 4, placement = 'top', children }) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-
-  const progress = spring({
-    frame: Math.max(0, frame - enterDelay),
-    fps,
-    config: { damping: 18, stiffness: 160, mass: 0.8 },
-  });
-
-  const translateY = interpolate(progress, [0, 1], [-18, 0]);
-  const opacity = interpolate(progress, [0, 1], [0, 1]);
-
-  return (
+const ArchitecturalBackdrop: React.FC = () => (
+  <AbsoluteFill
+    style={{
+      background: `radial-gradient(circle at 50% 34%, ${COLORS.bgMid} 0%, ${COLORS.bgDeep} 68%, ${COLORS.bgEdge} 100%)`,
+    }}
+  >
     <div
       style={{
         position: 'absolute',
-        ...(placement === 'bottom' ? { bottom: 340 } : { top: 164 }),
-        left: 56,
-        right: 120,
-        display: 'flex',
-        justifyContent: 'flex-start',
-        zIndex: 20,
-        opacity,
-        transform: `translateY(${translateY}px)`,
+        inset: 0,
+        opacity: 0.06,
+        backgroundImage:
+          'linear-gradient(to right, #C7D7E2 1px, transparent 1px), linear-gradient(to bottom, #C7D7E2 1px, transparent 1px)',
+        backgroundSize: '72px 72px',
       }}
-    >
-      <div
-        style={{
-          background: COLORS.scrim,
-          border: `2px solid ${borderColor}`,
-          borderRadius: 24,
-          padding: '22px 32px',
-          boxShadow: '0 16px 40px rgba(0, 0, 0, 0.38)',
-        }}
-      >
-        <div
-          style={{
-            fontFamily: NHILOS_BRAND.typography.subheading,
-            fontWeight: 800,
-            fontSize: 48,
-            lineHeight: 1.18,
-            color: COLORS.white,
-            letterSpacing: '-0.01em',
-          }}
-        >
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-};
+    />
+  </AbsoluteFill>
+);
 
-/**
- * Beat 0 (0.0s–3.0s · f0–f90): Escena física real en mostrador (T1).
- * Cero interfaz en Frame 0. Mano deja billete de C$200; segunda mano separa monedas.
- * Reset visual sutil en f45 (1.5s) con micro-zoom hacia las monedas.
- */
-export const Beat0CounterOpenScene: React.FC = () => {
+export const EarlyCtaChip: React.FC = () => {
   const frame = useCurrentFrame();
-
-  // El billete ocupa el 86% del ancho del recorte y queda en el tercio
-  // superior, asi que el titulo va abajo para no taparlo.
-  const zoom = interpolate(frame, [0, 90], [1.0, 1.06], {
+  const opacity = interpolate(frame, [12, 20], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
 
   return (
-    <AbsoluteFill style={{ backgroundColor: COLORS.bgDeep }}>
-      <AbsoluteFill
+    <div
+      style={{
+        position: 'absolute',
+        top: 150,
+        left: 64,
+        zIndex: 40,
+        opacity,
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 12,
+        padding: '10px 20px',
+        borderRadius: 999,
+        background: 'rgba(0, 21, 35, 0.88)',
+        border: `1.5px solid ${COLORS.emeraldBorder}`,
+        fontFamily: FONT_INTER,
+        fontSize: 22,
+        fontWeight: 700,
+        letterSpacing: '0.06em',
+        color: COLORS.white,
+        fontVariantNumeric: 'tabular-nums',
+      }}
+    >
+      <span
         style={{
-          transform: `scale(${zoom})`,
-          transformOrigin: '50% 36%',
+          width: 10,
+          height: 10,
+          borderRadius: 999,
+          backgroundColor: COLORS.emerald,
+          display: 'inline-block',
+        }}
+      />
+      <span>WHATSAPP · VUELTO · 8194 8526</span>
+    </div>
+  );
+};
+
+/**
+ * Beat 0 (T2 · Hook Calendario + Cifra + Resolución < 3s).
+ */
+export const Beat0HookScene: React.FC = () => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+
+  const heroEnter = spring({
+    frame,
+    fps,
+    config: { damping: 18, stiffness: 160, mass: 0.85 },
+  });
+  const heroScale = interpolate(heroEnter, [0, 1], [0.94, 1]);
+
+  const titleOpacity = interpolate(frame, [8, 16], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  // Reset visual en f45 (1.5s) con la dirección de resolución clara < 3s
+  const payoffEnter = spring({
+    frame: Math.max(0, frame - 45),
+    fps,
+    config: { damping: 18, stiffness: 150, mass: 0.85 },
+  });
+  const payoffOpacity = interpolate(frame, [45, 54], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const payoffY = interpolate(payoffEnter, [0, 1], [18, 0]);
+
+  return (
+    <AbsoluteFill style={{ fontFamily: FONT_INTER }}>
+      <ArchitecturalBackdrop />
+
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          paddingTop: 250,
+          paddingBottom: 440,
+          paddingLeft: 72,
+          paddingRight: 112,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          alignItems: 'flex-start',
+          gap: 28,
         }}
       >
-        <OffthreadVideo
-          src={staticFile('video/martes02/beat0_counter_open.mp4')}
+        <div
           style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
+            padding: '10px 22px',
+            borderRadius: 999,
+            background: COLORS.amberTint,
+            border: `1.5px solid ${COLORS.amberBorder}`,
+            color: COLORS.amber,
+            fontSize: 24,
+            fontWeight: 700,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
           }}
-        />
-      </AbsoluteFill>
+        >
+          Diciembre · Hora pico en mostrador
+        </div>
 
-      <SafeScrimTitle
-        borderColor={COLORS.amberBorder}
-        enterDelay={6}
-        placement="bottom"
-      >
-        C$200.
-        <br />
-        Y el vuelto{' '}
-        <span style={{ color: COLORS.amber }}>contado a mano.</span>
-      </SafeScrimTitle>
+        <div
+          style={{
+            fontSize: 156,
+            fontWeight: 900,
+            lineHeight: 0.96,
+            letterSpacing: '-0.03em',
+            color: COLORS.amber,
+            fontVariantNumeric: 'tabular-nums',
+            transform: `scale(${heroScale})`,
+            transformOrigin: 'left center',
+          }}
+        >
+          C$ 200
+        </div>
+
+        <div
+          style={{
+            fontSize: 60,
+            fontWeight: 800,
+            lineHeight: 1.14,
+            letterSpacing: '-0.02em',
+            color: COLORS.white,
+            opacity: titleOpacity,
+          }}
+        >
+          ¿Vuelto contado a mano con la fila llena?
+        </div>
+
+        <div
+          style={{
+            marginTop: 8,
+            padding: '20px 28px',
+            borderRadius: 20,
+            background: COLORS.emeraldTint,
+            border: `1.5px solid ${COLORS.emeraldBorder}`,
+            fontSize: 38,
+            fontWeight: 700,
+            lineHeight: 1.25,
+            color: COLORS.emerald,
+            opacity: payoffOpacity,
+            transform: `translateY(${payoffY}px)`,
+          }}
+        >
+          En un toque ves el vuelto exacto.
+        </div>
+      </div>
     </AbsoluteFill>
   );
 };
 
 /**
- * Beat 1 (3.0s–9.0s · f90–f270): Grabación real de NHILOS POS en dispositivo (T5).
- * Muestra Total C$ 185.00 -> COBRAR -> chip C$ 200 -> Vuelto: C$ 15.00 sostenido >2.5s.
+ * Beat 1 (T5 · Grabación real S23 sin recortes ni amputaciones).
+ * Video fuente: 1080x2184 (ratio 1:2.022). Contenedor interior exacto: 560x1132 (ratio 1:2.021).
  */
 export const Beat1PosScreenScene: React.FC = () => {
   const frame = useCurrentFrame();
@@ -142,41 +221,18 @@ export const Beat1PosScreenScene: React.FC = () => {
     config: { damping: 18, stiffness: 150, mass: 0.9 },
   });
 
-  const frameScale = interpolate(frameEnter, [0, 1], [0.96, 1.0]);
-  const frameOpacity = interpolate(frame, [0, 6], [0.4, 1], {
+  const baseScale = interpolate(frameEnter, [0, 1], [0.96, 1.0]);
+  const frameOpacity = interpolate(frame, [0, 6], [0.25, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
 
-  // At local frame 78 (~2.60s into Beat 1 = 5.60s global), chip C$ 200 is tapped
-  // and the emerald "Vuelto: C$ 15.00" panel illuminates (held for 3.4s).
+  // Al tocar chip C$ 200 (~f78), acento sutil en el marco completo (sin recortar el video interior)
   const emeraldGlow = interpolate(frame, [77, 92], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-
-  const modalZoom = interpolate(frame, [78, 112], [1.0, 1.11], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
-
-  const pillScale = interpolate(
-    spring({
-      frame: Math.max(0, frame - 10),
-      fps,
-      config: { damping: 16, stiffness: 170, mass: 0.8 },
-    }),
-    [0, 1],
-    [0.92, 1],
-  );
-
-  // El inset por si solo no explica la venta: el ancla dice el total primero y
-  // el vuelto exacto despues, en el mismo instante en que la app lo calcula.
-  const totalOpacity = interpolate(frame, [10, 18, 70, 76], [0, 1, 1, 0], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
-  const vueltoOpacity = interpolate(frame, [74, 82], [0, 1], {
+  const emphasisScale = interpolate(frame, [78, 108], [1.0, 1.03], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
@@ -184,64 +240,49 @@ export const Beat1PosScreenScene: React.FC = () => {
   return (
     <AbsoluteFill
       style={{
-        background: `radial-gradient(circle at 50% 35%, ${COLORS.bgMid} 0%, ${COLORS.bgDeep} 72%, #001B2C 100%)`,
+        fontFamily: FONT_INTER,
         alignItems: 'center',
         justifyContent: 'flex-start',
-        paddingTop: 108,
+        paddingTop: 220,
       }}
     >
-      {/* Subtle architectural grid */}
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          opacity: 0.07,
-          backgroundImage:
-            'linear-gradient(to right, #C7D7E2 1px, transparent 1px), linear-gradient(to bottom, #C7D7E2 1px, transparent 1px)',
-          backgroundSize: '72px 72px',
-        }}
-      />
+      <ArchitecturalBackdrop />
 
-      {/* Phone bezel sized strictly inside 1080x1920 safe zones (top: 142, bottom: 1554 < 1600) */}
       <div
         style={{
           position: 'relative',
-          width: 660,
-          height: 1290,
-          borderRadius: 46,
-          padding: 12,
-          background: '#081826',
-          border: `3px solid ${
-            emeraldGlow > 0.2
-              ? `rgba(0, 191, 129, ${0.35 + 0.55 * emeraldGlow})`
-              : 'rgba(199, 215, 226, 0.25)'
-          }`,
-          boxShadow:
-            emeraldGlow > 0.2
-              ? `0 28px 80px rgba(0, 0, 0, 0.55), 0 0 48px rgba(0, 191, 129, ${0.32 * emeraldGlow})`
-              : '0 28px 80px rgba(0, 0, 0, 0.55)',
-          transform: `scale(${frameScale})`,
+          zIndex: 10,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 18,
+          transform: `scale(${baseScale * emphasisScale})`,
           opacity: frameOpacity,
-          overflow: 'hidden',
         }}
       >
         <div
           style={{
-            width: '100%',
-            height: '100%',
-            borderRadius: 34,
-            overflow: 'hidden',
-            background: '#FFFFFF',
+            padding: 10,
+            borderRadius: 42,
+            background: '#081826',
+            border: `3px solid ${
+              emeraldGlow > 0.2
+                ? `rgba(0, 191, 129, ${0.42 + 0.52 * emeraldGlow})`
+                : 'rgba(199, 215, 226, 0.28)'
+            }`,
+            boxShadow:
+              emeraldGlow > 0.2
+                ? `0 24px 64px rgba(0, 0, 0, 0.50), 0 0 36px rgba(0, 191, 129, ${0.26 * emeraldGlow})`
+                : '0 24px 64px rgba(0, 0, 0, 0.50)',
           }}
         >
           <div
             style={{
-              width: '100%',
-              height: '100%',
-              // Desplazar arriba y ampliar recorta el borde rebanado que la
-              // hoja de pago traia en la parte superior de la grabacion.
-              transform: `translateY(-34px) scale(${modalZoom * 1.06})`,
-              transformOrigin: '50% 84%',
+              width: 560,
+              height: 1132,
+              borderRadius: 32,
+              overflow: 'hidden',
+              background: '#FFFFFF',
             }}
           >
             <OffthreadVideo
@@ -250,75 +291,21 @@ export const Beat1PosScreenScene: React.FC = () => {
               style={{
                 width: '100%',
                 height: '100%',
-                objectFit: 'cover',
+                objectFit: 'contain',
               }}
             />
           </div>
         </div>
-      </div>
-
-      {/* Ancla textual: seis segundos de interfaz sin voz ni texto no se leen */}
-      <div
-        style={{
-          position: 'absolute',
-          left: 56,
-          right: 120,
-          bottom: 340,
-          display: 'grid',
-          gridTemplateAreas: '"pill"',
-          justifyItems: 'center',
-          zIndex: 20,
-        }}
-      >
-        <div
-          style={{
-            gridArea: 'pill',
-            background: COLORS.scrim,
-            border: `2px solid ${COLORS.amberBorder}`,
-            borderRadius: 24,
-            padding: '18px 34px',
-            boxShadow: '0 16px 40px rgba(0, 0, 0, 0.38)',
-            opacity: totalOpacity,
-            transform: `scale(${pillScale})`,
-          }}
-        >
-          <span
-            style={{
-              fontFamily: NHILOS_BRAND.typography.subheading,
-              fontWeight: 800,
-              fontSize: 40,
-              color: COLORS.white,
-              letterSpacing: '-0.01em',
-            }}
-          >
-            Total <span style={{ color: COLORS.amber }}>C$ 185.00</span>
-          </span>
-        </div>
 
         <div
           style={{
-            gridArea: 'pill',
-            background: COLORS.scrim,
-            border: `2px solid ${COLORS.emeraldBorder}`,
-            borderRadius: 24,
-            padding: '18px 34px',
-            boxShadow: '0 16px 40px rgba(0, 0, 0, 0.38)',
-            opacity: vueltoOpacity,
-            transform: `scale(${pillScale})`,
+            fontSize: 24,
+            fontWeight: 500,
+            letterSpacing: '0.02em',
+            color: COLORS.subtle,
           }}
         >
-          <span
-            style={{
-              fontFamily: NHILOS_BRAND.typography.subheading,
-              fontWeight: 800,
-              fontSize: 40,
-              color: COLORS.white,
-              letterSpacing: '-0.01em',
-            }}
-          >
-            Vuelto exacto:{' '}
-            <span style={{ color: COLORS.emerald }}>C$ 15.00</span>
-          </span>
+          Pantalla real · negocio de ejemplo
         </div>
       </div>
     </AbsoluteFill>
@@ -326,44 +313,164 @@ export const Beat1PosScreenScene: React.FC = () => {
 };
 
 /**
- * Beat 2 (9.0s–13.0s · f270–f390): Plano cenital cerrado de monedas en palma (T1).
+ * Beat 2 (T4 · Tarjeta guardable de operación real).
  */
-export const Beat2PalmCoinsScene: React.FC = () => {
+export const Beat2ResumenCardScene: React.FC = () => {
   const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
 
-  const zoom = interpolate(frame, [0, 120], [1.0, 1.08], {
+  const cardEnter = spring({
+    frame,
+    fps,
+    config: { damping: 18, stiffness: 155, mass: 0.85 },
+  });
+  const cardScale = interpolate(cardEnter, [0, 1], [0.95, 1]);
+  const cardOpacity = interpolate(frame, [0, 8], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  const highlightOpacity = interpolate(frame, [24, 34], [0.35, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
 
   return (
-    <AbsoluteFill style={{ backgroundColor: COLORS.bgDeep }}>
-      <AbsoluteFill
+    <AbsoluteFill style={{ fontFamily: FONT_INTER }}>
+      <ArchitecturalBackdrop />
+
+      <div
         style={{
-          transform: `scale(${zoom})`,
-          transformOrigin: '46% 46%',
+          position: 'absolute',
+          inset: 0,
+          paddingTop: 250,
+          paddingBottom: 440,
+          paddingLeft: 64,
+          paddingRight: 112,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
         }}
       >
-        <OffthreadVideo
-          src={staticFile('video/martes02/beat2_palm_coins.mp4')}
+        <div
           style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
+            background: COLORS.cardBg,
+            border: `2px solid ${COLORS.emeraldBorder}`,
+            borderRadius: 28,
+            padding: '44px 40px',
+            boxShadow: '0 24px 64px rgba(0, 0, 0, 0.45)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 28,
+            opacity: cardOpacity,
+            transform: `scale(${cardScale})`,
+            fontVariantNumeric: 'tabular-nums',
           }}
-        />
-      </AbsoluteFill>
+        >
+          <div
+            style={{
+              fontSize: 24,
+              fontWeight: 700,
+              letterSpacing: '0.1em',
+              textTransform: 'uppercase',
+              color: COLORS.emerald,
+            }}
+          >
+            Cobro en 1 toque · Diciembre
+          </div>
 
-      <SafeScrimTitle borderColor={COLORS.emeraldBorder} enterDelay={0}>
-        Ni una moneda{' '}
-        <span style={{ color: COLORS.emerald }}>de más.</span>
-      </SafeScrimTitle>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 18,
+              borderTop: '1px solid rgba(199, 215, 226, 0.16)',
+              borderBottom: '1px solid rgba(199, 215, 226, 0.16)',
+              paddingTop: 22,
+              paddingBottom: 22,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
+              }}
+            >
+              <span style={{ fontSize: 34, fontWeight: 500, color: COLORS.muted }}>
+                Venta
+              </span>
+              <span style={{ fontSize: 40, fontWeight: 800, color: COLORS.white }}>
+                C$ 185.00
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
+              }}
+            >
+              <span style={{ fontSize: 34, fontWeight: 500, color: COLORS.muted }}>
+                Billete recibido
+              </span>
+              <span style={{ fontSize: 40, fontWeight: 800, color: COLORS.amber }}>
+                C$ 200.00
+              </span>
+            </div>
+          </div>
+
+          <div
+            style={{
+              background: COLORS.emeraldTint,
+              border: `1.5px solid ${COLORS.emeraldBorder}`,
+              borderRadius: 20,
+              padding: '24px 28px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+              opacity: highlightOpacity,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
+              }}
+            >
+              <span style={{ fontSize: 34, fontWeight: 700, color: COLORS.white }}>
+                Vuelto exacto
+              </span>
+              <span style={{ fontSize: 52, fontWeight: 900, color: COLORS.emerald }}>
+                C$ 15.00
+              </span>
+            </div>
+            <div style={{ fontSize: 24, fontWeight: 500, color: COLORS.muted }}>
+              Equivalente: US$ 0.41 al cambio del día
+            </div>
+          </div>
+
+          <div
+            style={{
+              fontSize: 30,
+              fontWeight: 600,
+              lineHeight: 1.35,
+              color: COLORS.white,
+            }}
+          >
+            Para pulpería, cafetería o fritanga en Nicaragua.
+          </div>
+        </div>
+      </div>
     </AbsoluteFill>
   );
 };
 
 /**
- * Beat 3 (13.0s–15.0s · f390–f450): Tarjeta de marca + CTA único a WhatsApp.
+ * Beat 3 (Otro · Cierre sobrio NHILOS + Loop limpio a f0).
+ * Total: 78 frames. Últimos 12 frames (f66..f78) desvanecen contenido a fondo puro igual a f0.
  */
 export const Beat3BrandCtaScene: React.FC = () => {
   const frame = useCurrentFrame();
@@ -374,45 +481,29 @@ export const Beat3BrandCtaScene: React.FC = () => {
     fps,
     config: { damping: 16, stiffness: 150, mass: 0.85 },
   });
-
-  const pillEnter = spring({
-    frame: Math.max(0, frame - 8),
-    fps,
-    config: { damping: 14, stiffness: 180, mass: 0.8 },
-  });
-
-  const contentScale = interpolate(enter, [0, 1], [0.95, 1]);
-  const contentOpacity = interpolate(frame, [0, 6], [0, 1], {
+  const fadeIn = interpolate(frame, [0, 6], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const pillScale = interpolate(pillEnter, [0, 1], [0.9, 1]);
+  const loopFadeOut = interpolate(frame, [66, 77], [1, 0], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const contentOpacity = Math.min(fadeIn, loopFadeOut);
+  const contentScale = interpolate(enter, [0, 1], [0.96, 1]);
 
   return (
-    <AbsoluteFill
-      style={{
-        background: `radial-gradient(circle at 50% 35%, ${COLORS.bgMid} 0%, ${COLORS.bgDeep} 72%, #001B2C 100%)`,
-      }}
-    >
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          opacity: 0.08,
-          backgroundImage:
-            'linear-gradient(to right, #C7D7E2 1px, transparent 1px), linear-gradient(to bottom, #C7D7E2 1px, transparent 1px)',
-          backgroundSize: '72px 72px',
-        }}
-      />
+    <AbsoluteFill style={{ fontFamily: FONT_INTER }}>
+      <ArchitecturalBackdrop />
 
       <div
         style={{
           position: 'absolute',
           inset: 0,
           paddingTop: 170,
-          paddingBottom: 340,
-          paddingLeft: 96,
-          paddingRight: 96,
+          paddingBottom: 360,
+          paddingLeft: 80,
+          paddingRight: 80,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -428,29 +519,27 @@ export const Beat3BrandCtaScene: React.FC = () => {
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: 14,
+            gap: 16,
           }}
         >
           <div
             style={{
-              width: 128,
-              height: 128,
-              borderRadius: 30,
+              width: 108,
+              height: 108,
+              borderRadius: 26,
               overflow: 'hidden',
               border: `2px solid ${COLORS.emeraldBorder}`,
-              boxShadow: '0 14px 36px rgba(0, 0, 0, 0.35)',
               backgroundColor: COLORS.bgMid,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <NhilosLogo size={128} />
+            <NhilosLogo size={108} />
           </div>
           <span
             style={{
-              fontFamily: NHILOS_BRAND.typography.subheading,
-              fontSize: 38,
+              fontSize: 34,
               fontWeight: 800,
               letterSpacing: '0.16em',
               color: COLORS.white,
@@ -464,11 +553,10 @@ export const Beat3BrandCtaScene: React.FC = () => {
         <p
           style={{
             margin: 0,
-            fontFamily: NHILOS_BRAND.typography.body,
             fontSize: 30,
             fontWeight: 500,
             color: COLORS.muted,
-            maxWidth: 740,
+            maxWidth: 700,
           }}
         >
           Conectamos los hilos de tu negocio.
@@ -476,23 +564,23 @@ export const Beat3BrandCtaScene: React.FC = () => {
 
         <div
           style={{
-            marginTop: 18,
-            transform: `scale(${pillScale})`,
+            marginTop: 12,
             background: COLORS.emerald,
             color: COLORS.bgDeep,
-            padding: '28px 52px',
-            borderRadius: 28,
-            fontFamily: NHILOS_BRAND.typography.heading,
-            fontSize: 44,
-            fontWeight: 900,
-            lineHeight: 1.2,
-            letterSpacing: '0.01em',
-            boxShadow: '0 20px 55px rgba(0, 191, 129, 0.36)',
+            padding: '26px 48px',
+            borderRadius: 22,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            fontVariantNumeric: 'tabular-nums',
           }}
         >
-          Escribinos <span style={{ textDecoration: 'underline' }}>Vuelto</span>
-          <br />
-          al +505 8194 8526
+          <span style={{ fontSize: 44, fontWeight: 900, lineHeight: 1.15 }}>
+            Escribinos Vuelto
+          </span>
+          <span style={{ fontSize: 34, fontWeight: 700, lineHeight: 1.2 }}>
+            WhatsApp +505 8194 8526
+          </span>
         </div>
       </div>
     </AbsoluteFill>

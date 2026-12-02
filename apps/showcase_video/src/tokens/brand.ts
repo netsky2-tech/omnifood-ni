@@ -198,6 +198,20 @@ export const COMPOSITION_PRESETS = {
     width: 1080,
     height: 1920,
     fps: VIDEO_FPS,
-    durationInFrames: 450, // Martes 02/12 · D2 · T1→T5→T1→Otro · El vuelto de C$200 (15.0s @ 30fps)
+    durationInFrames: 561, // Martes 02/12 · D2 · T2→T5→T4→Otro · El vuelto de C$200 en diciembre (18.70s @ 30fps)
+  },
+  jueves03CarruselCierre: {
+    id: 'Jueves03CarruselCierre',
+    width: 1080,
+    height: 1350,
+    fps: VIDEO_FPS,
+    durationInFrames: 3, // Jueves 03/12 · Los 5 números del cierre de diciembre (3 láminas 4:5 IG/FB)
+  },
+  jueves03CarruselCierreVertical: {
+    id: 'Jueves03CarruselCierreVertical',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 3, // Jueves 03/12 · Los 5 números del cierre de diciembre (3 láminas 9:16 TikTok Photo Mode)
   },
 } as const;
