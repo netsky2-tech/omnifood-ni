@@ -73,6 +73,9 @@ void main() {
     bool omitCategoryId = false,
     bool clearCategoryId = false,
     int? highestSequenceNumber,
+    List<Map<String, dynamic>>? restaurantAreas,
+    List<Map<String, dynamic>>? restaurantTables,
+    double? bcnOfficialExchangeRate,
   }) {
     final json = <String, dynamic>{
       'status': 'success',
@@ -122,6 +125,17 @@ void main() {
     // runner's Dart SDK cannot parse that marker yet.
     if (highestSequenceNumber != null) {
       json['highestSequenceNumber'] = highestSequenceNumber;
+    }
+    if (restaurantAreas != null) {
+      (json['deltas'] as Map<String, dynamic>)['restaurantAreas'] =
+          restaurantAreas;
+    }
+    if (restaurantTables != null) {
+      (json['deltas'] as Map<String, dynamic>)['restaurantTables'] =
+          restaurantTables;
+    }
+    if (bcnOfficialExchangeRate != null) {
+      json['bcnOfficialExchangeRate'] = bcnOfficialExchangeRate;
     }
     return TerminalPrimingPayload.fromJson(json);
   }
@@ -440,9 +454,12 @@ void main() {
     });
 
     test(
-        'primeIfNeededAfterLogin primes FX + initializes DGI sequence at max(cloud)+1 when empty after wipe (#566)',
+        'primeIfNeededAfterLogin primes FX + BCN rate + initializes DGI sequence at max(cloud)+1 when empty after wipe (#566, #1007)',
         () async {
-      primingPort.payload = payload(highestSequenceNumber: 15);
+      primingPort.payload = payload(
+        highestSequenceNumber: 15,
+        bcnOfficialExchangeRate: 36.6243,
+      );
 
       final didPrime = await service.primeIfNeededAfterLogin();
 
@@ -450,10 +467,54 @@ void main() {
       final seqRow =
           await database.localConfigDao.getConfigByKey('dgi_current_number');
       expect(seqRow?.value, equals('16'));
+      final bcnRow = await database.localConfigDao
+          .getConfigByKey('bcn_official_exchange_rate');
+      expect(bcnRow?.value, equals('36.6243'));
 
-      // Second call when both FX and DGI sequence are present is a fast no-op.
+      // Second call when FX, BCN rate, and DGI sequence are present is a fast no-op.
       final didPrimeAgain = await service.primeIfNeededAfterLogin();
       expect(didPrimeAgain, isFalse);
+    });
+
+    test(
+        'primeTerminal hydrates restaurantAreas, restaurantTables, and bcn_official_exchange_rate without overwriting existing DGI cursor (#1007)',
+        () async {
+      await database.localConfigDao.saveConfig(
+        LocalConfigEntity(key: 'dgi_current_number', value: '99'),
+      );
+      primingPort.payload = payload(
+        highestSequenceNumber: 15,
+        bcnOfficialExchangeRate: 36.6243,
+        restaurantAreas: [
+          {
+            'id': 'SALON_PRINCIPAL',
+            'name': 'Salón Principal',
+            'displayOrder': 0,
+            'isActive': true,
+          },
+        ],
+        restaurantTables: [
+          {
+            'id': 'M-01',
+            'areaId': 'SALON_PRINCIPAL',
+            'tableNumber': 'M-01',
+            'capacity': 4,
+          },
+        ],
+      );
+
+      await service.primeTerminal();
+
+      final seqRow =
+          await database.localConfigDao.getConfigByKey('dgi_current_number');
+      expect(seqRow?.value, equals('99'));
+      final bcnRow = await database.localConfigDao
+          .getConfigByKey('bcn_official_exchange_rate');
+      expect(bcnRow?.value, equals('36.6243'));
+      final areas = await database.restaurantAreaDao.getActiveAreas();
+      expect(areas.map((a) => a.id), equals(['SALON_PRINCIPAL']));
+      final tables = await database.restaurantTableDao.getAllTables();
+      expect(tables.map((t) => t.id), equals(['M-01']));
     });
   });
 }

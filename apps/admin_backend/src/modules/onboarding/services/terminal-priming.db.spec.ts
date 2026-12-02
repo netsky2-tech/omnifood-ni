@@ -784,7 +784,7 @@ describe('TerminalPrimingService tenant isolation (db)', () => {
 
           // The requested-types negotiation must not surface a users array.
           expect(TERMINAL_PRIMING_REQUESTED_TYPES).toBe(
-            'products,catalogvalues,fiscal',
+            'products,catalogvalues,fiscal,topology',
           );
           expect(payload.deltas).not.toHaveProperty('users');
 

@@ -31,6 +31,7 @@ import { CashShiftSession } from './entities/cash-shift.entity';
 import { CashMovement } from './entities/cash-movement.entity';
 import { DatafonoEquipo } from './entities/datafono-equipo.entity';
 import { ProductInventoryMappingVersion } from '../inventory/entities/product-inventory-mapping-version.entity';
+import { TenantTopologyRevision } from '../fulfillment/entities/tenant-topology-revision.entity';
 import { CashShiftService } from './services/cash-shift.service';
 import { CashShiftController } from './controllers/cash-shift.controller';
 import { CashShiftSyncController } from './controllers/cash-shift-sync.controller';
@@ -83,6 +84,7 @@ import { forwardRef } from '@nestjs/common';
       CashMovement,
       DatafonoEquipo,
       ProductInventoryMappingVersion,
+      TenantTopologyRevision,
     ]),
   ],
   controllers: [

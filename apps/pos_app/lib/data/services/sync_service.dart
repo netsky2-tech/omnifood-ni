@@ -48,6 +48,8 @@ import '../models/sales/cashier_session_entity.dart';
 import '../models/sales/cash_movement_entity.dart';
 import '../models/sales/payment_entity.dart';
 import '../models/sales/invoice_entity.dart';
+import 'restaurant_topology_hydration.dart';
+import 'sales/dgi_numbering_service_impl.dart';
 import 'fiscal_inbox_handler.dart';
 import 'authority_delta_adapter.dart';
 import '../../core/utils/numeric_utils.dart';
@@ -142,6 +144,8 @@ class InboundSyncResult {
   /// promotions, so any delivered row (new or re-delivered) must trigger a
   /// promotion re-evaluation in the running checkout.
   final int promotionsCount;
+  final int restaurantAreasCount;
+  final int restaurantTablesCount;
   final int? appliedFiscalRevision;
   final String? appliedFiscalFingerprint;
 
@@ -169,6 +173,8 @@ class InboundSyncResult {
     this.creditNotesCount = 0,
     this.voidedInvoicesCount = 0,
     this.promotionsCount = 0,
+    this.restaurantAreasCount = 0,
+    this.restaurantTablesCount = 0,
     this.appliedFiscalRevision,
     this.appliedFiscalFingerprint,
     this.authorityInsumosCount = 0,
@@ -5560,6 +5566,79 @@ class SyncService {
           }
         }
 
+        // 5e. Restaurant areas & tables topology hydration (#1007).
+        var restaurantAreasCount = 0;
+        var restaurantTablesCount = 0;
+        final rawRestaurantAreas = rawDeltas['restaurantAreas'];
+        if (rawRestaurantAreas is List && _database != null) {
+          final rawRestaurantTables = rawDeltas['restaurantTables'];
+          final areasList = rawRestaurantAreas
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList(growable: false);
+          final tablesList = rawRestaurantTables is List
+              ? rawRestaurantTables
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList(growable: false)
+              : const <Map<String, dynamic>>[];
+          final topoResult = await RestaurantTopologyHydration.apply(
+            _database!,
+            areas: areasList,
+            tables: tablesList,
+          );
+          restaurantAreasCount = topoResult.areasApplied;
+          restaurantTablesCount = topoResult.tablesApplied;
+        }
+
+        // 5f. BCN official exchange rate & fiscal sequence seed (#1007).
+        if (_database != null) {
+          final rawBcnRate =
+              rawDeltas['bcnOfficialExchangeRate'] ??
+              data['bcnOfficialExchangeRate'];
+          final bcnRate = asDouble(rawBcnRate);
+          if (bcnRate != null && bcnRate.isFinite && bcnRate > 0) {
+            await _database!.localConfigDao.saveConfig(
+              LocalConfigEntity(
+                key: 'bcn_official_exchange_rate',
+                value: bcnRate.toString(),
+                description:
+                    'Projected BCN official exchange rate from inbound sync',
+              ),
+            );
+          }
+
+          final rawHighestSeq =
+              rawDeltas['highestSequenceNumber'] ??
+              data['highestSequenceNumber'];
+          final highestSeq = asInt(rawHighestSeq);
+          if (highestSeq != null && highestSeq >= 0) {
+            if (highestSeq > 0) {
+              await _database!.localConfigDao.saveConfig(
+                LocalConfigEntity(
+                  key: 'dgi_cloud_highest_sequence',
+                  value: highestSeq.toString(),
+                  description:
+                      'Highest invoice sequence already issued in cloud for this tenant.',
+                ),
+              );
+            }
+            final currentSeqRow = await _database!.localConfigDao
+                .getConfigByKey('dgi_current_number');
+            final currentSeq = int.tryParse(currentSeqRow?.value.trim() ?? '');
+            if (currentSeq == null || currentSeq < 1) {
+              final existingPrefixRow = await _database!.localConfigDao
+                  .getConfigByKey('dgi_prefix');
+              await DgiNumberingServiceImpl(
+                _database!.localConfigDao,
+              ).initializeRange(
+                prefix: existingPrefixRow?.value ?? '',
+                start: highestSeq + 1,
+              );
+            }
+          }
+        }
+
         // Update local sync watermark version
         final currentVersion = data['currentVersion'];
         if (currentVersion != null) {
@@ -5588,6 +5667,8 @@ class SyncService {
           productsCount: productEntities.length,
           catalogValuesCount: catalogEntities.length,
           promotionsCount: promotionEntities.length,
+          restaurantAreasCount: restaurantAreasCount,
+          restaurantTablesCount: restaurantTablesCount,
           insumosCount: insumoEntities.length,
           recipesCount: recipeEntities.length,
           usersCount: userEntities.length,

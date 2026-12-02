@@ -164,8 +164,7 @@ export interface ProspectDemoConfig {
 }
 
 export type ParsedProspectDemoArgs =
-  | { readonly help: true }
-  | ProspectDemoConfig;
+  { readonly help: true } | ProspectDemoConfig;
 
 export function isProspectDemoConfig(
   parsed: ParsedProspectDemoArgs,
@@ -223,9 +222,7 @@ export function normalizeDemoSlug(rawName: string): string {
   const cut = prefixed.slice(0, TENANT_SLUG_MAX_LENGTH);
   const lastDash = cut.lastIndexOf('-');
   const bounded =
-    lastDash > 'demo-'.length
-      ? cut.slice(0, lastDash)
-      : cut.replace(/-+$/, '');
+    lastDash > 'demo-'.length ? cut.slice(0, lastDash) : cut.replace(/-+$/, '');
   return bounded.replace(/-+$/, '');
 }
 
@@ -442,9 +439,7 @@ export function parseArgs(
     invoices = parsedInvoices;
   }
 
-  const email = (
-    flags.get('email') ?? `admin@${slug}.nhilos.demo`
-  )
+  const email = (flags.get('email') ?? `admin@${slug}.nhilos.demo`)
     .trim()
     .toLowerCase();
   if (!BASIC_EMAIL_PATTERN.test(email)) {
@@ -495,12 +490,15 @@ export function assertNotProductionEnvironment(
     .filter((value): value is string => typeof value === 'string')
     .map((value) => value.trim().toLowerCase());
 
-  const isProd = envSignals.includes('production') || envSignals.includes('prod');
+  const isProd =
+    envSignals.includes('production') || envSignals.includes('prod');
   if (!isProd) {
     return;
   }
 
-  if (env[ALLOW_PRODUCTION_DEMO_SEED_ENV] === ALLOW_PRODUCTION_DEMO_SEED_TOKEN) {
+  if (
+    env[ALLOW_PRODUCTION_DEMO_SEED_ENV] === ALLOW_PRODUCTION_DEMO_SEED_TOKEN
+  ) {
     return;
   }
 
@@ -669,8 +667,10 @@ export function buildHistoricalInvoicePlan(
     const items: PlannedInvoiceItem[] = [];
 
     const addItem = (candidate: InvoiceProductCandidate, qty: number): void => {
-      const unitPrice = Number(candidate.sellPrice) > 0 ? Number(candidate.sellPrice) : 75;
-      const taxRate = Number(candidate.taxRate) >= 0 ? Number(candidate.taxRate) : 0;
+      const unitPrice =
+        Number(candidate.sellPrice) > 0 ? Number(candidate.sellPrice) : 75;
+      const taxRate =
+        Number(candidate.taxRate) >= 0 ? Number(candidate.taxRate) : 0;
       const lineSub = round2(unitPrice * qty);
       const lineTax = round2(lineSub * taxRate);
       const lineTotal = round2(lineSub + lineTax);
@@ -696,7 +696,9 @@ export function buildHistoricalInvoicePlan(
     const subtotal = round2(
       items.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0),
     );
-    const totalTax = round2(items.reduce((acc, item) => acc + item.taxAmount, 0));
+    const totalTax = round2(
+      items.reduce((acc, item) => acc + item.taxAmount, 0),
+    );
     const total = round2(subtotal + totalTax);
     const totalUsd = round2(total / fxRate);
 
@@ -743,10 +745,7 @@ export interface ProspectDemoDeps {
     TenantSubscriptionService,
     'changePlan'
   >;
-  readonly fiscalSetupService: Pick<
-    FiscalSetupService,
-    'configureFiscalSetup'
-  >;
+  readonly fiscalSetupService: Pick<FiscalSetupService, 'configureFiscalSetup'>;
   readonly companyLogoService: Pick<CompanyLogoService, 'uploadLogo'>;
   readonly industryTemplateService: Pick<
     IndustryTemplateService,
@@ -869,7 +868,8 @@ async function seedOpeningInventoryAndSales(
   let openingProductsSeeded = 0;
   for (const product of products) {
     if (product.product_type === ProductType.SIMPLE) {
-      const sellPrice = Number(product.sellPrice) > 0 ? Number(product.sellPrice) : 50;
+      const sellPrice =
+        Number(product.sellPrice) > 0 ? Number(product.sellPrice) : 50;
       const avgCost = round2(Math.max(0, sellPrice * 0.55));
       product.stock = 50;
       product.averageCost = avgCost;
@@ -1000,7 +1000,8 @@ export async function seedProspectDemo(
 
   const hashSecret =
     deps.hashSecret ?? ((plain: string) => bcrypt.hash(plain, 10));
-  const readLogo = deps.readLogoFile ?? ((filePath: string) => fs.readFileSync(filePath));
+  const readLogo =
+    deps.readLogoFile ?? ((filePath: string) => fs.readFileSync(filePath));
 
   const tenantId = randomUUID();
   const passwordHash = await hashSecret(config.password);
@@ -1151,6 +1152,17 @@ export async function seedProspectDemo(
       hash: topologySeed.hash,
     });
     restaurantTablesSeeded = Number(topologySeed.topology.tableCount ?? 0);
+  }
+
+  // 8b. Seed today's BCN official FX rate idempotently so newly linked terminals
+  // receive a valid official rate without overwriting an existing real rate.
+  if (typeof deps.dataSource?.query === 'function') {
+    await deps.dataSource.query(
+      `INSERT INTO inventory_bcn_fx_rates (id, effective_date, rate_nio)
+       VALUES (gen_random_uuid(), CURRENT_DATE, $1)
+       ON CONFLICT (effective_date) DO NOTHING`,
+      [config.fx],
+    );
   }
 
   // 9. Opening inventory/kardex + open cash shift + historical invoices

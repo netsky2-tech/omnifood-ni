@@ -531,5 +531,30 @@ describe('L1-10a: TerminalPrimingService (Unit)', () => {
       expect(resultB.fiscalConfig?.businessName).toBe('Food Park B');
       expect(JSON.stringify(resultB)).not.toContain('Tenant A');
     });
+
+    it('passes through restaurantAreas, restaurantTables, and bcnOfficialExchangeRate when present (#1007)', async () => {
+      const envelope = buildEnvelope({
+        tenantId,
+        productName: 'Gallo Pinto',
+        fiscalBusinessName: 'Comidería Doña Rosa',
+      });
+      envelope.deltas.restaurantAreas = [
+        { id: 'SALON_PRINCIPAL', name: 'Salón Principal', displayOrder: 0, isActive: true },
+      ];
+      envelope.deltas.restaurantTables = [
+        { id: 'M-01', areaId: 'SALON_PRINCIPAL', tableNumber: 'M-01', capacity: 4 },
+      ];
+      envelope.bcnOfficialExchangeRate = 36.6243;
+      envelope.bcnOfficialExchangeRateDate = '2026-12-02';
+      inboundSyncService.getInboundDeltas.mockResolvedValue(envelope);
+
+      const result = await service.getPrimingPayload(tenantId);
+
+      expect(result.deltas.restaurantAreas).toEqual(envelope.deltas.restaurantAreas);
+      expect(result.deltas.restaurantTables).toEqual(envelope.deltas.restaurantTables);
+      expect(result.bcnOfficialExchangeRate).toBe(36.6243);
+      expect(result.bcnOfficialExchangeRateDate).toBe('2026-12-02');
+      expect(result.deltas.bcnOfficialExchangeRate).toBe(36.6243);
+    });
   });
 });
