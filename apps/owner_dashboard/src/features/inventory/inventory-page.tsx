@@ -22,6 +22,7 @@ import { InsumosTab } from "./insumos-tab";
 import { InventoryDivergencePanel } from "./divergence-panel";
 import { SuppliersTab } from "./suppliers-tab";
 import { PurchasesTab } from "./purchases-tab";
+import { CountSessionsTab } from "./count-sessions-tab";
 import { useEntitlements } from "@/features/entitlements/use-entitlements";
 import { PremiumLocked } from "@/features/entitlements/premium-locked";
 import {
@@ -38,6 +39,7 @@ type TabId =
   | "cogs"
   | "kardex"
   | "alerts"
+  | "counts"
   | "conciliacion";
 
 const TABS: { id: TabId; label: string }[] = [
@@ -48,6 +50,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "cogs", label: "COGS / Margen" },
   { id: "kardex", label: "Kardex" },
   { id: "alerts", label: "Alertas" },
+  { id: "counts", label: "Conteos" },
   // FD-01: what did not add up between a sale and the inventory that backed
   // it, and which insumo caused it.
   { id: "conciliacion", label: "Conciliación" },
@@ -700,9 +703,12 @@ export function InventoryPage() {
   const suppliersLocked =
     !entitlementsPending &&
     !canAccessPremiumSurface(capabilities, "inventory.suppliers");
+  const countsLocked =
+    !entitlementsPending &&
+    !canAccessPremiumSurface(capabilities, "inventory.counts");
   const tabParam = searchParams.get("tab") as TabId | null;
   const initialTab: TabId =
-    tabParam && ["valuation", "insumos", "purchases", "cogs", "kardex", "alerts"].includes(tabParam)
+    tabParam && TABS.some((t) => t.id === tabParam)
       ? tabParam
       : "valuation";
   const [activeTab, setActiveTab] = useState<TabId>(initialTab);
@@ -851,6 +857,15 @@ export function InventoryPage() {
           <KardexTab startDate={range.startDate} endDate={range.endDate} />
         )}
         {activeTab === "alerts" && <AlertsTab initialSeverity={severityFilter} />}
+        {activeTab === "counts" &&
+          (countsLocked ? (
+            <PremiumLocked
+              capability={surfacePremiumCapability("inventory.counts")}
+              featureName="Conteos físicos (R-05)"
+            />
+          ) : (
+            <CountSessionsTab startDate={range.startDate} endDate={range.endDate} />
+          ))}
         {activeTab === "conciliacion" && <InventoryDivergencePanel />}
       </div>
     </div>

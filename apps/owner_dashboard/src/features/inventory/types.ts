@@ -239,3 +239,23 @@ export interface PurchasePreviewResult {
   projectedStock: number;
   requiresBatchTracking: boolean;
 }
+
+export interface CountSessionSummary {
+  id: string;
+  warehouseId: string;
+  warehouseName: string;
+  status: string;
+  notes: string | null;
+  cutoffAt: string;
+  postedAt: string | null;
+  createdAt: string;
+  entryCount: number;
+  lineCount: number;
+  disputedCount: number;
+}
+
+export interface CountSessionFilters {
+  from?: string;
+  to?: string;
+  limit?: number;
+}
