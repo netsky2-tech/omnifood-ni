@@ -356,24 +356,47 @@
     .pack-price { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500; color: var(--web-text-muted); }
     .pack-card p { margin-top: var(--space-3); font-size: var(--text-body-sm); color: var(--web-text-secondary); }
     .pack-note { margin-top: var(--space-4); font-size: var(--text-body-sm); color: var(--web-text-secondary); }
-    /* Notas de los planes bajo la grilla: capacidad fiscal, terminal y Enterprise (banda continua con #precios) */
+    /* Notas de los planes: tres hechos verificables bajo la grilla, en la misma
+       banda gris y sobre una regla que los separa de las tarjetas. Sin cajas:
+       el hairline y la retícula hacen el trabajo, no un contenedor extra. */
     #precios { padding-bottom: 0; }
     .section-pricing-notes { padding-block: var(--space-6) var(--space-8); }
-    .plan-fiscal { max-width: 72ch; font-size: var(--text-body-md); line-height: 1.6; color: var(--web-text-primary); }
-    .plan-terminal-note, .plan-enterprise-line { max-width: 72ch; margin-top: var(--space-3); font-size: var(--text-body-sm); line-height: 1.6; color: var(--web-text-secondary); }
-    /* Add-ons: bloque propio y compacto, lista de definición (nombre a la izquierda, precio en mono a la derecha) */
-    .section-addons { padding-block: var(--space-8); }
-    .addons-list { margin: var(--space-5) 0 0; max-width: 560px; background: #FFFFFF; border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); overflow: hidden; }
-    .addon-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) var(--space-5); }
-    .addon-row + .addon-row { border-top: 1px solid var(--web-border-hairline); }
+    .plan-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); margin: 0; padding-top: var(--space-5); border-top: 1px solid var(--web-border-hairline); }
+    .plan-fact dt { font-family: var(--font-mono); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--web-emerald-700); }
+    .plan-fact dd { margin: var(--space-2) 0 0; font-size: var(--text-body-sm); line-height: 1.6; color: var(--web-text-secondary); }
+    /* Cierre de la escalera: packs y CTA en una línea; antes eran dos bloques sueltos */
+    .plan-tail { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); margin-top: var(--space-6); }
+    .plan-tail .ladder-close { margin: 0; max-width: 62ch; font-weight: 600; color: var(--web-text-primary); }
+    .plan-tail > p:last-child { flex: 0 0 auto; }
+    .plan-tail .btn { white-space: nowrap; }
+    /* Add-ons y condiciones: banda blanca de dos columnas, sin cajas ni letra
+       pequeña. Son condiciones materiales y se leen como contenido. */
+    .pricing-detail { background: var(--web-bg-canvas); padding-block: var(--space-8) var(--space-12); }
+    .pricing-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-10); }
+    .detail-title { font-family: var(--font-subheading); font-size: var(--text-heading-sm); font-weight: 700; color: var(--web-text-primary); }
+    .addons-list { margin: var(--space-4) 0 0; border-top: 1px solid var(--web-border-hairline); }
+    .addon-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--web-border-hairline); }
     .addon-row dt { font-family: var(--font-subheading); font-size: var(--text-body-sm); font-weight: 600; color: var(--web-text-primary); }
     .addon-row dd { margin: 0; font-family: var(--font-mono); font-size: 0.8125rem; color: var(--web-text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .section-condiciones { padding-block: var(--space-8) var(--space-12); }
-    .fineprint { background: var(--web-bg-subtle); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-5) var(--space-6); }
-    .fineprint-title { font-family: var(--font-subheading); font-size: var(--text-eyebrow); font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: var(--web-text-primary); }
-    .fineprint-list { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: grid; gap: var(--space-3); }
-    .fineprint-list li { font-size: var(--text-body-sm); line-height: 1.6; color: var(--web-text-muted); padding-left: 16px; position: relative; }
-    .fineprint-list li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--web-navy-100); }
+    .addon-row dd span { color: var(--web-text-muted); }
+    .addons-note { margin-top: var(--space-4); font-size: var(--text-body-sm); line-height: 1.6; color: var(--web-text-secondary); }
+    .conditions-list { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: grid; gap: var(--space-3); }
+    .conditions-list li { position: relative; padding-left: 16px; font-size: var(--text-body-sm); line-height: 1.6; color: var(--web-text-secondary); }
+    .conditions-list li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--web-emerald-500); }
+    @media (max-width: 900px) {
+      .plan-facts { grid-template-columns: 1fr; gap: var(--space-4); }
+      .plan-tail { flex-direction: column; align-items: flex-start; }
+      .pricing-detail-grid { grid-template-columns: 1fr; gap: var(--space-8); }
+    }
+    /* Entre 721 y 900 las tres tarjetas siguen en fila y el importe de Pro
+       no cabe con su "/mes" en la misma línea: baja un paso el tamaño. */
+    @media (min-width: 721px) and (max-width: 900px) { .plan-amount { font-size: 2rem; } }
+    /* En móvil el nombre y el precio de un add-on no caben en una línea sin
+       apretarse; se apilan y el precio conserva su lectura tabular. */
+    @media (max-width: 520px) {
+      .addon-row { flex-direction: column; gap: 2px; }
+      .addon-row dd { white-space: normal; }
+    }
     @media (max-width: 720px) { .plan-grid { grid-template-columns: 1fr; } .pack-grid { grid-template-columns: 1fr; } }
 
     /* ===== FAQ unificado (estilo taste: un contenedor, celdas con hairlines internas) ===== */

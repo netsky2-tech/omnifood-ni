@@ -466,3 +466,66 @@
         if (lastFocus) lastFocus.focus();
       });
     })();
+
+    /* ---- FAQ: acordeón donde la retícula se apila (≤900px) ----
+       En una columna, diez respuestas abiertas empujan el CTA varias pantallas.
+       El JS monta un disclosure por pregunta; el HTML fuente no cambia, así que
+       sin JS todas las respuestas siguen visibles y el contenido indexable es el
+       mismo. En escritorio se desmonta y queda el grid de dos columnas. */
+    (function () {
+      var grids = Array.prototype.slice.call(document.querySelectorAll('.faq-cells, .faq-grid'));
+      if (!grids.length) return;
+      var mq = window.matchMedia ? window.matchMedia('(max-width: 900px)') : null;
+      if (!mq) return;
+      var mounted = false;
+      var seq = 0;
+
+      function mount() {
+        if (mounted) return;
+        mounted = true;
+        grids.forEach(function (grid) {
+          grid.classList.add('faq-accordion');
+          Array.prototype.forEach.call(grid.children, function (cell, idx) {
+            var h3 = cell.querySelector('h3');
+            var p = cell.querySelector('p');
+            if (!h3 || !p || h3.querySelector('button')) return;
+            if (!p.id) p.id = 'faq-a-' + (++seq);
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'faq-q';
+            btn.setAttribute('aria-controls', p.id);
+            btn.setAttribute('aria-expanded', idx === 0 ? 'true' : 'false');
+            while (h3.firstChild) btn.appendChild(h3.firstChild);
+            h3.appendChild(btn);
+            cell.classList.toggle('is-open', idx === 0);
+            btn.addEventListener('click', function () {
+              var open = btn.getAttribute('aria-expanded') === 'true';
+              btn.setAttribute('aria-expanded', String(!open));
+              cell.classList.toggle('is-open', !open);
+            });
+          });
+        });
+      }
+
+      function unmount() {
+        if (!mounted) return;
+        mounted = false;
+        grids.forEach(function (grid) {
+          grid.classList.remove('faq-accordion');
+          Array.prototype.forEach.call(grid.children, function (cell) {
+            var btn = cell.querySelector('button.faq-q');
+            var h3 = cell.querySelector('h3');
+            if (btn && h3) {
+              while (btn.firstChild) h3.appendChild(btn.firstChild);
+              btn.parentNode.removeChild(btn);
+            }
+            cell.classList.remove('is-open');
+          });
+        });
+      }
+
+      function sync() { if (mq.matches) mount(); else unmount(); }
+      sync();
+      if (typeof mq.addEventListener === 'function') mq.addEventListener('change', sync);
+      else if (typeof mq.addListener === 'function') mq.addListener(sync);
+    })();

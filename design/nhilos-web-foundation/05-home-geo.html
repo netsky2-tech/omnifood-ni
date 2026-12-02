@@ -569,53 +569,62 @@
             <p class="plan-for">Restaurantes, minimarkets, farmacias piloto y alto flujo.</p>
           </article>
         </div>
-        <p class="ladder-close">Los packs de capacidad (Retail, Cocina, US$39/mes) se detallan en la página de precios.</p>
-        <p style="margin-top: var(--space-5);"><a class="btn btn-secondary" href="/precios/">Ver los planes en detalle</a></p>
-      </div>
-    </section>
-
-    <!-- 8a · PRECIOS: NOTAS DE LOS PLANES (soporte bajo la escalera, misma banda que #precios) -->
-    <section class="section section-subtle section-pricing-notes" id="precios-notas" aria-label="Información de los planes">
-      <div class="container reveal">
-        <!-- CLAIM GUARD (#983): el documento de precios lista "facturación impresa DGI" en Esencial, pero la impresión genérica (adaptador ESC/POS) es el issue #983 y sigue abierta. "Facturación impresa" vuelve a esta sección cuando #983 cierre. No publicar la mecánica como "electrónica" ni como "autorizada por la DGI": la autorización pertenece al contribuyente, no al software. -->
-        <p class="plan-fiscal">Facturación: todos los planes emiten factura con la mecánica que exige la DT 09-2007: consecutivo inalterable, anulación solo con motivo auditado y libros de ventas exportables.</p>
-        <p class="plan-terminal-note">Una terminal es un punto de cobro habilitado, no un equipo. El sistema corre en un Android que ya tengas, o en un kit que cotizamos aparte según tu mostrador.</p>
-        <p class="plan-enterprise-line">¿Cadenas o requerimientos a medida? Enterprise se cotiza según el alcance.</p>
-      </div>
-    </section>
-
-    <!-- 8b · PRECIOS: ADD-ONS -->
-    <section class="section section-subtle section-addons" id="addons" aria-labelledby="addons-title">
-      <div class="container reveal">
-        <h2 class="h-md" id="addons-title">Add-ons</h2>
-        <dl class="addons-list">
-          <div class="addon-row">
-            <dt>Terminal adicional</dt>
-            <dd>US$40/mes (US$29 en Pro)</dd>
-          </div>
-          <div class="addon-row">
-            <dt>Cuenta de propietario adicional</dt>
-            <dd>US$10/mes</dd>
-          </div>
-        </dl>
-        <p class="pack-note">La activación de una terminal adicional lleva una cuota única de enrolamiento, además de la mensualidad. Este bloque no es el catálogo completo: el detalle de cada add-on se cotiza según tu operación.</p>
-      </div>
-    </section>
-
-    <!-- 8c · PRECIOS: CONDICIONES DEL SERVICIO -->
-    <section class="section section-condiciones" id="condiciones" aria-labelledby="condiciones-title">
-      <div class="container reveal">
-        <div class="fineprint">
-          <h2 class="fineprint-title" id="condiciones-title">Condiciones del servicio</h2>
-          <ul class="fineprint-list">
-            <li>El hardware se cobra aparte, como kit o aprovisionamiento, nunca dentro de la mensualidad.</li>
-            <li>El setup no es reembolsable.</li>
-            <li>Precios en dólares: la conversión a córdobas usa la referencia del BCN del día del cobro.</li>
-            <li>El portal del propietario se habilita al terminar la puesta en marcha.</li>
-          </ul>
+        <div class="plan-tail">
+          <p class="ladder-close">Packs de capacidad (Retail y Cocina, US$39/mes cada uno): Operación incluye uno y Pro los dos. En Esencial se suman al plan. El detalle está en la página de precios.</p>
+          <p><a class="btn btn-secondary" href="/precios/">Ver los planes en detalle</a></p>
         </div>
       </div>
     </section>
+
+    <!-- 8a · PRECIOS: CAPACIDAD FISCAL, TERMINAL Y ENTERPRISE (misma banda que #precios) -->
+    <section class="section-cont section-subtle section-pricing-notes" id="precios-notas" aria-label="Información de los planes">
+      <div class="container reveal">
+        <!-- CLAIM GUARD (#983): el documento de precios lista "facturación impresa DGI" en Esencial, pero la impresión genérica (adaptador ESC/POS) es el issue #983 y sigue abierta. "Facturación impresa" vuelve a esta sección cuando #983 cierre. No publicar la mecánica como "electrónica" ni como "autorizada por la DGI": la autorización pertenece al contribuyente, no al software. -->
+        <dl class="plan-facts">
+          <div class="plan-fact">
+            <dt>Facturación</dt>
+            <dd>Todos los planes emiten factura con la mecánica que exige la DT 09-2007: consecutivo inalterable, anulación solo con motivo auditado y libros de ventas exportables.</dd>
+          </div>
+          <div class="plan-fact">
+            <dt>Terminal</dt>
+            <dd>Una terminal es un punto de cobro habilitado, no un equipo. El sistema corre en un Android que ya tengas, o en un kit que cotizamos aparte según tu mostrador.</dd>
+          </div>
+          <div class="plan-fact">
+            <dt>Enterprise</dt>
+            <dd>¿Cadenas o requerimientos a medida? Se cotiza según el alcance.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- 8b · PRECIOS: ADD-ONS Y CONDICIONES DEL SERVICIO -->
+    <div class="section-cont pricing-detail">
+      <div class="container pricing-detail-grid reveal">
+        <section id="addons" aria-labelledby="addons-title">
+          <h3 class="detail-title" id="addons-title">Add-ons</h3>
+          <dl class="addons-list">
+            <div class="addon-row">
+              <dt>Terminal adicional</dt>
+              <dd>US$40/mes <span>(US$29 en Pro)</span></dd>
+            </div>
+            <div class="addon-row">
+              <dt>Cuenta de propietario adicional</dt>
+              <dd>US$10/mes</dd>
+            </div>
+          </dl>
+          <p class="addons-note">La activación de una terminal adicional lleva una cuota única de enrolamiento. No es el catálogo completo: cada add-on se cotiza según tu operación.</p>
+        </section>
+        <section id="condiciones" aria-labelledby="condiciones-title">
+          <h3 class="detail-title" id="condiciones-title">Condiciones del servicio</h3>
+          <ul class="conditions-list">
+            <li>El hardware se cobra aparte, como kit o aprovisionamiento, nunca dentro de la mensualidad.</li>
+            <li>El setup no es reembolsable.</li>
+            <li>Los precios son en dólares: la conversión a córdobas usa la referencia del BCN del día del cobro.</li>
+            <li>El portal del propietario se habilita al terminar la puesta en marcha.</li>
+          </ul>
+        </section>
+      </div>
+    </div>
 
     <!-- 9 · FAQ humano -->
     <section class="section section-subtle" id="faq" aria-labelledby="faq-title">

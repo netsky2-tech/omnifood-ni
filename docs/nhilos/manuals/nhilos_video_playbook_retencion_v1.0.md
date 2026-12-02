@@ -133,3 +133,30 @@ de referencias externas:
 
 Si la pieza cumple las reglas y la retención no sube, el problema no es la
 duración ni el gancho: es el tema. Ahí se cambia el ángulo, no el formato.
+
+## Medición semana del 16 al 22 de noviembre de 2026 (corte 23/11)
+
+### TikTok (canal principal · `R7`)
+
+| Pieza | Formato / Duración | Visualizaciones | Promedio | `% Visto` | Completado | Me gusta | Comentarios | Guardados (`saves/1k`) | Nuevos seg. |
+|---|---|---|---|---|---|---|---|---|---|
+| Martes 17/11 · Carrusel 3 fugas | Modo foto (4 láminas) | 610 | `2.3/4` fotos (`1h 30m 37s` total) | `n/d` | `n/d` | 7 | `n/d` | 3 (`4.92`) | 2 |
+| Jueves 19/11 · Vuelto $20 / C$1 | Video `18 s` (`T2→T5→T2`) | 423 | **7.6 s** | **42%** | **8.48%** | **28** | **1 comercial** (+1 resp.) | 1 (`2.36`) | `n/d` |
+| Viernes 20/11 · Cajero nuevo | Video `25 s` (`T5→T2→T5`) | 532 | 3.8 s | ~15%* | 2.61% | 10 | 0 | 0 (`0.0`) | 2 |
+
+*\*En Viernes 20/11 se reportó `2.61%` video completo y `15%` en curva de retención (consistente con `3.8 s / 25 s = 15.2%` visto promedio).*
+
+### Instagram + Facebook (extensión)
+
+| Pieza | Visualizaciones (IG / FB) | Espectadores | Promedio | Omisiones `0–3s` | Me gusta | Reposts | Comentarios / Guardados |
+|---|---|---|---|---|---|---|---|
+| Martes 17/11 · Carrusel | 36 (20 / 16) | 8 | `n/d` | `n/d` | 2 (1 portada, 0 resto) | 1 | `n/d` |
+| Jueves 19/11 · Vuelto $20 / C$1 | 32 (17 / 15) | 12 | 4 s | 75.0% | 1 | 1 (8.3%) | 0% / 0% |
+| Viernes 20/11 · Cajero nuevo | 58 (27 / 31) | 17 | 6 s | 83.3% | 1 (5.6%) | 1 (5.6%) | 0% / 0% |
+
+### Aprendizajes que ajustan reglas (23/11/2026)
+
+1. **Nueva línea base interna en TikTok:** la Pieza 2 (`18 s`, apertura `T2` con pérdida financiera directa) movió el techo interno de `16%` → **`42%` visto** (objetivo `40%` alcanzado), de `5.9 s` → **`7.6 s`** promedio y de `3.24%` → **`8.48%` completado** (objetivo sigue en `15%`).
+2. **Prohibido abrir `f1` con UI (`T5`), incluso con Macro-Zoom:** Viernes 20/11 abrió `f1` con Macro-Zoom sobre `Nombre o SKU` + `25 s` de duración y colapsó a `3.8 s`, `2.61%` completado, `83.3%` omisión en IG y `0` guardados/comentarios. **Ajuste operativo a `R3`:** los primeros `3 s` deben ser `T1` (escena real en mostrador) o `T2` (cifra/conflicto tipográfico), nunca interfaz `T5`.
+3. **Techo práctico actual de duración (`R1`):** mientras no existan escenas reales (`T1`) que sostengan ritmo, mantener demos digitales en **`15–18 s`** (no `25 s`).
+4. **Señal geográfica lograda:** TikTok pasó de `75.9%` a **`98%–99.3%` Nicaragua**, con búsquedas orgánicas de marca (`nhilosapp`) e intención (`sacando 20 dolares venta nicaragua`). El reto siguiente ya no es alcance ni geografía: es **guardados (`R5`, hoy `0–4.92/1k` vs `15/1k`)** y **comentarios comerciales verificados**.

@@ -155,6 +155,59 @@ class ProductCardThumbnail extends StatelessWidget {
   /// Share of the box the typographic monogram occupies.
   static const double _monogramRatio = 0.28;
 
+  /// Photos shipped inside the APK for the demo catalog.
+  ///
+  /// A provisioned terminal can carry products without `image_url`, and a
+  /// remote URL would break the offline proof (airplane mode with no cache).
+  /// These are resolved by normalized product name and used **only** when the
+  /// product has no stored image, so a real synced photo always wins.
+  static const Map<String, String> _bundledPhotos = {
+    'espresso simple': 'assets/products/espresso-simple.jpg',
+    'espresso doble': 'assets/products/espresso-doble.jpg',
+    'capuchino 8oz': 'assets/products/capuchino-8oz.jpg',
+    'latte 12oz': 'assets/products/latte-12oz.jpg',
+    'latte almendra 12oz': 'assets/products/latte-almendra-12oz.webp',
+    'sandwich jamon y queso': 'assets/products/sandwich-jamon-queso.jpg',
+    'jugo natural 12oz': 'assets/products/jugo-natural-12oz.jpg',
+    'frappe de cafe 12oz': 'assets/products/frappe-cafe-12oz.jpg',
+    'agua embotellada 500ml': 'assets/products/agua-embotellada-500ml.jpg',
+    'croissant de mantequilla': 'assets/products/croissant-mantequilla.jpg',
+    'gaseosa en lata 355ml': 'assets/products/gaseosa-lata-355ml.webp',
+    'queque holandes rebanada': 'assets/products/queque-holandes-rebanada.jpg',
+  };
+
+  static const Map<String, String> _diacritics = {
+    'á': 'a',
+    'é': 'e',
+    'í': 'i',
+    'ó': 'o',
+    'ú': 'u',
+    'ü': 'u',
+    'ñ': 'n',
+    'à': 'a',
+    'è': 'e',
+    'ì': 'i',
+    'ò': 'o',
+    'ù': 'u',
+    'ç': 'c',
+  };
+
+  /// Normalizes a product name so the bundled map survives accents, casing and
+  /// punctuation differences between the seeded catalog and the APK assets.
+  static String normalizeProductName(String name) {
+    var normalized = name.toLowerCase();
+    _diacritics.forEach((from, to) {
+      normalized = normalized.replaceAll(from, to);
+    });
+    normalized = normalized.replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+    return normalized.replaceAll(RegExp(r'\s+'), ' ');
+  }
+
+  /// Asset path for the bundled demo catalog, or `null` when the product has
+  /// no shipped photo (the widget then falls back to the category glyph).
+  static String? bundledPhotoFor(String productName) =>
+      _bundledPhotos[normalizeProductName(productName)];
+
   const ProductCardThumbnail({
     super.key,
     this.imageUrl,
@@ -249,9 +302,50 @@ class ProductCardThumbnail extends StatelessWidget {
         width: boxWidth,
         height: boxHeight,
         fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          // A synced remote URL that cannot load (airplane mode, no cache, dead
+          // host) must not cost the demo its photo: fall back to the bundled
+          // asset before giving up on the category glyph.
+          final bundled = bundledPhotoFor(productName);
+          if (bundled != null) {
+            return Image.asset(
+              bundled,
+              width: boxWidth,
+              height: boxHeight,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) =>
+                  _buildFallback(visual, resolvedColor, box),
+            );
+          }
+          return _buildFallback(visual, resolvedColor, box);
+        },
+      );
+      // 3. Explicit bundled asset
+    } else if (cleanUrl.startsWith('assets/')) {
+      photo = Image.asset(
+        cleanUrl,
+        width: boxWidth,
+        height: boxHeight,
+        fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) =>
             _buildFallback(visual, resolvedColor, box),
       );
+    }
+
+    // 4. Bundled demo catalog resolved by product name. Offline-safe by
+    // construction: no network, no cache dependency.
+    if (photo == null) {
+      final bundled = bundledPhotoFor(productName);
+      if (bundled != null) {
+        photo = Image.asset(
+          bundled,
+          width: boxWidth,
+          height: boxHeight,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stackTrace) =>
+              _buildFallback(visual, resolvedColor, box),
+        );
+      }
     }
 
     return Container(

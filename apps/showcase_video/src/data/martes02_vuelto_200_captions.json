@@ -1,0 +1,808 @@
+{
+  "source": "edge-tts es-NI-FedericoNeural (+4%)",
+  "engine": "edge-tts-wordboundary",
+  "language": "es",
+  "fps": 30,
+  "beat_frames": {
+    "hook": 151,
+    "prueba": 180,
+    "resumen": 152,
+    "cta": 78
+  },
+  "total_frames": 561,
+  "word_count": 48,
+  "chunk_count": 13,
+  "words": [
+    {
+      "word": "Diciembre",
+      "start_s": 0.0,
+      "end_s": 0.449,
+      "start_frame": 0,
+      "end_frame": 13
+    },
+    {
+      "word": "hora",
+      "start_s": 0.693,
+      "end_s": 0.853,
+      "start_frame": 21,
+      "end_frame": 26
+    },
+    {
+      "word": "pico",
+      "start_s": 0.863,
+      "end_s": 1.182,
+      "start_frame": 26,
+      "end_frame": 35
+    },
+    {
+      "word": "y",
+      "start_s": 1.193,
+      "end_s": 1.289,
+      "start_frame": 36,
+      "end_frame": 39
+    },
+    {
+      "word": "un",
+      "start_s": 1.299,
+      "end_s": 1.395,
+      "start_frame": 39,
+      "end_frame": 42
+    },
+    {
+      "word": "billete",
+      "start_s": 1.405,
+      "end_s": 1.756,
+      "start_frame": 42,
+      "end_frame": 53
+    },
+    {
+      "word": "de",
+      "start_s": 1.767,
+      "end_s": 1.852,
+      "start_frame": 53,
+      "end_frame": 56
+    },
+    {
+      "word": "doscientos",
+      "start_s": 1.862,
+      "end_s": 2.5,
+      "start_frame": 56,
+      "end_frame": 75
+    },
+    {
+      "word": "Contarlo",
+      "start_s": 3.226,
+      "end_s": 3.651,
+      "start_frame": 97,
+      "end_frame": 110
+    },
+    {
+      "word": "a",
+      "start_s": 3.662,
+      "end_s": 3.742,
+      "start_frame": 110,
+      "end_frame": 112
+    },
+    {
+      "word": "mano",
+      "start_s": 3.694,
+      "end_s": 3.949,
+      "start_frame": 111,
+      "end_frame": 118
+    },
+    {
+      "word": "frena",
+      "start_s": 3.96,
+      "end_s": 4.215,
+      "start_frame": 119,
+      "end_frame": 126
+    },
+    {
+      "word": "la",
+      "start_s": 4.225,
+      "end_s": 4.321,
+      "start_frame": 127,
+      "end_frame": 130
+    },
+    {
+      "word": "fila",
+      "start_s": 4.332,
+      "end_s": 4.65,
+      "start_frame": 130,
+      "end_frame": 140
+    },
+    {
+      "word": "Mirá",
+      "start_s": 5.033,
+      "end_s": 5.235,
+      "start_frame": 151,
+      "end_frame": 157
+    },
+    {
+      "word": "en",
+      "start_s": 5.245,
+      "end_s": 5.33,
+      "start_frame": 157,
+      "end_frame": 160
+    },
+    {
+      "word": "pantalla",
+      "start_s": 5.341,
+      "end_s": 5.755,
+      "start_frame": 160,
+      "end_frame": 173
+    },
+    {
+      "word": "real",
+      "start_s": 5.766,
+      "end_s": 6.064,
+      "start_frame": 173,
+      "end_frame": 182
+    },
+    {
+      "word": "cuenta",
+      "start_s": 6.308,
+      "end_s": 6.553,
+      "start_frame": 189,
+      "end_frame": 197
+    },
+    {
+      "word": "de",
+      "start_s": 6.563,
+      "end_s": 6.67,
+      "start_frame": 197,
+      "end_frame": 200
+    },
+    {
+      "word": "ciento",
+      "start_s": 6.68,
+      "end_s": 6.978,
+      "start_frame": 200,
+      "end_frame": 209
+    },
+    {
+      "word": "ochenta",
+      "start_s": 6.988,
+      "end_s": 7.265,
+      "start_frame": 210,
+      "end_frame": 218
+    },
+    {
+      "word": "y",
+      "start_s": 7.275,
+      "end_s": 7.355,
+      "start_frame": 218,
+      "end_frame": 221
+    },
+    {
+      "word": "cinco",
+      "start_s": 7.318,
+      "end_s": 7.679,
+      "start_frame": 220,
+      "end_frame": 230
+    },
+    {
+      "word": "tocás",
+      "start_s": 7.903,
+      "end_s": 8.19,
+      "start_frame": 237,
+      "end_frame": 246
+    },
+    {
+      "word": "doscientos",
+      "start_s": 8.2,
+      "end_s": 8.742,
+      "start_frame": 246,
+      "end_frame": 262
+    },
+    {
+      "word": "y",
+      "start_s": 8.753,
+      "end_s": 8.833,
+      "start_frame": 263,
+      "end_frame": 265
+    },
+    {
+      "word": "te",
+      "start_s": 8.838,
+      "end_s": 8.944,
+      "start_frame": 265,
+      "end_frame": 268
+    },
+    {
+      "word": "da",
+      "start_s": 8.955,
+      "end_s": 9.082,
+      "start_frame": 269,
+      "end_frame": 272
+    },
+    {
+      "word": "el",
+      "start_s": 9.093,
+      "end_s": 9.173,
+      "start_frame": 273,
+      "end_frame": 275
+    },
+    {
+      "word": "vuelto",
+      "start_s": 9.178,
+      "end_s": 9.422,
+      "start_frame": 275,
+      "end_frame": 283
+    },
+    {
+      "word": "exacto",
+      "start_s": 9.433,
+      "end_s": 9.89,
+      "start_frame": 283,
+      "end_frame": 297
+    },
+    {
+      "word": "Quince",
+      "start_s": 11.033,
+      "end_s": 11.262,
+      "start_frame": 331,
+      "end_frame": 338
+    },
+    {
+      "word": "córdobas",
+      "start_s": 11.273,
+      "end_s": 11.698,
+      "start_frame": 338,
+      "end_frame": 351
+    },
+    {
+      "word": "sin",
+      "start_s": 11.708,
+      "end_s": 11.847,
+      "start_frame": 351,
+      "end_frame": 355
+    },
+    {
+      "word": "calculadora",
+      "start_s": 11.857,
+      "end_s": 12.474,
+      "start_frame": 356,
+      "end_frame": 374
+    },
+    {
+      "word": "Ideal",
+      "start_s": 13.2,
+      "end_s": 13.582,
+      "start_frame": 396,
+      "end_frame": 407
+    },
+    {
+      "word": "para",
+      "start_s": 13.593,
+      "end_s": 13.752,
+      "start_frame": 408,
+      "end_frame": 413
+    },
+    {
+      "word": "pulpería",
+      "start_s": 13.763,
+      "end_s": 14.294,
+      "start_frame": 413,
+      "end_frame": 429
+    },
+    {
+      "word": "cafetería",
+      "start_s": 14.518,
+      "end_s": 15.07,
+      "start_frame": 436,
+      "end_frame": 452
+    },
+    {
+      "word": "o",
+      "start_s": 15.081,
+      "end_s": 15.161,
+      "start_frame": 452,
+      "end_frame": 455
+    },
+    {
+      "word": "fritanga",
+      "start_s": 15.134,
+      "end_s": 15.644,
+      "start_frame": 454,
+      "end_frame": 469
+    },
+    {
+      "word": "Escribinos",
+      "start_s": 16.1,
+      "end_s": 16.559,
+      "start_frame": 483,
+      "end_frame": 497
+    },
+    {
+      "word": "Vuelto",
+      "start_s": 16.57,
+      "end_s": 16.815,
+      "start_frame": 497,
+      "end_frame": 504
+    },
+    {
+      "word": "al",
+      "start_s": 16.825,
+      "end_s": 16.91,
+      "start_frame": 505,
+      "end_frame": 507
+    },
+    {
+      "word": "WhatsApp",
+      "start_s": 16.921,
+      "end_s": 17.314,
+      "start_frame": 508,
+      "end_frame": 519
+    },
+    {
+      "word": "en",
+      "start_s": 17.325,
+      "end_s": 17.42,
+      "start_frame": 520,
+      "end_frame": 523
+    },
+    {
+      "word": "pantalla",
+      "start_s": 17.431,
+      "end_s": 17.909,
+      "start_frame": 523,
+      "end_frame": 537
+    }
+  ],
+  "chunks": [
+    {
+      "text": "Diciembre hora pico y",
+      "start_s": 0.0,
+      "end_s": 1.289,
+      "start_frame": 0,
+      "end_frame": 39,
+      "words": [
+        {
+          "word": "Diciembre",
+          "start_s": 0.0,
+          "end_s": 0.449,
+          "start_frame": 0,
+          "end_frame": 13
+        },
+        {
+          "word": "hora",
+          "start_s": 0.693,
+          "end_s": 0.853,
+          "start_frame": 21,
+          "end_frame": 26
+        },
+        {
+          "word": "pico",
+          "start_s": 0.863,
+          "end_s": 1.182,
+          "start_frame": 26,
+          "end_frame": 35
+        },
+        {
+          "word": "y",
+          "start_s": 1.193,
+          "end_s": 1.289,
+          "start_frame": 36,
+          "end_frame": 39
+        }
+      ]
+    },
+    {
+      "text": "un billete de doscientos",
+      "start_s": 1.299,
+      "end_s": 2.5,
+      "start_frame": 39,
+      "end_frame": 75,
+      "words": [
+        {
+          "word": "un",
+          "start_s": 1.299,
+          "end_s": 1.395,
+          "start_frame": 39,
+          "end_frame": 42
+        },
+        {
+          "word": "billete",
+          "start_s": 1.405,
+          "end_s": 1.756,
+          "start_frame": 42,
+          "end_frame": 53
+        },
+        {
+          "word": "de",
+          "start_s": 1.767,
+          "end_s": 1.852,
+          "start_frame": 53,
+          "end_frame": 56
+        },
+        {
+          "word": "doscientos",
+          "start_s": 1.862,
+          "end_s": 2.5,
+          "start_frame": 56,
+          "end_frame": 75
+        }
+      ]
+    },
+    {
+      "text": "Contarlo a mano frena",
+      "start_s": 3.226,
+      "end_s": 4.215,
+      "start_frame": 97,
+      "end_frame": 126,
+      "words": [
+        {
+          "word": "Contarlo",
+          "start_s": 3.226,
+          "end_s": 3.651,
+          "start_frame": 97,
+          "end_frame": 110
+        },
+        {
+          "word": "a",
+          "start_s": 3.662,
+          "end_s": 3.742,
+          "start_frame": 110,
+          "end_frame": 112
+        },
+        {
+          "word": "mano",
+          "start_s": 3.694,
+          "end_s": 3.949,
+          "start_frame": 111,
+          "end_frame": 118
+        },
+        {
+          "word": "frena",
+          "start_s": 3.96,
+          "end_s": 4.215,
+          "start_frame": 119,
+          "end_frame": 126
+        }
+      ]
+    },
+    {
+      "text": "la fila Mirá en",
+      "start_s": 4.225,
+      "end_s": 5.33,
+      "start_frame": 127,
+      "end_frame": 160,
+      "words": [
+        {
+          "word": "la",
+          "start_s": 4.225,
+          "end_s": 4.321,
+          "start_frame": 127,
+          "end_frame": 130
+        },
+        {
+          "word": "fila",
+          "start_s": 4.332,
+          "end_s": 4.65,
+          "start_frame": 130,
+          "end_frame": 140
+        },
+        {
+          "word": "Mirá",
+          "start_s": 5.033,
+          "end_s": 5.235,
+          "start_frame": 151,
+          "end_frame": 157
+        },
+        {
+          "word": "en",
+          "start_s": 5.245,
+          "end_s": 5.33,
+          "start_frame": 157,
+          "end_frame": 160
+        }
+      ]
+    },
+    {
+      "text": "pantalla real cuenta de",
+      "start_s": 5.341,
+      "end_s": 6.67,
+      "start_frame": 160,
+      "end_frame": 200,
+      "words": [
+        {
+          "word": "pantalla",
+          "start_s": 5.341,
+          "end_s": 5.755,
+          "start_frame": 160,
+          "end_frame": 173
+        },
+        {
+          "word": "real",
+          "start_s": 5.766,
+          "end_s": 6.064,
+          "start_frame": 173,
+          "end_frame": 182
+        },
+        {
+          "word": "cuenta",
+          "start_s": 6.308,
+          "end_s": 6.553,
+          "start_frame": 189,
+          "end_frame": 197
+        },
+        {
+          "word": "de",
+          "start_s": 6.563,
+          "end_s": 6.67,
+          "start_frame": 197,
+          "end_frame": 200
+        }
+      ]
+    },
+    {
+      "text": "ciento ochenta y cinco",
+      "start_s": 6.68,
+      "end_s": 7.679,
+      "start_frame": 200,
+      "end_frame": 230,
+      "words": [
+        {
+          "word": "ciento",
+          "start_s": 6.68,
+          "end_s": 6.978,
+          "start_frame": 200,
+          "end_frame": 209
+        },
+        {
+          "word": "ochenta",
+          "start_s": 6.988,
+          "end_s": 7.265,
+          "start_frame": 210,
+          "end_frame": 218
+        },
+        {
+          "word": "y",
+          "start_s": 7.275,
+          "end_s": 7.355,
+          "start_frame": 218,
+          "end_frame": 221
+        },
+        {
+          "word": "cinco",
+          "start_s": 7.318,
+          "end_s": 7.679,
+          "start_frame": 220,
+          "end_frame": 230
+        }
+      ]
+    },
+    {
+      "text": "tocás doscientos y te",
+      "start_s": 7.903,
+      "end_s": 8.944,
+      "start_frame": 237,
+      "end_frame": 268,
+      "words": [
+        {
+          "word": "tocás",
+          "start_s": 7.903,
+          "end_s": 8.19,
+          "start_frame": 237,
+          "end_frame": 246
+        },
+        {
+          "word": "doscientos",
+          "start_s": 8.2,
+          "end_s": 8.742,
+          "start_frame": 246,
+          "end_frame": 262
+        },
+        {
+          "word": "y",
+          "start_s": 8.753,
+          "end_s": 8.833,
+          "start_frame": 263,
+          "end_frame": 265
+        },
+        {
+          "word": "te",
+          "start_s": 8.838,
+          "end_s": 8.944,
+          "start_frame": 265,
+          "end_frame": 268
+        }
+      ]
+    },
+    {
+      "text": "da el vuelto exacto",
+      "start_s": 8.955,
+      "end_s": 9.89,
+      "start_frame": 269,
+      "end_frame": 297,
+      "words": [
+        {
+          "word": "da",
+          "start_s": 8.955,
+          "end_s": 9.082,
+          "start_frame": 269,
+          "end_frame": 272
+        },
+        {
+          "word": "el",
+          "start_s": 9.093,
+          "end_s": 9.173,
+          "start_frame": 273,
+          "end_frame": 275
+        },
+        {
+          "word": "vuelto",
+          "start_s": 9.178,
+          "end_s": 9.422,
+          "start_frame": 275,
+          "end_frame": 283
+        },
+        {
+          "word": "exacto",
+          "start_s": 9.433,
+          "end_s": 9.89,
+          "start_frame": 283,
+          "end_frame": 297
+        }
+      ]
+    },
+    {
+      "text": "Quince córdobas sin calculadora",
+      "start_s": 11.033,
+      "end_s": 12.474,
+      "start_frame": 331,
+      "end_frame": 374,
+      "words": [
+        {
+          "word": "Quince",
+          "start_s": 11.033,
+          "end_s": 11.262,
+          "start_frame": 331,
+          "end_frame": 338
+        },
+        {
+          "word": "córdobas",
+          "start_s": 11.273,
+          "end_s": 11.698,
+          "start_frame": 338,
+          "end_frame": 351
+        },
+        {
+          "word": "sin",
+          "start_s": 11.708,
+          "end_s": 11.847,
+          "start_frame": 351,
+          "end_frame": 355
+        },
+        {
+          "word": "calculadora",
+          "start_s": 11.857,
+          "end_s": 12.474,
+          "start_frame": 356,
+          "end_frame": 374
+        }
+      ]
+    },
+    {
+      "text": "Ideal para pulpería cafetería",
+      "start_s": 13.2,
+      "end_s": 15.07,
+      "start_frame": 396,
+      "end_frame": 452,
+      "words": [
+        {
+          "word": "Ideal",
+          "start_s": 13.2,
+          "end_s": 13.582,
+          "start_frame": 396,
+          "end_frame": 407
+        },
+        {
+          "word": "para",
+          "start_s": 13.593,
+          "end_s": 13.752,
+          "start_frame": 408,
+          "end_frame": 413
+        },
+        {
+          "word": "pulpería",
+          "start_s": 13.763,
+          "end_s": 14.294,
+          "start_frame": 413,
+          "end_frame": 429
+        },
+        {
+          "word": "cafetería",
+          "start_s": 14.518,
+          "end_s": 15.07,
+          "start_frame": 436,
+          "end_frame": 452
+        }
+      ]
+    },
+    {
+      "text": "o fritanga",
+      "start_s": 15.081,
+      "end_s": 15.644,
+      "start_frame": 452,
+      "end_frame": 469,
+      "words": [
+        {
+          "word": "o",
+          "start_s": 15.081,
+          "end_s": 15.161,
+          "start_frame": 452,
+          "end_frame": 455
+        },
+        {
+          "word": "fritanga",
+          "start_s": 15.134,
+          "end_s": 15.644,
+          "start_frame": 454,
+          "end_frame": 469
+        }
+      ]
+    },
+    {
+      "text": "Escribinos Vuelto al WhatsApp",
+      "start_s": 16.1,
+      "end_s": 17.314,
+      "start_frame": 483,
+      "end_frame": 519,
+      "words": [
+        {
+          "word": "Escribinos",
+          "start_s": 16.1,
+          "end_s": 16.559,
+          "start_frame": 483,
+          "end_frame": 497
+        },
+        {
+          "word": "Vuelto",
+          "start_s": 16.57,
+          "end_s": 16.815,
+          "start_frame": 497,
+          "end_frame": 504
+        },
+        {
+          "word": "al",
+          "start_s": 16.825,
+          "end_s": 16.91,
+          "start_frame": 505,
+          "end_frame": 507
+        },
+        {
+          "word": "WhatsApp",
+          "start_s": 16.921,
+          "end_s": 17.314,
+          "start_frame": 508,
+          "end_frame": 519
+        }
+      ]
+    },
+    {
+      "text": "en pantalla",
+      "start_s": 17.325,
+      "end_s": 17.909,
+      "start_frame": 520,
+      "end_frame": 537,
+      "words": [
+        {
+          "word": "en",
+          "start_s": 17.325,
+          "end_s": 17.42,
+          "start_frame": 520,
+          "end_frame": 523
+        },
+        {
+          "word": "pantalla",
+          "start_s": 17.431,
+          "end_s": 17.909,
+          "start_frame": 523,
+          "end_frame": 537
+        }
+      ]
+    }
+  ]
+}

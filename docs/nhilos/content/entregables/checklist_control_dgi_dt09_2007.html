@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="es-NI">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lista de Verificación · Facturación Computarizada DGI (DT 09-2007) — NHILOS POS</title>
+  <style>
+    @page {
+      size: letter portrait;
+      margin: 0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --navy: #003757;
+      --navy-dark: #00253B;
+      --navy-soft: #F0F5F9;
+      --green: #00BF81;
+      --green-dark: #008A5D;
+      --green-soft: #ECFBF5;
+      --amber: #D97706;
+      --amber-soft: #FFFBEB;
+      --ink: #0F172A;
+      --muted: #475569;
+      --border: #DCE5EE;
+      --bg: #FFFFFF;
+    }
+
+    body {
+      width: 8.5in;
+      height: 11in;
+      margin: 0 auto;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* Header */
+    .header {
+      background: linear-gradient(135deg, #0A4D73 0%, var(--navy) 55%, var(--navy-dark) 100%);
+      color: #FFFFFF;
+      padding: 26px 40px 24px 40px;
+      border-bottom: 4px solid var(--green);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      color: #5EEAD4;
+    }
+
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    .header h1 {
+      font-size: 21px;
+      font-weight: 800;
+      line-height: 1.18;
+      letter-spacing: -0.01em;
+    }
+
+    .header-sub {
+      font-size: 12px;
+      color: #C7D7E2;
+      line-height: 1.4;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+
+    .brand-lockup img {
+      width: 34px;
+      height: 34px;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .brand-name {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: #FFFFFF;
+    }
+
+    .brand-tag {
+      font-size: 9.5px;
+      color: #C7D7E2;
+      margin-top: 2px;
+    }
+
+    /* Main content */
+    .main {
+      padding: 20px 40px 14px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+    }
+
+    .intro-strip {
+      background: var(--navy-soft);
+      border-left: 4px solid var(--navy);
+      border-radius: 0 8px 8px 0;
+      padding: 10px 14px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #1E293B;
+    }
+
+    .intro-strip strong {
+      color: var(--navy);
+    }
+
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1.5px solid var(--border);
+      padding-bottom: 6px;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--navy);
+    }
+
+    .pill {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .pill-green {
+      background: var(--green-soft);
+      color: var(--green-dark);
+      border: 1px solid #A7F3D0;
+    }
+
+    .pill-amber {
+      background: var(--amber-soft);
+      color: #B45309;
+      border: 1px solid #FDE68A;
+    }
+
+    .checklist {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      padding: 8px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #FFFFFF;
+    }
+
+    .checkbox {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 2px solid var(--green-dark);
+      flex-shrink: 0;
+      margin-top: 2px;
+      background: #FFFFFF;
+    }
+
+    .checkbox--amber {
+      border-color: var(--amber);
+    }
+
+    .item-content {
+      font-size: 11.4px;
+      line-height: 1.4;
+      color: #334155;
+    }
+
+    .item-content strong {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    /* Quick reference box */
+    .note-box {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 13px;
+      font-size: 10.5px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .note-box strong {
+      color: var(--navy);
+    }
+
+    /* Footer */
+    .footer {
+      background: var(--navy-soft);
+      border-top: 1.5px solid var(--border);
+      padding: 13px 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .footer-left {
+      font-size: 11px;
+      color: #334155;
+      line-height: 1.4;
+    }
+
+    .footer-left strong {
+      color: var(--navy);
+    }
+
+    .footer-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--navy);
+      white-space: nowrap;
+    }
+
+    .footer-right span {
+      color: var(--green-dark);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-left">
+      <div class="eyebrow">
+        <span class="eyebrow-dot"></span>
+        Guía Práctica de Auditoría · Nicaragua
+      </div>
+      <h1>Lista de Verificación: Facturación Computarizada (DGI)</h1>
+      <div class="header-sub">
+        Referencia vigente: Disposición Técnica 09-2007 y Ley 822 (art. 143) · Revisión de caja y contador
+      </div>
+    </div>
+    <div class="brand-lockup">
+      <img src="../../../../apps/owner_dashboard/public/logo.png" alt="NHILOS POS" />
+      <div class="brand-text">
+        <span class="brand-name">NHILOS POS</span>
+        <span class="brand-tag">Conectamos los hilos de tu negocio.</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="intro-strip">
+      <strong>Aclaración clave:</strong> En Nicaragua no opera la factura electrónica en línea con validación XML/CUFE. Los comercios que facturan desde software operan bajo <strong>Sistemas de Facturación Computarizada (DT 09-2007)</strong>, donde tu sistema garantiza la mecánica técnica y tu negocio tramita la autorización ante la DGI.
+    </div>
+
+    <section class="section">
+      <div class="section-head">
+        <div class="section-title">1. Lo que debe garantizar tu sistema POS</div>
+        <span class="pill pill-green">Mecánica técnica · 6 puntos</span>
+      </div>
+      <ul class="checklist">
+        <li class="check-item">
+          <div class="checkbox"></div>
+          <div class="item-content">
+            <strong>Consecutivo correlativo inalterable:</strong> asigna automáticamente el siguiente número de factura, sin saltos de folio, sin duplicados y sin botón para editar consecutivos.
+          </div>
+        </li>
+        <li class="check-item">
+          <div class="checkbox"></div>
+          <div class="item-content">
+            <strong>Inmutabilidad total (cero borrado):</strong> una factura emitida jamás se puede eliminar de la base de datos; permanece visible en historial y reportes.
+          </div>
+        </li>
+        <li class="check-item">
+          <div class="checkbox"></div>
+          <div class="item-content">
+            <strong>Anulación mismo día con motivo y supervisor:</strong> ante error de captura, ticket duplicado o cliente que desiste en el día, exige motivo formal, guarda quién autorizó y conserva el folio marcado como <em>ANULADA</em>.
+          </div>
+        </li>
+        <li class="check-item">
+          <div class="checkbox"></div>
+          <div class="item-content">
+            <strong>Bloqueo de fechas pasadas + Nota de Crédito:</strong> impide anular facturas de días anteriores (prohibido por la DT 09-2007) y exige emitir Nota de Crédito con consecutivo propio vinculada a la factura original.
+          </div>
+        </li>
+        <li class="check-item">
+          <div class="checkbox"></div>
+          <div class="item-content">
+            <strong>Libros de ventas y reportes exportables:</strong> permite exportar ventas, anulaciones y notas de crédito por turno y rango de fechas en formato listo para tu contador.
+          </div>
+        </li>
+        <li class="check-item">
+          <div class="checkbox"></div>
+          <div class="item-content">
+            <strong>Continuidad sin internet sin romper secuencia:</strong> si se cae la red, la caja sigue facturando en orden correlativo y sincroniza sin duplicar comprobantes al reconectar.
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div class="section-title">2. Lo que gestiona tu negocio ante la DGI</div>
+        <span class="pill pill-amber">Contribuyente · 4 puntos</span>
+      </div>
+      <ul class="checklist">
+        <li class="check-item">
+          <div class="checkbox checkbox--amber"></div>
+          <div class="item-content">
+            <strong>Carta de autorización SFC vigente:</strong> trámite formal ante la DGI como contribuyente; ningún software otorga ni reemplaza esta autorización.
+          </div>
+        </li>
+        <li class="check-item">
+          <div class="checkbox checkbox--amber"></div>
+          <div class="item-content">
+            <strong>Prefijo, serie y rango de folios autorizados:</strong> cargados y verificados en el sistema antes de emitir la primera factura.
+          </div>
+        </li>
+        <li class="check-item">
+          <div class="checkbox checkbox--amber"></div>
+          <div class="item-content">
+            <strong>Datos fiscales vigentes en el comprobante:</strong> RUC, razón social, dirección y pie fiscal actualizados según tu registro ante la DGI.
+          </div>
+        </li>
+        <li class="check-item">
+          <div class="checkbox checkbox--amber"></div>
+          <div class="item-content">
+            <strong>Resguardo documental y declaraciones:</strong> conservación de comprobantes y libros por el plazo legal y presentación de declaraciones confirmadas con tu contador.
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <div class="note-box">
+      <strong>Nota de alcance:</strong> Esta lista es una guía operativa de verificación interna; no sustituye asesoría contable ni tributaria. Si tu negocio opera en Cuota Fija o cambia de régimen, confirma con tu contador qué comprobantes corresponden a tu operación.
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-left">
+      <strong>¿Quieres revisar cómo NHILOS POS aplica esta mecánica en tu negocio?</strong><br />
+      Guía completa en línea: <strong>nhilospos.com/facturacion-dgi/</strong> · Demo personalizada sobre tu operación real.
+    </div>
+    <div class="footer-right">
+      <div>nhilospos.com/#demo</div>
+      <span>WhatsApp +505 8194 8526</span>
+    </div>
+  </footer>
+</body>
+</html>

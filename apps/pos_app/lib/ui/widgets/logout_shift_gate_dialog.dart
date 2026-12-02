@@ -113,57 +113,64 @@ class _ShiftAbandonReasonDialogState extends State<_ShiftAbandonReasonDialog> {
       ),
       icon: const Icon(Icons.warning_amber_rounded, color: NhilosColors.danger),
       title: const Text('Motivo del abandono temporal'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'El turno quedará abierto. Al volver a iniciar sesión podrá '
-            'retomarlo y cerrarlo con Corte Z.\n\n'
-            'El motivo se guardará en la bitácora de auditoría.',
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            key: const Key('shift_abandon_reason_input'),
-            controller: _reasonController,
-            autofocus: true,
-            maxLines: 2,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: 'Motivo del abandono',
-              hintText: 'Ej: cambio de turno, emergencia del operador...',
-              errorText: _error,
-              border: const OutlineInputBorder(),
-              isDense: true,
+      // El TextField abre el teclado con autofocus, así que el alto disponible
+      // del diálogo colapsa apenas se muestra. El contenido tiene que poder
+      // scrollear y las acciones tienen que vivir dentro de él: como fila fija
+      // de `actions`, se dibujaban encima del campo obligatorio cuando el alto
+      // se reducía (RenderFlex OVERFLOWING con 5.3 px disponibles).
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'El turno quedará abierto. Al volver a iniciar sesión podrá '
+              'retomarlo y cerrarlo con Corte Z.\n\n'
+              'El motivo se guardará en la bitácora de auditoría.',
             ),
-            onChanged: (_) {
-              if (_error != null) {
-                setState(() {
-                  _error = null;
-                });
-              }
-            },
-          ),
-        ],
+            const SizedBox(height: 16),
+            TextField(
+              key: const Key('shift_abandon_reason_input'),
+              controller: _reasonController,
+              autofocus: true,
+              maxLines: 2,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                labelText: 'Motivo del abandono',
+                hintText: 'Ej: cambio de turno, emergencia del operador...',
+                errorText: _error,
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (_) {
+                if (_error != null) {
+                  setState(() {
+                    _error = null;
+                  });
+                }
+              },
+            ),
+            const SizedBox(height: 20),
+            FilledButton(
+              key: const Key('shift_abandon_confirm_button'),
+              onPressed: _submitting ? null : _confirm,
+              style: FilledButton.styleFrom(
+                backgroundColor: NhilosColors.danger,
+                foregroundColor: Colors.white,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: NhilosRadii.buttonRadius,
+                ),
+              ),
+              child: const Text('CONFIRMAR Y CERRAR SESIÓN'),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+              child: const Text('CANCELAR'),
+            ),
+          ],
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('CANCELAR'),
-        ),
-        FilledButton(
-          key: const Key('shift_abandon_confirm_button'),
-          onPressed: _submitting ? null : _confirm,
-          style: FilledButton.styleFrom(
-            backgroundColor: NhilosColors.danger,
-            foregroundColor: Colors.white,
-            shape: const RoundedRectangleBorder(
-              borderRadius: NhilosRadii.buttonRadius,
-            ),
-          ),
-          child: const Text('CONFIRMAR Y CERRAR SESIÓN'),
-        ),
-      ],
     );
   }
 }

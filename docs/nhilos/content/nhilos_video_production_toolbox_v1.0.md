@@ -135,3 +135,34 @@ ffmpeg -y -c:v libvpx-vp9 -ss 1.2 \
 ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,pix_fmt \
   -of default=noprint_wrappers=1 /tmp/overlay-check-1.2s.png
 ```
+
+---
+
+## 7. Extensión Media & 3D (Alto ROI + Nicho · 23/11/2026)
+
+Instalada de forma aislada fuera de `apps/showcase_video` para evitar conflictos con React 19 y mantener controlada la memoria en WSL2 (`12 GiB RAM`).
+
+| Herramienta | Categoría | Ubicación / Entorno | Uso aprobado en NHILOS |
+|---|---|---|---|
+| **WhisperX (CPU `int8`)** | Alto ROI (Activo) | `~/.local/opt/nhilos-media/venv` (`torch`/`torchaudio` CPU-only) | Alineación palabra-por-palabra (`word-level timestamps`) para subtítulos cinéticos (`R6`) en videos hablados, `T1` y demos Remotion/HyperFrames vía `scripts/audio/align_captions.py`. |
+| **librosa** | Alto ROI (Activo) | `~/.local/opt/nhilos-media/venv` | Detección de onsets, picos RMS y tempo (`@ 30fps`) para clavar SFX y cortes visuales al ritmo del audio vía `scripts/audio/analyze_beats.py`. |
+| **tweakpane** | Nicho 3D (Instalado) | `~/.local/opt/nhilos-media/3d` | Calibración rápida de parámetros de cámara/luz/shaders en desarrollo de escenas Three.js (nunca en el bundle final). |
+| **postprocessing + @react-three/postprocessing** | Nicho 3D (Instalado) | `~/.local/opt/nhilos-media/3d` | Bloom/glow sutil o contraste en escenas 3D dedicadas que superen las 4 pruebas 3D (`Q6`). |
+| **three.quarks** | Nicho 3D (Instalado) | `~/.local/opt/nhilos-media/3d` | Sistemas de partículas WebGL solo cuando representen un cambio de estado de negocio real (prohibida decoración pura). |
+| **Manim (`manimce`)** | Nicho Matemático (On-demand) | Requiere `libcairo2-dev` + `libpango1.0-dev` | Reservado para explicadores matemáticos/financieros profundos si el guion no cabe en Remotion/HyperFrames. Instalación en 1 línea cuando se requiera: `sudo apt-get install -y libcairo2-dev libpango1.0-dev pkg-config && uv pip install --python ~/.local/opt/nhilos-media/venv/bin/python manim`. |
+
+### Comandos rápidos de la extensión Media
+
+```bash
+# 1. Extraer subtítulos palabra-por-palabra @ 30fps (WhisperX CPU int8)
+~/.local/opt/nhilos-media/venv/bin/python scripts/audio/align_captions.py \
+  apps/showcase_video/out/<video>.mp4 \
+  --out apps/showcase_video/src/data/<slug>_captions.json \
+  --language es --model small --fps 30 --max-words 4
+
+# 2. Analizar onsets, picos de energía y beats @ 30fps (librosa)
+~/.local/opt/nhilos-media/venv/bin/python scripts/audio/analyze_beats.py \
+  apps/showcase_video/out/<video>.mp4 \
+  --out /tmp/<slug>_beats.json --fps 30
+```
+
