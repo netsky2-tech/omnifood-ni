@@ -6,6 +6,7 @@ import '../../../../core/localization/label_map.dart';
 import '../../../../data/services/sync_service.dart';
 import '../../../../data/services/network_connectivity_service.dart';
 import '../../../../domain/models/sync/quarantined_sync_document.dart';
+import '../../../../domain/services/fulfillment/retention_maintenance.dart';
 import '../../../design_system/nhilos_tokens.dart';
 import '../../../design_system/responsive_layout.dart';
 
@@ -25,6 +26,23 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
   int _pendingAuditCount = 0;
   int _quarantinedCount = 0;
   List<QuarantinedSyncDocument> _quarantinedDocs = const [];
+  RetentionMaintenance? _retentionMaintenance;
+  RetentionMaintenanceResult? _capacitySnapshot;
+
+  DeviceCapacityLevel get _capacityLevel {
+    final snapshot = _capacitySnapshot;
+    if (snapshot == null) return DeviceCapacityLevel.normal;
+    final retention = _retentionMaintenance;
+    if (retention != null) {
+      return snapshot.capacityLevel(
+        warningBytes: retention.dbSizeWarningBytes,
+        criticalBytes: retention.dbSizeCriticalBytes,
+        warningUnsynced: retention.unsyncedWarningThreshold,
+        criticalUnsynced: retention.unsyncedCriticalThreshold,
+      );
+    }
+    return snapshot.capacityLevel();
+  }
 
   /// R-16: age of the oldest unconfirmed pending item in the outbox (from
   /// [SyncService.getOldestPendingItemAge]). The badge's stall signal: when
@@ -92,6 +110,22 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
         if (mounted) setState(() {});
       });
     } catch (_) {}
+
+    try {
+      final retention = context.read<RetentionMaintenance?>();
+      if (retention != null) {
+        _retentionMaintenance = retention;
+        _capacitySnapshot = retention.latestSnapshot.value;
+        retention.latestSnapshot.addListener(_onCapacitySnapshotChanged);
+      }
+    } catch (_) {}
+  }
+
+  void _onCapacitySnapshotChanged() {
+    if (!mounted) return;
+    setState(() {
+      _capacitySnapshot = _retentionMaintenance?.latestSnapshot.value;
+    });
   }
 
   Future<void> _refreshPendingCount() async {
@@ -122,6 +156,13 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
         quarantinedCount = await syncService.getQuarantinedCount();
         quarantinedDocs = await syncService.getQuarantinedDocuments();
       } catch (_) {}
+      RetentionMaintenanceResult? capacitySnapshot = _capacitySnapshot;
+      try {
+        final retention = _retentionMaintenance ?? context.read<RetentionMaintenance?>();
+        if (retention != null) {
+          capacitySnapshot = await retention.measureCapacityOnly();
+        }
+      } catch (_) {}
       if (mounted) {
         setState(() {
           _pendingCount = count;
@@ -129,6 +170,7 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
           _oldestPendingAge = oldestPendingAge;
           _quarantinedCount = quarantinedCount;
           _quarantinedDocs = quarantinedDocs;
+          _capacitySnapshot = capacitySnapshot;
         });
       }
     } catch (_) {}
@@ -136,6 +178,9 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
 
   @override
   void dispose() {
+    _retentionMaintenance?.latestSnapshot.removeListener(
+      _onCapacitySnapshotChanged,
+    );
     _statusSub?.cancel();
     _connectivitySub?.cancel();
     _refreshTimer?.cancel();
@@ -299,6 +344,12 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
       iconColor = NhilosColors.warning;
       iconData = Icons.cloud_upload;
       tooltip = '$_pendingCount documentos pendientes de sincronizar';
+    } else if (_capacityLevel != DeviceCapacityLevel.normal) {
+      final isCritical = _capacityLevel == DeviceCapacityLevel.critical;
+      iconColor = isCritical ? NhilosColors.danger : NhilosColors.warning;
+      iconData = Icons.storage_rounded;
+      final mb = (_capacitySnapshot?.dbSizeMb ?? 0).toStringAsFixed(1);
+      tooltip = 'Almacenamiento local: $mb MB — capacidad en alerta';
     } else {
       iconColor = NhilosColors.success;
       iconData = Icons.cloud_done;
@@ -551,6 +602,45 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
                     label: 'Último Sync Exitoso:',
                     value: lastSyncStr,
                   ),
+                  if (_capacitySnapshot != null) ...[
+                    const SizedBox(height: 8),
+                    _DialogDetailRow(
+                      label: 'Base de datos local:',
+                      value:
+                          '${_capacitySnapshot!.dbSizeMb.toStringAsFixed(2)} MB '
+                          '(retención ${_capacitySnapshot!.retentionDays}d)',
+                    ),
+                    if (_capacityLevel != DeviceCapacityLevel.normal) ...[
+                      const SizedBox(height: 8),
+                      _DialogNote(
+                        color: _capacityLevel == DeviceCapacityLevel.critical
+                            ? NhilosColors.danger
+                            : NhilosColors.warning,
+                        background:
+                            _capacityLevel == DeviceCapacityLevel.critical
+                            ? NhilosColors.dangerLight
+                            : NhilosColors.warningLight,
+                        child: Text(
+                          _capacityLevel == DeviceCapacityLevel.critical
+                              ? 'Capacidad local crítica '
+                                  '(${_capacitySnapshot!.dbSizeMb.toStringAsFixed(2)} MB, '
+                                  '${_capacitySnapshot!.totalUnsyncedDepth} pendientes). '
+                                  'Sincroniza los datos pendientes o contacta a soporte.'
+                              : 'Almacenamiento local elevado '
+                                  '(${_capacitySnapshot!.dbSizeMb.toStringAsFixed(2)} MB, '
+                                  '${_capacitySnapshot!.totalUnsyncedDepth} pendientes). '
+                                  'Sincroniza cuando tengas conexión.',
+                          style: TextStyle(
+                            color: _capacityLevel == DeviceCapacityLevel.critical
+                                ? NhilosColors.danger
+                                : NhilosColors.warning,
+                            fontSize: 12,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                   if (lastError != null && lastError.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     const Text(

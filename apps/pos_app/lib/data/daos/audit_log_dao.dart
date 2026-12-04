@@ -19,6 +19,11 @@ abstract class AuditDao {
   Future<List<AuditLogEntity>> findUnsyncedLogs();
 
   @Query(
+    'SELECT * FROM audit_logs WHERE is_synced = 0 AND id > :afterId ORDER BY id ASC LIMIT :limit',
+  )
+  Future<List<AuditLogEntity>> findUnsyncedLogsAfterId(int afterId, int limit);
+
+  @Query(
     'SELECT sequence_no FROM audit_logs WHERE tenant_id = :tenantId AND device_id = :deviceId AND user_id = :userId ORDER BY sequence_no DESC LIMIT 1',
   )
   Future<int?> getLastSequenceNoByStream(

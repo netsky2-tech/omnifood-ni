@@ -458,8 +458,9 @@ class DatabaseSeeder {
     }
 
     // 10. Kardex Movements
-    final existingMovements = await database.movementDao.findAllMovements();
-    if (force || existingMovements.isEmpty) {
+    final existingMovementCount =
+        (await database.movementDao.countMovements()) ?? 0;
+    if (force || existingMovementCount == 0) {
       final movements = <MovementEntity>[
         MovementEntity(
           id: 'b3000000-0000-4000-8000-000000000001',

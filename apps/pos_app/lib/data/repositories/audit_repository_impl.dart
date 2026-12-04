@@ -27,6 +27,7 @@ class AuditRepositoryImpl implements AuditRepository {
   final TenantCapabilityCache _capabilityCache;
   final ForensicAlertDao _forensicAlertDao;
   final DateTime Function() _now;
+  final int _syncPageSize;
   static const _uuid = Uuid();
   static const _forensicHashVersion = 'v2-canonical-json';
 
@@ -38,9 +39,12 @@ class AuditRepositoryImpl implements AuditRepository {
     required TenantCapabilityCache capabilityCache,
     required ForensicAlertDao forensicAlertDao,
     DateTime Function()? now,
-  }) : _capabilityCache = capabilityCache,
+    int syncPageSize = 200,
+  }) : assert(syncPageSize > 0),
+       _capabilityCache = capabilityCache,
        _forensicAlertDao = forensicAlertDao,
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now,
+       _syncPageSize = syncPageSize;
 
   @override
   String get deviceId => _deviceId;
@@ -213,53 +217,73 @@ class AuditRepositoryImpl implements AuditRepository {
 
   @override
   Future<AuditSyncOutcome> syncLogs() async {
-    final unsynced = await _auditDao.findUnsyncedLogs();
-    if (unsynced.isEmpty) return const AuditSyncOutcome.complete();
     var completedStreams = 0;
     var failedStreams = 0;
     var offlineFailures = 0;
     var terminalFailures = 0;
-    final legacy = unsynced.where((row) => row.tenantId == null).toList();
-    if (legacy.isNotEmpty) {
-      final result = await _syncLegacy(legacy);
-      if (result.$1) {
-        completedStreams++;
-      } else {
-        failedStreams++;
-        if (result.$2) offlineFailures++;
-        if (result.$3) terminalFailures++;
-      }
-    }
-    final activeTenantId = (await _authRepository.getCurrentUser())?.tenantId;
-    if (activeTenantId == null || activeTenantId.isEmpty) {
-      return _outcome(
-        completedStreams,
-        failedStreams,
-        offlineFailures,
-        terminalFailures,
+    var afterId = 0;
+
+    while (true) {
+      final unsynced = await _auditDao.findUnsyncedLogsAfterId(
+        afterId,
+        _syncPageSize,
       );
-    }
-    final streams = <(String, String, String), List<AuditLogEntity>>{};
-    for (final row in unsynced.where((row) => row.tenantId == activeTenantId)) {
-      streams
-          .putIfAbsent((
-            row.tenantId!,
-            row.deviceId,
-            row.userId,
-          ), () => <AuditLogEntity>[])
-          .add(row);
-    }
-    final orderedStreams = streams.entries.toList()
-      ..sort((a, b) => _compareStream(a.key, b.key));
-    for (final stream in orderedStreams) {
-      final result = await _syncStream(stream.key, stream.value);
-      if (result.$1) {
-        completedStreams++;
-      } else {
-        failedStreams++;
-        if (result.$2) offlineFailures++;
-        if (result.$3) terminalFailures++;
+      if (unsynced.isEmpty) break;
+
+      final legacy = unsynced.where((row) => row.tenantId == null).toList();
+      if (legacy.isNotEmpty) {
+        final result = await _syncLegacy(legacy);
+        if (result.$1) {
+          completedStreams++;
+        } else {
+          failedStreams++;
+          if (result.$2) offlineFailures++;
+          if (result.$3) terminalFailures++;
+        }
       }
+
+      final activeTenantId = (await _authRepository.getCurrentUser())?.tenantId;
+      if (activeTenantId != null && activeTenantId.isNotEmpty) {
+        final streams = <(String, String, String), List<AuditLogEntity>>{};
+        for (final row
+            in unsynced.where((row) => row.tenantId == activeTenantId)) {
+          streams
+              .putIfAbsent((
+                row.tenantId!,
+                row.deviceId,
+                row.userId,
+              ), () => <AuditLogEntity>[])
+              .add(row);
+        }
+        final orderedStreams = streams.entries.toList()
+          ..sort((a, b) => _compareStream(a.key, b.key));
+        for (final stream in orderedStreams) {
+          final result = await _syncStream(stream.key, stream.value);
+          if (result.$1) {
+            completedStreams++;
+          } else {
+            failedStreams++;
+            if (result.$2) offlineFailures++;
+            if (result.$3) terminalFailures++;
+          }
+        }
+      }
+
+      var maxId = afterId;
+      for (final row in unsynced) {
+        final id = row.id;
+        if (id != null && id > maxId) {
+          maxId = id;
+        }
+      }
+      if (unsynced.length < _syncPageSize || maxId <= afterId) {
+        break;
+      }
+      afterId = maxId;
+    }
+
+    if (completedStreams == 0 && failedStreams == 0) {
+      return const AuditSyncOutcome.complete();
     }
     return _outcome(
       completedStreams,

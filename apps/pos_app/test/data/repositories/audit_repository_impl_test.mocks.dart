@@ -178,6 +178,25 @@ class MockAuditDao extends _i1.Mock implements _i9.AuditDao {
       ) as _i10.Future<List<_i11.AuditLogEntity>>);
 
   @override
+  _i10.Future<List<_i11.AuditLogEntity>> findUnsyncedLogsAfterId(
+    int? afterId,
+    int? limit,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #findUnsyncedLogsAfterId,
+          [
+            afterId,
+            limit,
+          ],
+        ),
+        returnValue: _i10.Future<List<_i11.AuditLogEntity>>.value(
+            <_i11.AuditLogEntity>[]),
+        returnValueForMissingStub: _i10.Future<List<_i11.AuditLogEntity>>.value(
+            <_i11.AuditLogEntity>[]),
+      ) as _i10.Future<List<_i11.AuditLogEntity>>);
+
+  @override
   _i10.Future<int?> getLastSequenceNoByStream(
     String? tenantId,
     String? deviceId,

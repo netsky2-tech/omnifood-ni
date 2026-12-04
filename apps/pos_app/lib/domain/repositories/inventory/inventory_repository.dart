@@ -183,3 +183,28 @@ abstract class InventorySyncMetadataRepository {
     String? error,
   });
 }
+
+/// Opt-in bounded movement queries (#528 R4) so callers avoid loading the
+/// entire `inventory_movements` ledger into memory while preserving existing
+/// `InventoryRepository` test fakes.
+abstract class BoundedMovementRepository {
+  Future<InventoryMovement?> getMovementById(String id);
+
+  Future<List<InventoryMovement>> getMovementsPage({
+    required int limit,
+    int offset = 0,
+  });
+
+  Future<List<InventoryMovement>> getMovementsByDateRange({
+    required DateTime from,
+    required DateTime to,
+    required int limit,
+    int offset = 0,
+  });
+
+  Future<List<InventoryMovement>> getUnsyncedGenericOutboxMovementsLimited(
+    int limit,
+  );
+
+  Future<int> countUnsyncedGenericOutboxMovements();
+}

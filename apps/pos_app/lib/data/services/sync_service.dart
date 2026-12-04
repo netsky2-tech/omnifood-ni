@@ -522,15 +522,21 @@ class SyncService {
     }
 
     try {
-      final movements = await _inventoryRepository.getUnsyncedMovements();
-      // Count only what the outbound inventory batch would actually send, so
-      // the badge and the sender cannot disagree about what is still pending.
-      // The raw DAO result is insufficient: sale-sync movements are delivered
-      // by the sale aggregate pipeline and have no row in the legacy
-      // `inventory_movement_sync_state` table, so the DAO's
-      // `sync_status IS NULL` branch matched already-delivered work and kept
-      // the badge above zero (live-device false positive).
-      count += movements.where(_isGenericInventoryOutboxMovement).length;
+      final repo = _inventoryRepository;
+      if (repo is BoundedMovementRepository) {
+        final bounded = repo as BoundedMovementRepository;
+        count += await bounded.countUnsyncedGenericOutboxMovements();
+      } else {
+        final movements = await repo.getUnsyncedMovements();
+        // Count only what the outbound inventory batch would actually send, so
+        // the badge and the sender cannot disagree about what is still pending.
+        // The raw DAO result is insufficient: sale-sync movements are delivered
+        // by the sale aggregate pipeline and have no row in the legacy
+        // `inventory_movement_sync_state` table, so the DAO's
+        // `sync_status IS NULL` branch matched already-delivered work and kept
+        // the badge above zero (live-device false positive).
+        count += movements.where(_isGenericInventoryOutboxMovement).length;
+      }
     } catch (e, st) {
       _logOutboxCountFailure('movements', e, st);
     }
@@ -2358,7 +2364,11 @@ class SyncService {
         'Inventory outbox: fetching unsynced movements...',
         name: 'SyncService',
       );
-      final allUnsynced = await _inventoryRepository.getUnsyncedMovements();
+      final repo = _inventoryRepository;
+      final allUnsynced = repo is BoundedMovementRepository
+          ? await (repo as BoundedMovementRepository)
+              .getUnsyncedGenericOutboxMovementsLimited(_batchEnvelopeLimit)
+          : await repo.getUnsyncedMovements();
       developer.log(
         'Inventory outbox: found ${allUnsynced.length} total unsynced movements',
         name: 'SyncService',

@@ -146,7 +146,7 @@ class CogsReportViewModel extends ChangeNotifier {
 
     try {
       final insumos = await _inventoryRepository.getActiveInsumos();
-      final movements = await _inventoryRepository.getAllMovements();
+      final movements = await _loadBoundedMovementsForRange();
       _report = _computeCogsReport(insumos, movements, _fromDate, _toDate);
       _deriveCostCoverage(insumos, movements);
     } catch (e) {
@@ -156,6 +156,29 @@ class CogsReportViewModel extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<List<InventoryMovement>> _loadBoundedMovementsForRange() async {
+    final repo = _inventoryRepository;
+    if (repo is! BoundedMovementRepository) {
+      return repo.getAllMovements();
+    }
+    final bounded = repo as BoundedMovementRepository;
+    const pageSize = 500;
+    final collected = <InventoryMovement>[];
+    var offset = 0;
+    while (true) {
+      final page = await bounded.getMovementsByDateRange(
+        from: _fromDate,
+        to: _toDate,
+        limit: pageSize,
+        offset: offset,
+      );
+      collected.addAll(page);
+      if (page.length < pageSize) break;
+      offset += page.length;
+    }
+    return collected;
   }
 
   /// The exact movement filter used by the COGS aggregation (date range +

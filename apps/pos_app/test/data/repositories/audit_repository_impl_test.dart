@@ -346,7 +346,7 @@ void main() {
         remoteRefUuid: 'row-7',
         hashVersion: 'v2-canonical-json',
       );
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [queued]);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [queued]);
       when(mockAuditDao.markAsSynced(any)).thenAnswer((_) async {});
       when(
         mockDio.post(
@@ -440,7 +440,7 @@ void main() {
         hasUsuarioAutorizadorId: true,
       );
       when(
-        mockAuditDao.findUnsyncedLogs(),
+        mockAuditDao.findUnsyncedLogsAfterId(any, any),
       ).thenAnswer((_) async => [historical, v2, dormantV3, v3WithText]);
       when(mockAuditDao.markAsSynced(any)).thenAnswer((_) async {});
       stubSuccessfulPost();
@@ -488,7 +488,7 @@ void main() {
       'keeps offline rows retryable after a failed sync and marks the same IDs after retry',
       () async {
         final row = unsyncedAudit(id: 10, hashVersion: 'v2-canonical-json');
-        when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [row]);
+        when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [row]);
         when(mockAuditDao.markAsSynced(any)).thenAnswer((_) async {});
         when(
           mockDio.post(
@@ -516,7 +516,7 @@ void main() {
 
     test('reports a partial outcome when a legacy transport timeout keeps rows queued', () async {
       final legacy = unsyncedAudit(id: 14, hashVersion: 'v2-canonical-json');
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [legacy]);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [legacy]);
       when(mockDio.post(any, data: anyNamed('data'), options: anyNamed('options'), cancelToken: anyNamed('cancelToken'), onSendProgress: anyNamed('onSendProgress'), onReceiveProgress: anyNamed('onReceiveProgress'))).thenThrow(DioException(requestOptions: RequestOptions(path: '/identity/audit'), type: DioExceptionType.receiveTimeout));
 
       final outcome = await repository.syncLogs();
@@ -544,7 +544,7 @@ void main() {
         );
 
         when(
-          mockAuditDao.findUnsyncedLogs(),
+          mockAuditDao.findUnsyncedLogsAfterId(any, any),
         ).thenAnswer((_) async => [unsynced]);
         when(
           mockDio.post(
@@ -648,7 +648,7 @@ void main() {
       final tail = row(id: 2, remoteRef: 'tail', tenantId: 'tenant-a', deviceId: 'blocked', userId: 'u', sequence: 2, previousHash: 'r-1', entryHash: 'r-2');
       final safe = row(id: 3, remoteRef: 'safe', tenantId: 'tenant-a', deviceId: 'safe', userId: 'u', sequence: 1, previousHash: 'GENESIS', entryHash: 's-1');
       authenticateAs('tenant-a');
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [rejected, tail, safe]);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [rejected, tail, safe]);
       when(mockAuditDao.markAsSynced(any)).thenAnswer((_) async {});
       final outgoing = <List<String>>[];
       when(mockDio.post(any, data: anyNamed('data'), options: anyNamed('options'), cancelToken: anyNamed('cancelToken'), onSendProgress: anyNamed('onSendProgress'), onReceiveProgress: anyNamed('onReceiveProgress'))).thenAnswer((call) async {
@@ -670,7 +670,7 @@ void main() {
       final rejected = row(id: 1, remoteRef: 'conflict', tenantId: 'tenant-a', deviceId: 'd', userId: 'u', sequence: 1, previousHash: 'GENESIS', entryHash: 'c-1');
       final tail = row(id: 2, remoteRef: 'tail', tenantId: 'tenant-a', deviceId: 'd', userId: 'u', sequence: 2, previousHash: 'c-1', entryHash: 'c-2');
       authenticateAs('tenant-a');
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [rejected, tail]);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [rejected, tail]);
       final outgoing = <List<String>>[];
       when(mockDio.post(any, data: anyNamed('data'), options: anyNamed('options'), cancelToken: anyNamed('cancelToken'), onSendProgress: anyNamed('onSendProgress'), onReceiveProgress: anyNamed('onReceiveProgress'))).thenAnswer((call) async {
         final ids = ((call.namedArguments[#data] as Map)['logs'] as List).map((log) => (log as Map)['id'] as String).toList();
@@ -688,7 +688,7 @@ void main() {
     test('blocks unresolved terminal alerts, then retries after resolution', () async {
       final rejected = row(id: 1, remoteRef: 'rejected', tenantId: 'tenant-a', deviceId: 'd', userId: 'u', sequence: 1, previousHash: 'GENESIS', entryHash: 'r-1');
       authenticateAs('tenant-a');
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [rejected]);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [rejected]);
       when(mockAuditDao.markAsSynced(any)).thenAnswer((_) async {});
       alerts.unresolvedTerminalAlert = true;
       expect((await repository.syncLogs()).status, AuditSyncStatus.terminal);
@@ -702,7 +702,7 @@ void main() {
     test('keeps 500, timeouts, and legacy 409 isolated without tenant reassignment', () async {
       final retryable = row(id: 1, remoteRef: 'retryable', tenantId: 'tenant-a', deviceId: 'd', userId: 'u', sequence: 1, previousHash: 'GENESIS', entryHash: 'r-1');
       authenticateAs('tenant-a');
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [retryable]);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [retryable]);
       when(mockDio.post(any, data: anyNamed('data'), options: anyNamed('options'), cancelToken: anyNamed('cancelToken'), onSendProgress: anyNamed('onSendProgress'), onReceiveProgress: anyNamed('onReceiveProgress'))).thenThrow(DioException(requestOptions: RequestOptions(path: '/identity/audit'), response: Response(requestOptions: RequestOptions(path: '/identity/audit'), statusCode: 500)));
       expect((await repository.syncLogs()).status, AuditSyncStatus.retryable);
       for (final status in [408, 429]) {
@@ -713,7 +713,7 @@ void main() {
       expect((await repository.syncLogs()).status, AuditSyncStatus.retryable);
       expect(alerts.calls, isEmpty);
       final legacy = AuditLogEntity(id: 9, userId: 'u', action: 'OPEN', timestamp: '2026-07-24T00:00:00.000Z', deviceId: 'd', metadata: '{}', isSynced: false, sequenceNo: 1, prevHash: 'GENESIS', entryHash: 'legacy', remoteRefUuid: 'legacy');
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [legacy]);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [legacy]);
       when(mockDio.post(any, data: anyNamed('data'), options: anyNamed('options'), cancelToken: anyNamed('cancelToken'), onSendProgress: anyNamed('onSendProgress'), onReceiveProgress: anyNamed('onReceiveProgress'))).thenThrow(DioException(requestOptions: RequestOptions(path: '/identity/audit'), response: Response(requestOptions: RequestOptions(path: '/identity/audit'), statusCode: 409)));
       expect((await repository.syncLogs()).status, AuditSyncStatus.terminal);
       expect(legacy.tenantId, isNull);
@@ -725,7 +725,7 @@ void main() {
       final safe = row(id: 2, remoteRef: 'safe', tenantId: 'tenant-a', deviceId: 'safe', userId: 'u', sequence: 1, previousHash: 'GENESIS', entryHash: 's-1');
       authenticateAs('tenant-a');
       alerts.throwsOnInsert = true;
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [rejected, safe]);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [rejected, safe]);
       when(mockAuditDao.markAsSynced(any)).thenAnswer((_) async {});
       when(mockDio.post(any, data: anyNamed('data'), options: anyNamed('options'), cancelToken: anyNamed('cancelToken'), onSendProgress: anyNamed('onSendProgress'), onReceiveProgress: anyNamed('onReceiveProgress'))).thenAnswer((call) async {
         final id = (((call.namedArguments[#data] as Map)['logs'] as List).single as Map)['id'];
@@ -745,7 +745,7 @@ void main() {
         row(id: 1, remoteRef: 'a-1', tenantId: 'tenant-a', deviceId: 'd', userId: 'u', sequence: 1, previousHash: 'GENESIS', entryHash: 'a-1'),
       ];
       authenticateAs('tenant-a');
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => rows);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => rows);
       when(mockAuditDao.markAsSynced(any)).thenAnswer((_) async {});
       acceptAllPosts();
 
@@ -766,7 +766,7 @@ void main() {
       final first = row(id: 1, remoteRef: 'c-1', tenantId: 'tenant-c', deviceId: 'd', userId: 'u', sequence: 1, previousHash: 'GENESIS', entryHash: 'c-1');
       final second = row(id: 2, remoteRef: 'c-2', tenantId: 'tenant-c', deviceId: 'd', userId: 'u', sequence: 2, previousHash: 'c-1', entryHash: 'c-2');
       authenticateAs('tenant-c');
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [second, first]);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [second, first]);
       when(mockAuditDao.markAsSynced(any)).thenAnswer((_) async {});
       when(mockDio.post(any, data: anyNamed('data'), options: anyNamed('options'), cancelToken: anyNamed('cancelToken'), onSendProgress: anyNamed('onSendProgress'), onReceiveProgress: anyNamed('onReceiveProgress'))).thenAnswer((call) async {
         final id = (((call.namedArguments[#data] as Map)['logs'] as List).single as Map)['id'];
@@ -783,7 +783,7 @@ void main() {
 
     test('keeps legacy null-tenant rows on their existing payload path without rewriting them', () async {
       final legacy = AuditLogEntity(id: 9, userId: 'u', action: 'OPEN', timestamp: '2026-07-24T00:00:00.000Z', deviceId: 'd', metadata: 'legacy text', isSynced: false, sequenceNo: 9, prevHash: 'old', entryHash: 'legacy-hash', remoteRefUuid: 'legacy-9');
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [legacy]);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [legacy]);
       when(mockAuditDao.markAsSynced(any)).thenAnswer((_) async {});
       acceptAllPosts();
 
@@ -799,7 +799,7 @@ void main() {
       final active = row(id: 1, remoteRef: 'a-1', tenantId: 'tenant-a', deviceId: 'd', userId: 'u', sequence: 1, previousHash: 'GENESIS', entryHash: 'a-1');
       final other = row(id: 2, remoteRef: 'b-1', tenantId: 'tenant-b', deviceId: 'd', userId: 'u', sequence: 1, previousHash: 'GENESIS', entryHash: 'b-1');
       authenticateAs('tenant-a');
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [other, active]);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [other, active]);
       when(mockAuditDao.markAsSynced(any)).thenAnswer((_) async {});
       acceptAllPosts();
 
@@ -817,7 +817,7 @@ void main() {
       final safe = row(id: 3, remoteRef: 'safe', tenantId: 'tenant-a', deviceId: 'other-device', userId: 'u', sequence: 1, previousHash: 'GENESIS', entryHash: 's-1');
       authenticateAs('tenant-a');
       alerts.throwsOnInsert = true;
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [poison, tail, safe]);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [poison, tail, safe]);
       when(mockAuditDao.markAsSynced(any)).thenAnswer((_) async {});
       acceptAllPosts();
 
@@ -833,7 +833,7 @@ void main() {
       final failed = row(id: 1, remoteRef: 'failed-1', tenantId: 'tenant-a', deviceId: 'a-device', userId: 'u', sequence: 1, previousHash: 'GENESIS', entryHash: 'a-1');
       final safe = row(id: 2, remoteRef: 'safe-1', tenantId: 'tenant-a', deviceId: 'b-device', userId: 'u', sequence: 1, previousHash: 'GENESIS', entryHash: 'b-1');
       authenticateAs('tenant-a');
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [failed, safe]);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [failed, safe]);
       when(mockAuditDao.markAsSynced(any)).thenAnswer((_) async {});
       when(mockDio.post(any, data: anyNamed('data'), options: anyNamed('options'), cancelToken: anyNamed('cancelToken'), onSendProgress: anyNamed('onSendProgress'), onReceiveProgress: anyNamed('onReceiveProgress'))).thenAnswer((call) async {
         final id = (((call.namedArguments[#data] as Map)['logs'] as List).single as Map)['id'];
@@ -858,7 +858,7 @@ void main() {
       final tail = row(id: 4, remoteRef: 'tail', tenantId: 'tenant-a', deviceId: 'd', userId: 'u', sequence: 3, previousHash: 'h-2a', entryHash: 'h-3');
       authenticateAs('tenant-a');
       var attempt = 0;
-      when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => ++attempt == 1 ? [tail, duplicateB, prefix, duplicateA] : [duplicateA, prefix, tail, duplicateB]);
+      when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => ++attempt == 1 ? [tail, duplicateB, prefix, duplicateA] : [duplicateA, prefix, tail, duplicateB]);
       when(mockAuditDao.markAsSynced(any)).thenAnswer((_) async {});
       acceptAllPosts();
 
@@ -967,7 +967,7 @@ void main() {
         when(mockAuthRepository.getCurrentUser()).thenAnswer(
           (_) async => User(id: 'user_1', name: 'User 1', role: UserRole.cashier, isActive: true, tenantId: 'tenant-1'),
         );
-        when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [row1]);
+        when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [row1]);
 
         when(mockDio.get(
           '/identity/audit/stream-head',
@@ -1050,7 +1050,7 @@ void main() {
         when(mockAuthRepository.getCurrentUser()).thenAnswer(
           (_) async => User(id: 'user_1', name: 'User 1', role: UserRole.cashier, isActive: true, tenantId: 'tenant-1'),
         );
-        when(mockAuditDao.findUnsyncedLogs()).thenAnswer((_) async => [row1, row2]);
+        when(mockAuditDao.findUnsyncedLogsAfterId(any, any)).thenAnswer((_) async => [row1, row2]);
         when(mockAuditDao.reanchorStreamLogs(any, any)).thenAnswer((_) async {});
         when(mockAuditDao.markAsSyncedByRemoteRefs(any)).thenAnswer((_) async {});
 

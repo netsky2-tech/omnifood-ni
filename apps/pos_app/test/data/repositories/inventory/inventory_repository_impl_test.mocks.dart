@@ -1079,6 +1079,85 @@ class MockMovementDao extends _i1.Mock implements _i18.MovementDao {
         returnValue: _i59.Future<List<_i65.MovementEntity>>.value(
             <_i65.MovementEntity>[]),
       ) as _i59.Future<List<_i65.MovementEntity>>);
+
+  @override
+  _i59.Future<_i65.MovementEntity?> findMovementById(String? id) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #findMovementById,
+          [id],
+        ),
+        returnValue: _i59.Future<_i65.MovementEntity?>.value(),
+      ) as _i59.Future<_i65.MovementEntity?>);
+
+  @override
+  _i59.Future<int?> countMovements() => (super.noSuchMethod(
+        Invocation.method(
+          #countMovements,
+          [],
+        ),
+        returnValue: _i59.Future<int?>.value(),
+      ) as _i59.Future<int?>);
+
+  @override
+  _i59.Future<List<_i65.MovementEntity>> findMovementsPage(
+    int? limit,
+    int? offset,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #findMovementsPage,
+          [
+            limit,
+            offset,
+          ],
+        ),
+        returnValue: _i59.Future<List<_i65.MovementEntity>>.value(
+            <_i65.MovementEntity>[]),
+      ) as _i59.Future<List<_i65.MovementEntity>>);
+
+  @override
+  _i59.Future<List<_i65.MovementEntity>> findMovementsByDateRange(
+    String? fromIso,
+    String? toIso,
+    int? limit,
+    int? offset,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #findMovementsByDateRange,
+          [
+            fromIso,
+            toIso,
+            limit,
+            offset,
+          ],
+        ),
+        returnValue: _i59.Future<List<_i65.MovementEntity>>.value(
+            <_i65.MovementEntity>[]),
+      ) as _i59.Future<List<_i65.MovementEntity>>);
+
+  @override
+  _i59.Future<List<_i65.MovementEntity>>
+      findUnsyncedGenericOutboxMovementsLimited(int? limit) =>
+          (super.noSuchMethod(
+            Invocation.method(
+              #findUnsyncedGenericOutboxMovementsLimited,
+              [limit],
+            ),
+            returnValue: _i59.Future<List<_i65.MovementEntity>>.value(
+                <_i65.MovementEntity>[]),
+          ) as _i59.Future<List<_i65.MovementEntity>>);
+
+  @override
+  _i59.Future<int?> countUnsyncedGenericOutboxMovements() =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #countUnsyncedGenericOutboxMovements,
+          [],
+        ),
+        returnValue: _i59.Future<int?>.value(),
+      ) as _i59.Future<int?>);
 }
 
 /// A class which mocks [MovementSyncStateDao].

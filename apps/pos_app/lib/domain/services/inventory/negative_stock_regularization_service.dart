@@ -42,8 +42,9 @@ class NegativeStockRegularizationService {
     final processed = <KardexRecalculateQueueEntity>[];
 
     for (final item in pendingItems) {
-      final originMovements = await database.movementDao.findAllMovements();
-      final origin = originMovements.where((m) => m.id == item.originMovementId).firstOrNull;
+      final origin = await database.movementDao.findMovementById(
+        item.originMovementId,
+      );
 
       if (origin == null) continue;
 
@@ -115,9 +116,12 @@ class NegativeStockRegularizationService {
     final item = await database.kardexRecalculateQueueDao.findQueueById(queueId);
     if (item == null || item.status != 'BLOCKED') return false;
 
-    final movements = await database.movementDao.findAllMovements();
-    final origin = movements.where((m) => m.id == item.originMovementId).firstOrNull;
-    final trigger = movements.where((m) => m.id == item.triggerMovementId).firstOrNull;
+    final origin = await database.movementDao.findMovementById(
+      item.originMovementId,
+    );
+    final trigger = await database.movementDao.findMovementById(
+      item.triggerMovementId,
+    );
 
     if (origin == null || trigger == null) return false;
 

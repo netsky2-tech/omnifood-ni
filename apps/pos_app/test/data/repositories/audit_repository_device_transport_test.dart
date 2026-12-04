@@ -139,7 +139,7 @@ void main() {
         tenantId: 'tenant-100',
       ),
     );
-    when(mockAuditDao.findUnsyncedLogs())
+    when(mockAuditDao.findUnsyncedLogsAfterId(any, any))
         .thenAnswer((_) async => [unsyncedRow]);
     when(mockAuditDao.markAsSynced(any)).thenAnswer((_) async {});
 
