@@ -3,11 +3,14 @@ import { ApiError } from "@/lib/api";
 import {
   ENTITLEMENTS_TTL_MS,
   emptyEntitlements,
+  fetchEntitlementOverrides,
   fetchEntitlements,
   type EntitlementsSnapshot,
 } from "./entitlements-api";
 
 export const ENTITLEMENTS_QUERY_KEY = ["entitlements"] as const;
+export const ENTITLEMENT_OVERRIDES_QUERY_KEY = ["entitlement-overrides"] as const;
+const OVERRIDES_STALE_TIME_MS = 5 * 60 * 1000;
 
 /**
  * Access to the tenant entitlements snapshot (ENT-05b).
@@ -48,12 +51,40 @@ export function useEntitlements() {
   return {
     planCode: snapshot.planCode,
     status: snapshot.status,
+    supportTier: snapshot.supportTier,
+    addOns: snapshot.addOns,
+    limits: snapshot.limits,
+    issuedAt: snapshot.issuedAt,
+    expiresAt: snapshot.expiresAt,
     capabilities: snapshot.capabilities,
     /** True while the snapshot request has not settled yet. */
     isPending: (query?.isPending ?? true) as boolean,
+    isError: Boolean(query?.isError),
     /** True when the snapshot came from the fallback, not the backend. */
     isFallback: !query?.data,
+    refetch: query?.refetch,
     has,
     limit,
+  };
+}
+
+export function useEntitlementOverrides(enabled: boolean) {
+  const query = useQuery({
+    queryKey: ENTITLEMENT_OVERRIDES_QUERY_KEY,
+    queryFn: fetchEntitlementOverrides,
+    enabled,
+    staleTime: OVERRIDES_STALE_TIME_MS,
+    retry: (failureCount, error) => {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        return false;
+      }
+      return failureCount < 2;
+    },
+  });
+
+  return {
+    overrides: query?.data ?? [],
+    isPending: Boolean(query?.isPending),
+    isError: Boolean(query?.isError),
   };
 }

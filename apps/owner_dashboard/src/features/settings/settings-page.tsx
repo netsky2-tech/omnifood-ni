@@ -8,10 +8,11 @@ import { SupervisionPolicyCard } from "@/features/supervision/supervision-policy
 import { AppPermission } from "@/features/users/types";
 import { useHasPermission } from "@/features/users/use-has-permission";
 import { SetupCenterView } from "@/features/onboarding/setup-center-view";
+import { PlanCapabilitiesCard } from "@/features/entitlements/plan-capabilities-card";
 import { useSafeSearchParams } from "@/lib/safe-search-params";
-import { Landmark, Sparkles, FileSpreadsheet, Settings, Store, ShieldCheck } from "lucide-react";
+import { Landmark, Sparkles, FileSpreadsheet, Settings, Store, ShieldCheck, Layers } from "lucide-react";
 
-export type SettingsTab = "setup" | "fiscal" | "templates" | "import" | "supervision";
+export type SettingsTab = "setup" | "fiscal" | "templates" | "import" | "supervision" | "plan";
 
 interface SettingsPageProps {
   initialTab?: SettingsTab;
@@ -23,6 +24,7 @@ const VALID_TABS: SettingsTab[] = [
   "templates",
   "import",
   "supervision",
+  "plan",
 ];
 
 function tabFromSearchParams(sp: URLSearchParams, fallback: SettingsTab): SettingsTab {
@@ -147,6 +149,21 @@ export function SettingsPage({ initialTab = "setup" }: SettingsPageProps) {
           <FileSpreadsheet className="h-4 w-4" />
           Carga Masiva (Staging)
         </button>
+
+        <button
+          role="tab"
+          aria-selected={activeTab === "plan"}
+          data-testid="tab-plan"
+          onClick={() => handleTabChange("plan")}
+          className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px cursor-pointer whitespace-nowrap flex-shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:ring-offset-2 rounded-t ${
+            activeTab === "plan"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground hover:border-muted-foreground/30"
+          }`}
+        >
+          <Layers className="h-4 w-4" />
+          Plan y Capacidades
+        </button>
       </div>
 
       {/* Tab Panels */}
@@ -184,6 +201,12 @@ export function SettingsPage({ initialTab = "setup" }: SettingsPageProps) {
           <div role="tabpanel" data-testid="tabpanel-import" className="space-y-6">
             <MenuImportWizard />
             <BulkImportWizard />
+          </div>
+        )}
+
+        {activeTab === "plan" && (
+          <div role="tabpanel" data-testid="tabpanel-plan" className="space-y-6">
+            <PlanCapabilitiesCard />
           </div>
         )}
       </div>

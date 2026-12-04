@@ -2,8 +2,7 @@
 
 - **Issue:** [#984](https://github.com/netsky2-tech/omnifood-ni/issues/984)
 - **Authority:** `docs/finance/estrategia_precios_nhilos_pos_v1.md`; planes Esencial, Operación y Pro con packs Retail y Cocina.
-- **Estado:** especificación **congelada** con las tres decisiones estructurales confirmadas;
-  ENT-01 entregado y verificado. ENT-02 es el siguiente slice.
+- **Estado:** ENT-01..ENT-08 entregados en `main` (PRs #990, #991, #992, #995, #996, #1004, #1006); AC #8 (`Plan y Capacidades` en `SettingsPage`) implementado para cierre de #984. Queda únicamente la ejecución operativa de contrato fundador SOHO por entorno.
 - **Riesgo:** medio-alto. Toca backend, dashboard y POS; un error puede bloquear ventas.
 
 ## Specs

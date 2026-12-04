@@ -18,6 +18,18 @@ export interface EntitlementsSnapshot {
 }
 
 export const ENTITLEMENTS_ENDPOINT = "/tenant/entitlements";
+export const ENTITLEMENT_OVERRIDES_ENDPOINT = "/tenant/entitlement-overrides";
+
+export interface EntitlementOverride {
+  id: string;
+  capabilityKey: string;
+  valueJson: Record<string, unknown>;
+  actor: string;
+  reason: string;
+  expiresAt: string;
+  createdAt: string;
+  isActive: boolean;
+}
 
 /**
  * The backend seals the envelope with a 24h TTL; the React Query staleTime
@@ -101,4 +113,31 @@ export async function fetchEntitlements(): Promise<EntitlementsSnapshot> {
   // A malformed payload resolves to the safe empty snapshot; request failures
   // propagate to React Query so the hook can apply the same fallback.
   return normalizeEntitlements(raw) ?? emptyEntitlements();
+}
+
+export function normalizeEntitlementOverrides(payload: unknown): EntitlementOverride[] {
+  if (!Array.isArray(payload)) return [];
+
+  const rows: EntitlementOverride[] = [];
+  for (const item of payload) {
+    if (!isRecord(item)) continue;
+    if (typeof item.id !== "string" || typeof item.capabilityKey !== "string") continue;
+
+    rows.push({
+      id: item.id,
+      capabilityKey: item.capabilityKey,
+      valueJson: isRecord(item.valueJson) ? item.valueJson : {},
+      actor: typeof item.actor === "string" ? item.actor : "",
+      reason: typeof item.reason === "string" ? item.reason : "",
+      expiresAt: typeof item.expiresAt === "string" ? item.expiresAt : "",
+      createdAt: typeof item.createdAt === "string" ? item.createdAt : "",
+      isActive: Boolean(item.isActive),
+    });
+  }
+  return rows;
+}
+
+export async function fetchEntitlementOverrides(): Promise<EntitlementOverride[]> {
+  const raw = await api.get<unknown>(ENTITLEMENT_OVERRIDES_ENDPOINT);
+  return normalizeEntitlementOverrides(raw);
 }
