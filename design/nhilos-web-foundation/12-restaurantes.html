@@ -996,6 +996,52 @@
         padding: var(--space-4);
       }
     }
+
+    /* Alcance real de cocina y fronteras operativas (#1029) */
+    .rst-subblock h4 {
+      margin: 0.45rem 0 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.25rem, 2.2vw, 1.55rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--web-text-primary);
+    }
+    .rst-scope-grid {
+      margin-top: var(--space-6);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-5);
+    }
+    .rst-scope-card {
+      background: var(--web-bg-canvas);
+      border: 1px solid var(--web-border-hairline);
+      border-radius: var(--radius-lg);
+      padding: var(--space-5);
+    }
+    .rst-scope-card--out {
+      background: var(--web-bg-subtle);
+    }
+    .rst-scope-card strong {
+      display: block;
+      font-family: var(--font-display);
+      font-size: var(--text-heading-sm);
+      font-weight: 700;
+      color: var(--web-text-primary);
+      margin-bottom: var(--space-3);
+    }
+    .rst-scope-list {
+      margin: 0;
+      padding-left: var(--space-5);
+      display: grid;
+      gap: var(--space-2);
+      font-size: var(--text-body-sm);
+      color: var(--web-text-secondary);
+    }
+    @media (max-width: 900px) {
+      .rst-scope-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
   </style>
 </head>
 <body>
@@ -1349,6 +1395,33 @@
             <div class="rst-mod-item">
               <span class="rst-mod-pill">− Retiro sin enredar la caja</span>
               <p>Quitar un ingrediente queda registrado en el pedido con un toque rápido en pantalla para evitar errores al preparar.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- H4: Capacidades reales de cocina y fronteras operativas (#1029) -->
+        <div class="rst-subblock reveal" id="alcance-cocina">
+          <p class="eyebrow">Alcance real de cocina</p>
+          <h4>Qué incluye hoy en cocina y dónde termina el alcance</h4>
+          <p class="rst-sublead">Tu cocina trabaja con herramientas reales de preparación y costo desde el primer día, y con límites claros sobre lo que no forma parte del sistema actual.</p>
+          <div class="rst-scope-grid">
+            <div class="rst-scope-card">
+              <strong>Capacidades de cocina ya operativas</strong>
+              <ul class="rst-scope-list">
+                <li>Subrecetas reutilizables: arma bases, salsas o masas una sola vez y úsalas en varios platos del menú.</li>
+                <li>Rendimiento por lote y merma técnica de preparación: contempla el rendimiento real y el ajuste por recorte, cocción o evaporación en el costo del plato.</li>
+                <li>Producción anticipada: registra lotes preelaborados antes del servicio para descontar materias primas y cargar el producto preparado al inventario.</li>
+                <li>Control de Mesas, mostrador y para llevar desde la misma terminal, con cobro bimoneda y margen bruto sobre ventas y costo de recetas e insumos.</li>
+              </ul>
+            </div>
+            <div class="rst-scope-card rst-scope-card--out">
+              <strong>Dónde termina el alcance hoy</strong>
+              <ul class="rst-scope-list">
+                <li>Impresión integrada únicamente en la terminal Sunmi o iPOS: hoy no incluye envío por red hacia impresoras separadas de cocina o barra ni monitores dedicados en cocina.</li>
+                <li>Sin integración automática con aplicaciones externas de delivery ni cambios automáticos de menú por horario.</li>
+                <li>Sin toma de pedidos ni autopedido desde menú QR.</li>
+                <li>Sin división, traslado ni unión de cuentas abiertas entre mesas, y cada caja opera por su lado si se cae el internet.</li>
+              </ul>
             </div>
           </div>
         </div>

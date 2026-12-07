@@ -520,3 +520,17 @@ test("G30 (#1014): #cambio-precio delimits gross margin vs fixed expenses and P&
   assert.match(cambioTxt, /gastos fijos \(alquiler, planilla, servicios\)/i);
   assert.match(cambioTxt, /estado de resultados \(PyL\) completo/i);
 });
+
+// G31 (issue #1029): real kitchen capabilities and operational boundaries in #alcance-cocina
+test("G31 (#1029): #alcance-cocina covers subrecipes, yield/technical shrinkage, advance production, and explicit boundaries", () => {
+  const { vis } = loadPage();
+  const scopeTxt = txt(vis.split('id="alcance-cocina"')[1].split("</section>")[0]);
+  assert.match(scopeTxt, /Subrecetas reutilizables/i);
+  assert.match(scopeTxt, /Rendimiento por lote y merma técnica de preparación/i);
+  assert.match(scopeTxt, /Producción anticipada/i);
+  assert.match(scopeTxt, /impresión integrada únicamente en la terminal Sunmi o iPOS/i);
+  assert.match(scopeTxt, /impresoras separadas de cocina o barra ni monitores dedicados en cocina/i);
+  assert.match(scopeTxt, /aplicaciones externas de delivery ni cambios automáticos de menú por horario/i);
+  assert.match(scopeTxt, /menú QR/i);
+  assert.match(scopeTxt, /Sin división, traslado ni unión de cuentas abiertas/i);
+});
