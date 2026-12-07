@@ -61,6 +61,21 @@ const PAGES = [
     title: "Software para food park: tu puesto, tu sistema | NHILOS POS",
   },
 ];
+const LEGAL_PAGES = [
+  {
+    file: "14-privacidad.html",
+    out: "privacidad/index.html",
+    url: "/privacidad/",
+    title: "Política de Privacidad | NHILOS POS",
+  },
+  {
+    file: "15-terminos.html",
+    out: "terminos/index.html",
+    url: "/terminos/",
+    title: "Términos de Servicio | NHILOS POS",
+  },
+];
+const ALL_PAGES = [...PAGES, ...LEGAL_PAGES.map((p) => ({ ...p, source: p.file }))];
 const NOT_FOUND = "404.html";
 const OUTPUT = path.join(ROOT, "dist/nhilos-web");
 const PUBLIC_DIRS = ["media", "fonts"];
@@ -96,7 +111,7 @@ function walk(dir) {
 if (!existsSync(path.join(SOURCE, ENTRY))) {
   fail(`missing source artboard: ${path.join(SOURCE, ENTRY)}`);
 }
-for (const page of PAGES) {
+for (const page of ALL_PAGES) {
   if (!existsSync(path.join(SOURCE, page.source))) {
     fail(`missing source artboard: ${path.join(SOURCE, page.source)}`);
   }
@@ -143,7 +158,7 @@ for (const file of walk(path.join(SOURCE, ASSETS_DIR))) {
   writeFileSync(path.join(OUTPUT, ASSETS_DIR, hashed), content);
 }
 
-for (const page of PAGES) {
+for (const page of ALL_PAGES) {
   let html = readFileSync(path.join(SOURCE, page.source), "utf8");
   // media/, fonts/ y assets/ viven en la raíz del dominio. Una referencia relativa
   // en una página hija (/software-pos/) resuelve contra la URL de la página y da
@@ -265,7 +280,7 @@ const scan = (text) => {
     referenced.add(match[1]);
   }
 };
-for (const page of PAGES) {
+for (const page of ALL_PAGES) {
   scan(readFileSync(path.join(OUTPUT, page.out), "utf8"));
 }
 scan(readFileSync(path.join(OUTPUT, NOT_FOUND), "utf8"));
@@ -335,7 +350,7 @@ Canonical: https://nhilospos.com/.well-known/security.txt
 // hashea tal cual sale emitido, de modo que agregar JS inline no obliga a
 // debilitar la política, solo a volver a construir.
 const inlineHashes = new Set();
-for (const page of PAGES) {
+for (const page of ALL_PAGES) {
   const rel = page.out.replace(/^\.\//, "");
   const html = readFileSync(path.join(OUTPUT, rel), "utf8");
   for (const m of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
@@ -399,11 +414,11 @@ writeFileSync(
 const buildId = createHash("sha256")
   .update([...hashedAssets.values()].sort().join("|"))
   .update(
-    PAGES.map((page) => readFileSync(path.join(OUTPUT, page.out), "utf8")).join("\u0000"),
+    ALL_PAGES.map((page) => readFileSync(path.join(OUTPUT, page.out), "utf8")).join("\u0000"),
   )
   .digest("hex")
   .slice(0, 12);
-for (const page of PAGES) {
+for (const page of ALL_PAGES) {
   const file = path.join(OUTPUT, page.out);
   writeFileSync(file, readFileSync(file, "utf8").replaceAll("__NHILOS_BUILD__", buildId));
 }
@@ -414,7 +429,7 @@ writeFileSync(
   [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...PAGES.flatMap((page) => [
+    ...ALL_PAGES.flatMap((page) => [
       "  <url>",
       `    <loc>https://nhilospos.com${page.url}</loc>`,
       `    <lastmod>${new Date().toISOString().slice(0, 10)}</lastmod>`,
@@ -437,7 +452,7 @@ const largest = files
   .map((file) => ({ file, size: statSync(file).size }))
   .sort((a, b) => b.size - a.size)[0];
 
-for (const page of PAGES) {
+for (const page of ALL_PAGES) {
   const built = readFileSync(path.join(OUTPUT, page.out), "utf8");
   if (!built.includes("NHILOS POS")) {
     fail(`${page.out} does not look like a NHILOS page`);
@@ -472,11 +487,11 @@ for (const hashed of hashedAssets.values()) {
   }
 }
 
-console.log(`[nhilos-web] Source: ${path.relative(ROOT, SOURCE)} (${PAGES.length} page(s))`);
+console.log(`[nhilos-web] Source: ${path.relative(ROOT, SOURCE)} (${ALL_PAGES.length} page(s))`);
 console.log(`[nhilos-web] Output: ${path.relative(ROOT, OUTPUT)} (${files.length} files, ${bytes(total)})`);
 console.log(`[nhilos-web] Largest asset: ${path.relative(OUTPUT, largest.file)} (${bytes(largest.size)})`);
 console.log(`[nhilos-web] Shared stylesheet: ${[...hashedAssets.values()].join(", ")}`);
 console.log(
   `[nhilos-web] Media: ${referenced.size} referenced (${bytes(publishedAssets)}) published, ${withheld.length} unreferenced left in design/`,
 );
-console.log(`[nhilos-web] Pages: ${PAGES.map((page) => `${page.out} -> ${page.url}`).join(", ")}`);
+console.log(`[nhilos-web] Pages: ${ALL_PAGES.map((page) => `${page.out} -> ${page.url}`).join(", ")}`);
