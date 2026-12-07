@@ -553,3 +553,12 @@ test("G8: #crecer and FAQ clarify no second setup or delta when upgrading plan o
   assert.match(financeSrc, /Reglas de upgrade y activación posterior/);
   assert.match(financeSrc, /no se cobra un segundo setup completo ni diferencia \(delta\) de setup/i);
 });
+
+// G9 (issue #1034): Terminal adicional in #addons links to /software-pos/sin-internet/
+test("G9 (#1034): Terminal adicional row links to /software-pos/sin-internet/ with descriptive anchor", () => {
+  const addonsHtml = vis.split('id="addons"')[1].split("</section>")[0];
+  assert.match(
+    addonsHtml,
+    /<a href="\/software-pos\/sin-internet\/">cómo operan dos terminales sin internet<\/a>/,
+  );
+});
