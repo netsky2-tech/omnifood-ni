@@ -174,8 +174,8 @@ test("S7 voice: el copy habla de la operación del lector, no del sitio; sin BOM
 
 // S7: paridad GEO — respuestas visibles == schema, celda por celda
 test("S7: FAQPage names and texts match visible FAQ cells exactly", () => {
-  assert.equal(cells.length, 10);
-  assert.equal(faq.length, 10);
+  assert.equal(cells.length, 11);
+  assert.equal(faq.length, 11);
   assert.deepEqual(new Set(faq.map((q) => q.name)), new Set(cells.map((c) => c[0])));
   for (const c of cells) {
     const q = faq.find((x) => x.name === c[0]);
@@ -220,9 +220,9 @@ test("B5: all in-page anchors resolve", () => {
 });
 
 // Sin enlaces muertos: toda ruta interna debe existir en el registro del build
-// (PUBLISHED_ROUTES). Pendiente (/software-pos/hardware/): texto plano + comentario, nunca href.
+// (PUBLISHED_ROUTES) + páginas legales. Pendiente (/software-pos/hardware/): texto plano + comentario, nunca href.
 test("links: no dead hrefs; pending pages are plain text with a comment, never hrefs", () => {
-  const allowedInternal = PUBLISHED_ROUTES;
+  const allowedInternal = new Set([...PUBLISHED_ROUTES, "/privacidad/", "/terminos/"]);
   for (const m of vis.matchAll(/href="(\/[^"]*)"/g)) assert.ok(allowedInternal.has(m[1]), `unexpected internal href: ${m[1]}`);
   for (const pending of ["/software-pos/hardware/"]) {
     assert.equal(vis.includes(`href="${pending}"`), false, `href to unpublished page ${pending}`);
@@ -600,4 +600,22 @@ test("G11 (#1031): #politica-soporte, FAQ #10, and finance doc define channels, 
   const financeSrc = fs.readFileSync(FINANCE, "utf8");
   assert.match(financeSrc, /Política operativa de soporte/);
   assert.match(financeSrc, /lunes a viernes de 8:00 a\.m\. a 5:00 p\.m\. \(hora Nicaragua\)/i);
+});
+
+// G12 (issue #1032): data isolation, scheduled backups, immediate revocation, and legal links
+test("G12 (#1032): #cancelar and FAQ #11 cover isolation, daily backups, immediate revocation, and legal links", () => {
+  const cancelarHtml = vis.split('id="cancelar"')[1].split("</section>")[0];
+  const cancelarTxt = txt(cancelarHtml);
+  assert.match(cancelarTxt, /información aislada/i);
+  assert.match(cancelarTxt, /respaldos diarios programados en la nube/i);
+  assert.match(cancelarTxt, /sin SLA garantizado/i);
+  assert.match(cancelarTxt, /revocación inmediata de usuarios o dispositivos/i);
+  assert.ok(cancelarHtml.includes('href="/privacidad/"'), "#cancelar must link /privacidad/");
+  assert.ok(cancelarHtml.includes('href="/terminos/"'), "#cancelar must link /terminos/");
+
+  const secFaq = cells.find(([q]) => q.includes("protegen y respaldan mis datos"));
+  assert.ok(secFaq, "security/backups/revocation FAQ must exist");
+  assert.match(secFaq[1], /información aislada/i);
+  assert.match(secFaq[1], /respaldos diarios programados en la nube/i);
+  assert.match(secFaq[1], /revocar el acceso del dispositivo de inmediato/i);
 });

@@ -467,8 +467,8 @@ test("G26 (S1/S14/S15/S16): PAGES, design.json, WhatsApp, events, BreadcrumbList
   assert.equal(bc.itemListElement[0].name, "Inicio");
   assert.equal(bc.itemListElement[1].name, "Inventario");
 
-  // Internal links: only routes in the build registry (PUBLISHED_ROUTES); pending pages never href
-  const allowedInternal = PUBLISHED_ROUTES;
+  // Internal links: only routes in the build registry (PUBLISHED_ROUTES) + legal pages; pending pages never href
+  const allowedInternal = new Set([...PUBLISHED_ROUTES, "/privacidad/", "/terminos/"]);
   for (const m of vis.matchAll(/href="(\/[^"]*)"/g)) {
     assert.ok(allowedInternal.has(m[1]), `unexpected internal href: ${m[1]}`);
   }

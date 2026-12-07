@@ -161,7 +161,7 @@ test("B5: all in-page anchors resolve", () => {
 // (comida-rapida, bares, caja, multisucursal, hardware). La regex sigue siendo la
 // guardia que impide enlazar una ruta futura que aún no existe.
 test("links: no dead hrefs; hub children are never linked before they exist", () => {
-  const allowedInternal = PUBLISHED_ROUTES;
+  const allowedInternal = new Set([...PUBLISHED_ROUTES, "/privacidad/", "/terminos/"]);
   for (const m of vis.matchAll(/href="(\/[^"]*)"/g)) assert.ok(allowedInternal.has(m[1]), `unexpected internal href: ${m[1]}`);
   assert.equal(/href="\/software-pos\/(comida-rapida|bares|caja|multisucursal|hardware)\//.test(vis), false, "href to an unpublished hub child");
   const allowedExternal = new Set([
@@ -558,4 +558,15 @@ test("G11 (#1031): #fronteras-operativas states support hours and weekend critic
   assert.match(scopeTxt, /lunes a viernes de 8:00 a\.m\. a 5:00 p\.m\., hora Nicaragua/i);
   assert.match(scopeTxt, /fines de semana solo para incidentes críticos que impidan cobrar en caja/i);
   assert.match(scopeTxt, /sin guardia 24\/7/i);
+});
+
+// #1032: data security, backups, and immediate revocation in #seguridad-datos
+test("G12 (#1032): #seguridad-datos covers isolation, immediate revocation, daily backups, and DGI immutability", () => {
+  const secTxt = txt(vis.split('id="seguridad-datos"')[1].split("</section>")[0]);
+  assert.match(secTxt, /Seguridad, respaldos y control de accesos/);
+  assert.match(secTxt, /información aislada/i);
+  assert.match(secTxt, /desactivar al usuario y revocar de inmediato la sincronización del dispositivo/i);
+  assert.match(secTxt, /respaldos diarios programados/i);
+  assert.match(secTxt, /sin prometer inmutabilidad certificada ni SLA garantizado/i);
+  assert.match(secTxt, /facturas DGI no se borran/i);
 });

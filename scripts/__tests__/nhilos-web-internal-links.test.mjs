@@ -40,26 +40,27 @@ function internalHrefs(html) {
 
 const HOME = "/";
 const HUB = "/software-pos/";
+const LEGAL_ROUTES = new Set(["/privacidad/", "/terminos/"]);
 
 // S5(a): every published artboard only carries internal hrefs that resolve to a published route.
 test("S5a: every internal href in a published artboard resolves to a published route", () => {
   for (const p of pages) {
     for (const href of internalHrefs(p.html)) {
       assert.ok(
-        byUrl.has(href),
+        byUrl.has(href) || LEGAL_ROUTES.has(href),
         `${p.source}: internal href "${href}" does not resolve to a published route`,
       );
     }
   }
 });
 
-// S5(b): the footer of each page contains every published route.
+// S5(b): the footer of each page contains every published route (and legal routes).
 test("S5b: every footer links all published routes", () => {
   for (const p of pages) {
     const footer = p.html.match(/<footer[\s\S]*?<\/footer>/);
     assert.ok(footer, `${p.source}: no footer found`);
     const hrefs = new Set([...footer[0].matchAll(/href="([^"]*)"/g)].map((m) => m[1]));
-    for (const route of byUrl.keys()) {
+    for (const route of [...byUrl.keys(), ...LEGAL_ROUTES]) {
       assert.ok(
         hrefs.has(route),
         `${p.source}: footer is missing published route ${route}`,

@@ -473,8 +473,8 @@ test("G25 (S13/S14/S15): WhatsApp, measurement events, BreadcrumbList, Organizat
   assert.equal(bc.itemListElement[0].name, "Inicio");
   assert.equal(bc.itemListElement[1].name, "Facturación DGI");
 
-  // Internal links: only routes in the build registry (PUBLISHED_ROUTES); pending pages never href
-  const allowedInternal = PUBLISHED_ROUTES;
+  // Internal links: only routes in the build registry (PUBLISHED_ROUTES) + legal pages; pending pages never href
+  const allowedInternal = new Set([...PUBLISHED_ROUTES, "/privacidad/", "/terminos/"]);
   for (const m of vis.matchAll(/href="(\/[^"]*)"/g)) {
     assert.ok(allowedInternal.has(m[1]), `unexpected internal href: ${m[1]}`);
   }
