@@ -161,6 +161,14 @@
             "@type": "Answer",
             "text": "Sobre terminales táctiles Android opera NHILOS POS en Nicaragua. Si ya tienes equipo, se evalúa antes de empezar; si no, se cotiza un kit con proveedores locales. El hardware se compra aparte y su precio se confirma en la cotización."
           }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Pago otro setup si subo de plan o activo un pack después?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Subir de plan o activar un pack posterior en NHILOS POS, en Nicaragua, solo ajusta tu mensualidad y no cobra otro setup ni diferencia de setup. Tu historial de ventas, catálogo y datos se conservan intactos en el mismo sistema. Solo se cotiza aparte si agregas una terminal adicional (con cuota única de enrolamiento de US$75) o si solicitas carga guiada de recetas, inventario avanzado o capacitación extra."
+          }
         }
       ]
     }
@@ -281,6 +289,38 @@
     .rung p { font-size: var(--text-body-sm); color: var(--web-text-secondary); }
     .ladder .rg-arrow { align-self: center; font-family: var(--font-mono); font-weight: 700; font-size: var(--text-heading-md); color: var(--web-emerald-700); }
     @media (max-width: 900px) { .ladder { grid-template-columns: 1fr; } .ladder .rg-arrow { transform: rotate(90deg); justify-self: center; } }
+
+    /* Ejemplos de costo total de operación (Mes 1 vs. Mes 2+) */
+    .tco-block { margin-top: var(--space-8); }
+    .tco-block h3 { font-family: var(--font-display); font-size: var(--text-heading-sm); font-weight: 700; color: var(--web-text-primary); }
+    .tco-lead { margin-top: var(--space-2); font-size: var(--text-body-md); color: var(--web-text-secondary); max-width: 64ch; }
+    .tco-grid { margin-top: var(--space-5); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); }
+    .tco-card { background: var(--web-bg-subtle); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-5); display: grid; gap: var(--space-3); align-content: start; }
+    .tco-title { font-family: var(--font-display); font-size: var(--text-heading-sm); font-weight: 700; color: var(--web-text-primary); }
+    .tco-plan { font-size: var(--text-body-sm); color: var(--web-text-muted); }
+    .tco-rows { display: grid; gap: var(--space-2); border-top: 1px solid var(--web-border-hairline); padding-top: var(--space-3); }
+    .tco-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+    .tco-k { font-size: var(--text-body-sm); color: var(--web-text-secondary); }
+    .tco-v { font-family: var(--font-mono); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--web-text-primary); text-align: right; }
+    .tco-foot { margin-top: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--web-border-hairline); font-size: var(--text-body-sm); color: var(--web-text-muted); }
+    @media (max-width: 900px) { .tco-grid { grid-template-columns: minmax(0, 1fr); } }
+
+    /* Matriz de responsabilidades y entregables verificables de cierre del setup */
+    .setup-transition { margin-top: var(--space-6); padding: var(--space-4) var(--space-5); background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-md); color: var(--web-text-secondary); max-width: 72ch; }
+    .setup-transition strong { color: var(--web-text-primary); }
+    .setup-matrix { margin-top: var(--space-5); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
+    .setup-box { background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-5); }
+    .setup-box-title { font-family: var(--font-display); font-size: var(--text-heading-sm); font-weight: 700; color: var(--web-text-primary); margin-bottom: var(--space-3); }
+    .setup-list { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); color: var(--web-text-secondary); font-size: var(--text-body-sm); }
+    .setup-dod { margin-top: var(--space-5); border-left: 3px solid var(--web-emerald-500); padding: var(--space-4) var(--space-6); background: var(--web-bg-canvas); border-radius: var(--radius-md); }
+    .setup-dod .setup-box-title { margin-bottom: var(--space-2); }
+    @media (max-width: 900px) { .setup-matrix { grid-template-columns: minmax(0, 1fr); } }
+
+    /* Política de setup al subir de plan o activar packs */
+    .upgrade-policy { margin-top: var(--space-6); border-left: 3px solid var(--web-emerald-500); padding: var(--space-5) var(--space-6); background: var(--web-bg-canvas); border-radius: var(--radius-md); }
+    .upgrade-policy h3 { font-family: var(--font-display); font-size: var(--text-heading-sm); font-weight: 700; color: var(--web-text-primary); margin-bottom: var(--space-3); }
+    .upgrade-policy-list { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); color: var(--web-text-secondary); font-size: var(--text-body-md); }
+    .upgrade-policy-list strong { color: var(--web-text-primary); }
 
     @media (prefers-reduced-motion: reduce) {
       .breadcrumb a { transition: none !important; }
@@ -575,6 +615,43 @@
           </div>
         </div>
         <p class="lead" style="margin-top: var(--space-6);">Capacitación adicional, plan de soporte extendido, sucursales adicionales y migraciones de datos mayores se cotizan según tu operación: aparecen con precio solo en tu cotización, nunca con cifras sueltas.</p>
+
+        <div class="tco-block">
+          <h3>Ejemplos de costo total: Mes 1 frente a Mes 2 en adelante</h3>
+          <p class="tco-lead">Tres escenarios reales para ver en un solo lugar el pago único de arranque, la mensualidad recurrente desde el segundo mes y lo que queda aparte.</p>
+          <div class="tco-grid stagger">
+            <article class="tco-card">
+              <h4 class="tco-title">Mostrador simple (1 caja)</h4>
+              <p class="tco-plan">Plan Esencial · 1 terminal incluida</p>
+              <div class="tco-rows">
+                <div class="tco-row"><span class="tco-k">Pago único inicial (setup)</span><span class="tco-v">US$149</span></div>
+                <div class="tco-row"><span class="tco-k">Total Mes 1 (setup + mes 1)</span><span class="tco-v">US$198</span></div>
+                <div class="tco-row"><span class="tco-k">Mensualidad desde Mes 2</span><span class="tco-v">US$49/mes</span></div>
+              </div>
+              <p class="tco-foot">Aparte: terminal Android (propia evaluada o kit cotizado aparte) y migraciones históricas mayores.</p>
+            </article>
+            <article class="tco-card">
+              <h4 class="tco-title">Restaurante con cocina y 2 cajas</h4>
+              <p class="tco-plan">Plan Operación (incluye Pack Cocina) + 2.ª terminal</p>
+              <div class="tco-rows">
+                <div class="tco-row"><span class="tco-k">Pago único inicial (US$250 setup + US$75 enrolamiento)</span><span class="tco-v">US$325</span></div>
+                <div class="tco-row"><span class="tco-k">Total Mes 1 (arranque + mes 1)</span><span class="tco-v">US$454</span></div>
+                <div class="tco-row"><span class="tco-k">Mensualidad desde Mes 2 (US$89 + US$40)</span><span class="tco-v">US$129/mes</span></div>
+              </div>
+              <p class="tco-foot">Aparte: terminales Android (propias evaluadas o kit cotizado aparte) y migraciones históricas mayores.</p>
+            </article>
+            <article class="tco-card">
+              <h4 class="tco-title">Operación completa (2 cajas)</h4>
+              <p class="tco-plan">Plan Pro · ambos packs y 2 terminales incluidas</p>
+              <div class="tco-rows">
+                <div class="tco-row"><span class="tco-k">Pago único inicial (setup)</span><span class="tco-v">US$450</span></div>
+                <div class="tco-row"><span class="tco-k">Total Mes 1 (setup + mes 1)</span><span class="tco-v">US$599</span></div>
+                <div class="tco-row"><span class="tco-k">Mensualidad desde Mes 2</span><span class="tco-v">US$149/mes</span></div>
+              </div>
+              <p class="tco-foot">Aparte: terminales Android (propias evaluadas o kit cotizado aparte) y migraciones históricas mayores.</p>
+            </article>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -639,8 +716,8 @@
           </div>
           <div class="step-cell">
             <span class="s-num">03</span>
-            <p class="s-title">Configuración fiscal</p>
-            <p class="s-desc">Con el RUC y la autorización DGI de tu negocio.</p>
+            <p class="s-title">Configuración y prueba fiscal</p>
+            <p class="s-desc">Con tu RUC, autorización DGI y ensayo previo de emisión.</p>
           </div>
           <div class="step-cell">
             <span class="s-num">04</span>
@@ -652,6 +729,35 @@
             <p class="s-title">Primer turno real</p>
             <p class="s-desc">Acompañamiento durante la primera jornada de venta.</p>
           </div>
+        </div>
+        <p class="setup-transition"><strong>Transición sin frenar tu caja:</strong> preparamos el entorno, el catálogo y la prueba fiscal DGI antes de salir a piso para no detener tu operación actual.</p>
+        <div class="setup-matrix">
+          <div class="setup-box">
+            <h3 class="setup-box-title">Qué aporta tu negocio</h3>
+            <ul class="setup-list">
+              <li>Lista de productos, precios y recetas en plantilla.</li>
+              <li>RUC y autorización DGI vigente del contribuyente.</li>
+              <li>Terminal Android lista (propia evaluada o adquirida según cotización).</li>
+              <li>Disponibilidad de quien cobra y quien administra para la sesión de capacitación.</li>
+            </ul>
+          </div>
+          <div class="setup-box">
+            <h3 class="setup-box-title">Qué ejecuta NHILOS y qué queda fuera</h3>
+            <ul class="setup-list">
+              <li><strong>Incluye el setup base:</strong> carga inicial con plantillas, enrolamiento de terminales, configuración y prueba fiscal previa DGI, capacitación inicial y acompañamiento en el primer turno real.</li>
+              <li><strong>Se cotiza aparte fuera del setup base:</strong> migración adicional de datos históricos, capacitación extra, sucursales adicionales y soporte extendido.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="setup-dod">
+          <h3 class="setup-box-title">Qué recibes operativo al cerrar el setup</h3>
+          <ul class="setup-list">
+            <li>Terminal enrolada y probada cobrando sin internet.</li>
+            <li>Catálogo inicial activo con productos, precios e insumos cargados.</li>
+            <li>Prueba fiscal DGI validada con consecutivo y formato conforme a la DT 09-2007.</li>
+            <li>Equipo capacitado para operar caja, turnos y consultas administrativas.</li>
+            <li>Primer turno real acompañado en operación.</li>
+          </ul>
         </div>
         <p class="fine-statement">El cronograma real viene en la cotización. El setup es <strong>pago único y no reembolsable</strong>. El hardware se compra aparte y es del cliente; la mensualidad nunca lo incluye.</p>
       </div>
@@ -698,6 +804,14 @@
             <p>Suma ambos packs, 2 terminales, margen y kardex valorizado.</p>
           </div>
         </div>
+        <div class="upgrade-policy">
+          <h3>Qué pagas cuando subes de plan o activas un pack</h3>
+          <ul class="upgrade-policy-list">
+            <li><strong>Activar Pack Retail o Pack Cocina después:</strong> solo suma la mensualidad del pack (US$39/mes en Esencial, o US$29/mes el segundo pack en Operación). No se cobra un segundo setup.</li>
+            <li><strong>Subir de Esencial a Operación o de Operación a Pro:</strong> solo ajusta tu mensualidad al nuevo plan. No pagas otro setup ni diferencia de setup, y tu historial de ventas, facturas, catálogo y datos se conservan intactos.</li>
+            <li><strong>Cargos únicos opcionales al escalar:</strong> únicamente si agregas una terminal adicional (cuota única de enrolamiento de US$75) o si solicitas carga guiada adicional de recetas, inventario avanzado o capacitación extra, que se cotiza aparte antes de ejecutarla.</li>
+          </ul>
+        </div>
       </div>
     </section>
 
@@ -737,6 +851,10 @@
             <div class="faq-cell">
               <h3>¿Necesito comprar equipo?</h3>
               <p>Sobre terminales táctiles Android opera NHILOS POS en Nicaragua. Si ya tienes equipo, se evalúa antes de empezar; si no, se cotiza un kit con proveedores locales. El hardware se compra aparte y su precio se confirma en la cotización.</p>
+            </div>
+            <div class="faq-cell">
+              <h3>¿Pago otro setup si subo de plan o activo un pack después?</h3>
+              <p>Subir de plan o activar un pack posterior en NHILOS POS, en Nicaragua, solo ajusta tu mensualidad y no cobra otro setup ni diferencia de setup. Tu historial de ventas, catálogo y datos se conservan intactos en el mismo sistema. Solo se cotiza aparte si agregas una terminal adicional (con cuota única de enrolamiento de US$75) o si solicitas carga guiada de recetas, inventario avanzado o capacitación extra.</p>
             </div>
           </div>
         </div>
