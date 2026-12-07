@@ -235,6 +235,8 @@ describe("W3 — Contract: frontend types match backend DTOs", () => {
       criticalCount: 1,
       warningCount: 1,
       negativeCount: 0,
+      totalEstimatedReplenishmentCostNio: 1200,
+      itemsWithoutCostCount: 0,
       generatedAt: "2026-01-01T00:00:00Z",
       alerts: [],
     };
@@ -251,6 +253,8 @@ describe("W3 — Contract: frontend types match backend DTOs", () => {
       severity: "CRITICAL",
       message: "Stock bajo",
       suggestedReorderQuantity: 50,
+      unitCostNio: 180,
+      estimatedReplenishmentCostNio: 9000,
       isPerishable: false,
     };
     const backend: BackendInventoryAlertItemDto = frontend;

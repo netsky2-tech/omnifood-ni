@@ -154,6 +154,8 @@ vi.mock("@/features/inventory/use-inventory-reports", () => ({
       criticalCount: 1,
       warningCount: 1,
       negativeCount: 0,
+      totalEstimatedReplenishmentCostNio: 1400,
+      itemsWithoutCostCount: 0,
       generatedAt: "2026-08-31T15:30:00Z",
       alerts: [
         {
@@ -165,6 +167,8 @@ vi.mock("@/features/inventory/use-inventory-reports", () => ({
           severity: "CRITICAL",
           message: "Stock por debajo del mínimo",
           suggestedReorderQuantity: 50,
+          unitCostNio: 8,
+          estimatedReplenishmentCostNio: 400,
           isPerishable: false,
         },
         {
@@ -176,6 +180,8 @@ vi.mock("@/features/inventory/use-inventory-reports", () => ({
           severity: "WARNING",
           message: "Stock cerca del mínimo",
           suggestedReorderQuantity: 20,
+          unitCostNio: 50,
+          estimatedReplenishmentCostNio: 1000,
           isPerishable: true,
         },
       ],
@@ -282,6 +288,112 @@ describe("W3 — InventoryPage", () => {
       // centralized alertSeverityLabels map, no longer the raw enum.
       expect(screen.getByText("Crítica")).toBeInTheDocument();
       expect(screen.getByText("Advertencia")).toBeInTheDocument();
+    });
+  });
+
+  it("renders estimated replenishment cost per item, total summary, and CPP disclaimer", async () => {
+    render(<InventoryPage />, { wrapper: TestWrapper });
+    screen.getByText("Alertas").click();
+    await waitFor(() => {
+      expect(screen.getByText("Reposición Estimada")).toBeInTheDocument();
+      expect(screen.getByText("CPP Vigente")).toBeInTheDocument();
+      expect(screen.getByText("Costo Est. Reposición")).toBeInTheDocument();
+      expect(screen.getByText(/1,400\.00/)).toBeInTheDocument();
+      expect(screen.getByText(/^C\$\s?400\.00$/)).toBeInTheDocument();
+      expect(screen.getByText(/^C\$\s?1,000\.00$/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/Estimación basada en el último Costo Promedio Ponderado \(CPP\) registrado/i),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("renders N/D and partial-estimate warning when some alerted items have no CPP", async () => {
+    vi.mocked(useAlerts).mockReturnValueOnce({
+      data: {
+        totalAlertsCount: 2,
+        criticalCount: 1,
+        warningCount: 1,
+        negativeCount: 0,
+        totalEstimatedReplenishmentCostNio: 400,
+        itemsWithoutCostCount: 1,
+        generatedAt: "2026-08-31T15:30:00Z",
+        alerts: [
+          {
+            insumoId: "i2",
+            insumoName: "Pan Brioche",
+            consumptionUom: "pz",
+            stock: 3,
+            minStock: 10,
+            severity: "CRITICAL",
+            message: "Stock por debajo del mínimo",
+            suggestedReorderQuantity: 50,
+            unitCostNio: 8,
+            estimatedReplenishmentCostNio: 400,
+            isPerishable: false,
+          },
+          {
+            insumoId: "i4",
+            insumoName: "Leche Entera",
+            consumptionUom: "L",
+            stock: 8,
+            minStock: 15,
+            severity: "WARNING",
+            message: "Stock cerca del mínimo",
+            suggestedReorderQuantity: 20,
+            unitCostNio: null,
+            estimatedReplenishmentCostNio: null,
+            isPerishable: true,
+          },
+        ],
+      },
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useAlerts>);
+
+    render(<InventoryPage />, { wrapper: TestWrapper });
+    screen.getByText("Alertas").click();
+    await waitFor(() => {
+      expect(screen.getByText("1 sin CPP registrado")).toBeInTheDocument();
+      expect(screen.getByText(/Estimación parcial:/i)).toBeInTheDocument();
+      expect(screen.getAllByText("N/D").length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  it("renders N/D in Reposición Estimada card when all alerted items lack CPP", async () => {
+    vi.mocked(useAlerts).mockReturnValueOnce({
+      data: {
+        totalAlertsCount: 1,
+        criticalCount: 1,
+        warningCount: 0,
+        negativeCount: 0,
+        totalEstimatedReplenishmentCostNio: null,
+        itemsWithoutCostCount: 1,
+        generatedAt: "2026-08-31T15:30:00Z",
+        alerts: [
+          {
+            insumoId: "i4",
+            insumoName: "Leche Entera",
+            consumptionUom: "L",
+            stock: 0,
+            minStock: 15,
+            severity: "CRITICAL",
+            message: "Stock agotado",
+            suggestedReorderQuantity: 30,
+            unitCostNio: null,
+            estimatedReplenishmentCostNio: null,
+            isPerishable: true,
+          },
+        ],
+      },
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useAlerts>);
+
+    render(<InventoryPage />, { wrapper: TestWrapper });
+    screen.getByText("Alertas").click();
+    await waitFor(() => {
+      expect(screen.getByText("Reposición Estimada")).toBeInTheDocument();
+      expect(screen.getAllByText("N/D").length).toBeGreaterThanOrEqual(3);
     });
   });
 });
