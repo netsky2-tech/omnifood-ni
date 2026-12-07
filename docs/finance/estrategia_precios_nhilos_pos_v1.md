@@ -84,8 +84,16 @@ Reglas:
 
 - En `Operación` va **un pack incluido**; el segundo cuesta **+US$29/mes**.
 - En `Esencial` un pack cuesta **+US$39/mes** (total US$88). La regla de venta es subir a `Operación` por US$89, que además incluye promociones y lealtad. El add-on existe como válvula de escape para contratos que no pueden cambiar de plan; no es la ruta recomendada.
-- En `Pro` van **ambos packs incluidos**.
+- **En `Pro`** van **ambos packs incluidos**.
 - El pack se elige por operación, no por rubro. Un minimarket puede comprar `Retail`; una cafetería, `Cocina`; un híbrido, ambos.
+
+### Reglas de upgrade y activación posterior
+
+- **Activar un pack posterior (`Retail` o `Cocina`) o subir de plan (`Esencial → Operación`, `Operación → Pro`)**: aplica **solo el ajuste de la nueva mensualidad**; no se cobra un segundo setup completo ni diferencia (delta) de setup.
+- **Datos preservados**: el historial de ventas, facturas, catálogo y movimientos se conservan intactos en el mismo sistema sin volver a cargar nada.
+- **Servicios opcionales al escalar (cotizados aparte solo si el cliente los solicita)**:
+  - Agregar una terminal física adicional paga su mensualidad según plan y la cuota única de enrolamiento (`US$75`).
+  - Carga guiada adicional de recetas, inventario avanzado o migración extra de datos históricos, o capacitación adicional del equipo, se cotiza aparte según las tarifas de add-ons vigentes.
 
 ### Matriz de capacidades
 

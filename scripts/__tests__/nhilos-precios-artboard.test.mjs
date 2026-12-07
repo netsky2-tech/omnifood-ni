@@ -96,13 +96,14 @@ test("S5: every US$ figure on the page belongs to the frozen price document and 
 // guard G1 exige que cada total cuadre con las dos cifras de su tarjeta. US$88 (total de
 // Esencial+pack) sigue retirado: un total compuesto distinto cai aquí.
   const DERIVED_STARTUP_TOTALS = new Set(["198", "339", "599"]);
-  const expected = ["10", "149", "198", "250", "29", "339", "39", "40", "450", "49", "599", "75", "89"];
+  const DERIVED_TCO_TOTALS = new Set(["129", "325", "454"]);
+  const expected = ["10", "129", "149", "198", "250", "29", "325", "339", "39", "40", "450", "454", "49", "599", "75", "89"];
   assert.deepEqual(pageNums, expected);
   const homeSrc = fs.readFileSync(HOME, "utf8");
   const homeNums = new Set([...homeSrc.matchAll(/US\$\s?(\d+(?:[.,]\d+)?)/g)].map((m) => m[1]));
   const financeSrc = fs.readFileSync(FINANCE, "utf8");
   for (const n of pageNums) {
-    if (DERIVED_STARTUP_TOTALS.has(n)) continue;
+    if (DERIVED_STARTUP_TOTALS.has(n) || DERIVED_TCO_TOTALS.has(n)) continue;
     assert.match(financeSrc, new RegExp(`US\\$\\s?${n}\\b`), `US$${n} must exist in the frozen price document`);
     if (n !== "75") assert.ok(homeNums.has(n), `US$${n} must also appear on the home pricing section`);
   }
@@ -173,8 +174,8 @@ test("S7 voice: el copy habla de la operación del lector, no del sitio; sin BOM
 
 // S7: paridad GEO — respuestas visibles == schema, celda por celda
 test("S7: FAQPage names and texts match visible FAQ cells exactly", () => {
-  assert.equal(cells.length, 7);
-  assert.equal(faq.length, 7);
+  assert.equal(cells.length, 8);
+  assert.equal(faq.length, 8);
   assert.deepEqual(new Set(faq.map((q) => q.name)), new Set(cells.map((c) => c[0])));
   for (const c of cells) {
     const q = faq.find((x) => x.name === c[0]);
@@ -489,4 +490,66 @@ test("G5: Pack Cocina does not advertise combos or menú QR in visible copy or J
   for (const deferred of ["combos", "menú qr", "menu qr"]) {
     assert.ok(!haystack.includes(deferred), `deferred capability advertised: ${deferred}`);
   }
+});
+
+// G6 (issue #1011): 3 concrete TCO scenarios (Mes 1 vs Mes 2+) with exact derived arithmetic
+test("G6: TCO scenarios in #addons show Mes 1 vs Mes 2+ with exact arithmetic and hardware-aparte note", () => {
+  const addons = vis.split('id="addons"')[1].split("</section>")[0];
+  const cards = addons.split('<article class="tco-card">').slice(1);
+  assert.equal(cards.length, 3, "expected 3 TCO scenario cards");
+
+  const expectedCards = [
+    { title: "Mostrador simple", initial: 149, mes1: 198, mes2: 49 },
+    { title: "Restaurante con cocina y 2 cajas", initial: 325, mes1: 454, mes2: 129 },
+    { title: "Operación completa", initial: 450, mes1: 599, mes2: 149 },
+  ];
+  for (const [i, exp] of expectedCards.entries()) {
+    const cardTxt = txt(cards[i]);
+    assert.ok(cardTxt.includes(exp.title), `TCO card ${i + 1} missing title ${exp.title}`);
+    assert.match(cardTxt, /Pago único inicial/);
+    assert.match(cardTxt, /Total Mes 1/);
+    assert.match(cardTxt, /Mensualidad desde Mes 2/);
+    assert.match(cardTxt, /Aparte:\s*terminal(?:es)? Android/i);
+    assert.ok(cardTxt.includes(`US$${exp.initial}`), `TCO card ${i + 1} missing initial US$${exp.initial}`);
+    assert.ok(cardTxt.includes(`US$${exp.mes1}`), `TCO card ${i + 1} missing Mes 1 US$${exp.mes1}`);
+    assert.ok(cardTxt.includes(`US$${exp.mes2}/mes`), `TCO card ${i + 1} missing Mes 2+ US$${exp.mes2}/mes`);
+    assert.equal(exp.initial + exp.mes2, exp.mes1, `TCO arithmetic mismatch for card ${i + 1}`);
+  }
+  // Restaurante con cocina y 2 cajas: US$250 setup + US$75 enrolamiento = US$325; US$89 + US$40 = US$129
+  const restTxt = txt(cards[1]);
+  assert.ok(restTxt.includes("US$250") && restTxt.includes("US$75"));
+  assert.ok(restTxt.includes("US$89") && restTxt.includes("US$40"));
+});
+
+// G7 (issue #1010): verifiable implementation process, responsibilities, transition, and closing checklist
+test("G7: #setup covers client inputs, NHILOS deliverables, out-of-scope items, transition, and closing checklist", () => {
+  const setupTxt = txt(vis.split('id="setup"')[1].split("</section>")[0]);
+  assert.match(setupTxt, /antes de salir a piso para no detener tu operación actual/i);
+  assert.match(setupTxt, /Qué aporta tu negocio/);
+  assert.match(setupTxt, /plantilla/i);
+  assert.match(setupTxt, /RUC y autorización DGI vigente/i);
+  assert.match(setupTxt, /Qué ejecuta NHILOS y qué queda fuera/);
+  assert.match(setupTxt, /Se cotiza aparte fuera del setup base/i);
+  assert.match(setupTxt, /Qué recibes operativo al cerrar el setup/);
+  assert.match(setupTxt, /Terminal enrolada y probada cobrando sin internet/i);
+  assert.match(setupTxt, /Prueba fiscal DGI validada/i);
+  assert.match(setupTxt, /El cronograma real viene en la cotización/);
+});
+
+// G8 (issue #1020): upgrade and pack activation setup policy in #crecer, #faq, and finance doc
+test("G8: #crecer and FAQ clarify no second setup or delta when upgrading plan or activating a pack", () => {
+  const crecerTxt = txt(vis.split('id="crecer"')[1].split("</section>")[0]);
+  assert.match(crecerTxt, /Qué pagas cuando subes de plan o activas un pack/);
+  assert.match(crecerTxt, /No se cobra un segundo setup/i);
+  assert.match(crecerTxt, /No pagas otro setup ni diferencia de setup/i);
+  assert.match(crecerTxt, /historial de ventas, facturas, catálogo y datos se conservan intactos/i);
+  assert.match(crecerTxt, /enrolamiento de US\$75/i);
+
+  const upgradeFaq = cells.find(([q]) => q.includes("Pago otro setup si subo de plan"));
+  assert.ok(upgradeFaq, "upgrade setup FAQ must exist");
+  assert.match(upgradeFaq[1], /no cobra otro setup ni diferencia de setup/i);
+
+  const financeSrc = fs.readFileSync(FINANCE, "utf8");
+  assert.match(financeSrc, /Reglas de upgrade y activación posterior/);
+  assert.match(financeSrc, /no se cobra un segundo setup completo ni diferencia \(delta\) de setup/i);
 });
