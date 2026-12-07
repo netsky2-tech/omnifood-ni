@@ -274,6 +274,8 @@ describe('InventoryReportsController', () => {
       criticalCount: 1,
       warningCount: 1,
       negativeCount: 0,
+      totalEstimatedReplenishmentCostNio: 1500,
+      itemsWithoutCostCount: 0,
       generatedAt: '2026-08-24T10:00:00Z',
       alerts: [],
     };

@@ -90,7 +90,9 @@ class _StockAlertsViewState extends State<StockAlertsView> {
               children: [
                 // Top KPI Summary Cards
                 _buildSummaryCards(context, vm),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
+                _buildReplenishmentBanner(context, vm),
+                const SizedBox(height: 12),
 
                 // Search Box
                 TextField(
@@ -255,6 +257,79 @@ class _StockAlertsViewState extends State<StockAlertsView> {
     );
   }
 
+  Widget _buildReplenishmentBanner(
+    BuildContext context,
+    StockAlertsViewModel vm,
+  ) {
+    final total = vm.totalEstimatedReplenishmentCostNio;
+    final hasMissing = vm.itemsWithoutCostCount > 0;
+    final totalLabel =
+        total != null ? 'C\$ ${total.toStringAsFixed(2)}' : 'N/D';
+    final note = hasMissing
+        ? 'Estimación parcial: ${vm.itemsWithoutCostCount} insumo(s) sin CPP registrado (N/D). Basado en último CPP; no es orden de compra.'
+        : vm.totalAlertsCount > 0
+            ? 'Estimación según último CPP registrado (no es orden de compra).'
+            : 'Sin reposición pendiente.';
+
+    return Card(
+      elevation: 1,
+      color: hasMissing ? Colors.amber.shade50 : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            Icon(
+              hasMissing ? Icons.warning_amber_rounded : Icons.payments_outlined,
+              color: hasMissing ? Colors.amber.shade800 : Colors.teal.shade700,
+              size: 22,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Reposición Estimada',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        totalLabel,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: total != null
+                              ? Colors.teal.shade800
+                              : Colors.grey.shade700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    note,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: hasMissing
+                          ? Colors.amber.shade900
+                          : Colors.grey.shade700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildCard(
     BuildContext context, {
     required String title,
@@ -374,6 +449,25 @@ class _StockAlertsViewState extends State<StockAlertsView> {
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: Colors.blueGrey,
+                      ),
+                    ),
+                    Text(
+                      'CPP: ${alert.unitCostNio != null ? 'C\$ ${alert.unitCostNio!.toStringAsFixed(2)}' : 'N/D'}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: alert.unitCostNio != null
+                            ? Colors.grey.shade800
+                            : Colors.grey,
+                      ),
+                    ),
+                    Text(
+                      'Est. reposición: ${alert.estimatedReplenishmentCostNio != null ? 'C\$ ${alert.estimatedReplenishmentCostNio!.toStringAsFixed(2)}' : 'N/D'}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: alert.estimatedReplenishmentCostNio != null
+                            ? Colors.teal.shade800
+                            : Colors.grey,
                       ),
                     ),
                   ],

@@ -128,6 +128,8 @@ export interface InventoryAlertItemDto {
   severity: InventoryAlertSeverity;
   message: string;
   suggestedReorderQuantity: number;
+  unitCostNio: number | null;
+  estimatedReplenishmentCostNio: number | null;
 }
 
 export interface InventoryAlertsSummaryDto {
@@ -135,6 +137,8 @@ export interface InventoryAlertsSummaryDto {
   criticalCount: number;
   warningCount: number;
   negativeCount: number;
+  totalEstimatedReplenishmentCostNio: number | null;
+  itemsWithoutCostCount: number;
   generatedAt: string;
   alerts: InventoryAlertItemDto[];
 }

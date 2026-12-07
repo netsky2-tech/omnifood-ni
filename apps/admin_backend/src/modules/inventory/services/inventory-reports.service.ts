@@ -595,6 +595,9 @@ export class InventoryReportsService {
     let criticalCount = 0;
     let warningCount = 0;
     let negativeCount = 0;
+    let costedAlertsCount = 0;
+    let itemsWithoutCostCount = 0;
+    let totalEstimatedReplenishmentCostNio = 0;
     const alerts: InventoryAlertItemDto[] = [];
 
     for (const insumo of insumos) {
@@ -624,6 +627,25 @@ export class InventoryReportsService {
       if (severity) {
         const targetLevel = parLevel ?? (minStock ? minStock * 2 : stock + 10);
         const suggestedReorder = round4(Math.max(0, targetLevel - stock));
+        const rawAverageCost =
+          insumo.averageCost != null ? Number(insumo.averageCost) : null;
+        const unitCostNio =
+          rawAverageCost != null &&
+          Number.isFinite(rawAverageCost) &&
+          rawAverageCost > 0
+            ? round4(rawAverageCost)
+            : null;
+        const estimatedReplenishmentCostNio =
+          unitCostNio != null ? round4(suggestedReorder * unitCostNio) : null;
+
+        if (estimatedReplenishmentCostNio != null) {
+          costedAlertsCount++;
+          totalEstimatedReplenishmentCostNio = round4(
+            totalEstimatedReplenishmentCostNio + estimatedReplenishmentCostNio,
+          );
+        } else {
+          itemsWithoutCostCount++;
+        }
 
         alerts.push({
           insumoId: insumo.id,
@@ -637,6 +659,8 @@ export class InventoryReportsService {
           severity,
           message,
           suggestedReorderQuantity: suggestedReorder,
+          unitCostNio,
+          estimatedReplenishmentCostNio,
         });
       }
     }
@@ -650,11 +674,20 @@ export class InventoryReportsService {
       (a, b) => severityWeight[a.severity] - severityWeight[b.severity],
     );
 
+    const consolidatedReplenishmentCostNio =
+      alerts.length === 0
+        ? 0
+        : costedAlertsCount > 0
+          ? round4(totalEstimatedReplenishmentCostNio)
+          : null;
+
     return {
       totalAlertsCount: alerts.length,
       criticalCount,
       warningCount,
       negativeCount,
+      totalEstimatedReplenishmentCostNio: consolidatedReplenishmentCostNio,
+      itemsWithoutCostCount,
       generatedAt: new Date().toISOString(),
       alerts,
     };

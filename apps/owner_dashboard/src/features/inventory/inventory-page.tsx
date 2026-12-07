@@ -600,14 +600,48 @@ function AlertsTab({ initialSeverity }: { initialSeverity?: string }) {
     ? data.alerts.filter((a) => a.severity.toUpperCase() === selectedSeverity.toUpperCase())
     : data.alerts;
 
+  const replenishmentSubtitle =
+    data.itemsWithoutCostCount > 0
+      ? `${data.itemsWithoutCostCount} sin CPP registrado`
+      : data.totalAlertsCount > 0
+        ? "Según último CPP registrado"
+        : "Sin reposición pendiente";
+
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard label="Total Alertas" value={String(data.totalAlertsCount)} />
         <StatCard label="Críticas" value={String(data.criticalCount)} accent={data.criticalCount > 0} />
         <StatCard label="Advertencias" value={String(data.warningCount)} />
         <StatCard label="Stock Negativo" value={String(data.negativeCount)} accent={data.negativeCount > 0} />
+        <StatCard
+          label="Reposición Estimada"
+          value={
+            data.totalEstimatedReplenishmentCostNio != null
+              ? formatCurrency(data.totalEstimatedReplenishmentCostNio)
+              : "N/D"
+          }
+          subtitle={replenishmentSubtitle}
+          accent={data.itemsWithoutCostCount > 0}
+        />
       </div>
+
+      {data.itemsWithoutCostCount > 0 ? (
+        <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <p>
+            <strong>Estimación parcial:</strong>{" "}
+            {data.itemsWithoutCostCount} insumo(s) en alerta no tienen CPP registrado (mostrados como{" "}
+            <strong>N/D</strong>). El monto total refleja únicamente los insumos con último CPP registrado y no
+            constituye una orden de compra ni cotización de proveedor.
+          </p>
+        </div>
+      ) : data.totalAlertsCount > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          Estimación basada en el último Costo Promedio Ponderado (CPP) registrado. No constituye una orden de compra
+          ni cotización de proveedor.
+        </p>
+      ) : null}
 
       {selectedSeverity && (
         <div className="flex items-center justify-between rounded-md border border-border bg-muted/50 px-3 py-2 text-xs">
@@ -650,6 +684,12 @@ function AlertsTab({ initialSeverity }: { initialSeverity?: string }) {
                   <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
                     Reorden Sugerida
                   </th>
+                  <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
+                    CPP Vigente
+                  </th>
+                  <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
+                    Costo Est. Reposición
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -672,6 +712,26 @@ function AlertsTab({ initialSeverity }: { initialSeverity?: string }) {
                     <td className="px-4 py-3 text-muted-foreground text-xs">{alert.message}</td>
                     <td className="px-4 py-3 text-right tabular-nums font-semibold text-foreground">
                       {formatNumber(alert.suggestedReorderQuantity)}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {alert.unitCostNio != null ? (
+                        <span className="text-foreground">{formatCurrency(alert.unitCostNio)}</span>
+                      ) : (
+                        <span className="text-muted-foreground" title="Sin CPP registrado">
+                          N/D
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {alert.estimatedReplenishmentCostNio != null ? (
+                        <span className="font-semibold text-foreground">
+                          {formatCurrency(alert.estimatedReplenishmentCostNio)}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground" title="Sin CPP registrado">
+                          N/D
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}

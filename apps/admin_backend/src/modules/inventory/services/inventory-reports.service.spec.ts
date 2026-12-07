@@ -1215,6 +1215,8 @@ describe('InventoryReportsService', () => {
       expect(summary.criticalCount).toBe(1);
       expect(summary.negativeCount).toBe(1);
       expect(summary.warningCount).toBe(1);
+      expect(summary.totalEstimatedReplenishmentCostNio).toBeNull();
+      expect(summary.itemsWithoutCostCount).toBe(3);
 
       expect(summary.alerts).toHaveLength(3);
 
@@ -1225,6 +1227,8 @@ describe('InventoryReportsService', () => {
       expect(warningAlert).toBeDefined();
       expect(warningAlert.severity).toBe('WARNING');
       expect(warningAlert.suggestedReorderQuantity).toBe(16.0); // 20 - 4
+      expect(warningAlert.unitCostNio).toBeNull();
+      expect(warningAlert.estimatedReplenishmentCostNio).toBeNull();
 
       // Critical alert
       const criticalAlert = summary.alerts.find(
@@ -1233,6 +1237,8 @@ describe('InventoryReportsService', () => {
       expect(criticalAlert).toBeDefined();
       expect(criticalAlert.severity).toBe('CRITICAL');
       expect(criticalAlert.suggestedReorderQuantity).toBe(200.0); // 200 - 0
+      expect(criticalAlert.unitCostNio).toBeNull();
+      expect(criticalAlert.estimatedReplenishmentCostNio).toBeNull();
 
       // Negative stock alert
       const negativeAlert = summary.alerts.find(
@@ -1241,6 +1247,109 @@ describe('InventoryReportsService', () => {
       expect(negativeAlert).toBeDefined();
       expect(negativeAlert.severity).toBe('NEGATIVE_STOCK');
       expect(negativeAlert.suggestedReorderQuantity).toBe(33.0); // 30 - (-3)
+      expect(negativeAlert.unitCostNio).toBeNull();
+      expect(negativeAlert.estimatedReplenishmentCostNio).toBeNull();
+    });
+
+    it('calculates unitCostNio, estimatedReplenishmentCostNio, and consolidated total when CPP is registered (including string decimals)', async () => {
+      const mockInsumos: Partial<Insumo>[] = [
+        {
+          id: 'ins-coffee',
+          name: 'Café Grano',
+          consumptionUom: 'kg',
+          stock: 4.0,
+          minStock: 5.0,
+          parLevel: 20.0,
+          averageCost: '150.2500' as unknown as number,
+          is_active: true,
+        },
+        {
+          id: 'ins-cups',
+          name: 'Vasos 8oz',
+          consumptionUom: 'unit',
+          stock: 0.0,
+          minStock: 50.0,
+          parLevel: 200.0,
+          averageCost: 2.5,
+          is_active: true,
+        },
+      ];
+
+      insumoRepo.find.mockResolvedValue(mockInsumos as Insumo[]);
+
+      const summary = await service.getAlertsSummaryReport('tenant-1');
+
+      expect(summary.totalAlertsCount).toBe(2);
+      expect(summary.itemsWithoutCostCount).toBe(0);
+      // 16 * 150.25 = 2404; 200 * 2.5 = 500; total = 2904
+      expect(summary.totalEstimatedReplenishmentCostNio).toBe(2904);
+
+      const coffeeAlert = summary.alerts.find(
+        (a) => a.insumoId === 'ins-coffee',
+      );
+      expect(coffeeAlert?.unitCostNio).toBe(150.25);
+      expect(coffeeAlert?.estimatedReplenishmentCostNio).toBe(2404);
+
+      const cupsAlert = summary.alerts.find((a) => a.insumoId === 'ins-cups');
+      expect(cupsAlert?.unitCostNio).toBe(2.5);
+      expect(cupsAlert?.estimatedReplenishmentCostNio).toBe(500);
+    });
+
+    it('returns null costs and counts uncosted items when alerts mix costed and uncosted insumos', async () => {
+      const mockInsumos: Partial<Insumo>[] = [
+        {
+          id: 'ins-costed',
+          name: 'Azúcar',
+          consumptionUom: 'kg',
+          stock: 2.0,
+          minStock: 5.0,
+          parLevel: 12.0,
+          averageCost: 30,
+          is_active: true,
+        },
+        {
+          id: 'ins-zero-cpp',
+          name: 'Canela',
+          consumptionUom: 'kg',
+          stock: 0.0,
+          minStock: 2.0,
+          parLevel: 10.0,
+          averageCost: '0.0000' as unknown as number,
+          is_active: true,
+        },
+        {
+          id: 'ins-missing-cpp',
+          name: 'Vainilla',
+          consumptionUom: 'lt',
+          stock: -1.0,
+          minStock: 2.0,
+          parLevel: 5.0,
+          is_active: true,
+        },
+      ];
+
+      insumoRepo.find.mockResolvedValue(mockInsumos as Insumo[]);
+
+      const summary = await service.getAlertsSummaryReport('tenant-1');
+
+      expect(summary.totalAlertsCount).toBe(3);
+      expect(summary.itemsWithoutCostCount).toBe(2);
+      // Only ins-costed contributes: (12 - 2) * 30 = 300
+      expect(summary.totalEstimatedReplenishmentCostNio).toBe(300);
+
+      const costed = summary.alerts.find((a) => a.insumoId === 'ins-costed');
+      expect(costed?.unitCostNio).toBe(30);
+      expect(costed?.estimatedReplenishmentCostNio).toBe(300);
+
+      const zeroCpp = summary.alerts.find((a) => a.insumoId === 'ins-zero-cpp');
+      expect(zeroCpp?.unitCostNio).toBeNull();
+      expect(zeroCpp?.estimatedReplenishmentCostNio).toBeNull();
+
+      const missingCpp = summary.alerts.find(
+        (a) => a.insumoId === 'ins-missing-cpp',
+      );
+      expect(missingCpp?.unitCostNio).toBeNull();
+      expect(missingCpp?.estimatedReplenishmentCostNio).toBeNull();
     });
 
     it('returns empty alert list and 0 counts when all insumos are above minStock', async () => {
@@ -1255,12 +1364,14 @@ describe('InventoryReportsService', () => {
       ];
       insumoRepo.find.mockResolvedValue(mockInsumos as Insumo[]);
 
-      const summary = await (service as any).getAlertsSummaryReport('tenant-1');
+      const summary = await service.getAlertsSummaryReport('tenant-1');
 
       expect(summary.totalAlertsCount).toBe(0);
       expect(summary.criticalCount).toBe(0);
       expect(summary.warningCount).toBe(0);
       expect(summary.negativeCount).toBe(0);
+      expect(summary.totalEstimatedReplenishmentCostNio).toBe(0);
+      expect(summary.itemsWithoutCostCount).toBe(0);
       expect(summary.alerts).toEqual([]);
     });
   });

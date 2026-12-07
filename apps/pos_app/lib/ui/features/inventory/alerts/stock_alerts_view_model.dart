@@ -18,6 +18,8 @@ class StockAlertItem {
     required this.severity,
     required this.message,
     required this.suggestedReorderQuantity,
+    this.unitCostNio,
+    this.estimatedReplenishmentCostNio,
     this.warehouseId,
     this.minStock,
     this.parLevel,
@@ -31,6 +33,8 @@ class StockAlertItem {
   final StockAlertSeverity severity;
   final String message;
   final double suggestedReorderQuantity;
+  final double? unitCostNio;
+  final double? estimatedReplenishmentCostNio;
   final String? warehouseId;
   final double? minStock;
   final double? parLevel;
@@ -61,6 +65,26 @@ class StockAlertsViewModel extends ChangeNotifier {
       _alerts.where((a) => a.severity == StockAlertSeverity.negativeStock).length;
   int get warningCount =>
       _alerts.where((a) => a.severity == StockAlertSeverity.warning).length;
+  int get itemsWithoutCostCount =>
+      _alerts.where((a) => a.unitCostNio == null).length;
+
+  /// Estimated replenishment total in NIO based on current CPP (`averageCost`).
+  /// Returns `0.0` when there are no alerts, `null` when all alerted items
+  /// lack a registered CPP (never silently 0), or the sum of costed items.
+  double? get totalEstimatedReplenishmentCostNio {
+    if (_alerts.isEmpty) return 0.0;
+    var costedCount = 0;
+    var sum = 0.0;
+    for (final alert in _alerts) {
+      final est = alert.estimatedReplenishmentCostNio;
+      if (est != null) {
+        costedCount++;
+        sum += est;
+      }
+    }
+    if (costedCount == 0) return null;
+    return double.parse(sum.toStringAsFixed(4));
+  }
 
   List<StockAlertItem> get filteredAlerts {
     return _alerts.where((alert) {
@@ -130,6 +154,13 @@ class StockAlertsViewModel extends ChangeNotifier {
               parLevel ?? (minStock != null ? minStock * 2 : stock + 10);
           final suggestedReorder =
               double.parse((targetLevel - stock).clamp(0.0, double.infinity).toStringAsFixed(4));
+          final double? unitCostNio =
+              insumo.averageCost.isFinite && insumo.averageCost > 0
+                  ? double.parse(insumo.averageCost.toStringAsFixed(4))
+                  : null;
+          final double? estimatedReplenishmentCostNio = unitCostNio != null
+              ? double.parse((suggestedReorder * unitCostNio).toStringAsFixed(4))
+              : null;
 
           calculatedAlerts.add(
             StockAlertItem(
@@ -144,6 +175,8 @@ class StockAlertsViewModel extends ChangeNotifier {
               severity: severity,
               message: message,
               suggestedReorderQuantity: suggestedReorder,
+              unitCostNio: unitCostNio,
+              estimatedReplenishmentCostNio: estimatedReplenishmentCostNio,
             ),
           );
         }
