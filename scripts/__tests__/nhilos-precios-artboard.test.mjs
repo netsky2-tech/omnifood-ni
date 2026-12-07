@@ -174,8 +174,8 @@ test("S7 voice: el copy habla de la operación del lector, no del sitio; sin BOM
 
 // S7: paridad GEO — respuestas visibles == schema, celda por celda
 test("S7: FAQPage names and texts match visible FAQ cells exactly", () => {
-  assert.equal(cells.length, 8);
-  assert.equal(faq.length, 8);
+  assert.equal(cells.length, 9);
+  assert.equal(faq.length, 9);
   assert.deepEqual(new Set(faq.map((q) => q.name)), new Set(cells.map((c) => c[0])));
   for (const c of cells) {
     const q = faq.find((x) => x.name === c[0]);
@@ -561,4 +561,22 @@ test("G9 (#1034): Terminal adicional row links to /software-pos/sin-internet/ wi
     addonsHtml,
     /<a href="\/software-pos\/sin-internet\/">cómo operan dos terminales sin internet<\/a>/,
   );
+});
+
+// G10 (issue #1033): volume limits, multi-branch/RUC boundaries, and no public API
+test("G10 (#1033): #alcance-crecimiento and FAQ clarify volume, multi-branch/RUC, and no public API", () => {
+  const scaleTxt = txt(vis.split('id="alcance-crecimiento"')[1].split("</section>")[0]);
+  assert.match(scaleTxt, /sin comisión por factura emitida ni topes arbitrarios/i);
+  assert.match(scaleTxt, /consolidación de ventas entre varias sucursales/i);
+  assert.match(scaleTxt, /almacén central con traslados entre locales/i);
+  assert.match(scaleTxt, /precios distintos por local/i);
+  assert.match(scaleTxt, /administración de varios RUC desde una sola cuenta/i);
+  assert.match(scaleTxt, /no se ofrece API pública ni integraciones directas con sistemas ERP externos/i);
+  assert.match(scaleTxt, /exportación de libros de ventas, cierres Z, anulaciones y notas de crédito/i);
+
+  const scaleFaq = cells.find(([q]) => q.includes("límite de productos o ventas"));
+  assert.ok(scaleFaq, "scale/API FAQ must exist");
+  assert.match(scaleFaq[1], /no cobra por transacción/i);
+  assert.match(scaleFaq[1], /no incluye API pública/i);
+  assert.match(scaleFaq[1], /varios RUC/i);
 });

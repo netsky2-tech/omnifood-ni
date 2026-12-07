@@ -169,6 +169,14 @@
             "@type": "Answer",
             "text": "Subir de plan o activar un pack posterior en NHILOS POS, en Nicaragua, solo ajusta tu mensualidad y no cobra otro setup ni diferencia de setup. Tu historial de ventas, catálogo y datos se conservan intactos en el mismo sistema. Solo se cotiza aparte si agregas una terminal adicional (con cuota única de enrolamiento de US$75) o si solicitas carga guiada de recetas, inventario avanzado o capacitación extra."
           }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Hay límite de productos o ventas, o API pública para ERP?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Tu suscripción de NHILOS POS en Nicaragua no cobra por transacción ni fija topes arbitrarios de productos en catálogo o ventas diarias dentro de la operación normal del local. Hoy no incluye API pública ni conexiones directas con ERPs, y operar varias sucursales independientes se evalúa aparte sin consolidación entre locales ni administración de varios RUC en una sola cuenta."
+          }
         }
       ]
     }
@@ -321,6 +329,15 @@
     .upgrade-policy h3 { font-family: var(--font-display); font-size: var(--text-heading-sm); font-weight: 700; color: var(--web-text-primary); margin-bottom: var(--space-3); }
     .upgrade-policy-list { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); color: var(--web-text-secondary); font-size: var(--text-body-md); }
     .upgrade-policy-list strong { color: var(--web-text-primary); }
+
+    /* Fronteras de volumen, varias sucursales e integraciones (#1033) */
+    .scale-bounds { margin-top: var(--space-6); }
+    .scale-bounds h3 { font-family: var(--font-display); font-size: var(--text-heading-sm); font-weight: 700; color: var(--web-text-primary); margin-bottom: var(--space-4); }
+    .scale-bounds-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); }
+    .scale-bound-card { background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-5); }
+    .scale-bound-card strong { display: block; font-family: var(--font-display); font-size: var(--text-body-md); font-weight: 700; color: var(--web-text-primary); margin-bottom: var(--space-2); }
+    .scale-bound-card p { margin: 0; font-size: var(--text-body-sm); color: var(--web-text-secondary); }
+    @media (max-width: 900px) { .scale-bounds-grid { grid-template-columns: minmax(0, 1fr); } }
 
     @media (prefers-reduced-motion: reduce) {
       .breadcrumb a { transition: none !important; }
@@ -812,6 +829,23 @@
             <li><strong>Cargos únicos opcionales al escalar:</strong> únicamente si agregas una terminal adicional (cuota única de enrolamiento de US$75) o si solicitas carga guiada adicional de recetas, inventario avanzado o capacitación extra, que se cotiza aparte antes de ejecutarla.</li>
           </ul>
         </div>
+        <div class="scale-bounds" id="alcance-crecimiento">
+          <h3>Volumen, varias sucursales e integraciones: qué escala hoy y dónde termina</h3>
+          <div class="scale-bounds-grid">
+            <div class="scale-bound-card">
+              <strong>Volumen y transacciones sin cobro por venta</strong>
+              <p>La suscripción se cobra por negocio (plan, packs y terminales), sin comisión por factura emitida ni topes arbitrarios de productos en catálogo o ventas diarias dentro de la operación normal del local.</p>
+            </div>
+            <div class="scale-bound-card">
+              <strong>Qué escala hoy frente a varias sucursales y varios RUC</strong>
+              <p>En un mismo negocio escalas de inmediato con más terminales, más cuentas de propietario y packs Retail y Cocina. Cada sucursal independiente en otra dirección se evalúa aparte: los planes base hoy no incluyen consolidación de ventas entre varias sucursales, almacén central con traslados entre locales, precios distintos por local ni administración de varios RUC desde una sola cuenta.</p>
+            </div>
+            <div class="scale-bound-card">
+              <strong>Sin API pública ni conexiones directas con ERP</strong>
+              <p>Hoy no se ofrece API pública ni integraciones directas con sistemas ERP externos. La salida hacia tu contador se resuelve con la exportación de libros de ventas, cierres Z, anulaciones y notas de crédito.</p>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -855,6 +889,10 @@
             <div class="faq-cell">
               <h3>¿Pago otro setup si subo de plan o activo un pack después?</h3>
               <p>Subir de plan o activar un pack posterior en NHILOS POS, en Nicaragua, solo ajusta tu mensualidad y no cobra otro setup ni diferencia de setup. Tu historial de ventas, catálogo y datos se conservan intactos en el mismo sistema. Solo se cotiza aparte si agregas una terminal adicional (con cuota única de enrolamiento de US$75) o si solicitas carga guiada de recetas, inventario avanzado o capacitación extra.</p>
+            </div>
+            <div class="faq-cell">
+              <h3>¿Hay límite de productos o ventas, o API pública para ERP?</h3>
+              <p>Tu suscripción de NHILOS POS en Nicaragua no cobra por transacción ni fija topes arbitrarios de productos en catálogo o ventas diarias dentro de la operación normal del local. Hoy no incluye API pública ni conexiones directas con ERPs, y operar varias sucursales independientes se evalúa aparte sin consolidación entre locales ni administración de varios RUC en una sola cuenta.</p>
             </div>
           </div>
         </div>
