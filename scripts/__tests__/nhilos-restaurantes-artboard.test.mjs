@@ -496,3 +496,17 @@ test("G28 (S5b): no separate-inventory promise per kitchen or branch", () => {
     assert.ok(!re.test(plain), `separate-inventory claim leaked into copy: ${re}`);
   }
 });
+
+// G29 (issue #1012): multi-terminal offline limit and local order registration without network routing
+test("G29 (#1012): clarifies 2-terminal offline independence and local order registration", () => {
+  const { vis } = loadPage();
+  const mesaTxt = txt(vis.split('id="mesa-mostrador"')[1].split("</section>")[0]);
+  assert.match(mesaTxt, /en la misma terminal/i);
+  assert.match(mesaTxt, /impresora integrada/i);
+  assert.match(mesaTxt, /ni envío por red hacia cocina/i);
+
+  const offlineTxt = txt(vis.split('id="sin-internet"')[1].split("</section>")[0]);
+  assert.match(offlineTxt, /dos cajas sin internet/i);
+  assert.match(offlineTxt, /cada terminal sigue cobrando por su lado/i);
+  assert.match(offlineTxt, /no se coordinan entre sí/i);
+});

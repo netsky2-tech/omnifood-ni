@@ -484,3 +484,20 @@ test("S18-voseo: zero voseo forms in visible copy", () => {
     assert.ok(!re.test(plain), `voseo form detected: ${re}`);
   }
 });
+
+// G25 (issue #1034): 4 multi-terminal offline questions answered in #corte and FAQ #5
+test("G25 (#1034): answers 4 multi-terminal offline questions (stock, correlatives, conflicts, catalog edits)", () => {
+  const { vis, cells } = loadPage();
+  const multiTxt = txt(vis.split('id="multi-terminal"')[1].split("</section>")[0]);
+  assert.match(multiTxt, /Qué pasa si operas con 2 terminales sin internet/);
+  assert.match(multiTxt, /saldo negativo y el panel lo alerta/i);
+  assert.match(multiTxt, /propia secuencia local/i);
+  assert.match(multiTxt, /concilia el stock[\s\S]*sin borrar ventas/i);
+  assert.match(multiTxt, /solo el panel web modifica productos, precios y recetas/i);
+
+  const multiFaq = cells.find((c) => c[0] === "¿Funciona con varias terminales al mismo tiempo sin internet?");
+  assert.ok(multiFaq, "missing multi-terminal FAQ");
+  assert.match(multiFaq[1], /^No, hoy/);
+  assert.match(multiFaq[1], /el panel alerta si el stock queda en negativo/i);
+  assert.match(multiFaq[1], /solo el panel web edita productos y precios/i);
+});

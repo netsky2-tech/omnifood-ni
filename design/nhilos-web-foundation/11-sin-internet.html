@@ -150,7 +150,7 @@
           "name": "¿Funciona con varias terminales al mismo tiempo sin internet?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No, hoy en Nicaragua cada terminal de NHILOS POS opera por su lado cuando se cae la red y sincroniza su propia cola al reconectar. La coordinación entre varias cajas sin conexión no forma parte del sistema actual."
+            "text": "No, hoy en Nicaragua cada terminal de NHILOS POS opera por su lado cuando se cae la red y sincroniza su propia cola al reconectar. La coordinación entre varias cajas sin conexión no forma parte del sistema actual: ambas cajas conservan sus ventas sin descartar cobros (el panel alerta si el stock queda en negativo), cada terminal sigue su secuencia local y solo el panel web edita productos y precios, por lo que no hay choques de edición entre dispositivos."
           }
         },
         {
@@ -296,6 +296,16 @@
     .off-close-links { margin-top: var(--space-5); display: flex; flex-wrap: wrap; gap: var(--space-4); font-size: var(--text-body-sm); color: var(--web-text-on-dark-muted); }
     .off-close-links a { color: var(--web-emerald-400); font-weight: 600; text-decoration: none; }
     .off-close-links a:hover { text-decoration: underline; }
+
+    /* Dos terminales sin conexión: cuatro respuestas concretas bajo la lista de límites */
+    .off-multi-box { margin-top: var(--space-8); padding: var(--space-6); background: var(--web-bg-subtle); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); }
+    .off-multi-box h4 { font-family: var(--font-display); font-size: var(--text-heading-sm); font-weight: 700; color: var(--web-text-primary); margin-bottom: var(--space-2); }
+    .off-multi-lead { font-size: var(--text-body-sm); color: var(--web-text-secondary); max-width: 68ch; margin-bottom: var(--space-5); }
+    .off-multi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
+    .off-multi-item { background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-md); padding: var(--space-4); }
+    .off-multi-item strong { display: block; font-size: var(--text-body-md); color: var(--web-text-primary); margin-bottom: var(--space-1); }
+    .off-multi-item p { margin: 0; font-size: var(--text-body-sm); color: var(--web-text-secondary); }
+    @media (max-width: 900px) { .off-multi-grid { grid-template-columns: minmax(0, 1fr); } }
 
     @media (prefers-reduced-motion: reduce) {
       .off-segment-card { transition: none !important; }
@@ -515,6 +525,29 @@
             </figure>
           </div>
         </div>
+
+        <div class="off-multi-box reveal" id="multi-terminal">
+          <h4>Qué pasa si operas con 2 terminales sin internet</h4>
+          <p class="off-multi-lead">Si tu negocio opera con dos cajas y se cae la red, cada terminal sigue cobrando de forma independiente. Estas son las cuatro respuestas concretas:</p>
+          <div class="off-multi-grid">
+            <div class="off-multi-item">
+              <strong>Mismo producto vendido en 2 cajas sin conexión</strong>
+              <p>Ambas terminales conservan sus ventas en la cola de salida del dispositivo y suben al reconectar sin descartar cobros. Si la suma supera las existencias registradas, el inventario muestra el saldo negativo y el panel lo alerta para reposición o ajuste.</p>
+            </div>
+            <div class="off-multi-item">
+              <strong>Correlativos en cada terminal</strong>
+              <p>Cada terminal mantiene su propia secuencia local asignada mientras no tiene red y sube sus comprobantes en orden al reconectar. Una secuencia compartida en línea entre varias cajas desconectadas no forma parte del sistema actual.</p>
+            </div>
+            <div class="off-multi-item">
+              <strong>Conflictos de inventario al sincronizar</strong>
+              <p>Al volver la conexión se conservan todas las facturas emitidas y el panel concilia el stock. Las diferencias entre lo cobrado sin conexión y las existencias quedan visibles para revisión y conteo, sin borrar ventas.</p>
+            </div>
+            <div class="off-multi-item">
+              <strong>Edición de catálogo mientras están desconectadas</strong>
+              <p>No hay choques de edición entre terminales porque solo el panel web modifica productos, precios y recetas; cada caja opera con su copia local hasta la siguiente sincronización.</p>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -638,7 +671,7 @@
           </div>
           <div class="faq-cell" data-event="faq_offline_abre">
             <h3>¿Funciona con varias terminales al mismo tiempo sin internet?</h3>
-            <p>No, hoy en Nicaragua cada terminal de NHILOS POS opera por su lado cuando se cae la red y sincroniza su propia cola al reconectar. La coordinación entre varias cajas sin conexión no forma parte del sistema actual.</p>
+            <p>No, hoy en Nicaragua cada terminal de NHILOS POS opera por su lado cuando se cae la red y sincroniza su propia cola al reconectar. La coordinación entre varias cajas sin conexión no forma parte del sistema actual: ambas cajas conservan sus ventas sin descartar cobros (el panel alerta si el stock queda en negativo), cada terminal sigue su secuencia local y solo el panel web edita productos y precios, por lo que no hay choques de edición entre dispositivos.</p>
           </div>
           <div class="faq-cell" data-event="faq_offline_abre">
             <h3>¿Y si se va la luz?</h3>
