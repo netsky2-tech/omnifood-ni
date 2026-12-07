@@ -177,6 +177,14 @@
             "@type": "Answer",
             "text": "Tu suscripción de NHILOS POS en Nicaragua no cobra por transacción ni fija topes arbitrarios de productos en catálogo o ventas diarias dentro de la operación normal del local. Hoy no incluye API pública ni conexiones directas con ERPs, y operar varias sucursales independientes se evalúa aparte sin consolidación entre locales ni administración de varios RUC en una sola cuenta."
           }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Cómo funciona el soporte y atienden en fines de semana?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Para clientes activos en Nicaragua, el soporte de NHILOS POS atiende por WhatsApp oficial y correo de soporte de lunes a viernes de 8:00 a.m. a 5:00 p.m. (hora Nicaragua). En fines de semana se atienden únicamente incidentes críticos que impidan cobrar en caja, sin guardia 24/7; las consultas administrativas pasan al siguiente día hábil. Esencial y Operación incluyen soporte base de plataforma, Pro incluye atención prioritaria sobre la cola estándar y el soporte extendido se cotiza aparte."
+          }
         }
       ]
     }
@@ -338,6 +346,15 @@
     .scale-bound-card strong { display: block; font-family: var(--font-display); font-size: var(--text-body-md); font-weight: 700; color: var(--web-text-primary); margin-bottom: var(--space-2); }
     .scale-bound-card p { margin: 0; font-size: var(--text-body-sm); color: var(--web-text-secondary); }
     @media (max-width: 900px) { .scale-bounds-grid { grid-template-columns: minmax(0, 1fr); } }
+
+    /* Política operativa de soporte (#1031) */
+    .support-block { margin-top: var(--space-8); padding-top: var(--space-8); border-top: 1px solid var(--web-border-hairline); }
+    .support-block h3 { font-family: var(--font-display); font-size: var(--text-heading-sm); font-weight: 700; color: var(--web-text-primary); margin-bottom: var(--space-4); }
+    .support-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); }
+    .support-card { background: var(--web-bg-subtle); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-5); }
+    .support-card strong { display: block; font-family: var(--font-display); font-size: var(--text-body-md); font-weight: 700; color: var(--web-text-primary); margin-bottom: var(--space-2); }
+    .support-card p { margin: 0; font-size: var(--text-body-sm); color: var(--web-text-secondary); }
+    @media (max-width: 900px) { .support-grid { grid-template-columns: minmax(0, 1fr); } }
 
     @media (prefers-reduced-motion: reduce) {
       .breadcrumb a { transition: none !important; }
@@ -669,6 +686,24 @@
             </article>
           </div>
         </div>
+
+        <div class="support-block" id="politica-soporte">
+          <h3>Cómo funciona el soporte: canales, horarios y niveles</h3>
+          <div class="support-grid">
+            <div class="support-card">
+              <strong>Canales y horarios reales</strong>
+              <p>Atención por WhatsApp oficial (+505 8194 8526) y correo de soporte entregado al activar el servicio. Horario estándar: lunes a viernes de 8:00 a.m. a 5:00 p.m. (hora Nicaragua). En sábados y domingos se atienden únicamente incidentes críticos que impidan cobrar en caja, sin guardia 24/7; las consultas administrativas pasan al siguiente día hábil.</p>
+            </div>
+            <div class="support-card">
+              <strong>Soporte base frente a Soporte prioritario (Pro)</strong>
+              <p>Esencial y Operación incluyen soporte base de plataforma para fallas del producto, sincronización y recuperación del incidente. El plan Pro suma soporte prioritario con atención preferente sobre la cola estándar y agenda prioritaria; los tiempos orientativos se confirman por escrito en la cotización.</p>
+            </div>
+            <div class="support-card">
+              <strong>Qué queda fuera del soporte base (Soporte extendido)</strong>
+              <p>Capacitación adicional, carga extraordinaria de datos, acompañamiento operativo continuo y fallas de internet, energía o hardware del cliente quedan fuera del soporte base. Si necesitas horas remotas dedicadas, el soporte extendido se cotiza aparte según tu operación.</p>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -893,6 +928,10 @@
             <div class="faq-cell">
               <h3>¿Hay límite de productos o ventas, o API pública para ERP?</h3>
               <p>Tu suscripción de NHILOS POS en Nicaragua no cobra por transacción ni fija topes arbitrarios de productos en catálogo o ventas diarias dentro de la operación normal del local. Hoy no incluye API pública ni conexiones directas con ERPs, y operar varias sucursales independientes se evalúa aparte sin consolidación entre locales ni administración de varios RUC en una sola cuenta.</p>
+            </div>
+            <div class="faq-cell">
+              <h3>¿Cómo funciona el soporte y atienden en fines de semana?</h3>
+              <p>Para clientes activos en Nicaragua, el soporte de NHILOS POS atiende por WhatsApp oficial y correo de soporte de lunes a viernes de 8:00 a.m. a 5:00 p.m. (hora Nicaragua). En fines de semana se atienden únicamente incidentes críticos que impidan cobrar en caja, sin guardia 24/7; las consultas administrativas pasan al siguiente día hábil. Esencial y Operación incluyen soporte base de plataforma, Pro incluye atención prioritaria sobre la cola estándar y el soporte extendido se cotiza aparte.</p>
             </div>
           </div>
         </div>

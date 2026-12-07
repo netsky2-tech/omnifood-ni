@@ -174,8 +174,8 @@ test("S7 voice: el copy habla de la operación del lector, no del sitio; sin BOM
 
 // S7: paridad GEO — respuestas visibles == schema, celda por celda
 test("S7: FAQPage names and texts match visible FAQ cells exactly", () => {
-  assert.equal(cells.length, 9);
-  assert.equal(faq.length, 9);
+  assert.equal(cells.length, 10);
+  assert.equal(faq.length, 10);
   assert.deepEqual(new Set(faq.map((q) => q.name)), new Set(cells.map((c) => c[0])));
   for (const c of cells) {
     const q = faq.find((x) => x.name === c[0]);
@@ -579,4 +579,25 @@ test("G10 (#1033): #alcance-crecimiento and FAQ clarify volume, multi-branch/RUC
   assert.match(scaleFaq[1], /no cobra por transacción/i);
   assert.match(scaleFaq[1], /no incluye API pública/i);
   assert.match(scaleFaq[1], /varios RUC/i);
+});
+
+// G11 (issue #1031): support policy (channels, hours, weekend posture, levels)
+test("G11 (#1031): #politica-soporte, FAQ #10, and finance doc define channels, hours, weekend posture, and levels", () => {
+  const supportTxt = txt(vis.split('id="politica-soporte"')[1].split("</section>")[0]);
+  assert.match(supportTxt, /WhatsApp oficial \(\+505 8194 8526\) y correo de soporte/i);
+  assert.match(supportTxt, /lunes a viernes de 8:00 a\.m\. a 5:00 p\.m\. \(hora Nicaragua\)/i);
+  assert.match(supportTxt, /sábados y domingos se atienden únicamente incidentes críticos que impidan cobrar en caja/i);
+  assert.match(supportTxt, /sin guardia 24\/7/i);
+  assert.match(supportTxt, /Soporte prioritario/i);
+  assert.match(supportTxt, /Soporte extendido/i);
+
+  const supportFaq = cells.find(([q]) => q.includes("funciona el soporte"));
+  assert.ok(supportFaq, "support FAQ must exist");
+  assert.match(supportFaq[1], /lunes a viernes de 8:00 a\.m\. a 5:00 p\.m\./i);
+  assert.match(supportFaq[1], /sin guardia 24\/7/i);
+  assert.match(supportFaq[1], /atención prioritaria sobre la cola estándar/i);
+
+  const financeSrc = fs.readFileSync(FINANCE, "utf8");
+  assert.match(financeSrc, /Política operativa de soporte/);
+  assert.match(financeSrc, /lunes a viernes de 8:00 a\.m\. a 5:00 p\.m\. \(hora Nicaragua\)/i);
 });
