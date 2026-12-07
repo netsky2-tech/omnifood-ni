@@ -530,3 +530,13 @@ test("G27 (issue #1023): Pack Cocina does not advertise combos or menú QR in vi
     assert.ok(!haystack.includes(deferred), `deferred capability advertised: ${deferred}`);
   }
 });
+
+// G28 (issue #1014): gross margin vs operating expenses and P&L boundary + accountant exports
+test("G28 (#1014): delimits gross margin over recipe/ingredient costs vs expenses/P&L and lists exports", () => {
+  const { vis } = loadPage();
+  const plain = txt(vis);
+  assert.match(plain, /margen bruto sobre ventas y costo de recetas e insumos/i);
+  assert.match(plain, /gastos fijos \(alquiler, planilla, servicios\)/i);
+  assert.match(plain, /estado de resultados \(PyL\) completo/i);
+  assert.match(plain, /libros de ventas, cierres Z, anulaciones y notas de crédito/i);
+});

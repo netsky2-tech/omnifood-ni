@@ -542,3 +542,15 @@ test("S18-voseo: zero voseo forms in visible copy", () => {
     assert.ok(!re.test(plain), `voseo form detected: ${re}`);
   }
 });
+
+// G28 (issue #1014): FAQ #7 lists accountant exports and leaves fixed expenses & P&L to the accountant
+test("G28 (#1014): accountant FAQ lists exports and excludes fixed expenses and P&L", () => {
+  const { cells } = loadPage();
+  const accFaq = cells.find(([q]) => q.includes("Qué le entrego a mi contador"));
+  assert.ok(accFaq, "missing accountant FAQ");
+  assert.match(accFaq[1], /libros de ventas/i);
+  assert.match(accFaq[1], /cierres Z/i);
+  assert.match(accFaq[1], /facturas anuladas/i);
+  assert.match(accFaq[1], /notas de crédito/i);
+  assert.match(accFaq[1], /gastos fijos, el estado de resultados \(PyL\)/i);
+});

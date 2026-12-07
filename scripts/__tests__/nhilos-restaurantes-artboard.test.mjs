@@ -510,3 +510,13 @@ test("G29 (#1012): clarifies 2-terminal offline independence and local order reg
   assert.match(offlineTxt, /cada terminal sigue cobrando por su lado/i);
   assert.match(offlineTxt, /no se coordinan entre sí/i);
 });
+
+// G30 (issue #1014): gross margin over recipe/ingredient costs vs operating expenses and P&L
+test("G30 (#1014): #cambio-precio delimits gross margin vs fixed expenses and P&L", () => {
+  const { vis } = loadPage();
+  const cambioTxt = txt(vis.split('id="cambio-precio"')[1].split("</section>")[0]);
+  assert.match(cambioTxt, /margen bruto/i);
+  assert.match(cambioTxt, /costo de recetas e insumos/i);
+  assert.match(cambioTxt, /gastos fijos \(alquiler, planilla, servicios\)/i);
+  assert.match(cambioTxt, /estado de resultados \(PyL\) completo/i);
+});
