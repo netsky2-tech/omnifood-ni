@@ -536,3 +536,18 @@ test("S18-voseo: zero voseo forms in visible copy", () => {
     assert.ok(!re.test(plain), `voseo form detected: ${re}`);
   }
 });
+
+// #1015: operational boundaries vs treasury and accounting
+test("G10 (#1015): #fronteras-operativas covers shift cash movements, purchase reception, and excludes AP/banking/P&L", () => {
+  const scopeBlock = vis.split('id="fronteras-operativas"')[1].split("</section>")[0];
+  const scopeTxt = txt(scopeBlock);
+  assert.match(scopeTxt, /Qué resuelve NHILOS en el día a día y dónde termina el sistema/);
+  assert.match(scopeTxt, /recepción de mercancía y asiento de facturas de compra/i);
+  assert.match(scopeTxt, /retiros, caja chica/i);
+  assert.match(scopeTxt, /arqueo y reporte X/i);
+  assert.match(scopeTxt, /libros de ventas, cierres Z, anulaciones y notas de crédito/i);
+  assert.match(scopeTxt, /cuentas por pagar a proveedores/i);
+  assert.match(scopeTxt, /depósitos y cuentas bancarias/i);
+  assert.match(scopeTxt, /pago de servicios, planilla/i);
+  assert.match(scopeTxt, /estado de resultados \(PyL\) completo/i);
+});

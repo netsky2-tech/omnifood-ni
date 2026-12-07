@@ -314,6 +314,17 @@
     /* FAQ: el diseño es el del home — grilla de celdas con borde (faq-wrap / faq-cells / faq-cell
        vienen de assets/site.css, la misma fuente de tokens del home). Estático y legible sin JS. */
 
+    /* Fronteras operativas (#1015): qué cubre NHILOS en el día a día vs. tesorería y contabilidad */
+    .scope-block { margin-top: var(--space-10); padding-top: var(--space-8); border-top: 1px solid var(--web-border-hairline); }
+    .scope-block h3 { font-family: var(--font-display); font-size: var(--text-heading-md); font-weight: 700; color: var(--web-text-primary); }
+    .scope-lead { margin-top: var(--space-2); font-size: var(--text-body-md); color: var(--web-text-secondary); max-width: 66ch; }
+    .scope-grid { margin-top: var(--space-5); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
+    .scope-col { background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-5); }
+    .scope-col--out { background: var(--web-bg-elevated); }
+    .scope-title { font-family: var(--font-display); font-size: var(--text-heading-sm); font-weight: 700; color: var(--web-text-primary); margin-bottom: var(--space-3); }
+    .scope-list { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); font-size: var(--text-body-sm); color: var(--web-text-secondary); }
+    @media (max-width: 900px) { .scope-grid { grid-template-columns: minmax(0, 1fr); } }
+
     @media (prefers-reduced-motion: reduce) {
       .compare-col, .hero-question, .ledger-dest a, .map-dest a, .breadcrumb a { transition: none !important; }
     }
@@ -486,6 +497,32 @@
               </a>
             </figure>
             <p class="demo-tag">Captura real del panel de administración · datos de demostración</p>
+          </div>
+        </div>
+
+        <div class="scope-block reveal" id="fronteras-operativas">
+          <h3>Qué resuelve NHILOS en el día a día y dónde termina el sistema</h3>
+          <p class="scope-lead">Para evaluar sin sorpresas, conviene separar qué opera dentro de NHILOS POS y qué corresponde a tu tesorería o a tu contador.</p>
+          <div class="scope-grid">
+            <div class="scope-col">
+              <h4 class="scope-title">Qué sí cubre NHILOS en tu operación diaria</h4>
+              <ul class="scope-list">
+                <li>Cobro en caja (con o sin internet) en córdobas y dólares, con facturación conforme a la DT 09-2007.</li>
+                <li>Recepción de mercancía y asiento de facturas de compra de proveedores para actualizar inventario y costo promedio ponderado.</li>
+                <li>Movimientos de efectivo dentro del turno (ingresos, retiros, caja chica y entregas a caja fuerte), reflejados en el arqueo y reporte X.</li>
+                <li>Conteos físicos, merma, recetas con descuento de insumos y margen bruto sobre ventas y costo de recetas e insumos.</li>
+                <li>Reportes exportables para tu contador: libros de ventas, cierres Z, anulaciones y notas de crédito.</li>
+              </ul>
+            </div>
+            <div class="scope-col scope-col--out">
+              <h4 class="scope-title">Dónde termina su alcance (tesorería y contabilidad)</h4>
+              <ul class="scope-list">
+                <li>Cuentas por pagar a proveedores y programación o seguimiento de pagos a proveedores.</li>
+                <li>Registro o conciliación de depósitos y cuentas bancarias.</li>
+                <li>Pago de servicios, planilla y libro general de gastos fijos operativos.</li>
+                <li>Contabilidad general y estado de resultados (PyL) completo, que quedan a cargo de tu contador.</li>
+              </ul>
+            </div>
           </div>
         </div>
       </div>
