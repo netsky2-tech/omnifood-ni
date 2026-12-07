@@ -551,3 +551,11 @@ test("G10 (#1015): #fronteras-operativas covers shift cash movements, purchase r
   assert.match(scopeTxt, /pago de servicios, planilla/i);
   assert.match(scopeTxt, /estado de resultados \(PyL\) completo/i);
 });
+
+// #1031: support hours and weekend critical-only posture in #fronteras-operativas
+test("G11 (#1031): #fronteras-operativas states support hours and weekend critical-only posture", () => {
+  const scopeTxt = txt(vis.split('id="fronteras-operativas"')[1].split("</section>")[0]);
+  assert.match(scopeTxt, /lunes a viernes de 8:00 a\.m\. a 5:00 p\.m\., hora Nicaragua/i);
+  assert.match(scopeTxt, /fines de semana solo para incidentes críticos que impidan cobrar en caja/i);
+  assert.match(scopeTxt, /sin guardia 24\/7/i);
+});

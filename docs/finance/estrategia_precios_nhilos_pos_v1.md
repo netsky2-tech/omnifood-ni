@@ -95,6 +95,17 @@ Reglas:
   - Agregar una terminal física adicional paga su mensualidad según plan y la cuota única de enrolamiento (`US$75`).
   - Carga guiada adicional de recetas, inventario avanzado o migración extra de datos históricos, o capacitación adicional del equipo, se cotiza aparte según las tarifas de add-ons vigentes.
 
+### Política operativa de soporte
+
+- **Canales oficiales**: WhatsApp oficial de soporte (`+505 8194 8526`) y correo de soporte entregado al activar el servicio. Sin promesas de minutos garantizados ni guardia 24/7 (los tiempos orientativos se entregan por escrito en la cotización).
+- **Horarios reales**:
+  - **Soporte estándar**: lunes a viernes de 8:00 a.m. a 5:00 p.m. (hora Nicaragua).
+  - **Fines de semana (sábados y domingos)**: atención únicamente para incidentes críticos que impidan cobrar en caja; consultas administrativas, cambios de catálogo o reportes se atienden el siguiente día hábil.
+- **Niveles**:
+  - **Soporte base incluido (`Esencial` y `Operación`)**: diagnóstico y corrección de fallas reproducibles del producto, incidentes de sincronización o plataforma y orientación de recuperación ante el incidente atendido. No incluye capacitación adicional, carga extraordinaria de datos ni fallas de internet, energía o hardware del cliente.
+  - **Soporte prioritario (`Pro`)**: atención preferente sobre la cola estándar y agenda prioritaria.
+  - **Soporte extendido (`OmniFood Care`, cotizado aparte)**: horas remotas dedicadas y acompañamiento operativo continuo fuera del soporte base de plataforma.
+
 ### Matriz de capacidades
 
 | Capacidad | Esencial | Operación | Pro |
