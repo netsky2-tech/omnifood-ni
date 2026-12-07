@@ -526,3 +526,14 @@ test("S18-voseo: zero voseo forms in visible copy", () => {
     assert.ok(!re.test(plain), `voseo form detected: ${re}`);
   }
 });
+
+// 27. Issue #1036: Post-demo proposal scope in #despues and FAQ 7
+test("G27 (#1036): #despues and FAQ 7 reflect diagnostic, cost breakdown, hardware validation, schedule, and closing criteria", () => {
+  const { vis, cells } = loadPage();
+  const afterSection = txt(vis.match(/<section[^>]*id="despues"[\s\S]*?<\/section>/)?.[0] || "").toLowerCase();
+  const faq7 = cells[6]?.[1]?.toLowerCase() || "";
+  for (const required of ["diagnóstico", "desglose de costos", "validación de hardware", "cronograma", "criterios de cierre"]) {
+    assert.ok(afterSection.includes(required), `#despues missing "${required}"`);
+    assert.ok(faq7.includes(required), `FAQ 7 missing "${required}"`);
+  }
+});
