@@ -225,6 +225,8 @@ class TerminalIdentityViewModel extends ChangeNotifier {
         return 'Red TCP/IP';
       case PrinterDriverType.iPosQ80:
         return 'Q80 / iPos';
+      case PrinterDriverType.none:
+        return 'Sin impresora (BYOD)';
     }
   }
 

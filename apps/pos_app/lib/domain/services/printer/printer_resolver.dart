@@ -27,6 +27,10 @@ class PrinterResolver {
         // fail honestly instead. The port must not throw: a thrown exception
         // here would take down the hardware screen and the sale path.
         return _sharedUnavailable;
+      case PrinterDriverType.none:
+        // #1080: explicit BYOD no-printer mode — honest unavailable port,
+        // never routed to MockPrinterAdapter.
+        return _sharedUnavailable;
     }
   }
 

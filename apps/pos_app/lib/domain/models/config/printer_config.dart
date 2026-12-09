@@ -12,6 +12,8 @@ enum PrinterDriverType {
   mock,
   @JsonValue('IPOS_Q80')
   iPosQ80,
+  @JsonValue('NONE')
+  none,
 }
 
 @freezed
