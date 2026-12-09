@@ -49,8 +49,14 @@ def _prepare_voice(spec: dict[str, Any], work: Path, ffmpeg: Path,
         map_args = ["-t", f"{duration:.3f}"]
 
     output = work / "voice.wav"
+    pad_args = (
+        ["-af", f"apad=whole_dur={duration:.3f},atrim=0:{duration:.3f},asetpts=PTS-STARTPTS"]
+        if voice and duration is not None
+        else []
+    )
     _run(
-        [str(ffmpeg), "-y", *source, *map_args, "-ar", "48000", "-ac", "2",
+        [str(ffmpeg), "-y", "-threads", "1", *source, *map_args, *pad_args,
+         "-filter_threads", "1", "-ar", "48000", "-ac", "2",
          "-c:a", "pcm_s16le", str(output)],
         "voice preparation",
     )
@@ -75,8 +81,8 @@ def _prepare_music(spec: dict[str, Any], work: Path, ffmpeg: Path,
     trim = ["-t", f"{duration:.3f}"] if duration else []
     output = work / "music.wav"
     _run(
-        [str(ffmpeg), "-y", *source, "-i", str(path), *trim,
-         "-af", f"volume={gain}dB", "-ar", "48000", "-ac", "2",
+        [str(ffmpeg), "-y", "-threads", "1", *source, "-i", str(path), *trim,
+         "-filter_threads", "1", "-af", f"volume={gain}dB", "-ar", "48000", "-ac", "2",
          "-c:a", "pcm_s16le", str(output)],
         "music bed preparation",
     )
@@ -84,18 +90,33 @@ def _prepare_music(spec: dict[str, Any], work: Path, ffmpeg: Path,
 
 
 def _duck_music(music: Path, voice: Path, work: Path, ffmpeg: Path,
-                ducking: dict[str, Any]) -> Path:
+                ducking: dict[str, Any], duration: float | None = None) -> Path:
     threshold_db = float(ducking.get("threshold_db", -30.0))
     threshold = 10 ** (threshold_db / 20)
     ratio = float(ducking.get("ratio", 4.0))
     attack = float(ducking.get("attack_ms", 20.0))
     release = float(ducking.get("release_ms", 250.0))
     output = work / "music_ducked.wav"
+    if duration is not None:
+        filter_complex = (
+            f"[0:a]atrim=0:{duration:.3f},asetpts=PTS-STARTPTS,"
+            "asetnsamples=n=1024:p=0[m];"
+            f"[1:a]apad=whole_dur={duration:.3f},atrim=0:{duration:.3f},"
+            "asetpts=PTS-STARTPTS,asetnsamples=n=1024:p=0[sc];"
+            f"[m][sc]sidechaincompress=threshold={threshold:.5f}:ratio={ratio}:"
+            f"attack={attack}:release={release}[ducked]"
+        )
+    else:
+        filter_complex = (
+            "[0:a]asetnsamples=n=1024:p=0[m];"
+            "[1:a]asetnsamples=n=1024:p=0[sc];"
+            f"[m][sc]sidechaincompress=threshold={threshold:.5f}:ratio={ratio}:"
+            f"attack={attack}:release={release}[ducked]"
+        )
     _run(
-        [str(ffmpeg), "-y", "-i", str(music), "-i", str(voice),
-         "-filter_complex",
-         f"[0:a][1:a]sidechaincompress=threshold={threshold:.5f}:ratio={ratio}:"
-         f"attack={attack}:release={release}[ducked]",
+        [str(ffmpeg), "-y", "-threads", "1", "-i", str(music), "-i", str(voice),
+         "-filter_threads", "1", "-filter_complex_threads", "1",
+         "-filter_complex", filter_complex,
          "-map", "[ducked]", "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le",
          str(output)],
         "music ducking",
@@ -108,8 +129,8 @@ def _mix_voice_and_music(voice: Path | None, music: Path | None, work: Path,
     if voice and music:
         output = work / "base_mixed.wav"
         _run(
-            [str(ffmpeg), "-y", "-i", str(voice), "-i", str(music),
-             "-filter_complex",
+            [str(ffmpeg), "-y", "-threads", "1", "-i", str(voice), "-i", str(music),
+             "-filter_threads", "1", "-filter_complex",
              "[0:a][1:a]amix=inputs=2:duration=longest:normalize=0,"
              "alimiter=limit=0.89[out]",
              "-map", "[out]", "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le",
@@ -131,13 +152,13 @@ def _synth_source(preset: str, freq: float, duration: float) -> tuple[str, str]:
         return lavfi, f"afade=t=in:st=0:d=0.005,afade=t=out:st={fade_out:.4f}:d=0.04"
     if preset == "keystroke":
         lavfi = (
-            f"anoisesrc=color=white:duration={duration:.4f}:"
+            f"anoisesrc=color=white:seed=1:duration={duration:.4f}:"
             "amplitude=0.6:sample_rate=48000"
         )
         fade = duration * 0.5
         return lavfi, f"highpass=f=1800,lowpass=f=7000,afade=t=out:st={fade:.4f}:d={fade:.4f}"
     lavfi = (
-        f"anoisesrc=color=pink:duration={duration:.4f}:"
+        f"anoisesrc=color=pink:seed=1:duration={duration:.4f}:"
         "amplitude=0.4:sample_rate=48000"
     )
     return lavfi, "anull"
@@ -210,10 +231,11 @@ def _mix_cues(base: Path | None, cues: list[Path], work: Path, ffmpeg: Path,
         "alimiter=limit=0.89[out]"
     )
     trim = ["-t", f"{duration:.3f}"] if duration else []
-    command: list[str] = [str(ffmpeg), "-y"]
+    command: list[str] = [str(ffmpeg), "-y", "-threads", "1"]
     for item in inputs:
         command += ["-i", str(item)]
-    command += ["-filter_complex", filter_complex, "-map", "[out]", *trim,
+    command += ["-filter_threads", "1", "-filter_complex", filter_complex,
+                "-map", "[out]", *trim,
                 "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(output)]
     _run(command, "sfx mix")
     return output
@@ -221,7 +243,8 @@ def _mix_cues(base: Path | None, cues: list[Path], work: Path, ffmpeg: Path,
 
 def _measure_loudnorm(path: Path, ffmpeg: Path, target: dict[str, Any]) -> dict[str, Any] | None:
     result = subprocess.run(
-        [str(ffmpeg), "-hide_banner", "-nostats", "-i", str(path),
+        [str(ffmpeg), "-hide_banner", "-nostats", "-threads", "1", "-i", str(path),
+         "-filter_threads", "1",
          "-af", f"loudnorm=I={target['target_lufs']}:TP={target['true_peak_db']}:"
                 f"LRA={target['lra']}:print_format=json",
          "-f", "null", "-"],
@@ -243,7 +266,8 @@ def _normalize(path: Path, work: Path, ffmpeg: Path,
     output = work / "mix_normalized.wav"
     if not measured or measured.get("input_i") in (None, "-inf", "inf"):
         _run(
-            [str(ffmpeg), "-y", "-i", str(path), "-af", "alimiter=limit=0.89",
+            [str(ffmpeg), "-y", "-i", str(path), "-filter_threads", "1",
+             "-af", "alimiter=limit=0.89",
              "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(output)],
             "fallback limiter",
         )
@@ -257,13 +281,15 @@ def _normalize(path: Path, work: Path, ffmpeg: Path,
         "linear=true:print_format=json"
     )
     result = subprocess.run(
-        [str(ffmpeg), "-y", "-i", str(path), "-af", chain,
+        [str(ffmpeg), "-y", "-threads", "1", "-i", str(path), "-filter_threads", "1",
+         "-af", chain,
          "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(output)],
         capture_output=True, text=True, check=False,
     )
     if result.returncode != 0:
         _run(
-            [str(ffmpeg), "-y", "-i", str(path), "-af", "alimiter=limit=0.89",
+            [str(ffmpeg), "-y", "-i", str(path), "-filter_threads", "1",
+             "-af", "alimiter=limit=0.89",
              "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", str(output)],
             "fallback limiter",
         )
@@ -329,7 +355,8 @@ def build_mix(spec: dict[str, Any], out_path: str | None = None,
         music = _prepare_music(spec, work, ffmpeg, duration)
         if music and voice and spec.get("music_bed", {}).get("ducking", True):
             music = _duck_music(music, voice, work, ffmpeg,
-                                spec.get("music_bed", {}).get("ducking") or {})
+                                spec.get("music_bed", {}).get("ducking") or {},
+                                duration=duration)
         base = _mix_voice_and_music(voice, music, work, ffmpeg, duration)
 
         cue_files = [
