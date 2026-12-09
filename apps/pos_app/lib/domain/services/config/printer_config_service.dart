@@ -157,6 +157,8 @@ class PrinterConfigService {
         driverType = PrinterDriverType.escPosNetwork;
       } else if (driverEntity.value == 'IPOS_Q80') {
         driverType = PrinterDriverType.iPosQ80;
+      } else if (driverEntity.value == 'NONE') {
+        driverType = PrinterDriverType.none;
       } else {
         driverType = PrinterDriverType.sunmiV2s;
       }
@@ -390,6 +392,8 @@ class PrinterConfigService {
         return 'SUNMI_V2S';
       case PrinterDriverType.iPosQ80:
         return 'IPOS_Q80';
+      case PrinterDriverType.none:
+        return 'NONE';
     }
   }
 

@@ -991,6 +991,172 @@ describe('ActivationService — ONB1.7A StartActivation', () => {
       expect(followUpRepo.save).toHaveBeenCalled();
     });
 
+    it('finalizes V2 attempt with PASS_WITH_WARNING and BYOD_NO_PRINTER_CONFIGURED when printer checks declare NONE + noPrinterMode (#1080)', async () => {
+      const noPrinterDetails = {
+        driverType: 'NONE',
+        noPrinterMode: true,
+        simulated: false,
+      };
+      const v2Checks = [
+        ActivationCheckCode.TERMINAL_LINKED,
+        ActivationCheckCode.REQUIRED_CONFIG_LOCAL,
+        ActivationCheckCode.AUTHORIZED_USER_LOCAL,
+        ActivationCheckCode.PRINTER_AVAILABLE,
+        ActivationCheckCode.NON_FISCAL_TEST_PRINT,
+        ActivationCheckCode.SQLITE_DURABILITY,
+        ActivationCheckCode.VERIFICATION_SEQUENCE_DRY_RUN,
+        ActivationCheckCode.OUTBOX_DURABLE,
+        ActivationCheckCode.POST_RECONNECT_SYNC,
+      ].map((code) => ({
+        id: `chk-${code}`,
+        tenantId,
+        activationAttemptId: attemptId,
+        checkCode: code,
+        required: true,
+        status:
+          code === ActivationCheckCode.PRINTER_AVAILABLE ||
+          code === ActivationCheckCode.NON_FISCAL_TEST_PRINT
+            ? ActivationCheckStatus.WARNING
+            : ActivationCheckStatus.PASS,
+        evidenceRef:
+          code === ActivationCheckCode.PRINTER_AVAILABLE ||
+          code === ActivationCheckCode.NON_FISCAL_TEST_PRINT
+            ? 'NO_PRINTER_CONFIGURED'
+            : `ref-${code}`,
+        detailsSanitizedJson:
+          code === ActivationCheckCode.PRINTER_AVAILABLE ||
+          code === ActivationCheckCode.NON_FISCAL_TEST_PRINT
+            ? noPrinterDetails
+            : code === ActivationCheckCode.VERIFICATION_SEQUENCE_DRY_RUN
+              ? { proposedSequence: 1 }
+              : null,
+      }));
+
+      const attempt = {
+        id: attemptId,
+        tenantId,
+        onboardingSessionId: 'sess-1',
+        contractVersion: 2,
+        verificationTicketId: null,
+        status: ActivationAttemptStatus.IN_PROGRESS,
+        completedAt: null,
+        warningsCount: 0,
+      };
+      const session = {
+        id: 'sess-1',
+        tenantId,
+        lifecycleState: OnboardingLifecycleState.ACTIVATION_IN_PROGRESS,
+        activatedAt: null,
+      };
+
+      attemptRepo.findOne.mockResolvedValueOnce(attempt);
+      sessionRepo.findOne.mockResolvedValueOnce(session);
+      checkRepo.find.mockResolvedValueOnce(v2Checks);
+
+      const result = await service.finalizeActivation(
+        tenantId,
+        attemptId,
+        userId,
+      );
+
+      expect(result.status).toBe(ActivationAttemptStatus.PASS_WITH_WARNING);
+      expect(result.warningsCount).toBe(2);
+      expect(session.lifecycleState).toBe(OnboardingLifecycleState.ACTIVATED);
+      expect(followUpRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId,
+          activationAttemptId: attemptId,
+          warningCode: 'BYOD_NO_PRINTER_CONFIGURED',
+          closureEvidenceRef: 'NO_PRINTER_CONFIGURED',
+          status: 'OPEN',
+        }),
+      );
+    });
+
+    it('rejects WARNING on PRINTER_AVAILABLE when driverType=NONE omits noPrinterMode=true (#1080)', async () => {
+      const checksMissingOptIn = allChecksPass.map((c) =>
+        c.checkCode === ActivationCheckCode.PRINTER_AVAILABLE
+          ? {
+              ...c,
+              status: ActivationCheckStatus.WARNING,
+              detailsSanitizedJson: { driverType: 'NONE', simulated: false },
+            }
+          : c,
+      );
+      const attempt = {
+        id: attemptId,
+        tenantId,
+        onboardingSessionId: 'sess-1',
+        verificationTicketId: 'verification-invoice-1',
+        status: ActivationAttemptStatus.IN_PROGRESS,
+        completedAt: null,
+        warningsCount: 0,
+      };
+      const session = {
+        id: 'sess-1',
+        tenantId,
+        lifecycleState: OnboardingLifecycleState.ACTIVATION_IN_PROGRESS,
+        activatedAt: null,
+      };
+
+      attemptRepo.findOne.mockResolvedValueOnce(attempt);
+      sessionRepo.findOne.mockResolvedValueOnce(session);
+      checkRepo.find.mockResolvedValueOnce(checksMissingOptIn);
+
+      const result = await service.finalizeActivation(
+        tenantId,
+        attemptId,
+        userId,
+      );
+
+      expect(result.status).toBe(ActivationAttemptStatus.FAIL);
+      expect(result.failureCode).toBe('INVALID_WARNING_PRINTER_AVAILABLE');
+    });
+
+    it('still rejects MOCK/simulated printer evidence even when noPrinterMode=true (#961 + #1080)', async () => {
+      const checksMockDisguised = allChecksPass.map((c) =>
+        c.checkCode === ActivationCheckCode.PRINTER_AVAILABLE
+          ? {
+              ...c,
+              status: ActivationCheckStatus.WARNING,
+              detailsSanitizedJson: {
+                driverType: 'NONE',
+                noPrinterMode: true,
+                simulated: true,
+              },
+            }
+          : c,
+      );
+      const attempt = {
+        id: attemptId,
+        tenantId,
+        onboardingSessionId: 'sess-1',
+        verificationTicketId: 'verification-invoice-1',
+        status: ActivationAttemptStatus.IN_PROGRESS,
+        completedAt: null,
+        warningsCount: 0,
+      };
+      const session = {
+        id: 'sess-1',
+        tenantId,
+        lifecycleState: OnboardingLifecycleState.ACTIVATION_IN_PROGRESS,
+        activatedAt: null,
+      };
+
+      attemptRepo.findOne.mockResolvedValueOnce(attempt);
+      sessionRepo.findOne.mockResolvedValueOnce(session);
+      checkRepo.find.mockResolvedValueOnce(checksMockDisguised);
+
+      const result = await service.finalizeActivation(
+        tenantId,
+        attemptId,
+        userId,
+      );
+
+      expect(result.status).toBe(ActivationAttemptStatus.FAIL);
+      expect(result.failureCode).toBe('INVALID_WARNING_PRINTER_AVAILABLE');
+    });
+
     it('finalizes attempt with FAIL and reverts session to SALE_READY when a required check fails', async () => {
       const checksWithFailure = allChecksPass.map((c) =>
         c.checkCode === ActivationCheckCode.SQLITE_DURABILITY

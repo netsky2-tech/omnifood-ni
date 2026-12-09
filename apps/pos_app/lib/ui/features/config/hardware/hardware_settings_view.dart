@@ -95,6 +95,11 @@ class HardwareSettingsView extends StatelessWidget {
                               label: Text('Q80 / iPos'),
                               icon: Icon(Icons.point_of_sale),
                             ),
+                            ButtonSegment(
+                              value: PrinterDriverType.none,
+                              label: Text('Sin impresora'),
+                              icon: Icon(Icons.print_disabled),
+                            ),
                           ],
                           // #70 T1: a persisted escPosNetwork profile has no
                           // matching segment (a SegmentedButton whose selected
@@ -126,6 +131,15 @@ class HardwareSettingsView extends StatelessWidget {
                         Text(
                           'Simulador: Impresión simulada (solo pruebas / demo) — no válida para activación en producción.',
                           key: const Key('mock_driver_hint'),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: Colors.blueGrey.shade700),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Sin impresora (BYOD): operación solo digital sin impresora física (activa con advertencia).',
+                          key: const Key('none_driver_hint'),
                           style: Theme.of(context)
                               .textTheme
                               .bodySmall

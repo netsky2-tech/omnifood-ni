@@ -627,17 +627,19 @@ export class ActivationService {
         }
 
         // 5. Normative check status constraint: Only whitelisted checks may be
-        // WARNING. Issue #561 (R1): SALE_RECEIPT_PATH joins POST_RECONNECT_SYNC
-        // as the only WARNING-tolerant checks — SALE_RECEIPT_PATH WARNING with
-        // evidence ref RECEIPT_SKIPPED_BY_USER_CONFIG means the owner disabled
-        // auto-print and the device skipped the receipt by user config.
-        if (
-          dto.status === ActivationCheckStatus.WARNING &&
-          dto.checkCode !== ActivationCheckCode.POST_RECONNECT_SYNC &&
-          dto.checkCode !== ActivationCheckCode.SALE_RECEIPT_PATH
-        ) {
+        // WARNING. Issue #561 (R1): SALE_RECEIPT_PATH joins POST_RECONNECT_SYNC.
+        // Issue #1080: explicit BYOD no-printer checks (`driverType === 'NONE' &&
+        // noPrinterMode === true && simulated !== true`) may also be WARNING.
+        const isAllowedWarning =
+          dto.checkCode === ActivationCheckCode.POST_RECONNECT_SYNC ||
+          dto.checkCode === ActivationCheckCode.SALE_RECEIPT_PATH ||
+          this.isExplicitByodNoPrinterWarningPayload(
+            dto.checkCode,
+            dto.detailsSanitizedJson,
+          );
+        if (dto.status === ActivationCheckStatus.WARNING && !isAllowedWarning) {
           throw new BadRequestException(
-            `INVALID_CHECK_STATUS: Only POST_RECONNECT_SYNC and SALE_RECEIPT_PATH may have WARNING status. Check '${dto.checkCode}' accepts only PASS | FAIL`,
+            `INVALID_CHECK_STATUS: Only POST_RECONNECT_SYNC, SALE_RECEIPT_PATH, or explicit BYOD no-printer checks may have WARNING status. Check '${dto.checkCode}' accepts only PASS | FAIL`,
           );
         }
 
@@ -831,7 +833,7 @@ export class ActivationService {
         // Evaluate normative truth table against catalog
         let hasMissingChecks = false;
         let firstFailedCode: string | null = null;
-        let warningCheck: ActivationCheckResult | null = null;
+        const warningChecks: ActivationCheckResult[] = [];
 
         for (const requiredCode of requiredChecks) {
           const check = checkMap.get(requiredCode);
@@ -845,14 +847,17 @@ export class ActivationService {
               firstFailedCode = `CHECK_FAILED_${check.checkCode}`;
             }
           } else if (check.status === ActivationCheckStatus.WARNING) {
-            // Issue #561 (R1): explicit whitelist — ONLY these two checks
-            // tolerate WARNING at finalization. Any other check WARNING keeps
-            // failing the attempt (INVALID_WARNING_*). No generic bypass.
+            // Issue #561 (R1) + Issue #1080 (BYOD no-printer): explicit whitelist —
+            // ONLY POST_RECONNECT_SYNC, SALE_RECEIPT_PATH, or an explicit BYOD
+            // no-printer check (`driverType === 'NONE' && noPrinterMode === true &&
+            // simulated !== true`) tolerate WARNING at finalization. Any other
+            // check WARNING keeps failing the attempt (INVALID_WARNING_*).
             if (
               check.checkCode === ActivationCheckCode.POST_RECONNECT_SYNC ||
-              check.checkCode === ActivationCheckCode.SALE_RECEIPT_PATH
+              check.checkCode === ActivationCheckCode.SALE_RECEIPT_PATH ||
+              this.isExplicitByodNoPrinterWarning(check)
             ) {
-              warningCheck = check;
+              warningChecks.push(check);
             } else {
               if (!firstFailedCode) {
                 firstFailedCode = `INVALID_WARNING_${check.checkCode}`;
@@ -916,16 +921,26 @@ export class ActivationService {
         } else if (dryRunFailureCode) {
           attempt.status = ActivationAttemptStatus.FAIL;
           attempt.failureCode = dryRunFailureCode;
-        } else if (warningCheck) {
-          // PASS_WITH_WARNING: all local required checks = PASS and the only
+        } else if (warningChecks.length > 0) {
+          // PASS_WITH_WARNING: all non-warning required checks = PASS and every
           // WARNING is on a whitelisted check (POST_RECONNECT_SYNC transient
-          // sync, or SALE_RECEIPT_PATH skipped by user auto-print config).
+          // sync, SALE_RECEIPT_PATH skipped by user auto-print config, or
+          // explicit BYOD no-printer mode #1080).
           attempt.status = ActivationAttemptStatus.PASS_WITH_WARNING;
-          attempt.warningsCount = 1;
+          attempt.warningsCount = warningChecks.length;
 
-          const warningCode =
-            warningCheck.checkCode === ActivationCheckCode.POST_RECONNECT_SYNC
-              ? 'POST_RECONNECT_SYNC_TRANSIENT'
+          const reconnectWarning = warningChecks.find(
+            (chk) => chk.checkCode === ActivationCheckCode.POST_RECONNECT_SYNC,
+          );
+          const byodNoPrinterWarning = warningChecks.find((chk) =>
+            this.isExplicitByodNoPrinterWarning(chk),
+          );
+          const primaryWarning =
+            reconnectWarning ?? byodNoPrinterWarning ?? warningChecks[0];
+          const warningCode = reconnectWarning
+            ? 'POST_RECONNECT_SYNC_TRANSIENT'
+            : byodNoPrinterWarning
+              ? 'BYOD_NO_PRINTER_CONFIGURED'
               : 'SALE_RECEIPT_PATH_SKIPPED_BY_USER_CONFIG';
 
           // Persist ActivationFollowUp
@@ -936,7 +951,7 @@ export class ActivationService {
             status: ActivationFollowUpStatus.OPEN,
             openedAt: now,
             openedBy: actorUserId || 'SYSTEM_FINALIZER',
-            closureEvidenceRef: warningCheck.evidenceRef || null,
+            closureEvidenceRef: primaryWarning.evidenceRef || null,
           });
           followUpCreated = await fRepo.save(followUp);
         } else {
@@ -1047,6 +1062,47 @@ export class ActivationService {
    *
    * Returns a failure code, or null when the proposal is safe.
    */
+  /**
+   * Issue #1080: explicit BYOD no-printer opt-in. Only printer checks that
+   * explicitly declare `driverType === 'NONE'`, `noPrinterMode === true`, and
+   * `simulated !== true` may finalize as `PASS_WITH_WARNING`.
+   */
+  private isExplicitByodNoPrinterWarning(
+    check: ActivationCheckResult,
+  ): boolean {
+    return this.isExplicitByodNoPrinterWarningPayload(
+      check.checkCode,
+      check.detailsSanitizedJson,
+    );
+  }
+
+  private isExplicitByodNoPrinterWarningPayload(
+    checkCode: ActivationCheckCode,
+    details: Record<string, unknown> | null | undefined,
+  ): boolean {
+    if (
+      checkCode !== ActivationCheckCode.PRINTER_AVAILABLE &&
+      checkCode !== ActivationCheckCode.TEST_PRINT &&
+      checkCode !== ActivationCheckCode.NON_FISCAL_TEST_PRINT
+    ) {
+      return false;
+    }
+
+    if (!details || typeof details !== 'object' || Array.isArray(details)) {
+      return false;
+    }
+
+    if (details['noPrinterMode'] !== true || details['simulated'] === true) {
+      return false;
+    }
+
+    const rawDriverType = details['driverType'];
+    return (
+      typeof rawDriverType === 'string' &&
+      rawDriverType.trim().toUpperCase() === 'NONE'
+    );
+  }
+
   /**
    * Issue #961: reject finalizing an activation attempt when any printer check
    * (`NON_FISCAL_TEST_PRINT`, `TEST_PRINT`, or `PRINTER_AVAILABLE`) reports

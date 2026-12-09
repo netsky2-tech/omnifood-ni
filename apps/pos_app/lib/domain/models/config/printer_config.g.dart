@@ -65,4 +65,5 @@ const _$PrinterDriverTypeEnumMap = {
   PrinterDriverType.escPosNetwork: 'ESCPOS_NETWORK',
   PrinterDriverType.mock: 'MOCK',
   PrinterDriverType.iPosQ80: 'IPOS_Q80',
+  PrinterDriverType.none: 'NONE',
 };
