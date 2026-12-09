@@ -61,7 +61,7 @@ def measure_loudness(path: str | Path, ffmpeg: Path | None = None) -> dict[str, 
 
 
 def detect_silence(path: str | Path, ffmpeg: Path | None = None,
-                   noise_db: float = -40.0, min_duration: float = 0.3) -> list[dict[str, float]]:
+                   noise_db: float = -40.0, min_duration: float = 0.25) -> list[dict[str, float]]:
     ffmpeg = ffmpeg or audio_spec.resolve_ffmpeg()
     result = subprocess.run(
         [str(ffmpeg), "-hide_banner", "-nostats", "-i", str(path),
@@ -98,7 +98,10 @@ def detect_silence(path: str | Path, ffmpeg: Path | None = None,
 
 def check_delivery(loudness: dict[str, Any], target: dict[str, Any],
                    tolerance_lu: float = 1.0, peak_margin: float = 0.1,
-                   lra_margin: float = 0.5) -> dict[str, Any]:
+                   lra_margin: float = 0.5,
+                   silence: list[dict[str, float]] | None = None,
+                   tail_window_s: float = 2.0,
+                   max_tail_silence_s: float = 0.25) -> dict[str, Any]:
     reasons: list[str] = []
     integrated = loudness.get("integrated_lufs")
     peak = loudness.get("true_peak_dbfs")
@@ -124,18 +127,33 @@ def check_delivery(loudness: dict[str, Any], target: dict[str, Any],
         elif lra > float(target["lra"]) + lra_margin:
             reasons.append(f"LRA {lra} LU above {target['lra']} LU")
 
+    duration = loudness.get("duration_s")
+    if silence and isinstance(duration, (int, float)) and duration > 0:
+        tail_start = max(0.0, float(duration) - tail_window_s)
+        for interval in silence:
+            overlap = (
+                min(float(interval["end_s"]), float(duration))
+                - max(float(interval["start_s"]), tail_start)
+            )
+            if overlap >= max_tail_silence_s:
+                reasons.append(
+                    f"tail silence {overlap:.3f}s "
+                    f"({interval['start_s']}s..{interval['end_s']}s) "
+                    f"in final {tail_window_s:.1f}s >= {max_tail_silence_s}s"
+                )
+
     return {"pass": not reasons, "reasons": reasons}
 
 
 def analyze(path: str | Path, target: dict[str, Any] | None = None,
             with_silence: bool = True, silence_db: float = -40.0,
-            silence_min: float = 0.3) -> dict[str, Any]:
+            silence_min: float = 0.25) -> dict[str, Any]:
     target = target or audio_spec.DEFAULT_LOUDNESS
     loudness = measure_loudness(path)
     report: dict[str, Any] = {"loudness": loudness, "target": target}
     if with_silence:
         report["silence"] = detect_silence(path, noise_db=silence_db, min_duration=silence_min)
-    report["delivery"] = check_delivery(loudness, target)
+    report["delivery"] = check_delivery(loudness, target, silence=report.get("silence"))
     return report
 
 
@@ -147,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--target-peak", type=float, default=audio_spec.DEFAULT_LOUDNESS["true_peak_db"])
     parser.add_argument("--target-lra", type=float, default=audio_spec.DEFAULT_LOUDNESS["lra"])
     parser.add_argument("--silence-db", type=float, default=-40.0)
-    parser.add_argument("--silence-duration", type=float, default=0.3)
+    parser.add_argument("--silence-duration", type=float, default=0.25)
     parser.add_argument("--no-silence", action="store_true")
     parser.add_argument("--earshot", action="store_true", help="merge Earshot analysis when installed")
     args = parser.parse_args(argv)
