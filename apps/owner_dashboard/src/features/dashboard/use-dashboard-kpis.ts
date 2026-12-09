@@ -38,11 +38,15 @@ export interface DashboardKpis {
   marginGate: MarginGate;
 }
 
+/** Foreground polling cadence for dashboard KPIs (issue #1081). */
+export const DASHBOARD_POLLING_INTERVAL_MS = 60_000;
+
 function useSalesRangeQuery(tenantId: string, start: string, end: string, enabled: boolean) {
   return useQuery({
     queryKey: ["sales", tenantId, "dashboard-v2", start, end],
     queryFn: ({ signal }) => fetchDashboardReport(start, end, { signal }),
-    staleTime: 2 * 60 * 1000,
+    staleTime: 30_000,
+    refetchInterval: DASHBOARD_POLLING_INTERVAL_MS,
     retry: false,
     enabled,
   });
