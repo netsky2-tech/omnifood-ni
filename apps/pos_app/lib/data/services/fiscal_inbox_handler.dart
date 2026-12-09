@@ -132,6 +132,9 @@ class FiscalProjectionKeys {
   static const String dgiAuthorizationCode = 'dgi_authorization_code';
   static const String dgiAuthorizationIssuedAt = 'dgi_authorization_issued_at';
   static const String dgiAuthorizationExpiresAt = 'dgi_authorization_expires_at';
+  /// #1058: DGI fiscal series prefix projected if local `dgi_prefix` is
+  /// currently absent/blank (DGI-09: never overwrites a local terminal series).
+  static const String dgiPrefix = 'dgi_prefix';
 
   /// BXW-007 U3 (#734): business profile modes projected from the fiscal
   /// snapshot. Conditional mirrors, same shape as the DGI authorization
@@ -831,6 +834,22 @@ class FiscalInboxHandler {
       }
     });
 
+    // #1058 / DGI-09: project dgiPrefix ONLY if cloud asserts a non-blank
+    // value AND local dgi_prefix is absent/blank. Never overwrite a locally
+    // configured per-terminal series (e.g. 'B-').
+    final cloudDgiPrefix = rawEnvelope['dgiPrefix']?.toString().trim() ?? '';
+    if (cloudDgiPrefix.isNotEmpty) {
+      final existingPrefix = await _database.localConfigDao
+          .getConfigByKey(FiscalProjectionKeys.dgiPrefix);
+      if (existingPrefix == null || existingPrefix.value.trim().isEmpty) {
+        projections.add(LocalConfigEntity(
+          key: FiscalProjectionKeys.dgiPrefix,
+          value: cloudDgiPrefix,
+          description: 'Projected DGI fiscal series prefix from fiscal snapshot',
+        ));
+      }
+    }
+
     // BXW-007 U3 (#734): conditional business profile mode mirrors, same
     // shape as the DGI authorization mirrors above. Written only when the
     // snapshot carries a non-blank value; never deleted when absent, so a
@@ -1096,6 +1115,17 @@ class FiscalInboxHandler {
       FiscalProjectionKeys.dgiAuthorizationExpiresAt,
     );
 
+    // #1058 / DGI-09: if cloud asserts a non-blank dgiPrefix, local
+    // dgi_prefix must be non-blank (allows per-terminal local series override).
+    final expectedDgiPrefix = rawEnvelope['dgiPrefix']?.toString().trim() ?? '';
+    var dgiPrefixMatches = true;
+    if (expectedDgiPrefix.isNotEmpty) {
+      final localPrefix = await _database.localConfigDao
+          .getConfigByKey(FiscalProjectionKeys.dgiPrefix);
+      dgiPrefixMatches =
+          localPrefix != null && localPrefix.value.trim().isNotEmpty;
+    }
+
     // 7. commercial_exchange_rate is OPTIONAL:
     // If present in payload -> local must exist and match.
     // If absent in payload -> local MUST NOT exist (stale key check).
@@ -1192,6 +1222,7 @@ class FiscalInboxHandler {
         dgiAuthCodeMatches &&
         dgiAuthIssuedAtMatches &&
         dgiAuthExpiresAtMatches &&
+        dgiPrefixMatches &&
         fxMatches &&
         amountCapMatches &&
         percentCapMatches &&

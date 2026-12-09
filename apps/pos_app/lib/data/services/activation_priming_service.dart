@@ -191,18 +191,30 @@ class ActivationPrimingService {
       );
     }
 
-    // 3c. Auto-initialize local DGI sequence ONLY when absent (< 1), never
-    //     overwriting an existing terminal cursor.
-    if (proposedSequence == null || proposedSequence < 1) {
+    // 3c. Auto-initialize local DGI sequence ONLY when absent or blank (never
+    //     overwriting an existing valid or corrupt non-empty cursor per D-1/D-18).
+    final isCursorAbsentOrBlank =
+        cursorEntity == null || cursorEntity.value.trim().isEmpty;
+    if (isCursorAbsentOrBlank) {
       final existingPrefixRow =
           await _database.localConfigDao.getConfigByKey('dgi_prefix');
-      final nextStart = payload.highestSequenceNumber >= 0
+      final existingPrefix = existingPrefixRow?.value.trim() ?? '';
+      final cloudPrefix =
+          fiscalEnvelope?['dgiPrefix']?.toString().trim() ?? '';
+      final resolvedPrefix =
+          existingPrefix.isNotEmpty ? existingPrefix : cloudPrefix;
+      final cloudInitialSeq = asInt(fiscalEnvelope?['dgiInitialSequence']);
+      final minFromCloud = payload.highestSequenceNumber >= 0
           ? payload.highestSequenceNumber + 1
           : 1;
+      final nextStart =
+          (cloudInitialSeq != null && cloudInitialSeq > minFromCloud)
+              ? cloudInitialSeq
+              : minFromCloud;
       await DgiNumberingServiceImpl(
         _database.localConfigDao,
       ).initializeRange(
-        prefix: existingPrefixRow?.value ?? '',
+        prefix: resolvedPrefix,
         start: nextStart,
       );
     }

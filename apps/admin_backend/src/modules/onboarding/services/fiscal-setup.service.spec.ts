@@ -4,7 +4,10 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FiscalSetupService, FiscalRegime } from './fiscal-setup.service';
 import { TENANT_CONTEXT_SET_CONFIG_SQL } from '../../../core/database/tenant-transaction';
 import { Tenant } from '../../tenant/entities/tenant.entity';
-import { SystemParametersConfig } from '../../inventory/entities/system-parameters-config.entity';
+import {
+  SystemParametersConfig,
+  SystemParametersConfigActiveView,
+} from '../../inventory/entities/system-parameters-config.entity';
 import {
   CheckoutFxMode,
   FiscalSetupDto,
@@ -156,6 +159,8 @@ describe('FiscalSetupService (Unit & Triangulation)', () => {
         dgiAuthorizationCode: null,
         dgiAuthorizationIssuedAt: null,
         dgiAuthorizationExpiresAt: null,
+        dgiPrefix: null,
+        dgiInitialSequence: null,
         // SOHO P3 (D-A): unconfigured discount caps read as null — absence
         // must look like absence, never rebased to a default.
         maxDiscountAmount: null,
@@ -225,6 +230,8 @@ describe('FiscalSetupService (Unit & Triangulation)', () => {
         dgiAuthorizationCode: null,
         dgiAuthorizationIssuedAt: null,
         dgiAuthorizationExpiresAt: null,
+        dgiPrefix: null,
+        dgiInitialSequence: null,
         maxDiscountAmount: null,
         maxDiscountPercent: null,
       });
@@ -1621,5 +1628,97 @@ describe('FiscalSetupService (Unit & Triangulation)', () => {
         expect(dataSource.transaction).not.toHaveBeenCalled();
       },
     );
+  });
+
+  describe('DGI fiscal series prefix & initial sequence (#1058)', () => {
+    it('persists and returns dgiPrefix and dgiInitialSequence', async () => {
+      mockManager.findOne.mockResolvedValueOnce({ ...mockTenant });
+      mockManager.find.mockImplementation(
+        async (entity: unknown): Promise<unknown[]> => {
+          if (entity === SystemParametersConfigActiveView) {
+            return [
+              {
+                id: 'p1',
+                tenant_id: tenantId,
+                tenant: mockTenant,
+                paramKey: 'DGI_PREFIX',
+                paramValue: 'A-',
+                version: 1,
+                effectiveFrom: new Date(),
+                effectiveTo: null,
+                isActive: true,
+                createdBy: userId,
+                createdAt: new Date(),
+              },
+              {
+                id: 'p2',
+                tenant_id: tenantId,
+                tenant: mockTenant,
+                paramKey: 'DGI_INITIAL_SEQUENCE',
+                paramValue: 25,
+                version: 1,
+                effectiveFrom: new Date(),
+                effectiveTo: null,
+                isActive: true,
+                createdBy: userId,
+                createdAt: new Date(),
+              },
+            ];
+          }
+          return [];
+        },
+      );
+
+      const result = await service.configureFiscalSetup(
+        tenantId,
+        {
+          regime: FiscalRegime.CUOTA_FIJA,
+          businessName: 'Café Managua',
+          ruc: 'J0310000001234',
+          commercialFxSpread: 36.5,
+          pricesIncludeTax: true,
+          dgiPrefix: 'A-',
+          dgiInitialSequence: 25,
+        },
+        userId,
+      );
+
+      expect(result.dgiPrefix).toBe('A-');
+      expect(result.dgiInitialSequence).toBe(25);
+    });
+
+    it('rejects invalid dgiPrefix or dgiInitialSequence < 1 before opening transaction', async () => {
+      await expect(
+        service.configureFiscalSetup(
+          tenantId,
+          {
+            regime: FiscalRegime.CUOTA_FIJA,
+            businessName: 'Café Managua',
+            ruc: 'J0310000001234',
+            commercialFxSpread: 36.5,
+            pricesIncludeTax: true,
+            dgiPrefix: 'BAD PREFIX!',
+          },
+          userId,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.configureFiscalSetup(
+          tenantId,
+          {
+            regime: FiscalRegime.CUOTA_FIJA,
+            businessName: 'Café Managua',
+            ruc: 'J0310000001234',
+            commercialFxSpread: 36.5,
+            pricesIncludeTax: true,
+            dgiInitialSequence: 0,
+          },
+          userId,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
   });
 });

@@ -5635,15 +5635,32 @@ class SyncService {
             }
             final currentSeqRow = await _database!.localConfigDao
                 .getConfigByKey('dgi_current_number');
-            final currentSeq = int.tryParse(currentSeqRow?.value.trim() ?? '');
-            if (currentSeq == null || currentSeq < 1) {
+            final isCursorAbsentOrBlank =
+                currentSeqRow == null || currentSeqRow.value.trim().isEmpty;
+            if (isCursorAbsentOrBlank) {
               final existingPrefixRow = await _database!.localConfigDao
                   .getConfigByKey('dgi_prefix');
+              final existingPrefix = existingPrefixRow?.value.trim() ?? '';
+              final rawFiscal =
+                  rawDeltas['fiscalConfig'] ?? data['fiscalConfig'];
+              final fiscalMap = rawFiscal is Map
+                  ? Map<String, dynamic>.from(rawFiscal)
+                  : const <String, dynamic>{};
+              final cloudPrefix =
+                  fiscalMap['dgiPrefix']?.toString().trim() ?? '';
+              final resolvedPrefix =
+                  existingPrefix.isNotEmpty ? existingPrefix : cloudPrefix;
+              final cloudInitialSeq = asInt(fiscalMap['dgiInitialSequence']);
+              final minFromCloud = highestSeq + 1;
+              final nextStart =
+                  (cloudInitialSeq != null && cloudInitialSeq > minFromCloud)
+                      ? cloudInitialSeq
+                      : minFromCloud;
               await DgiNumberingServiceImpl(
                 _database!.localConfigDao,
               ).initializeRange(
-                prefix: existingPrefixRow?.value ?? '',
-                start: highestSeq + 1,
+                prefix: resolvedPrefix,
+                start: nextStart,
               );
             }
           }

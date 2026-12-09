@@ -1113,6 +1113,8 @@ export async function seedProspectDemo(
       dgiAuthorizationCode: 'DGI-DEMO-2026-001',
       dgiAuthorizationIssuedAt: '2026-01-01',
       dgiAuthorizationExpiresAt: '2027-12-31',
+      dgiPrefix: `${DEFAULT_FISCAL_SERIES}-`,
+      dgiInitialSequence: 1,
     },
     createdUsers.owner.id,
   );
