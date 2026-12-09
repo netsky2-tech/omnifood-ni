@@ -5,9 +5,11 @@ import { TenantSubscription } from './entities/tenant-subscription.entity';
 import { TenantEntitlementOverride } from './entities/tenant-entitlement-override.entity';
 import { TenantEntitlementChangeHistory } from './entities/tenant-entitlement-change-history.entity';
 import { EntitlementsController } from './entitlements.controller';
+import { EntitlementsDeviceController } from './entitlements-device.controller';
 import { EntitlementOverridesService } from './entitlement-overrides.service';
 import { EntitlementsService } from './entitlements.service';
 import { TenantQuotaService } from './tenant-quota.service';
+import { DeviceSyncModule } from '../identity/device-sync.module';
 import { IdentityGuardsModule } from '../identity/guards/identity-guards.module';
 import { TenantSubscriptionService } from './tenant-subscription.service';
 
@@ -50,8 +52,9 @@ import { TenantSubscriptionService } from './tenant-subscription.service';
       TenantEntitlementChangeHistory,
     ]),
     IdentityGuardsModule,
+    DeviceSyncModule,
   ],
-  controllers: [EntitlementsController],
+  controllers: [EntitlementsController, EntitlementsDeviceController],
   providers: [
     EntitlementsService,
     TenantQuotaService,

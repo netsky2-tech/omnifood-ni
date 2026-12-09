@@ -9,7 +9,7 @@ import '../../../data/models/local_config_entity.dart';
 import '../../models/entitlements/entitlement_snapshot.dart';
 
 /// ENT-04 — offline cache of the tenant entitlement snapshot served by
-/// `GET /api/tenant/entitlements` (catalog §6 and §9).
+/// `GET /api/v1/sync/inbound/entitlements` (catalog §6 and §9, issue #1079).
 ///
 /// Storage mirrors the existing `TenantCapabilityCache` precedent: a JSON
 /// snapshot under a namespaced `local_configs` key (`entitlements:<tenantId>`),
@@ -35,9 +35,11 @@ class EntitlementSnapshotService {
   /// precedent in `TenantCapabilityCache`.
   static const String keyPrefix = 'entitlements:';
 
-  /// Backend route relative to the resolved base URL (the global `/api`
-  /// prefix is part of every configured base URL).
-  static const String entitlementsPath = '/tenant/entitlements';
+  /// Backend device-transport route relative to the resolved base URL (the
+  /// global `/api` prefix is part of every configured base URL). Routed over
+  /// `syncDio` (`DeviceSyncAuthInterceptor`) so an activated terminal never
+  /// depends on a human cloud session (issue #1079).
+  static const String entitlementsPath = '/v1/sync/inbound/entitlements';
 
   final LocalConfigDao _configDao;
   final Dio _dio;
