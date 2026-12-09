@@ -457,6 +457,12 @@ export const TRANSPORT_DECLARATIONS: TransportDeclaration[] = [
       'authenticated tenant reads: the effective entitlements snapshot (any role) and the audited overrides (OWNER only); there is no write path by design (issue #984 ENT-06)',
   },
   {
+    controller: 'EntitlementsDeviceController',
+    transport: 'device',
+    reason:
+      'POS device-transport read of the tenant entitlement snapshot (issue #1079); mirrors GET /api/tenant/entitlements over SyncTransportGuard + sync:pull so activated terminals do not depend on a human session',
+  },
+  {
     controller: 'AuthController',
     transport: 'human',
     overrides: [

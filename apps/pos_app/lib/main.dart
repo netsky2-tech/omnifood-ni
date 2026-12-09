@@ -302,19 +302,6 @@ void main() async {
     clock: StopwatchMonotonicClock(),
     bootSessionId: const Uuid().v4(),
   );
-  // ENT-04: offline entitlement snapshot cache (catalog §6). Same storage
-  // precedent as the capability cache above: a JSON payload under
-  // `local_configs` keyed `entitlements:<tenantId>`, no Floor entity. It
-  // rides the human app client (Bearer token) and never gates the sale path.
-  final entitlementSnapshotService = EntitlementSnapshotService(
-    configDao: database.localConfigDao,
-    dio: dio,
-    resolveTenantId: () async =>
-        (await database.localConfigDao.getConfigByKey(
-          TenantConfigService.tenantIdKey,
-        ))
-            ?.value,
-  );
   final credentialStore = FlutterSecureCloudCredentialStore();
   final barrierStore = SharedPreferencesCloudRevocationBarrierStore();
   final credentialCoordinator = CloudCredentialCoordinator(
@@ -353,6 +340,21 @@ void main() async {
       coordinator: deviceSyncCoordinator,
       clientDio: syncDio,
     ),
+  );
+  // ENT-04 / Issue #1079: offline entitlement snapshot cache (catalog §6).
+  // Same storage precedent as the capability cache above: a JSON payload under
+  // `local_configs` keyed `entitlements:<tenantId>`, no Floor entity. Rides
+  // the dedicated DEVICE client (`syncDio` + `DeviceSyncAuthInterceptor`) so
+  // an activated terminal never depends on a human cloud session or triggers
+  // false session-expired alerts when `owner_dashboard` rotates human tokens.
+  final entitlementSnapshotService = EntitlementSnapshotService(
+    configDao: database.localConfigDao,
+    dio: syncDio,
+    resolveTenantId: () async =>
+        (await database.localConfigDao.getConfigByKey(
+          TenantConfigService.tenantIdKey,
+        ))
+            ?.value,
   );
 
   // Activation Sync Adapter & Bootstrap Coordinator (Derived one-shot provisioning for OWNER)

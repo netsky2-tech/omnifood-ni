@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:pos_app/data/daos/local_config_dao.dart';
 import 'package:pos_app/data/models/local_config_entity.dart';
+import 'package:pos_app/data/network/device_sync_auth_interceptor.dart';
 import 'package:pos_app/domain/models/entitlements/entitlement_snapshot.dart';
 import 'package:pos_app/domain/services/entitlements/entitlement_snapshot_service.dart';
 
@@ -171,10 +172,25 @@ void main() {
   });
 
   group('refresh()', () {
+    test('uses canonical device sync route accepted by DeviceSyncAuthInterceptor (#1079)',
+        () {
+      expect(
+        EntitlementSnapshotService.entitlementsPath,
+        '/v1/sync/inbound/entitlements',
+      );
+      expect(
+        DeviceSyncAuthInterceptor.isSyncRoute(
+          EntitlementSnapshotService.entitlementsPath,
+        ),
+        isTrue,
+      );
+    });
+
     test('fetches, stores the raw JSON and returns the snapshot',
         () async {
-      when(dio.get<dynamic>('/tenant/entitlements')).thenAnswer(
-        (_) async => _ok<dynamic>('/tenant/entitlements', snapshotJson()),
+      when(dio.get<dynamic>('/v1/sync/inbound/entitlements')).thenAnswer(
+        (_) async =>
+            _ok<dynamic>('/v1/sync/inbound/entitlements', snapshotJson()),
       );
 
       final service = buildService();
@@ -188,17 +204,20 @@ void main() {
 
     test('a failed refresh keeps the previous snapshot and never throws',
         () async {
-      when(dio.get<dynamic>('/tenant/entitlements')).thenAnswer(
-        (_) async => _ok<dynamic>('/tenant/entitlements', snapshotJson()),
+      when(dio.get<dynamic>('/v1/sync/inbound/entitlements')).thenAnswer(
+        (_) async =>
+            _ok<dynamic>('/v1/sync/inbound/entitlements', snapshotJson()),
       );
       final service = buildService();
       final first = await service.refresh();
 
-      when(dio.get<dynamic>('/tenant/entitlements')).thenThrow(
+      when(dio.get<dynamic>('/v1/sync/inbound/entitlements')).thenThrow(
         DioException(
-          requestOptions: RequestOptions(path: '/tenant/entitlements'),
+          requestOptions:
+              RequestOptions(path: '/v1/sync/inbound/entitlements'),
           response: Response(
-            requestOptions: RequestOptions(path: '/tenant/entitlements'),
+            requestOptions:
+                RequestOptions(path: '/v1/sync/inbound/entitlements'),
             statusCode: 500,
           ),
         ),
@@ -210,23 +229,25 @@ void main() {
     });
 
     test('an unparseable payload keeps the previous snapshot', () async {
-      when(dio.get<dynamic>('/tenant/entitlements')).thenAnswer(
-        (_) async => _ok<dynamic>('/tenant/entitlements', snapshotJson()),
+      when(dio.get<dynamic>('/v1/sync/inbound/entitlements')).thenAnswer(
+        (_) async =>
+            _ok<dynamic>('/v1/sync/inbound/entitlements', snapshotJson()),
       );
       final service = buildService();
       final first = await service.refresh();
 
-      when(dio.get<dynamic>('/tenant/entitlements')).thenAnswer(
-        (_) async => _ok<dynamic>('/tenant/entitlements', 'garbage'),
+      when(dio.get<dynamic>('/v1/sync/inbound/entitlements')).thenAnswer(
+        (_) async => _ok<dynamic>('/v1/sync/inbound/entitlements', 'garbage'),
       );
 
       expect(await service.refresh(), same(first));
     });
 
     test('a network exception keeps the previous snapshot', () async {
-      when(dio.get<dynamic>('/tenant/entitlements')).thenThrow(
+      when(dio.get<dynamic>('/v1/sync/inbound/entitlements')).thenThrow(
         DioException(
-          requestOptions: RequestOptions(path: '/tenant/entitlements'),
+          requestOptions:
+              RequestOptions(path: '/v1/sync/inbound/entitlements'),
           type: DioExceptionType.connectionError,
         ),
       );
@@ -249,8 +270,9 @@ void main() {
 
     test('a TTL-only renewal keeps the instance; a changed plan replaces it',
         () async {
-      when(dio.get<dynamic>('/tenant/entitlements')).thenAnswer(
-        (_) async => _ok<dynamic>('/tenant/entitlements', snapshotJson()),
+      when(dio.get<dynamic>('/v1/sync/inbound/entitlements')).thenAnswer(
+        (_) async =>
+            _ok<dynamic>('/v1/sync/inbound/entitlements', snapshotJson()),
       );
 
       final service = buildService();
@@ -263,9 +285,9 @@ void main() {
       expect(identical(first, renewed), isTrue);
       expect(service.snapshot.capabilities, first.capabilities);
 
-      when(dio.get<dynamic>('/tenant/entitlements')).thenAnswer(
+      when(dio.get<dynamic>('/v1/sync/inbound/entitlements')).thenAnswer(
         (_) async => _ok<dynamic>(
-          '/tenant/entitlements',
+          '/v1/sync/inbound/entitlements',
           snapshotJson(
             capabilities: const [
               'core.sales',
@@ -292,8 +314,9 @@ void main() {
     });
 
     test('has() answers only keys present in the snapshot', () async {
-      when(dio.get<dynamic>('/tenant/entitlements')).thenAnswer(
-        (_) async => _ok<dynamic>('/tenant/entitlements', snapshotJson()),
+      when(dio.get<dynamic>('/v1/sync/inbound/entitlements')).thenAnswer(
+        (_) async =>
+            _ok<dynamic>('/v1/sync/inbound/entitlements', snapshotJson()),
       );
       final service = buildService();
       await service.refresh();
@@ -304,9 +327,9 @@ void main() {
 
     test('limit() returns the value, and null for absent = unlimited',
         () async {
-      when(dio.get<dynamic>('/tenant/entitlements')).thenAnswer(
+      when(dio.get<dynamic>('/v1/sync/inbound/entitlements')).thenAnswer(
         (_) async => _ok<dynamic>(
-          '/tenant/entitlements',
+          '/v1/sync/inbound/entitlements',
           snapshotJson()
             ..['limits'] = {
               'limits.terminals': 1,
