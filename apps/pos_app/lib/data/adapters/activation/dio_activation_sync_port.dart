@@ -261,6 +261,29 @@ class DioActivationSyncPort implements ActivationSyncPort {
     // A null (JSON `null`) or blank body means the backend reports no active
     // attempt for the authenticated tenant — distinct from an unusable payload.
     if (raw == null || (raw is String && raw.trim().isEmpty)) return null;
+    return _parseAttemptSnapshot(raw);
+  }
+
+  @override
+  Future<ActivationAttemptSnapshot> startNewAttempt({
+    required String candidateTerminalId,
+  }) async {
+    final response = await _dio.post<dynamic>(
+      'onboarding/activation/attempts',
+      data: <String, dynamic>{
+        'candidateTerminalId': candidateTerminalId.trim(),
+      },
+    );
+    if (!_isSuccess(response.statusCode)) {
+      throw ActivationAttemptPayloadException(
+        'START_ATTEMPT_FAILED',
+        'Backend returned HTTP ${response.statusCode} when starting attempt',
+      );
+    }
+    return _parseAttemptSnapshot(response.data);
+  }
+
+  ActivationAttemptSnapshot _parseAttemptSnapshot(dynamic raw) {
     if (raw is! Map) {
       // Covers JSON string bodies and any other non-object shape.
       throw const ActivationAttemptPayloadException(

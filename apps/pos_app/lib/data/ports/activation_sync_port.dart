@@ -42,6 +42,13 @@ abstract class ActivationSyncPort {
   /// "backend unreachable" and fail closed.
   Future<ActivationAttemptSnapshot?> fetchActiveAttempt();
 
+  /// Calls POST /onboarding/activation/attempts with { candidateTerminalId }
+  /// to create a fresh activation attempt after a prior FAILED attempt or
+  /// when no active attempt exists (#1056).
+  Future<ActivationAttemptSnapshot> startNewAttempt({
+    required String candidateTerminalId,
+  });
+
   /// Explicitly calls POST /onboarding/activation/attempts/:id/device-sync-credential
   /// while a human authorized cloud session exists, parses the one-time response
   /// into [DeviceSyncCredentialRecord], verifies that the returned deviceId equals
