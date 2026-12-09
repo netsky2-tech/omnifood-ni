@@ -53,6 +53,9 @@ export interface EffectiveFiscalPayload {
   dgiAuthorizationCode: string | null;
   dgiAuthorizationIssuedAt: string | null;
   dgiAuthorizationExpiresAt: string | null;
+  /** #1058: tenant DGI fiscal series prefix and initial consecutivo. */
+  dgiPrefix: string | null;
+  dgiInitialSequence: number | null;
   /**
    * SOHO P3 (D-A): null = no cap configured — rides the fingerprint as null
    * (D-4: the fingerprint covers null), so "no cap" and "never configured"
@@ -103,6 +106,9 @@ export interface FiscalConfigSnapshot {
   dgiAuthorizationCode?: string | null;
   dgiAuthorizationIssuedAt?: string | null;
   dgiAuthorizationExpiresAt?: string | null;
+  /** #1058: tenant DGI fiscal series prefix and initial consecutivo. */
+  dgiPrefix?: string | null;
+  dgiInitialSequence?: number | null;
   /** SOHO P3 (D-A): null = no cap configured (optional so existing builders keep compiling). */
   maxDiscountAmount?: number | null;
   maxDiscountPercent?: number | null;

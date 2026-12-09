@@ -4,6 +4,9 @@ import {
   DGI_AUTHORIZATION_CODE_CHARSET_MESSAGE,
   DGI_AUTHORIZATION_CODE_TOO_LONG_MESSAGE,
   DGI_AUTHORIZATION_DATE_RANGE_MESSAGE,
+  DGI_INITIAL_SEQUENCE_MIN_MESSAGE,
+  DGI_PREFIX_CHARSET_MESSAGE,
+  DGI_PREFIX_TOO_LONG_MESSAGE,
   FiscalRegime,
   FiscalSetupDto,
   TenantOperationMode,
@@ -547,6 +550,68 @@ describe('FiscalSetupDto (ValidationPipe boundary)', () => {
       });
       expect(dto.dgiAuthorizationIssuedAt).toBeNull();
       expect(dto.dgiAuthorizationExpiresAt).toBeNull();
+    });
+  });
+
+  describe('dgiPrefix & dgiInitialSequence (#1058)', () => {
+    it('accepts valid dgiPrefix and dgiInitialSequence', async () => {
+      const dto = await transformBody({
+        ...validBody(),
+        dgiPrefix: ' 001-001-01- ',
+        dgiInitialSequence: 25,
+      });
+      expect(dto.dgiPrefix).toBe('001-001-01-');
+      expect(dto.dgiInitialSequence).toBe(25);
+    });
+
+    it('accepts empty string / null clear sentinels for dgiPrefix and dgiInitialSequence', async () => {
+      const dto = await transformBody({
+        ...validBody(),
+        dgiPrefix: '',
+        dgiInitialSequence: '',
+      });
+      expect(dto.dgiPrefix).toBe('');
+      expect(dto.dgiInitialSequence).toBeNull();
+    });
+
+    it('rejects dgiPrefix exceeding 30 characters or invalid charset', async () => {
+      const tooLong: BadRequestException = await transformBody({
+        ...validBody(),
+        dgiPrefix: 'A'.repeat(31),
+      }).catch((e) => e);
+      expect(tooLong).toBeInstanceOf(BadRequestException);
+      expect(
+        (tooLong.getResponse() as { message: string[] }).message,
+      ).toContain(DGI_PREFIX_TOO_LONG_MESSAGE);
+
+      const badChars: BadRequestException = await transformBody({
+        ...validBody(),
+        dgiPrefix: 'A_1!',
+      }).catch((e) => e);
+      expect(badChars).toBeInstanceOf(BadRequestException);
+      expect(
+        (badChars.getResponse() as { message: string[] }).message,
+      ).toContain(DGI_PREFIX_CHARSET_MESSAGE);
+    });
+
+    it('rejects dgiInitialSequence < 1 or non-integer', async () => {
+      const zeroErr: BadRequestException = await transformBody({
+        ...validBody(),
+        dgiInitialSequence: 0,
+      }).catch((e) => e);
+      expect(zeroErr).toBeInstanceOf(BadRequestException);
+      expect(
+        (zeroErr.getResponse() as { message: string[] }).message,
+      ).toContain(DGI_INITIAL_SEQUENCE_MIN_MESSAGE);
+
+      const floatErr: BadRequestException = await transformBody({
+        ...validBody(),
+        dgiInitialSequence: 1.5,
+      }).catch((e) => e);
+      expect(floatErr).toBeInstanceOf(BadRequestException);
+      expect(
+        (floatErr.getResponse() as { message: string[] }).message,
+      ).toContain(DGI_INITIAL_SEQUENCE_MIN_MESSAGE);
     });
   });
 });

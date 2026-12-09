@@ -193,6 +193,8 @@ describe('FiscalConfigVersionService (Unit & Triangulation)', () => {
         dgiAuthorizationCode: null,
         dgiAuthorizationIssuedAt: null,
         dgiAuthorizationExpiresAt: null,
+        dgiPrefix: null,
+        dgiInitialSequence: null,
         // SOHO P3 (D-A): unconfigured discount caps read as null — they ride
         // the fingerprinted payload as null, same school as D-4.
         maxDiscountAmount: null,
@@ -691,6 +693,8 @@ describe('FiscalConfigVersionService (Unit & Triangulation)', () => {
         dgiAuthorizationCode: null,
         dgiAuthorizationIssuedAt: null,
         dgiAuthorizationExpiresAt: null,
+        dgiPrefix: null,
+        dgiInitialSequence: null,
         maxDiscountAmount: null,
         maxDiscountPercent: null,
         supervisionPolicy: null,
@@ -819,6 +823,41 @@ describe('FiscalConfigVersionService (Unit & Triangulation)', () => {
       );
       expect(dataSource.transaction).not.toHaveBeenCalled();
       expect(mockManager.query).not.toHaveBeenCalled();
+    });
+
+    it('includes dgiPrefix and dgiInitialSequence in EffectiveFiscalPayload, FiscalConfigSnapshot, and JCS fingerprint (#1058)', async () => {
+      const basePayload: EffectiveFiscalPayload = {
+        tenantId,
+        businessName: 'Café Managua',
+        ruc: 'J0310000000001',
+        phone: null,
+        address: null,
+        email: null,
+        logoSha256: null,
+        fiscalRegime: FiscalRegime.CUOTA_FIJA,
+        taxRate: 0.0,
+        pricesIncludeTax: true,
+        commercialFxSpread: 36.5,
+        operationMode: null,
+        checkoutFxMode: null,
+        dgiAuthorizationCode: null,
+        dgiAuthorizationIssuedAt: null,
+        dgiAuthorizationExpiresAt: null,
+        dgiPrefix: null,
+        dgiInitialSequence: null,
+        maxDiscountAmount: null,
+        maxDiscountPercent: null,
+        supervisionPolicy: null,
+      };
+      const withSeries: EffectiveFiscalPayload = {
+        ...basePayload,
+        dgiPrefix: 'A-',
+        dgiInitialSequence: 25,
+      };
+
+      expect(service.computeCanonicalFingerprint(withSeries)).not.toBe(
+        service.computeCanonicalFingerprint(basePayload),
+      );
     });
   });
 });

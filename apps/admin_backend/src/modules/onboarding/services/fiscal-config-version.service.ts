@@ -65,6 +65,16 @@ function readDiscountCapParam(
   return typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
 }
 
+function readDgiInitialSequenceParam(
+  paramMap: Map<string, unknown>,
+  paramKey: string,
+): number | null {
+  const raw = paramMap.get(paramKey);
+  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 1
+    ? raw
+    : null;
+}
+
 @Injectable()
 export class FiscalConfigVersionService {
   constructor(
@@ -170,6 +180,14 @@ export class FiscalConfigVersionService {
       paramMap,
       FISCAL_PARAM_KEYS.DGI_AUTHORIZATION_EXPIRES_AT,
     );
+    const dgiPrefix = readDgiStringParam(
+      paramMap,
+      FISCAL_PARAM_KEYS.DGI_PREFIX,
+    );
+    const dgiInitialSequence = readDgiInitialSequenceParam(
+      paramMap,
+      FISCAL_PARAM_KEYS.DGI_INITIAL_SEQUENCE,
+    );
 
     // SOHO P3 (D-A): the manual-discount caps read as null when unconfigured
     // (or when a null tombstone governs) — NULL CONFIGURATION MEANS NO CAP.
@@ -234,6 +252,8 @@ export class FiscalConfigVersionService {
       dgiAuthorizationCode,
       dgiAuthorizationIssuedAt,
       dgiAuthorizationExpiresAt,
+      dgiPrefix,
+      dgiInitialSequence,
       maxDiscountAmount,
       maxDiscountPercent,
       supervisionPolicy,
@@ -377,6 +397,8 @@ export class FiscalConfigVersionService {
         dgiAuthorizationCode: payload.dgiAuthorizationCode,
         dgiAuthorizationIssuedAt: payload.dgiAuthorizationIssuedAt,
         dgiAuthorizationExpiresAt: payload.dgiAuthorizationExpiresAt,
+        dgiPrefix: payload.dgiPrefix,
+        dgiInitialSequence: payload.dgiInitialSequence,
         maxDiscountAmount: payload.maxDiscountAmount,
         maxDiscountPercent: payload.maxDiscountPercent,
         supervisionPolicy: payload.supervisionPolicy,
@@ -402,6 +424,8 @@ export class FiscalConfigVersionService {
       dgiAuthorizationCode: payload.dgiAuthorizationCode,
       dgiAuthorizationIssuedAt: payload.dgiAuthorizationIssuedAt,
       dgiAuthorizationExpiresAt: payload.dgiAuthorizationExpiresAt,
+      dgiPrefix: payload.dgiPrefix,
+      dgiInitialSequence: payload.dgiInitialSequence,
       maxDiscountAmount: payload.maxDiscountAmount,
       maxDiscountPercent: payload.maxDiscountPercent,
       supervisionPolicy: payload.supervisionPolicy,

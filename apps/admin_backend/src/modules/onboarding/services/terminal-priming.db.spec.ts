@@ -921,5 +921,70 @@ describe('TerminalPrimingService tenant isolation (db)', () => {
         );
       },
     );
+
+    itDb(
+      'provisions dgiPrefix and dgiInitialSequence in both priming and inbound sync payloads (#1058)',
+      async () => {
+        await withIsolatedRlsSchema(
+          `${SCHEMA_PREFIX}_dgi_series_1058`,
+          async (context) => {
+            const { admin, schema } = context;
+            const tenantA = randomUUID();
+            await seedTenant(
+              admin,
+              schema,
+              tenantA,
+              'Tenant Serie Fiscal (test)',
+              'RUC-TEST-000000001058',
+            );
+            await admin.query(
+              `INSERT INTO "${schema}".sys_parametros_config (tenant_id, param_key, param_value, version, effective_from, is_active)
+               VALUES ($1, 'DGI_PREFIX', $2::jsonb, 1, now(), true),
+                      ($1, 'DGI_INITIAL_SEQUENCE', $3::jsonb, 1, now(), true)`,
+              [tenantA, JSON.stringify('A-'), JSON.stringify(5)],
+            );
+            await seedInvoice(admin, schema, tenantA, 24);
+
+            const priming = await context.withRestricted((restricted) =>
+              buildPrimingService(restricted).getPrimingPayload(tenantA),
+            );
+            expect(priming.highestSequenceNumber).toBe(24);
+            expect(priming.fiscalConfig?.dgiPrefix).toBe('A-');
+            expect(priming.fiscalConfig?.dgiInitialSequence).toBe(5);
+            expect(priming.deltas.fiscalConfig?.dgiPrefix).toBe('A-');
+            expect(priming.deltas.fiscalConfig?.dgiInitialSequence).toBe(5);
+
+            const inbound = await context.withRestricted((restricted) =>
+              runInTenantTransaction(restricted, tenantA, (manager) => {
+                const fiscalService = new FiscalConfigVersionService(
+                  restricted.getRepository(FiscalConfigRevision),
+                  restricted.getRepository(Tenant),
+                  restricted,
+                );
+                const inboundSyncService = new InboundSyncService(
+                  restricted.getRepository(Product),
+                  restricted.getRepository(CatalogValue),
+                  {} as unknown as Repository<Insumo>,
+                  {} as unknown as Repository<Recipe>,
+                  {} as unknown as Repository<RecipeVersion>,
+                  {} as unknown as Repository<RecipeDetail>,
+                  {} as unknown as Repository<User>,
+                  fiscalService,
+                );
+                return inboundSyncService.getInboundDeltas(
+                  tenantA,
+                  { types: TERMINAL_PRIMING_REQUESTED_TYPES },
+                  undefined,
+                  manager,
+                );
+              }),
+            );
+            expect(inbound.highestSequenceNumber).toBe(24);
+            expect(inbound.fiscalConfig?.dgiPrefix).toBe('A-');
+            expect(inbound.fiscalConfig?.dgiInitialSequence).toBe(5);
+          },
+        );
+      },
+    );
   });
 });

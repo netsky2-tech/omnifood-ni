@@ -86,8 +86,9 @@ class DgiNumberingServiceImpl implements DgiNumberingService {
     );
 
     final current = await _configDao.getConfigByKey(_keyCurrent);
-    // D-1: never overwrite a persisted fiscal sequence.
-    if (current == null) {
+    // D-1: never overwrite a persisted fiscal sequence (including corrupt
+    // non-empty cursors per D-18); only initialize when absent or blank.
+    if (current == null || current.value.trim().isEmpty) {
       await _configDao.saveConfig(
         LocalConfigEntity(key: _keyCurrent, value: start.toString()),
       );

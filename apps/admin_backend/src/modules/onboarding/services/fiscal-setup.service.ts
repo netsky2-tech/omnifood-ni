@@ -15,6 +15,11 @@ import {
   SystemParametersConfigActiveView,
 } from '../../inventory/entities/system-parameters-config.entity';
 import {
+  DGI_INITIAL_SEQUENCE_MIN_MESSAGE,
+  DGI_PREFIX_CHARSET_MESSAGE,
+  DGI_PREFIX_MAX_LENGTH,
+  DGI_PREFIX_PATTERN,
+  DGI_PREFIX_TOO_LONG_MESSAGE,
   FiscalRegime,
   FiscalSetupDto,
   FiscalSetupResponse,
@@ -55,6 +60,9 @@ export const FISCAL_PARAM_KEYS = {
   // means NO CAP — the POS applies no manual-discount limit.
   MAX_DISCOUNT_AMOUNT: 'MAX_DISCOUNT_AMOUNT',
   MAX_DISCOUNT_PERCENT: 'MAX_DISCOUNT_PERCENT',
+  // #1058: tenant DGI fiscal series prefix & initial consecutivo
+  DGI_PREFIX: 'DGI_PREFIX',
+  DGI_INITIAL_SEQUENCE: 'DGI_INITIAL_SEQUENCE',
 } as const;
 
 export const DGI_NICARAGUA_TAX_RATES = {
@@ -216,6 +224,7 @@ export class FiscalSetupService {
       operationMode,
       checkoutFxMode,
       ...this.dgiAuthorizationFields(paramMap),
+      ...this.dgiSequenceFields(paramMap),
       ...this.discountCapFields(paramMap),
       configVersion,
     };
@@ -276,6 +285,22 @@ export class FiscalSetupService {
         dto.maxDiscountPercent > MAX_DISCOUNT_PERCENT_MAX)
     ) {
       throw new BadRequestException(MAX_DISCOUNT_PERCENT_RANGE_MESSAGE);
+    }
+    if (dto.dgiPrefix !== undefined && dto.dgiPrefix !== null) {
+      const trimmedPrefix = dto.dgiPrefix.trim();
+      if (trimmedPrefix.length > DGI_PREFIX_MAX_LENGTH) {
+        throw new BadRequestException(DGI_PREFIX_TOO_LONG_MESSAGE);
+      }
+      if (!DGI_PREFIX_PATTERN.test(trimmedPrefix)) {
+        throw new BadRequestException(DGI_PREFIX_CHARSET_MESSAGE);
+      }
+    }
+    if (
+      dto.dgiInitialSequence !== undefined &&
+      dto.dgiInitialSequence !== null &&
+      (!Number.isInteger(dto.dgiInitialSequence) || dto.dgiInitialSequence < 1)
+    ) {
+      throw new BadRequestException(DGI_INITIAL_SEQUENCE_MIN_MESSAGE);
     }
 
     // Defense-in-depth (FR-1): never silently persist a blank/invalid RUC as
@@ -430,6 +455,21 @@ export class FiscalSetupService {
           userId,
         );
 
+        await this.upsertOrClearParameter(
+          manager,
+          trimmedTenantId,
+          FISCAL_PARAM_KEYS.DGI_PREFIX,
+          dto.dgiPrefix,
+          userId,
+        );
+        await this.upsertOrClearNumberParameter(
+          manager,
+          trimmedTenantId,
+          FISCAL_PARAM_KEYS.DGI_INITIAL_SEQUENCE,
+          dto.dgiInitialSequence,
+          userId,
+        );
+
         // 3. Record or Update FiscalConfigVersion
         let configVersion: FiscalConfigVersion | undefined;
         if (this.fiscalConfigVersionService) {
@@ -491,6 +531,7 @@ export class FiscalSetupService {
             postWriteMap.get(FISCAL_PARAM_KEYS.CHECKOUT_FX_MODE),
           ),
           ...this.dgiAuthorizationFields(postWriteMap),
+          ...this.dgiSequenceFields(postWriteMap),
           ...this.discountCapFields(postWriteMap),
           configVersion,
           configuredAt,
@@ -554,6 +595,25 @@ export class FiscalSetupService {
         FISCAL_PARAM_KEYS.DGI_AUTHORIZATION_EXPIRES_AT,
       ),
     };
+  }
+
+  private dgiSequenceFields(paramMap: Map<string, unknown>): {
+    dgiPrefix: string | null;
+    dgiInitialSequence: number | null;
+  } {
+    const rawPrefix = paramMap.get(FISCAL_PARAM_KEYS.DGI_PREFIX);
+    const dgiPrefix =
+      typeof rawPrefix === 'string' && rawPrefix.trim() !== ''
+        ? rawPrefix.trim()
+        : null;
+    const rawInitial = paramMap.get(FISCAL_PARAM_KEYS.DGI_INITIAL_SEQUENCE);
+    const dgiInitialSequence =
+      typeof rawInitial === 'number' &&
+      Number.isInteger(rawInitial) &&
+      rawInitial >= 1
+        ? rawInitial
+        : null;
+    return { dgiPrefix, dgiInitialSequence };
   }
 
   /**

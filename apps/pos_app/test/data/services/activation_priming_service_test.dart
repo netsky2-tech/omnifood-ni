@@ -516,6 +516,75 @@ void main() {
       final tables = await database.restaurantTableDao.getAllTables();
       expect(tables.map((t) => t.id), equals(['M-01']));
     });
+
+    test(
+        '#1058: projects dgiPrefix and computes max(highestSequenceNumber + 1, dgiInitialSequence) while preserving DGI-09 local prefix',
+        () async {
+      primingPort.payload = payload(
+        highestSequenceNumber: 24,
+        fiscalConfig: {
+          'tenantId': 'tenant-founder-01',
+          'businessName': 'Café Piloto',
+          'ruc': 'J0310000001234',
+          'fiscalRegime': 'CUOTA_FIJA',
+          'taxRate': 0.0,
+          'pricesIncludeTax': true,
+          'commercialFxSpread': 36.5,
+          'dgiPrefix': 'A-',
+          'dgiInitialSequence': 10,
+          'configVersion': {
+            'revision': 4,
+            'fingerprint': 'fiscal-fp-sha256-1058',
+          },
+          'generatedAt': '2026-12-09T12:00:00.000Z',
+        },
+      );
+
+      await service.primeTerminal();
+
+      final prefixRow =
+          await database.localConfigDao.getConfigByKey('dgi_prefix');
+      final seqRow =
+          await database.localConfigDao.getConfigByKey('dgi_current_number');
+      expect(prefixRow?.value, equals('A-'));
+      expect(seqRow?.value, equals('25'));
+    });
+
+    test(
+        '#1058 DGI-09: preserves locally configured dgi_prefix on multi-terminal setup',
+        () async {
+      await database.localConfigDao.saveConfig(
+        LocalConfigEntity(key: 'dgi_prefix', value: 'B-'),
+      );
+      primingPort.payload = payload(
+        highestSequenceNumber: 0,
+        fiscalConfig: {
+          'tenantId': 'tenant-founder-01',
+          'businessName': 'Café Piloto',
+          'ruc': 'J0310000001234',
+          'fiscalRegime': 'CUOTA_FIJA',
+          'taxRate': 0.0,
+          'pricesIncludeTax': true,
+          'commercialFxSpread': 36.5,
+          'dgiPrefix': 'A-',
+          'dgiInitialSequence': 100,
+          'configVersion': {
+            'revision': 5,
+            'fingerprint': 'fiscal-fp-sha256-1058b',
+          },
+          'generatedAt': '2026-12-09T12:00:00.000Z',
+        },
+      );
+
+      await service.primeTerminal();
+
+      final prefixRow =
+          await database.localConfigDao.getConfigByKey('dgi_prefix');
+      final seqRow =
+          await database.localConfigDao.getConfigByKey('dgi_current_number');
+      expect(prefixRow?.value, equals('B-'));
+      expect(seqRow?.value, equals('100'));
+    });
   });
 }
 

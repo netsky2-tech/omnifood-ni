@@ -4,6 +4,7 @@ import {
   IsDefined,
   IsEmail,
   IsEnum,
+  IsInt,
   IsISO8601,
   IsNumber,
   IsOptional,
@@ -74,6 +75,15 @@ export const DGI_AUTHORIZATION_CODE_CHARSET_MESSAGE =
   'dgiAuthorizationCode must only contain letters, digits, hyphens and slashes';
 export const DGI_AUTHORIZATION_DATE_RANGE_MESSAGE =
   'dgiAuthorizationExpiresAt must be a date greater than or equal to dgiAuthorizationIssuedAt';
+
+export const DGI_PREFIX_MAX_LENGTH = 30;
+export const DGI_PREFIX_TOO_LONG_MESSAGE =
+  'dgiPrefix must not exceed 30 characters';
+export const DGI_PREFIX_CHARSET_MESSAGE =
+  'dgiPrefix must only contain letters, digits, hyphens and slashes';
+export const DGI_PREFIX_PATTERN = /^[A-Za-z0-9\-/]*$/;
+export const DGI_INITIAL_SEQUENCE_MIN_MESSAGE =
+  'dgiInitialSequence must be an integer greater than or equal to 1';
 
 /**
  * SOHO P3 (D-A): manual-discount cap rejection messages, exported so specs
@@ -290,6 +300,28 @@ export class FiscalSetupDto {
   @IsPositive({ message: MAX_DISCOUNT_PERCENT_RANGE_MESSAGE })
   @Max(100, { message: MAX_DISCOUNT_PERCENT_RANGE_MESSAGE })
   maxDiscountPercent?: number | null;
+
+  /**
+   * Issue #1058: optional tenant DGI fiscal series prefix (e.g. 'A-' or
+   * '001-001-01-') and initial consecutivo (>= 1). Mirrors DGI authorization
+   * optionality: absent leaves untouched, '' or null clears.
+   */
+  @Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsString()
+  @MaxLength(DGI_PREFIX_MAX_LENGTH, { message: DGI_PREFIX_TOO_LONG_MESSAGE })
+  @Matches(DGI_PREFIX_PATTERN, { message: DGI_PREFIX_CHARSET_MESSAGE })
+  dgiPrefix?: string | null;
+
+  @Transform(blankStringToNull)
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsInt({ message: DGI_INITIAL_SEQUENCE_MIN_MESSAGE })
+  @Min(1, { message: DGI_INITIAL_SEQUENCE_MIN_MESSAGE })
+  dgiInitialSequence?: number | null;
 }
 
 export interface FiscalSetupResponse {
@@ -329,6 +361,8 @@ export interface FiscalSetupResponse {
    */
   maxDiscountAmount?: number | null;
   maxDiscountPercent?: number | null;
+  dgiPrefix?: string | null;
+  dgiInitialSequence?: number | null;
   configVersion?: FiscalConfigVersion;
   configuredAt?: Date;
 }

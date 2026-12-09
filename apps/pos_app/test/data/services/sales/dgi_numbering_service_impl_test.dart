@@ -430,6 +430,31 @@ void main() {
       expect(rows, isEmpty, reason: 'no fiscal document is emitted');
     });
   });
+
+  group('#1058: initializeRange cursor safety (D-1 / D-18)', () {
+    test('initializes when dgi_current_number is blank string', () async {
+      await database.localConfigDao.saveConfig(
+        LocalConfigEntity(key: 'dgi_current_number', value: '   '),
+      );
+
+      await service.initializeRange(prefix: 'A-', start: 25);
+
+      expect(await service.getNextNumber(), equals('A-00000025'));
+    });
+
+    test('never overwrites corrupt non-empty cursor (D-18)', () async {
+      await database.localConfigDao.saveConfig(
+        LocalConfigEntity(key: 'dgi_current_number', value: 'not-a-number'),
+      );
+
+      await service.initializeRange(prefix: 'A-', start: 25);
+
+      await expectLater(
+        service.getNextNumber(),
+        throwsA(isA<FiscalSequenceUnconfiguredError>()),
+      );
+    });
+  });
 }
 
 class _NoopMovementEngine implements MovementEngine {
