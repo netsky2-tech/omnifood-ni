@@ -690,4 +690,60 @@ void main() {
       expect(message.trim(), isNotEmpty);
     });
   });
+
+  group('#1056: FAILED attempt recovery & restartActivationAttempt', () {
+    test('syncActivationEvidence returning FAILED sets isAttemptFailed and clears controlledSaleSucceeded',
+        () async {
+      when(() => sessionService.prepare(tenantId: 'tenant-1')).thenAnswer(
+        (_) async => ActivationSessionPreparationResult(
+          isSuccess: true,
+          attempt: attemptWithStatus('LOCAL_ACTIVATION_EVIDENCE_COMPLETE'),
+        ),
+      );
+      when(() => sessionService.syncActivationEvidence()).thenAnswer(
+        (_) async => const ActivationReconnectSyncResult(
+          isSuccess: false,
+          attemptStatus: 'FAILED',
+          errors: ['ACTIVATION_MOCK_PRINTER_EVIDENCE_NOT_ALLOWED: Mock'],
+        ),
+      );
+
+      await viewModel.prepare();
+      expect(viewModel.controlledSaleSucceeded, isTrue);
+
+      await viewModel.syncActivationEvidence();
+
+      expect(viewModel.isAttemptFailed, isTrue);
+      expect(viewModel.controlledSaleSucceeded, isFalse);
+    });
+
+    test('restartActivationAttempt resets phases and loads new ASSIGNED attempt',
+        () async {
+      when(() => sessionService.prepare(tenantId: 'tenant-1')).thenAnswer(
+        (_) async => ActivationSessionPreparationResult(
+          isSuccess: true,
+          attempt: attemptWithStatus('FAILED'),
+        ),
+      );
+      when(() => sessionService.startNewAttempt(tenantId: 'tenant-1'))
+          .thenAnswer(
+        (_) async => ActivationSessionPreparationResult(
+          isSuccess: true,
+          attempt: attemptWithStatus('ASSIGNED'),
+        ),
+      );
+
+      await viewModel.prepare();
+      expect(viewModel.isAttemptFailed, isTrue);
+
+      await viewModel.restartActivationAttempt();
+
+      expect(viewModel.isPrepared, isTrue);
+      expect(viewModel.isAttemptFailed, isFalse);
+      expect(viewModel.attempt?.localStatus, equals('ASSIGNED'));
+      expect(viewModel.preOfflineChecksSucceeded, isNull);
+      expect(viewModel.controlledSaleSucceeded, isNull);
+      expect(viewModel.reconnectSyncSucceeded, isNull);
+    });
+  });
 }

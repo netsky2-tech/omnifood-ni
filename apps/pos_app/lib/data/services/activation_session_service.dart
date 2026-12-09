@@ -127,6 +127,23 @@ class ActivationSessionService {
     final discovery = await _discovery.discoverActiveAttempt(
       tenantId: tenantId,
     );
+    return _finalizePreparation(discovery);
+  }
+
+  /// Creates a fresh activation attempt on the backend (e.g. after a prior
+  /// `FAILED` attempt) and prepares the session on it (#1056).
+  Future<ActivationSessionPreparationResult> startNewAttempt({
+    required String tenantId,
+  }) async {
+    final discovery = await _discovery.startNewAttempt(
+      tenantId: tenantId,
+    );
+    return _finalizePreparation(discovery);
+  }
+
+  Future<ActivationSessionPreparationResult> _finalizePreparation(
+    ActivationAttemptDiscoveryResult discovery,
+  ) async {
     if (!discovery.isSuccess || discovery.attempt == null) {
       _attempt = null;
       return ActivationSessionPreparationResult(

@@ -1171,5 +1171,119 @@ void main() {
         findsNothing,
       );
     });
+
+    testWidgets(
+        '#1056: Phase 3 button shows explicit disabled reason and exit actions never trap operator',
+        (tester) async {
+      stubPreparationSuccess();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          routes: {
+            '/home': (_) => const Scaffold(body: Text('HOME_ROUTE')),
+          },
+          home: ChangeNotifierProvider<ActivationSessionViewModel>.value(
+            value: viewModel,
+            child: const ActivationTerminalView(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final reconnectBtn = tester.widget<ElevatedButton>(
+        find.byKey(const Key('run_reconnect_button')),
+      );
+      expect(reconnectBtn.onPressed, isNull);
+      expect(
+        find.byKey(const Key('reconnect_disabled_reason')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('activation_exit_button')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('activation_exit_resume_button')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('activation_exit_button')));
+      await tester.pumpAndSettle();
+      expect(find.text('HOME_ROUTE'), findsOneWidget);
+    });
+
+    testWidgets(
+        '#1056: FAILED attempt renders recovery card with hardware link and restart button',
+        (tester) async {
+      when(() => sessionService.prepare(tenantId: 'tenant-1')).thenAnswer(
+        (_) async => ActivationSessionPreparationResult(
+          isSuccess: true,
+          attempt: ActivationAttemptLocalEntity(
+            attemptId: 'attempt-failed-1',
+            tenantId: 'tenant-1',
+            candidateTerminalId: 'terminal-1',
+            localStatus: 'FAILED',
+            requiredFiscalRevision: 1,
+            requiredFiscalFingerprint: 'fp-1',
+            verificationProductId: 'prod-1',
+            serverTimeAnchorAt: '2026-01-01T00:00:00.000Z',
+            anchorMonotonicTicks: 1000,
+            bootSessionId: 'boot-1',
+            assignedAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          ),
+        ),
+      );
+      when(() => sessionService.startNewAttempt(tenantId: 'tenant-1'))
+          .thenAnswer(
+        (_) async => ActivationSessionPreparationResult(
+          isSuccess: true,
+          attempt: ActivationAttemptLocalEntity(
+            attemptId: 'attempt-fresh-2',
+            tenantId: 'tenant-1',
+            candidateTerminalId: 'terminal-1',
+            localStatus: 'ASSIGNED',
+            requiredFiscalRevision: 1,
+            requiredFiscalFingerprint: 'fp-1',
+            verificationProductId: 'prod-1',
+            serverTimeAnchorAt: '2026-01-01T00:05:00.000Z',
+            anchorMonotonicTicks: 2000,
+            bootSessionId: 'boot-1',
+            assignedAt: '2026-01-01T00:05:00.000Z',
+            updatedAt: '2026-01-01T00:05:00.000Z',
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(buildWidget(viewModel));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('activation_failed_recovery_card')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('activation_open_hardware_button')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('activation_restart_attempt_button')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('activation_pin_field')), findsNothing);
+
+      await tester.tap(
+        find.byKey(const Key('activation_restart_attempt_button')),
+      );
+      await tester.pumpAndSettle();
+
+      verify(() => sessionService.startNewAttempt(tenantId: 'tenant-1'))
+          .called(1);
+      expect(
+        find.byKey(const Key('activation_failed_recovery_card')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('activation_pin_field')), findsOneWidget);
+    });
   });
 }

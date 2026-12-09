@@ -145,12 +145,26 @@ class _ActivationTerminalViewState extends State<ActivationTerminalView> {
     super.dispose();
   }
 
+  void _exitWizard(BuildContext context) {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushReplacementNamed('/home');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Activar Terminal'),
         actions: [
+          TextButton.icon(
+            key: const Key('activation_exit_button'),
+            onPressed: () => _exitWizard(context),
+            icon: const Icon(Icons.exit_to_app),
+            label: const Text('Salir'),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _isPreparing ? null : _prepare,
@@ -186,6 +200,11 @@ class _ActivationTerminalViewState extends State<ActivationTerminalView> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildPreparationCard(context, viewModel),
+                if (viewModel.isAttemptFailed ||
+                    viewModel.blockerCode == 'NO_ACTIVE_ATTEMPT') ...[
+                  const SizedBox(height: 16),
+                  _buildFailedRecoveryCard(context, viewModel),
+                ],
                 const SizedBox(height: 16),
                 _buildPreOfflineCard(context, viewModel),
                 const SizedBox(height: 16),
@@ -198,6 +217,13 @@ class _ActivationTerminalViewState extends State<ActivationTerminalView> {
                   const SizedBox(height: 16),
                   _buildErrorCard(context, viewModel.errorMessage!),
                 ],
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  key: const Key('activation_exit_resume_button'),
+                  onPressed: () => _exitWizard(context),
+                  icon: const Icon(Icons.exit_to_app),
+                  label: const Text('Salir y continuar después'),
+                ),
               ],
             ),
           );
@@ -376,7 +402,8 @@ class _ActivationTerminalViewState extends State<ActivationTerminalView> {
     final outcome = viewModel.preOfflineChecksSucceeded;
     final checks = viewModel.preOfflineChecksResult?.checks ?? const {};
     final blockers = viewModel.preOfflineChecksResult?.blockers ?? const [];
-    final pinVisible = viewModel.isPrepared && outcome != true;
+    final pinVisible =
+        viewModel.isPrepared && !viewModel.isAttemptFailed && outcome != true;
 
     return Card(
       child: Padding(
@@ -964,13 +991,38 @@ class _ActivationTerminalViewState extends State<ActivationTerminalView> {
                     : const Text('Reconectar y finalizar'),
               ),
             ),
-            if (viewModel.controlledSaleSucceeded != true) ...[
+            if (_reconnectAction(viewModel) == null &&
+                !viewModel
+                    .isPhaseLoading(ActivationSessionPhase.reconnectSync)) ...[
               const SizedBox(height: 8),
-              Text(
-                'Disponible cuando la fase 2 termine correctamente.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontStyle: FontStyle.italic,
+              Container(
+                key: const Key('reconnect_disabled_reason'),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.amber.shade700),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      size: 18,
+                      color: Colors.amber.shade900,
                     ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _reconnectDisabledReason(viewModel),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Colors.amber.shade900,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ],
@@ -1107,8 +1159,96 @@ class _ActivationTerminalViewState extends State<ActivationTerminalView> {
     return viewModel.executeControlledOfflineSale;
   }
 
+  String _reconnectDisabledReason(ActivationSessionViewModel viewModel) {
+    if (viewModel.isAttemptFailed) {
+      return 'Intento cerrado por fallo. Configura la impresora si es necesario e inicia un nuevo intento desde la Fase 1.';
+    }
+    if (viewModel.preOfflineChecksSucceeded != true) {
+      return 'Bloqueado: primero completa la Fase 1 (verificaciones previas) y la Fase 2 antes de reconectar y finalizar.';
+    }
+    return 'Bloqueado: primero completa la Fase 2 (verificación offline) antes de reconectar y finalizar.';
+  }
+
+  Widget _buildFailedRecoveryCard(
+    BuildContext context,
+    ActivationSessionViewModel viewModel,
+  ) {
+    final isFailed = viewModel.isAttemptFailed;
+    return Card(
+      key: const Key('activation_failed_recovery_card'),
+      color: Colors.orange.shade50,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: Colors.orange.shade400),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.refresh_rounded, color: Colors.orange.shade900),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isFailed
+                        ? 'Intento anterior cerrado'
+                        : 'Sin intento de activación activo',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.orange.shade900,
+                        ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isFailed
+                  ? 'El intento anterior falló y quedó cerrado. Si ya corregiste la impresora o la configuración, inicia un nuevo intento desde la Fase 1.'
+                  : 'No hay un intento pendiente en el servidor. Podés configurar la impresora o iniciar un nuevo intento de activación desde aquí.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Colors.orange.shade900,
+                  ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  key: const Key('activation_open_hardware_button'),
+                  onPressed: () =>
+                      Navigator.of(context).pushNamed('/config/hardware'),
+                  icon: const Icon(Icons.print_outlined),
+                  label: const Text('Configurar impresora'),
+                ),
+                ElevatedButton.icon(
+                  key: const Key('activation_restart_attempt_button'),
+                  onPressed: viewModel.isRestarting
+                      ? null
+                      : viewModel.restartActivationAttempt,
+                  icon: viewModel.isRestarting
+                      ? const SizedBox(
+                          height: 16,
+                          width: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.restart_alt),
+                  label: const Text('Iniciar nuevo intento (Fase 1)'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   VoidCallback? _reconnectAction(ActivationSessionViewModel viewModel) {
-    if (viewModel.controlledSaleSucceeded != true ||
+    if (viewModel.isAttemptFailed ||
+        viewModel.controlledSaleSucceeded != true ||
         viewModel
             .isPhaseLoading(ActivationSessionPhase.reconnectSync)) {
       return null;
