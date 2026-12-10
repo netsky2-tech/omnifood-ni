@@ -56,9 +56,7 @@ export class TerminalReactivationRateLimiter {
       options.windowMs ?? TerminalReactivationRateLimiter.DEFAULT_WINDOW_MS;
 
     if (this.ipLimit < 1 || this.fingerprintLimit < 1) {
-      throw new Error(
-        'TerminalReactivationRateLimiter limits must be >= 1',
-      );
+      throw new Error('TerminalReactivationRateLimiter limits must be >= 1');
     }
   }
 

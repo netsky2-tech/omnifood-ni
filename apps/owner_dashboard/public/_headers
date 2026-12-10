@@ -7,6 +7,7 @@
 # file through URL.createObjectURL(file) -> img.src = blob:... and a CSP
 # without blob: blocks the load in production ("No se pudo leer el archivo").
 /*
+  X-Robots-Tag: noindex, nofollow
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

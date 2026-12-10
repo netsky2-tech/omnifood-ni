@@ -1,7 +1,14 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger, RequestMethod } from '@nestjs/common';
 import helmet from 'helmet';
-import { json, urlencoded, Express, Request, Response, NextFunction } from 'express';
+import {
+  json,
+  urlencoded,
+  Express,
+  Request,
+  Response,
+  NextFunction,
+} from 'express';
 import { AppModule } from './core/app/app.module';
 import { resolveCorsOrigins } from './core/config/http-security.config';
 import { resolveTrustProxyHops } from './core/config/trust-proxy.config';

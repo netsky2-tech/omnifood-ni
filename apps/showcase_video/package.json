@@ -19,6 +19,9 @@
     "build:multi-currency": "remotion render src/index.ts MultiCurrencyReel out/nhilos_pos_cobro_multimoneda_vuelto_exacto.mp4",
     "build:kardex": "remotion render src/index.ts KardexAuditReel out/nhilos_pos_kardex_movimiento_stock.mp4",
     "build:square": "remotion render src/index.ts SocialSquare out/social-square.mp4",
+    "render:sabado05": "remotion render src/index.ts Sabado05ModoAvionReel out/sabado05_modo_avion_raw.mp4",
+    "render:martes08": "remotion render src/index.ts Martes08CelularIpadReel out/martes08_celular_ipad_raw.mp4",
+    "render:sabado12": "remotion render src/index.ts Sabado12CuadernoAPosReel out/sabado12_cuaderno_a_pos_raw.mp4 --codec=h264 --pixel-format=yuv420p",
     "generate:voiceover": "python3 scripts/generate-voiceover.py",
     "typecheck": "tsc --noEmit"
   },

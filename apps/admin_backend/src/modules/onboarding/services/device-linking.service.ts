@@ -307,7 +307,9 @@ export class DeviceLinkingService {
                 `Terminal '${trimmedReplacesTerminalId}' has no existing credential for replacement`,
               );
             }
-            if (matchingCreds[0].status === DeviceSyncCredentialStatus.REVOKED) {
+            if (
+              matchingCreds[0].status === DeviceSyncCredentialStatus.REVOKED
+            ) {
               throw new ConflictException({
                 code: 'TERMINAL_CREDENTIAL_REVOKED',
                 message: 'Revoked terminal credential cannot be reactivated',
@@ -498,7 +500,8 @@ export class DeviceLinkingService {
       }
 
       const tenantId = claimed[0].tenant_id;
-      const replacesTerminalId = claimed[0].replaces_terminal_id?.trim() || null;
+      const replacesTerminalId =
+        claimed[0].replaces_terminal_id?.trim() || null;
       const effectiveDeviceId = replacesTerminalId ?? trimmedDeviceId;
 
       const tenants = asQueryRows<{ slug: string }>(
@@ -536,7 +539,7 @@ export class DeviceLinkingService {
             TerminalReactivationChallenge,
           );
           const approvedByUserId = isValidUuid(claimed[0].created_by_user_id)
-            ? claimed[0].created_by_user_id!.trim()
+            ? claimed[0].created_by_user_id.trim()
             : null;
           const challenge = challengeRepo.create({
             tenantId,

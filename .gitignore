@@ -87,3 +87,6 @@ design/**/.screenshots/
 # Formas derivadas de las imágenes (AVIF/WebP por ancho): se regeneran con
 # `node scripts/web-images.mjs`. Nunca se commitean.
 design/nhilos-web-foundation/media/derived/
+
+# Cloudflare Wrangler local cache
+.wrangler/

@@ -10,7 +10,10 @@ import {
 } from '../../inventory/entities/product.entity';
 import { Batch } from '../../inventory/entities/batch.entity';
 import { CatalogValue } from '../../catalog/entities/catalog-value.entity';
-import { Insumo, InsumoCatalogKind } from '../../inventory/entities/insumo.entity';
+import {
+  Insumo,
+  InsumoCatalogKind,
+} from '../../inventory/entities/insumo.entity';
 import { Supplier } from '../../inventory/entities/supplier.entity';
 import { Recipe } from '../../inventory/entities/recipe.entity';
 import { RecipeVersion } from '../../inventory/entities/recipe-version.entity';
@@ -3138,7 +3141,8 @@ describe('InboundSyncService', () => {
     });
 
     it('projects restaurantAreas, restaurantTables, bcnOfficialExchangeRate, and highestSequenceNumber (#1007)', async () => {
-      const baseManager = buildDefaultBoundManager() as unknown as EntityManager;
+      const baseManager =
+        buildDefaultBoundManager() as unknown as EntityManager;
       const topologyRepo = {
         findOne: jest.fn().mockResolvedValue({
           tenant_id: 'tenant-rest',
@@ -3195,12 +3199,27 @@ describe('InboundSyncService', () => {
       );
 
       expect(response.deltas.restaurantAreas).toEqual([
-        { id: 'SALON_PRINCIPAL', name: 'Salón Principal', displayOrder: 0, isActive: true },
+        {
+          id: 'SALON_PRINCIPAL',
+          name: 'Salón Principal',
+          displayOrder: 0,
+          isActive: true,
+        },
         { id: 'TERRAZA', name: 'Terraza', displayOrder: 1, isActive: true },
       ]);
       expect(response.deltas.restaurantTables).toEqual([
-        { id: 'M-01', areaId: 'SALON_PRINCIPAL', tableNumber: 'M-01', capacity: 4 },
-        { id: 'M-02', areaId: 'SALON_PRINCIPAL', tableNumber: 'M-02', capacity: 6 },
+        {
+          id: 'M-01',
+          areaId: 'SALON_PRINCIPAL',
+          tableNumber: 'M-01',
+          capacity: 4,
+        },
+        {
+          id: 'M-02',
+          areaId: 'SALON_PRINCIPAL',
+          tableNumber: 'M-02',
+          capacity: 6,
+        },
         { id: 'T-01', areaId: 'TERRAZA', tableNumber: 'T-01', capacity: 2 },
       ]);
       expect(response.bcnOfficialExchangeRate).toBe(36.6243);
@@ -3209,7 +3228,8 @@ describe('InboundSyncService', () => {
     });
 
     it('omits restaurantAreas and restaurantTables when operationMode is QSR (#1007)', async () => {
-      const baseManager = buildDefaultBoundManager() as unknown as EntityManager;
+      const baseManager =
+        buildDefaultBoundManager() as unknown as EntityManager;
       const topologyRepo = {
         findOne: jest.fn().mockResolvedValue({
           tenant_id: 'tenant-qsr',

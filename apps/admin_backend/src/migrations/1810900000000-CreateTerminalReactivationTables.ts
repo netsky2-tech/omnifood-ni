@@ -25,9 +25,7 @@ import { resolveTenantRlsPredicate } from '../core/database/tenant-rls-policy';
  *   a transaction via `set_config('app.device_lookup', 'on', true)`, never from
  *   client input and never session-scoped).
  */
-export class CreateTerminalReactivationTables1810900000000
-  implements MigrationInterface
-{
+export class CreateTerminalReactivationTables1810900000000 implements MigrationInterface {
   name = 'CreateTerminalReactivationTables1810900000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

@@ -55,10 +55,13 @@ function createMockRepo<T>(defaultId: string): MockRepo<T> {
   return {
     findOne: jest.fn<Promise<T | null>, [unknown?]>().mockResolvedValue(null),
     find: jest.fn<Promise<T[]>, [unknown?]>().mockResolvedValue([]),
-    create: jest.fn<T, [Partial<T>]>((dto) => ({
-      id: defaultId,
-      ...dto,
-    }) as unknown as T),
+    create: jest.fn<T, [Partial<T>]>(
+      (dto) =>
+        ({
+          id: defaultId,
+          ...dto,
+        }) as unknown as T,
+    ),
     save: jest.fn<Promise<T>, [T]>((entity) => Promise.resolve(entity)),
     insert: jest.fn<Promise<unknown>, [Partial<T>]>().mockResolvedValue({}),
   };
@@ -594,7 +597,9 @@ describe('TerminalReactivationService (#566)', () => {
           if (sql.includes('SELECT id, code_hash, tenant_id')) {
             return [{ id: 'lc-1', code_hash: codeHash, tenant_id: TENANT_ID }];
           }
-          if (sql.includes("UPDATE device_linking_codes SET status = 'CLAIMED'")) {
+          if (
+            sql.includes("UPDATE device_linking_codes SET status = 'CLAIMED'")
+          ) {
             return [
               [
                 {

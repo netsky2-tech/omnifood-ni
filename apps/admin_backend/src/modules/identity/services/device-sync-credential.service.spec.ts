@@ -1364,7 +1364,7 @@ describe('DeviceSyncCredentialService', () => {
       eventRepo.save.mockImplementation(async (entity) => entity);
 
       const rotated = await service.rotateCredentialForReactivation(
-        mockManager as unknown as import('typeorm').EntityManager,
+        mockManager,
         {
           tenantId: ROTATE_TENANT_ID,
           activationAttemptId: ROTATE_ATTEMPT_ID,
@@ -1383,7 +1383,9 @@ describe('DeviceSyncCredentialService', () => {
       expect(rotated.previousVersion).toBe(1);
       expect(rotated.credential.version).toBe(2);
       expect(rotated.credential.activationAttemptId).toBe(ROTATE_ATTEMPT_ID);
-      expect(rotated.credential.status).toBe(DeviceSyncCredentialStatus.PENDING);
+      expect(rotated.credential.status).toBe(
+        DeviceSyncCredentialStatus.PENDING,
+      );
       expect(rotated.renewalSecret.length).toBeGreaterThanOrEqual(32);
 
       expect(eventRepo.create).toHaveBeenCalledWith(
@@ -1419,7 +1421,7 @@ describe('DeviceSyncCredentialService', () => {
         activationAttemptId: ROTATE_ATTEMPT_ID,
         version: 1,
         status: DeviceSyncCredentialStatus.REVOKED,
-      } as unknown as DeviceSyncCredential);
+      });
 
       await expect(
         service.rotateCredentialForReactivation(

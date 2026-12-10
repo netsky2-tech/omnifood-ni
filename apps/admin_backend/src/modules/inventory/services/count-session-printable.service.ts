@@ -45,7 +45,10 @@ export interface ListCountSessionsFilters {
 const toCalendarDayOrNull = (value: Date | null): string | null =>
   value ? toCalendarDay(value.toISOString()) : null;
 
-const parseBoundaryDate = (value: string, boundary: 'start' | 'end'): Date | null => {
+const parseBoundaryDate = (
+  value: string,
+  boundary: 'start' | 'end',
+): Date | null => {
   const trimmed = value.trim();
   if (!trimmed) return null;
   const iso = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
@@ -96,7 +99,9 @@ export class CountSessionPrintableService {
       typeof rawLimit === 'number' && Number.isFinite(rawLimit)
         ? Math.min(Math.max(Math.trunc(rawLimit), 1), 500)
         : 100;
-    const fromDate = filters.from ? parseBoundaryDate(filters.from, 'start') : null;
+    const fromDate = filters.from
+      ? parseBoundaryDate(filters.from, 'start')
+      : null;
     const toDate = filters.to ? parseBoundaryDate(filters.to, 'end') : null;
     const normalizedTenantId = tenantId.trim();
 
@@ -135,7 +140,9 @@ export class CountSessionPrintableService {
             'SUM(CASE WHEN entry.is_disputed THEN 1 ELSE 0 END)',
             'disputedCount',
           )
-          .where('entry.tenant_id = :tenantId', { tenantId: normalizedTenantId })
+          .where('entry.tenant_id = :tenantId', {
+            tenantId: normalizedTenantId,
+          })
           .andWhere('entry.session_id IN (:...sessionIds)', { sessionIds })
           .groupBy('entry.session_id')
           .getRawMany<{
@@ -169,7 +176,9 @@ export class CountSessionPrintableService {
             status: session.status,
             notes: session.notes,
             cutoffAt: session.cutoff_at.toISOString(),
-            postedAt: session.posted_at ? session.posted_at.toISOString() : null,
+            postedAt: session.posted_at
+              ? session.posted_at.toISOString()
+              : null,
             createdAt: session.created_at.toISOString(),
             entryCount: stats.entryCount,
             lineCount: stats.lineCount,

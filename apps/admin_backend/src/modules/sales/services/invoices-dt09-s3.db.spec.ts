@@ -98,7 +98,9 @@ describe('InvoicesService DT 09-2007 S3 Contingency Back-Entry (real PostgreSQL 
     'syncs contingency invoice via syncBatch, rejects DGI prefix collision & duplicate manual ref, and filters via AdminInvoicesController',
     async () => {
       const { fixture, dataSource, service } = await createDbTestHarness();
-      let app: Awaited<ReturnType<typeof Test.createTestingModule>> extends never
+      let app: Awaited<
+        ReturnType<typeof Test.createTestingModule>
+      > extends never
         ? never
         : import('@nestjs/common').INestApplication | undefined;
       try {

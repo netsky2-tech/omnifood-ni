@@ -136,7 +136,10 @@ function createMockOrchestrationContext(options?: {
     save: jest.fn(async (entity: unknown, record: Record<string, unknown>) => {
       if (entity === User) {
         userSeq += 1;
-        const saved = { id: `user-uuid-${userSeq}`, ...record } as unknown as User;
+        const saved = {
+          id: `user-uuid-${userSeq}`,
+          ...record,
+        } as unknown as User;
         savedUsers.push(saved);
         return saved;
       }
@@ -168,7 +171,12 @@ function createMockOrchestrationContext(options?: {
         savedPayments.push(saved);
         return saved;
       }
-      if (entity === InvoiceItem || entity === Tenant || entity === Insumo || entity === Product) {
+      if (
+        entity === InvoiceItem ||
+        entity === Tenant ||
+        entity === Insumo ||
+        entity === Product
+      ) {
         return record;
       }
       return record;
@@ -222,7 +230,7 @@ function createMockOrchestrationContext(options?: {
 
   const deps: ProspectDemoDeps = {
     dataSource,
-    catalogService: { seedDefaults } as unknown as ProspectDemoDeps['catalogService'],
+    catalogService: { seedDefaults },
     tenantSubscriptionService: {
       changePlan,
     } as unknown as ProspectDemoDeps['tenantSubscriptionService'],
@@ -231,16 +239,16 @@ function createMockOrchestrationContext(options?: {
     } as unknown as ProspectDemoDeps['fiscalSetupService'],
     companyLogoService: {
       uploadLogo,
-    } as unknown as ProspectDemoDeps['companyLogoService'],
+    },
     industryTemplateService: {
       applyTemplate,
     } as unknown as ProspectDemoDeps['industryTemplateService'],
     tenantTopologyRevisionService: {
       create: createTopology,
-    } as unknown as ProspectDemoDeps['tenantTopologyRevisionService'],
+    },
     deviceLinkingService: {
       generateLinkingCode,
-    } as unknown as ProspectDemoDeps['deviceLinkingService'],
+    },
     readLogoFile: () => Buffer.from('fake-png-bytes'),
     hashSecret: async (plain: string) => `hashed:${plain}`,
   };
@@ -288,7 +296,9 @@ describe('seed-prospect-demo unit & triangulation suite', () => {
     });
 
     it('rejects empty or symbol-only names', () => {
-      expect(() => normalizeDemoSlug('   !!!   ')).toThrow(ProspectDemoArgsError);
+      expect(() => normalizeDemoSlug('   !!!   ')).toThrow(
+        ProspectDemoArgsError,
+      );
     });
   });
 
@@ -328,7 +338,12 @@ describe('seed-prospect-demo unit & triangulation suite', () => {
     ])(
       'maps vertical "%s" -> template "%s" and default mode "%s"',
       (vertical, expectedTemplate, expectedMode) => {
-        const parsed = parseArgs(['--name', 'Negocio Prueba', '--vertical', vertical]);
+        const parsed = parseArgs([
+          '--name',
+          'Negocio Prueba',
+          '--vertical',
+          vertical,
+        ]);
         expect(isProspectDemoConfig(parsed)).toBe(true);
         if (!isProspectDemoConfig(parsed)) return;
 
@@ -377,7 +392,12 @@ describe('seed-prospect-demo unit & triangulation suite', () => {
     );
 
     it.each([0, 1, 24, 100])('accepts valid --invoices %s', (count) => {
-      const parsed = parseArgs(['--name', 'Inv Test', '--invoices', String(count)]);
+      const parsed = parseArgs([
+        '--name',
+        'Inv Test',
+        '--invoices',
+        String(count),
+      ]);
       expect(isProspectDemoConfig(parsed)).toBe(true);
       if (!isProspectDemoConfig(parsed)) return;
       expect(parsed.invoices).toBe(count);

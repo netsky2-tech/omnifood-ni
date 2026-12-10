@@ -29,6 +29,7 @@ Jugadores que aparecen consistentemente en las SERP analizadas:
 
 | Competidor | Tipo | Fortaleza SERP | Debilidad detectada |
 |---|---|---|---|
+| **Viper POS** (`viperpos.net`) | Local (nube) | Landing "POS Cloud #1 de Nicaragua": precios públicos en córdobas (C$370–3,000/mes), testimonios por vertical y ciudad, CTA WhatsApp, soporte 24/7 | Cloud-first: "solo necesitas conexión a internet"; offline solo como buffer ("guarda localmente y sincroniza"); factura en córdobas sin claim DGI/SFC; no vende hardware |
 | **POS-Master** (Soluciones-TIC) | Local, escritorio/web | Cartera de marcas reconocidas: Hippos, Don Parrillón, Espresso Americano, Woodys, La Estación | Modelo licencia ($350) u online ($25); web anticuada; sin ángulo offline |
 | **SistecPOS** | Regional con páginas localizadas | Cubre restaurantes, retail, Managua; promete implementación 24–48h | "Factura electrónica DGI-NI" como claim de marketing; precios solo en córdobas sin desglose |
 | **Sabor Suite** | Regional (Centroamérica) | Precios públicos ($21–45/mes); página de facturación electrónica localizada | Contenido genérico regional; sin profundidad offline |
@@ -40,7 +41,7 @@ Jugadores que aparecen consistentemente en las SERP analizadas:
 | **Toscana Systems** | Regional | Módulo específico de "control de bar", híbrido local+tablets | No posicionado en búsquedas Nicaragua |
 | **Bancos (LAFISE, BAC)** | Datáfonos | Dominan intención "terminal de cobro" | Intent distinto: hardware bancario, no software gastronómico |
 
-**Lectura estratégica:** el mercado tiene una capa de landings comerciales bien posicionadas por marca local (POS-Master) y una capa regional que publica precios (Sabor Suite, SIECloud, NIXA). **Nadie posee los tres diferenciadores de NHILOS juntos**: offline-first demostrable, mecánica fiscal precisa, y food park/multi-marca.
+**Lectura estratégica:** el mercado tiene una capa de landings comerciales bien posicionadas por marca local (POS-Master) y una capa regional que publica precios (Sabor Suite, SIECloud, NIXA). **Viper POS es el competidor local más cercano en empaquetado comercial** (precio en córdobas, testimonios, WhatsApp), pero su arquitectura es cloud-first y no declara cumplimiento DGI/SFC. **Nadie posee los tres diferenciadores de NHILOS juntos**: offline-first demostrable, mecánica fiscal precisa, y food park/multi-marca.
 
 ---
 
@@ -108,3 +109,4 @@ Formato: grupo → veredicto → quién rankea hoy → gap explotable → implic
 | Versión | Fecha | Cambio | Autor |
 |---|---|---|---|
 | 1.0 | 2026-11-16 | Análisis SERP inicial: 15 queries mapeadas a los 17 grupos + 2 clusters informativos, mapa competitivo y hallazgo transversal fiscal | Equipo NHILOS |
+| 1.1 | 2026-12-02 | Añadido Viper POS al mapa competitivo: competencia directa local, cloud-first, precios en córdobas, sin claim DGI/SFC | Equipo NHILOS |

@@ -22,20 +22,20 @@ No es un módulo del producto. Es la frase que el dueño diría en voz alta.
 
 | Código | Dolor | Estado |
 |---|---|---|
-| D1 | El efectivo no cuadra al cerrar | usado ×2 |
-| D2 | Te pagan en dólares y el vuelto sale mal | usado ×4 |
-| D3 | Se cae el internet a mediodía | usado ×2 |
+| D1 | El efectivo no cuadra al cerrar | usado ×3 |
+| D2 | Te pagan en dólares y el vuelto sale mal | usado ×5 |
+| D3 | Se cae el internet a mediodía | usado ×3 |
 | D4 | La factura anulada que no puedo justificar | usado ×3 |
 | D5 | La mercadería desaparece y no sé cuándo | usado |
 | D6 | La fila se atasca en hora pico | usado ×3 |
 | D7 | No sé si gané o perdí | usado ×2 |
-| D8 | No sé cuánto cuesta el sistema ni cuándo se paga solo | **libre** |
+| D8 | No sé cuánto cuesta el sistema ni cuándo se paga solo | usado |
 | D9 | Mi cajero necesita una semana para aprenderlo | usado |
 | D10 | Si algo falla, ¿quién me responde? | **libre** |
 | D11 | ¿Y si quiero cambiar del sistema que ya tengo? | **libre** |
-| D12 | ¿Sirve en el teléfono que ya tengo? | **libre** |
+| D12 | ¿Sirve en el teléfono que ya tengo? | usado |
 | D13 | Tengo tres sucursales y no sé qué pasa en cada una | **libre** |
-| D14 | ¿Qué dice exactamente la DGI y dónde lo verifico? | **libre** |
+| D14 | ¿Qué dice exactamente la DGI y dónde lo verifico? | usado |
 | D15 | Los pedidos de delivery se me cruzan | **libre** |
 
 ### Eje 2 · Tipo de gancho
@@ -108,8 +108,14 @@ medida.
 | pieza 2 del jueves (19/11) | D2 | G3 | T2 + T5 + T2 |
 | carrusel_3_fugas_efectivo (17/11) | D1 + D2 + D4 | G7 | T4 (carrusel 4:5) |
 | viernes20_cafeteria_codigo (20/11) | D9 + D6 | G4 | T5 (Macro-Zoom) + T2 + T5 |
+| carrusel_dgi_dt09_2007 (24/11) | D14 | G2 | T4 (carrusel 4:5) |
+| jueves26_telefono_d12 (26/11) | D12 | G1 | T5 |
+| sabado28_roi_d8 (28/11) | D8 | G3 | T2 + T5 |
+| martes02_vuelto_200 (02/12) | D2 | G3 | T2 + T5 + T4 |
+| jueves03_cierre_diciembre (03/12) | D1 | G2 | T4 (carrusel 3 láminas) |
+| sabado05_modo_avion (05/12) | D3 | G4 | T1 + T5 |
 
-**Trece de quince piezas incluyen T5**, y abrir el primer segundo con `T5` (incluyendo Macro-Zoom de UI en `viernes20_cafeteria_codigo`) reprodujo la omisión de `>83%` en IG y caída en `0:01` en TikTok (`2.61%` completado). En contraste, abrir con `T2` + cifra financiera (`pieza 2 del jueves`) elevó la retención a `42%` visto y `8.48%` completado. Los dolores `D8` y `D10` a `D15` siguen libres.
+**Diecisiete de veintiuna piezas incluyen T5**, y abrir el primer segundo con `T5` (incluyendo Macro-Zoom de UI en `viernes20_cafeteria_codigo`) reprodujo la omisión de `>83%` en IG y caída en `0:01` en TikTok (`2.61%` completado). En contraste, abrir con `T2` + cifra financiera (`pieza 2 del jueves`) elevó la retención a `42%` visto y `8.48%` completado, y el carrusel `T4` con tabla guardable (`carrusel_dgi_dt09_2007`) logró `17.24` guardados/1k. Los dolores `D10`, `D11`, `D13` y `D15` siguen libres.
 
 ## La regla de rotación
 

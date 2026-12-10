@@ -23,6 +23,11 @@ import { Semana5RoiD8 } from './compositions/Semana5RoiD8';
 import { Martes02Vuelto200Reel } from './compositions/Martes02Vuelto200Reel';
 import { Jueves03CarruselCierre } from './compositions/Jueves03CarruselCierre';
 import { Jueves03CarruselCierreVertical } from './compositions/Jueves03CarruselCierreVertical';
+import { Sabado05ModoAvionReel } from './compositions/Sabado05ModoAvionReel';
+import { Martes08CelularIpadReel } from './compositions/Martes08CelularIpadReel';
+import { Jueves10CarruselCierreAnio } from './compositions/Jueves10CarruselCierreAnio';
+import { Jueves10CarruselCierreAnioVertical } from './compositions/Jueves10CarruselCierreAnioVertical';
+import { Sabado12CuadernoAPosReel } from './compositions/Sabado12CuadernoAPosReel';
 import { MetricsShowcase } from './compositions/MetricsShowcase';
 import { COMPOSITION_PRESETS } from './tokens/brand';
 import './styles/global.css';
@@ -294,6 +299,56 @@ export const RemotionRoot: React.FC = () => {
         fps={COMPOSITION_PRESETS.jueves03CarruselCierreVertical.fps}
         width={COMPOSITION_PRESETS.jueves03CarruselCierreVertical.width}
         height={COMPOSITION_PRESETS.jueves03CarruselCierreVertical.height}
+      />
+
+      {/* 26. Video 9:16 - Sábado 05/12: Modo avión / venta sin red (T1→T5→T2, 16.67s) */}
+      <Composition
+        id={COMPOSITION_PRESETS.sabado05ModoAvionReel.id}
+        component={Sabado05ModoAvionReel}
+        durationInFrames={COMPOSITION_PRESETS.sabado05ModoAvionReel.durationInFrames}
+        fps={COMPOSITION_PRESETS.sabado05ModoAvionReel.fps}
+        width={COMPOSITION_PRESETS.sabado05ModoAvionReel.width}
+        height={COMPOSITION_PRESETS.sabado05ModoAvionReel.height}
+      />
+
+      {/* 27. Video 9:16 - Martes 08/12: Cobrás en tu celular, lo ves en tu iPad (T2→T1→T4, 21.00s) */}
+      <Composition
+        id={COMPOSITION_PRESETS.martes08CelularIpadReel.id}
+        component={Martes08CelularIpadReel}
+        durationInFrames={COMPOSITION_PRESETS.martes08CelularIpadReel.durationInFrames}
+        fps={COMPOSITION_PRESETS.martes08CelularIpadReel.fps}
+        width={COMPOSITION_PRESETS.martes08CelularIpadReel.width}
+        height={COMPOSITION_PRESETS.martes08CelularIpadReel.height}
+      />
+
+      {/* 28. Carrusel 4:5 - Pieza 2 S7: Cierre de año para tu contador (4 láminas IG/FB) */}
+      <Composition
+        id={COMPOSITION_PRESETS.jueves10CarruselCierreAnio.id}
+        component={Jueves10CarruselCierreAnio}
+        durationInFrames={COMPOSITION_PRESETS.jueves10CarruselCierreAnio.durationInFrames}
+        fps={COMPOSITION_PRESETS.jueves10CarruselCierreAnio.fps}
+        width={COMPOSITION_PRESETS.jueves10CarruselCierreAnio.width}
+        height={COMPOSITION_PRESETS.jueves10CarruselCierreAnio.height}
+      />
+
+      {/* 29. Carrusel 9:16 - Pieza 2 S7: Cierre de año para tu contador (4 láminas TikTok Modo Foto) */}
+      <Composition
+        id={COMPOSITION_PRESETS.jueves10CarruselCierreAnioVertical.id}
+        component={Jueves10CarruselCierreAnioVertical}
+        durationInFrames={COMPOSITION_PRESETS.jueves10CarruselCierreAnioVertical.durationInFrames}
+        fps={COMPOSITION_PRESETS.jueves10CarruselCierreAnioVertical.fps}
+        width={COMPOSITION_PRESETS.jueves10CarruselCierreAnioVertical.width}
+        height={COMPOSITION_PRESETS.jueves10CarruselCierreAnioVertical.height}
+      />
+
+      {/* 30. Video 9:16 - Pieza 3 S7: Del cuaderno a un POS en una tarde (32.70s @ 30fps) */}
+      <Composition
+        id={COMPOSITION_PRESETS.sabado12CuadernoAPosReel.id}
+        component={Sabado12CuadernoAPosReel}
+        durationInFrames={COMPOSITION_PRESETS.sabado12CuadernoAPosReel.durationInFrames}
+        fps={COMPOSITION_PRESETS.sabado12CuadernoAPosReel.fps}
+        width={COMPOSITION_PRESETS.sabado12CuadernoAPosReel.width}
+        height={COMPOSITION_PRESETS.sabado12CuadernoAPosReel.height}
       />
     </>
   );

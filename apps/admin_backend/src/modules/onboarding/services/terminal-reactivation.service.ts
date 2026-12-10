@@ -67,8 +67,7 @@ export interface DeviceLookupFoundResult {
 }
 
 export type DeviceLookupResult =
-  | DeviceLookupNotFoundResult
-  | DeviceLookupFoundResult;
+  DeviceLookupNotFoundResult | DeviceLookupFoundResult;
 
 export interface ReactivationChallengeStatusResult {
   readonly status: ReactivationChallengeStatus;
@@ -201,15 +200,14 @@ export class TerminalReactivationService {
     tenantId: string,
     terminalId: string,
   ): Promise<DeviceSyncCredential | null> {
-    const credentials = await manager
-      .getRepository(DeviceSyncCredential)
-      .find({
-        where: { tenantId },
-        relations: ['activationAttempt'],
-        order: { version: 'DESC', createdAt: 'DESC' },
-      });
+    const credentials = await manager.getRepository(DeviceSyncCredential).find({
+      where: { tenantId },
+      relations: ['activationAttempt'],
+      order: { version: 'DESC', createdAt: 'DESC' },
+    });
     const matched = credentials.find(
-      (cred) => cred.activationAttempt?.trustedTerminalId?.trim() === terminalId,
+      (cred) =>
+        cred.activationAttempt?.trustedTerminalId?.trim() === terminalId,
     );
     return matched ?? null;
   }
@@ -626,12 +624,11 @@ export class TerminalReactivationService {
         : 'challenge');
 
     if (effectiveMode === 'factory_reset') {
-      const linkingResult =
-        await this.deviceLinkingService.generateLinkingCode(
-          trimmedTenant,
-          actorUserId,
-          { replacesTerminalId: trimmedTerminal },
-        );
+      const linkingResult = await this.deviceLinkingService.generateLinkingCode(
+        trimmedTenant,
+        actorUserId,
+        { replacesTerminalId: trimmedTerminal },
+      );
 
       await this.changeLogService.log({
         tenantId: trimmedTenant,
@@ -890,9 +887,10 @@ export class TerminalReactivationService {
         const candidateCode = dto.recoveryCode.trim();
         const isValid = activeCode
           ? await verifyRecoveryCode(candidateCode, activeCode.codeHash)
-          : await verifyRecoveryCode(candidateCode, DUMMY_RECOVERY_CODE_HASH).then(
-              () => false,
-            );
+          : await verifyRecoveryCode(
+              candidateCode,
+              DUMMY_RECOVERY_CODE_HASH,
+            ).then(() => false);
 
         if (!isValid || !activeCode) {
           throw new ForbiddenException({

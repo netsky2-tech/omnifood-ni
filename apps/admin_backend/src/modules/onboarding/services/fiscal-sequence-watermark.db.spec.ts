@@ -54,10 +54,25 @@ describe('readHighestInvoiceSequence (#526 B1/B2 prefix-scoped watermark, Real P
       await insertInv(tenantA, '001-001-02-00000040');
       await insertInv(tenantB, '001-001-01-00000099');
 
-      const series1Max = await readHighestInvoiceSequence(qr.manager, tenantA, '001-001-01-');
-      const series2Max = await readHighestInvoiceSequence(qr.manager, tenantA, '001-001-02-');
-      const series3Max = await readHighestInvoiceSequence(qr.manager, tenantA, '001-001-99-');
-      const tenantWideMax = await readHighestInvoiceSequence(qr.manager, tenantA);
+      const series1Max = await readHighestInvoiceSequence(
+        qr.manager,
+        tenantA,
+        '001-001-01-',
+      );
+      const series2Max = await readHighestInvoiceSequence(
+        qr.manager,
+        tenantA,
+        '001-001-02-',
+      );
+      const series3Max = await readHighestInvoiceSequence(
+        qr.manager,
+        tenantA,
+        '001-001-99-',
+      );
+      const tenantWideMax = await readHighestInvoiceSequence(
+        qr.manager,
+        tenantA,
+      );
 
       expect(series1Max).toBe(15);
       expect(series2Max).toBe(40);
@@ -65,7 +80,9 @@ describe('readHighestInvoiceSequence (#526 B1/B2 prefix-scoped watermark, Real P
       expect(tenantWideMax).toBe(40);
     } finally {
       await qr.query(`SET search_path TO public`).catch(() => undefined);
-      await qr.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`).catch(() => undefined);
+      await qr
+        .query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`)
+        .catch(() => undefined);
       await qr.release();
     }
   });

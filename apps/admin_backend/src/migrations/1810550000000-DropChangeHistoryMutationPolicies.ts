@@ -30,9 +30,7 @@ import { resolveTenantRlsPredicate } from '../core/database/tenant-rls-policy';
  * Idempotent (`DROP POLICY IF EXISTS`) and reversible: `down` recreates both
  * policies with the same predicate the tenant tables use.
  */
-export class DropChangeHistoryMutationPolicies1810550000000
-  implements MigrationInterface
-{
+export class DropChangeHistoryMutationPolicies1810550000000 implements MigrationInterface {
   name = 'DropChangeHistoryMutationPolicies1810550000000';
 
   private static readonly TABLE = 'tenant_entitlement_change_history';
