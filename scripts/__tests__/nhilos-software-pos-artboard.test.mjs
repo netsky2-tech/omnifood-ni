@@ -53,6 +53,7 @@ test("S2: H2 hierarchy matches brief §3.4 verbatim, in order", () => {
     "¿Cuánto control necesitas? Elige el nivel, no aceptes uno fijo",
     "Para qué negocios sirve: entra por el tuyo",
     "Las tres preguntas que deciden: sin internet, DGI e inventario",
+    "Lo que puedes conocer de tu negocio",
     "¿Cuánto cuesta un sistema POS en Nicaragua?",
     "¿Necesito equipo especial?",
     "Preguntas frecuentes sobre sistemas POS en Nicaragua",
