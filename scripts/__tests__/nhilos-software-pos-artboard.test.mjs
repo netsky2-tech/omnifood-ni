@@ -611,3 +611,16 @@ test("G15 (#1013): #seguridad-datos and #reportes-reales surface cashier sales a
   assert.match(repTxt, /Rendimiento por cajero/i);
   assert.match(repTxt, /Auditoría de operaciones/i);
 });
+
+// #1019: roles, granular permissions, and individual PIN login
+test("G16 (#1019): #roles-permisos lists 4 product roles, granular permissions, PIN login, and real captures", () => {
+  const rbacBlock = vis.split('id="roles-permisos"')[1].split("</section>")[0];
+  const rbacTxt = txt(rbacBlock);
+  for (const role of ["Propietario", "Gerente", "Cajero", "Mesero"]) {
+    assert.match(rbacTxt, new RegExp(`\\b${role}\\b`), `missing role ${role}`);
+  }
+  assert.match(rbacTxt, /permisos granulares/i);
+  assert.match(rbacTxt, /PIN individual/i);
+  assert.ok(rbacBlock.includes("media/dsh_17_gestion_usuarios.webp"), "missing dsh_17_gestion_usuarios.webp");
+  assert.ok(rbacBlock.includes("media/pos_02_login_pin.webp"), "missing pos_02_login_pin.webp");
+});
