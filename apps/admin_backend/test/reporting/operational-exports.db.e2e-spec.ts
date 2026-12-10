@@ -60,10 +60,7 @@ import { ForensicAlert } from '../../src/modules/inventory/entities/forensic-ale
 import { Tenant } from '../../src/modules/tenant/entities/tenant.entity';
 import { Insumo } from '../../src/modules/inventory/entities/insumo.entity';
 import { UomConversion } from '../../src/modules/inventory/entities/uom-conversion.entity';
-import {
-  InventoryMovement,
-  MovementType,
-} from '../../src/modules/inventory/entities/inventory-movement.entity';
+import { InventoryMovement } from '../../src/modules/inventory/entities/inventory-movement.entity';
 import { Supplier } from '../../src/modules/inventory/entities/supplier.entity';
 import { PurchaseDocument } from '../../src/modules/inventory/entities/purchase-document.entity';
 import { Product } from '../../src/modules/inventory/entities/product.entity';
@@ -145,7 +142,12 @@ describe('Operational CSV/XLSX Exports (Real HTTP + PostgreSQL RLS E2E, #1017)',
     await admin.query(
       `INSERT INTO users (id, tenant_id, email, password_hash, name, role, is_active, security_version)
        VALUES ($1, $2, $3, 'hash', $4, 'OWNER', true, 1)`,
-      [ownerId, tenantId, `owner-${tenantId.slice(0, 6)}@test.local`, `${label} Owner`],
+      [
+        ownerId,
+        tenantId,
+        `owner-${tenantId.slice(0, 6)}@test.local`,
+        `${label} Owner`,
+      ],
     );
     return { tenantId, ownerId };
   };
@@ -417,9 +419,7 @@ describe('Operational CSV/XLSX Exports (Real HTTP + PostgreSQL RLS E2E, #1017)',
 
   const parseXlsxFirstSheetText = async (buf: Buffer): Promise<string> => {
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(
-      buf as unknown as Parameters<typeof wb.xlsx.load>[0],
-    );
+    await wb.xlsx.load(buf as unknown as Parameters<typeof wb.xlsx.load>[0]);
     const sheet = wb.worksheets[0];
     if (!sheet) return '';
     const lines: string[] = [];
