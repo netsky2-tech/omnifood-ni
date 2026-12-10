@@ -54,6 +54,7 @@ test("S2: H2 hierarchy matches brief §3.4 verbatim, in order", () => {
     "Para qué negocios sirve: entra por el tuyo",
     "Las tres preguntas que deciden: sin internet, DGI e inventario",
     "Lo que puedes conocer de tu negocio",
+    "Cuatro negocios, de la venta en caja al reporte del dueño",
     "¿Cuánto cuesta un sistema POS en Nicaragua?",
     "¿Necesito equipo especial?",
     "Preguntas frecuentes sobre sistemas POS en Nicaragua",
@@ -570,4 +571,21 @@ test("G12 (#1032): #seguridad-datos covers isolation, immediate revocation, dail
   assert.match(secTxt, /respaldos diarios programados/i);
   assert.match(secTxt, /sin prometer inmutabilidad certificada ni SLA garantizado/i);
   assert.match(secTxt, /facturas DGI no se borran/i);
+});
+
+// #1040: 4 end-to-end use cases from sale to owner report
+test("G13 (#1040): #casos-de-uso renders 4 end-to-end profiles labeled as datos de demostración", () => {
+  const ucBlock = vis.split('id="casos-de-uso"')[1].split("</section>")[0];
+  const cards = [...ucBlock.matchAll(/<article class="usecase-card">([\s\S]*?)<\/article>/g)];
+  assert.equal(cards.length, 4, "expected 4 end-to-end use case cards");
+  const ucTxt = txt(ucBlock);
+  assert.match(ucTxt, /Pulpería o comercio de reventa/i);
+  assert.match(ucTxt, /Cafetería/i);
+  assert.match(ucTxt, /Restaurante con mesas y mostrador/i);
+  assert.match(ucTxt, /Puesto independiente en food park/i);
+  assert.match(ucTxt, /datos de demostración/i);
+  for (const [, cardHtml] of cards) {
+    const steps = [...cardHtml.matchAll(/<span class="usecase-step-idx">/g)];
+    assert.equal(steps.length, 4, "each use case must show 4 end-to-end steps");
+  }
 });
