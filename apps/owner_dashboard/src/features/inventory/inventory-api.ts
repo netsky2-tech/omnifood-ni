@@ -19,6 +19,7 @@ import type {
   CountSessionSummary,
   CountSessionFilters,
   ShrinkageSummaryReport,
+  LotExpirationAlertsReport,
 } from "./types";
 import {
   normalizeInventoryCoverage,
@@ -84,6 +85,16 @@ export function fetchShrinkageSummary(
   return opts
     ? api.get<ShrinkageSummaryReport>(url, opts)
     : api.get<ShrinkageSummaryReport>(url);
+}
+
+export function fetchLotExpirations(
+  windowDays?: number,
+  opts?: ApiClientMethodOptions,
+) {
+  const url = `/inventory/reports/lot-expirations${toQueryParams({ windowDays })}`;
+  return opts
+    ? api.get<LotExpirationAlertsReport>(url, opts)
+    : api.get<LotExpirationAlertsReport>(url);
 }
 
 /**
