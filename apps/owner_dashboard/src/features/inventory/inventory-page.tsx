@@ -24,6 +24,7 @@ import { SuppliersTab } from "./suppliers-tab";
 import { PurchasesTab } from "./purchases-tab";
 import { CountSessionsTab } from "./count-sessions-tab";
 import { ShrinkageTab } from "./shrinkage-tab";
+import { LotExpirationsSection } from "./lot-expirations-section";
 import { useEntitlements } from "@/features/entitlements/use-entitlements";
 import { PremiumLocked } from "@/features/entitlements/premium-locked";
 import {
@@ -604,7 +605,15 @@ function KardexTab({ startDate, endDate }: { startDate?: string; endDate?: strin
     </div>
   );
 }
-function AlertsTab({ initialSeverity }: { initialSeverity?: string }) {
+function AlertsTab({
+  initialSeverity,
+  lotExpirationsLocked,
+  onNavigateToShrinkage,
+}: {
+  initialSeverity?: string;
+  lotExpirationsLocked: boolean;
+  onNavigateToShrinkage: () => void;
+}) {
   const [selectedSeverity, setSelectedSeverity] = useState<string | undefined>(initialSeverity);
   const { data, isLoading } = useAlerts();
 
@@ -757,6 +766,11 @@ function AlertsTab({ initialSeverity }: { initialSeverity?: string }) {
       )}
 
       <FreshnessBadge generatedAt={data.generatedAt} />
+
+      <LotExpirationsSection
+        locked={lotExpirationsLocked}
+        onNavigateToShrinkage={onNavigateToShrinkage}
+      />
     </div>
   );
 }
@@ -943,7 +957,13 @@ export function InventoryPage() {
         {activeTab === "kardex" && (
           <KardexTab startDate={range.startDate} endDate={range.endDate} />
         )}
-        {activeTab === "alerts" && <AlertsTab initialSeverity={severityFilter} />}
+        {activeTab === "alerts" && (
+          <AlertsTab
+            initialSeverity={severityFilter}
+            lotExpirationsLocked={shrinkageLocked}
+            onNavigateToShrinkage={() => handleTabChange("shrinkage")}
+          />
+        )}
         {activeTab === "counts" &&
           (countsLocked ? (
             <PremiumLocked

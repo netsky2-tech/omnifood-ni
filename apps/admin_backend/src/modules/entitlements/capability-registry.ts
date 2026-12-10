@@ -14,7 +14,7 @@
  *     is modelled as the `support_tier` attribute of `tenant_subscription`.
  *   - `ENTERPRISE` is quoted manually and stays out of the automatic catalog
  *     (catalog §11).
- *   - Deferred keys (lot expiration, admin combos, QR menu endpoint,
+ *   - Deferred keys (admin combos, QR menu endpoint,
  *     supplier CRUD) wait until the feature exists (catalog §8).
  */
 
@@ -128,7 +128,7 @@ export const CAPABILITY_REGISTRY: readonly CapabilityDefinition[] = [
     gated: true,
     area: 'pack',
     evidence:
-      'kardex, compras, conteos, mermas, alertas, CPP (inventory-movement.controller.ts, inventory-reports.controller.ts)',
+      'kardex, compras, conteos, mermas, alertas, vencimiento de lotes, CPP (inventory-movement.controller.ts, inventory-reports.controller.ts)',
   },
   {
     key: 'inventory.cooking',

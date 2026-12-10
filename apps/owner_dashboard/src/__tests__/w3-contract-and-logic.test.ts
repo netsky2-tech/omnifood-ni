@@ -12,6 +12,7 @@ import type {
   AlertSeverity,
   KardexFilters,
   ShrinkageSummaryReport,
+  LotExpirationAlertsReport,
 } from "@/features/inventory/types";
 
 // ─── Contract Test: Frontend types must match backend DTOs ─────────────────
@@ -630,5 +631,41 @@ describe("W3 — ShrinkageSummaryReport contract matches backend DTO", () => {
     expect(report.totalCostNio).toBe(500);
     expect(report.byReason[0]?.reason).toBe("VENCIDO");
     expect(report.byInsumo[0]?.primaryReason).toBe("VENCIDO");
+  });
+});
+
+// ─── Lot Expiration Alerts Contract (#1026) ─────────────────────────────────
+
+describe("W3 — LotExpirationAlertsReport contract matches backend DTO", () => {
+  it("accepts EXPIRED and EXPIRING_SOON lot items", () => {
+    const report: LotExpirationAlertsReport = {
+      asOfDate: "2026-12-10",
+      windowDays: 15,
+      totalLotsCount: 1,
+      expiredCount: 1,
+      expiringSoonCount: 0,
+      expiredValueNio: 200,
+      expiringSoonValueNio: 0,
+      generatedAt: "2026-12-10T12:00:00.000Z",
+      lots: [
+        {
+          batchId: "b1",
+          insumoId: "i1",
+          insumoName: "Leche",
+          consumptionUom: "lt",
+          batchNumber: "LOT-001",
+          receivedDate: "2026-11-01",
+          expirationDate: "2026-12-06",
+          daysRemaining: -4,
+          status: "EXPIRED",
+          remainingStock: 4,
+          unitCostNio: 50,
+          estimatedValueNio: 200,
+        },
+      ],
+    };
+
+    expect(report.expiredCount).toBe(1);
+    expect(report.lots[0]?.status).toBe("EXPIRED");
   });
 });

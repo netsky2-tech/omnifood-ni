@@ -356,3 +356,11 @@ export const mermaReasonLabels: Record<string, string> = {
   CORTESIA_DEGUSTACION: "Cortesía / Degustación",
   SIN_MOTIVO: "Sin motivo registrado",
 };
+
+/**
+ * Lot expiration alert statuses (issue #1026).
+ */
+export const lotExpirationStatusLabels: Record<string, string> = {
+  EXPIRED: "Vencido",
+  EXPIRING_SOON: "Próximo a vencer",
+};

@@ -183,3 +183,32 @@ export interface ShrinkageSummaryReportDto {
   byInsumo: ShrinkageByInsumoItemDto[];
   generatedAt: string;
 }
+
+export type LotExpirationStatus = 'EXPIRED' | 'EXPIRING_SOON';
+
+export interface LotExpirationAlertItemDto {
+  batchId: string;
+  insumoId: string;
+  insumoName: string;
+  consumptionUom: string;
+  batchNumber: string;
+  receivedDate: string;
+  expirationDate: string;
+  daysRemaining: number;
+  status: LotExpirationStatus;
+  remainingStock: number;
+  unitCostNio: number;
+  estimatedValueNio: number;
+}
+
+export interface LotExpirationAlertsReportDto {
+  asOfDate: string;
+  windowDays: number;
+  totalLotsCount: number;
+  expiredCount: number;
+  expiringSoonCount: number;
+  expiredValueNio: number;
+  expiringSoonValueNio: number;
+  generatedAt: string;
+  lots: LotExpirationAlertItemDto[];
+}
