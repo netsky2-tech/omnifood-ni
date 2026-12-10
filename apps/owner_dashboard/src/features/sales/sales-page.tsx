@@ -44,6 +44,12 @@ function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
+function formatSignedCurrency(amount: number): string {
+  if (amount > 0) return `+${formatCurrency(amount)}`;
+  if (amount < 0) return `-${formatCurrency(Math.abs(amount))}`;
+  return formatCurrency(0);
+}
+
 function SummaryTab({
   startDate,
   endDate,
@@ -279,37 +285,162 @@ function CashiersTab({ startDate, endDate }: { startDate?: string; endDate?: str
   if (!data || data.cashiers.length === 0)
     return <EmptyState message="Sin datos de cajeros" />;
 
+  const totalVoidCount = data.cashiers.reduce((sum, c) => sum + c.voidCount, 0);
+  const totalVoidAmount = data.cashiers.reduce((sum, c) => sum + c.voidAmountNio, 0);
+  const totalShifts = data.cashiers.reduce((sum, c) => sum + c.shiftCount, 0);
+  const totalShiftsWithDiscrepancy = data.cashiers.reduce(
+    (sum, c) => sum + c.shiftsWithDiscrepancyCount,
+    0,
+  );
+  const totalDiscrepancyNet = data.cashiers.reduce(
+    (sum, c) => sum + c.cashDiscrepancyNetNio,
+    0,
+  );
+  const totalDiscrepancyAbs = data.cashiers.reduce(
+    (sum, c) => sum + c.cashDiscrepancyAbsNio,
+    0,
+  );
+
   return (
-    <div className="rounded-lg border border-border bg-card shadow-xs overflow-hidden">
-      <div className="overflow-x-auto w-full">
-        <table className="w-full text-sm min-w-[540px]">
-          <thead>
-            <tr className="border-b border-border bg-muted/60">
-              <th className="px-4 py-3 text-left font-semibold uppercase text-xs text-muted-foreground">
-                Cajero
-              </th>
-              <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
-                Facturas
-              </th>
-              <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
-                Total Ventas
-              </th>
-              <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
-                Ticket Promedio
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.cashiers.map((c) => (
-              <tr key={c.userId} className="border-b border-border last:border-0 hover:bg-muted/40 transition-colors">
-                <td className="px-4 py-3 font-medium text-foreground">{c.cashierName}</td>
-                <td className="px-4 py-3 text-right tabular-nums text-foreground">{c.invoiceCount}</td>
-                <td className="px-4 py-3 text-right tabular-nums font-semibold text-foreground">{formatCurrency(c.totalSales)}</td>
-                <td className="px-4 py-3 text-right tabular-nums text-foreground">{formatCurrency(c.ticketAverage)}</td>
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard
+          label="Anulaciones"
+          value={formatCurrency(totalVoidAmount)}
+          subtitle={`${totalVoidCount} ${totalVoidCount === 1 ? "documento" : "documentos"}`}
+          accent={totalVoidCount > 0}
+        />
+        <StatCard
+          label="Cierres con Diferencia"
+          value={`${totalShiftsWithDiscrepancy} / ${totalShifts}`}
+          subtitle="Turnos cerrados en el período"
+          accent={totalShiftsWithDiscrepancy > 0}
+        />
+        <StatCard
+          label="Diferencia Acumulada (Abs.)"
+          value={formatCurrency(totalDiscrepancyAbs)}
+          subtitle={`Neta: ${formatSignedCurrency(totalDiscrepancyNet)}`}
+          accent={totalDiscrepancyAbs > 0}
+        />
+      </div>
+
+      <div className="rounded-lg border border-border bg-card shadow-xs overflow-hidden">
+        <div className="overflow-x-auto w-full">
+          <table className="w-full text-sm min-w-[820px]">
+            <thead>
+              <tr className="border-b border-border bg-muted/60">
+                <th className="px-4 py-3 text-left font-semibold uppercase text-xs text-muted-foreground">
+                  Cajero
+                </th>
+                <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
+                  Facturas
+                </th>
+                <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
+                  Total Ventas
+                </th>
+                <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
+                  Ticket Promedio
+                </th>
+                <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
+                  Anulaciones
+                </th>
+                <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
+                  Cierres
+                </th>
+                <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
+                  Dif. Neta Caja
+                </th>
+                <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
+                  Dif. Acumulada
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.cashiers.map((c) => {
+                const isCompensated =
+                  c.cashDiscrepancyNetNio === 0 && c.cashDiscrepancyAbsNio > 0;
+
+                return (
+                  <tr
+                    key={c.userId}
+                    className="border-b border-border last:border-0 hover:bg-muted/40 transition-colors"
+                  >
+                    <td className="px-4 py-3 font-medium text-foreground">{c.cashierName}</td>
+                    <td className="px-4 py-3 text-right tabular-nums text-foreground">
+                      {c.invoiceCount}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums font-semibold text-foreground">
+                      {formatCurrency(c.totalSales)}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-foreground">
+                      {c.invoiceCount > 0 ? formatCurrency(c.ticketAverage) : "—"}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {c.voidCount > 0 ? (
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <span className="font-medium text-foreground">
+                            {formatCurrency(c.voidAmountNio)}
+                          </span>
+                          <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                            {c.voidCount}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">0</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-foreground">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <span>{c.shiftCount}</span>
+                        {c.shiftsWithDiscrepancyCount > 0 && (
+                          <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                            {c.shiftsWithDiscrepancyCount} con dif.
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {c.shiftCount === 0 ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : c.cashDiscrepancyNetNio < 0 ? (
+                        <span className="font-medium text-destructive" title="Faltante neto">
+                          {formatSignedCurrency(c.cashDiscrepancyNetNio)}
+                        </span>
+                      ) : c.cashDiscrepancyNetNio > 0 ? (
+                        <span
+                          className="font-medium text-amber-700 dark:text-amber-400"
+                          title="Sobrante neto"
+                        >
+                          {formatSignedCurrency(c.cashDiscrepancyNetNio)}
+                        </span>
+                      ) : isCompensated ? (
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <span className="text-foreground">{formatCurrency(0)}</span>
+                          <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                            Compensado
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">{formatCurrency(0)}</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {c.shiftCount === 0 ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : c.cashDiscrepancyAbsNio > 0 ? (
+                        <span className="font-medium text-amber-700 dark:text-amber-400">
+                          {formatCurrency(c.cashDiscrepancyAbsNio)}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">{formatCurrency(0)}</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

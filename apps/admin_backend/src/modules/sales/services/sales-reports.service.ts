@@ -27,6 +27,10 @@ import { runInTenantTransaction } from '../../../core/database/tenant-transactio
 import { Invoice } from '../entities/invoice.entity';
 import { InvoiceItem } from '../entities/invoice-item.entity';
 import { Payment } from '../entities/payment.entity';
+import {
+  CashShiftSession,
+  CashShiftStatus,
+} from '../entities/cash-shift.entity';
 import { User } from '../../identity/entities/user.entity';
 import { Customer } from '../../customers/entities/customer.entity';
 import { Promotion } from '../../promotions/entities/promotion.entity';
@@ -61,6 +65,11 @@ const DAILY_SERIES_MAX_DAYS = 60;
 
 const round2 = (value: number): number =>
   Number((Math.round((value + Number.EPSILON) * 100) / 100).toFixed(2));
+
+const normalizeZero = (value: number): number => {
+  const r = round2(value);
+  return Object.is(r, -0) ? 0 : r;
+};
 
 const round4 = (value: number): number =>
   Number((Math.round((value + Number.EPSILON) * 10000) / 10000).toFixed(4));
@@ -630,7 +639,6 @@ export class SalesReportsService {
       this.resolvePeriodBounds(query?.startDate, query?.endDate);
     const whereClause: FindOptionsWhere<Invoice> = {
       tenant_id: tenantId,
-      isCanceled: false,
     };
 
     if (start && end) {
@@ -668,6 +676,28 @@ export class SalesReportsService {
       userMap.set(u.id, u.name);
     }
 
+    const shiftWhereClause: FindOptionsWhere<CashShiftSession> = {
+      tenant_id: tenantId,
+      status: CashShiftStatus.CLOSED,
+    };
+
+    if (start && end) {
+      shiftWhereClause.closed_at = Between(start, end);
+    } else if (start) {
+      shiftWhereClause.closed_at = MoreThanOrEqual(start);
+    } else if (end) {
+      shiftWhereClause.closed_at = LessThanOrEqual(end);
+    }
+
+    const closedShifts = await runInTenantTransaction(
+      this.dataSource,
+      tenantId,
+      (manager) =>
+        manager.getRepository(CashShiftSession).find({
+          where: shiftWhereClause,
+        }),
+    );
+
     const cashierAggregates = new Map<
       string,
       {
@@ -675,28 +705,72 @@ export class SalesReportsService {
         cashierName: string;
         invoiceCount: number;
         totalSales: number;
+        voidCount: number;
+        voidAmountNio: number;
+        shiftCount: number;
+        shiftsWithDiscrepancyCount: number;
+        cashDiscrepancyNetNio: number;
+        cashDiscrepancyAbsNio: number;
       }
     >();
 
+    const getOrCreateCashier = (userId: string, fallbackName?: string) => {
+      const existing = cashierAggregates.get(userId);
+      if (existing) {
+        return existing;
+      }
+      const trimmedFallback = fallbackName?.trim();
+      const cashierName =
+        userMap.get(userId) ||
+        (trimmedFallback ? trimmedFallback : undefined) ||
+        (userId !== 'unknown' ? userId : 'Desconocido');
+      const created = {
+        userId,
+        cashierName,
+        invoiceCount: 0,
+        totalSales: 0,
+        voidCount: 0,
+        voidAmountNio: 0,
+        shiftCount: 0,
+        shiftsWithDiscrepancyCount: 0,
+        cashDiscrepancyNetNio: 0,
+        cashDiscrepancyAbsNio: 0,
+      };
+      cashierAggregates.set(userId, created);
+      return created;
+    };
+
     for (const inv of invoices) {
       const userId = inv.userId || 'unknown';
-      const existing = cashierAggregates.get(userId);
+      const entry = getOrCreateCashier(userId);
       const total = Number(inv.total ?? 0);
 
-      if (existing) {
-        existing.invoiceCount += 1;
-        existing.totalSales = round2(existing.totalSales + total);
+      if (inv.isCanceled || inv.type === 'creditNote') {
+        entry.voidCount += 1;
+        entry.voidAmountNio = normalizeZero(
+          entry.voidAmountNio + Math.abs(total),
+        );
       } else {
-        const cashierName =
-          userMap.get(userId) ||
-          (userId !== 'unknown' ? userId : 'Desconocido');
-        cashierAggregates.set(userId, {
-          userId,
-          cashierName,
-          invoiceCount: 1,
-          totalSales: round2(total),
-        });
+        entry.invoiceCount += 1;
+        entry.totalSales = normalizeZero(entry.totalSales + total);
       }
+    }
+
+    for (const shift of closedShifts) {
+      const userId = shift.cashier_id || 'unknown';
+      const entry = getOrCreateCashier(userId, shift.cashier_name);
+      entry.shiftCount += 1;
+      const rawDiff = Number(shift.difference_nio ?? 0);
+      const diff = Number.isFinite(rawDiff) ? normalizeZero(rawDiff) : 0;
+      if (diff !== 0) {
+        entry.shiftsWithDiscrepancyCount += 1;
+      }
+      entry.cashDiscrepancyNetNio = normalizeZero(
+        entry.cashDiscrepancyNetNio + diff,
+      );
+      entry.cashDiscrepancyAbsNio = normalizeZero(
+        entry.cashDiscrepancyAbsNio + Math.abs(diff),
+      );
     }
 
     const cashiers: CashierPerformanceItemDto[] = Array.from(
@@ -705,9 +779,15 @@ export class SalesReportsService {
       .map((c) => ({
         ...c,
         ticketAverage:
-          c.invoiceCount > 0 ? round2(c.totalSales / c.invoiceCount) : 0,
+          c.invoiceCount > 0 ? normalizeZero(c.totalSales / c.invoiceCount) : 0,
       }))
-      .sort((a, b) => b.totalSales - a.totalSales);
+      .sort(
+        (a, b) =>
+          b.totalSales - a.totalSales ||
+          b.voidAmountNio - a.voidAmountNio ||
+          b.cashDiscrepancyAbsNio - a.cashDiscrepancyAbsNio ||
+          a.cashierName.localeCompare(b.cashierName),
+      );
 
     return {
       startDate: query?.startDate,

@@ -1,13 +1,17 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { Between, DataSource } from 'typeorm';
 import { TENANT_CONTEXT_SET_CONFIG_SQL } from '../../../core/database/tenant-transaction';
 import { SalesReportsService } from './sales-reports.service';
 import { DailySeriesQueryDto } from '../dto/sales-reports.dto';
 import { Invoice } from '../entities/invoice.entity';
 import { InvoiceItem } from '../entities/invoice-item.entity';
 import { Payment } from '../entities/payment.entity';
+import {
+  CashShiftSession,
+  CashShiftStatus,
+} from '../entities/cash-shift.entity';
 import { User, UserRole } from '../../identity/entities/user.entity';
 import { Customer } from '../../customers/entities/customer.entity';
 import { Promotion } from '../../promotions/entities/promotion.entity';
@@ -39,6 +43,9 @@ describe('SalesReportsService', () => {
   let boundUserRepo: {
     find: jest.Mock;
   };
+  let boundCashShiftRepo: {
+    find: jest.Mock;
+  };
   let setConfigQueries: Array<{ sql: string; parameters?: unknown[] }>;
   let mockDataSource: {
     transaction: jest.Mock;
@@ -68,6 +75,9 @@ describe('SalesReportsService', () => {
     boundUserRepo = {
       find: jest.fn(),
     };
+    boundCashShiftRepo = {
+      find: jest.fn().mockResolvedValue([]),
+    };
     setConfigQueries = [];
     mockDataSource = {
       transaction: jest.fn(
@@ -89,6 +99,7 @@ describe('SalesReportsService', () => {
               // keep their original target.
               if (entity === Invoice) return mockInvoiceRepo;
               if (entity === User) return boundUserRepo;
+              if (entity === CashShiftSession) return boundCashShiftRepo;
               if (entity === Customer) return mockCustomerRepo;
               if (entity === Promotion) return mockPromotionRepo;
               const entityName =
@@ -1471,6 +1482,12 @@ describe('SalesReportsService', () => {
       expect(maria?.invoiceCount).toBe(2);
       expect(maria?.totalSales).toBe(2500);
       expect(maria?.ticketAverage).toBe(1250);
+      expect(maria?.voidCount).toBe(0);
+      expect(maria?.voidAmountNio).toBe(0);
+      expect(maria?.shiftCount).toBe(0);
+      expect(maria?.shiftsWithDiscrepancyCount).toBe(0);
+      expect(maria?.cashDiscrepancyNetNio).toBe(0);
+      expect(maria?.cashDiscrepancyAbsNio).toBe(0);
 
       const carlos = result.cashiers.find((c) => c.userId === 'user-c2');
       expect(carlos).toBeDefined();
@@ -1478,6 +1495,206 @@ describe('SalesReportsService', () => {
       expect(carlos?.invoiceCount).toBe(1);
       expect(carlos?.totalSales).toBe(800);
       expect(carlos?.ticketAverage).toBe(800);
+    });
+
+    it('aggregates same-day voids (isCanceled) and cross-day credit notes without inflating sales', async () => {
+      mockInvoiceRepo.find.mockResolvedValue([
+        {
+          id: 'inv-1',
+          tenant_id: tenantId,
+          userId: 'user-c1',
+          total: 1000,
+          isCanceled: false,
+          type: 'regular',
+        },
+        {
+          id: 'inv-void',
+          tenant_id: tenantId,
+          userId: 'user-c1',
+          total: 250.5,
+          isCanceled: true,
+          type: 'regular',
+        },
+        {
+          id: 'inv-cn',
+          tenant_id: tenantId,
+          userId: 'user-c1',
+          total: -149.5,
+          isCanceled: false,
+          type: 'creditNote',
+        },
+      ]);
+      boundUserRepo.find.mockResolvedValue([
+        { id: 'user-c1', name: 'María Cajera', tenant_id: tenantId },
+      ]);
+
+      const result = await service.getCashierPerformance(tenantId);
+
+      expect(result.cashiers).toHaveLength(1);
+      expect(result.cashiers[0]).toMatchObject({
+        userId: 'user-c1',
+        cashierName: 'María Cajera',
+        invoiceCount: 1,
+        totalSales: 1000,
+        ticketAverage: 1000,
+        voidCount: 2,
+        voidAmountNio: 400,
+      });
+    });
+
+    it('tracks compensating shift discrepancies separately via net and absolute totals', async () => {
+      mockInvoiceRepo.find.mockResolvedValue([
+        {
+          id: 'inv-1',
+          tenant_id: tenantId,
+          userId: 'user-c1',
+          total: 500,
+          isCanceled: false,
+        },
+      ]);
+      boundUserRepo.find.mockResolvedValue([
+        { id: 'user-c1', name: 'María Cajera', tenant_id: tenantId },
+      ]);
+      boundCashShiftRepo.find.mockResolvedValue([
+        {
+          id: 'shift-1',
+          tenant_id: tenantId,
+          cashier_id: 'user-c1',
+          cashier_name: 'María Cajera',
+          status: CashShiftStatus.CLOSED,
+          difference_nio: -150,
+        },
+        {
+          id: 'shift-2',
+          tenant_id: tenantId,
+          cashier_id: 'user-c1',
+          cashier_name: 'María Cajera',
+          status: CashShiftStatus.CLOSED,
+          difference_nio: 150,
+        },
+      ]);
+
+      const result = await service.getCashierPerformance(tenantId);
+
+      expect(result.cashiers[0]).toMatchObject({
+        userId: 'user-c1',
+        shiftCount: 2,
+        shiftsWithDiscrepancyCount: 2,
+        cashDiscrepancyNetNio: 0,
+        cashDiscrepancyAbsNio: 300,
+      });
+    });
+
+    it('reports zero discrepancies when all closed shifts balance or have null difference', async () => {
+      mockInvoiceRepo.find.mockResolvedValue([]);
+      boundUserRepo.find.mockResolvedValue([
+        { id: 'user-c1', name: 'María Cajera', tenant_id: tenantId },
+      ]);
+      boundCashShiftRepo.find.mockResolvedValue([
+        {
+          id: 'shift-1',
+          tenant_id: tenantId,
+          cashier_id: 'user-c1',
+          cashier_name: 'María Cajera',
+          status: CashShiftStatus.CLOSED,
+          difference_nio: 0,
+        },
+        {
+          id: 'shift-2',
+          tenant_id: tenantId,
+          cashier_id: 'user-c1',
+          cashier_name: 'María Cajera',
+          status: CashShiftStatus.CLOSED,
+          difference_nio: null,
+        },
+      ]);
+
+      const result = await service.getCashierPerformance(tenantId);
+
+      expect(result.cashiers).toHaveLength(1);
+      expect(result.cashiers[0]).toMatchObject({
+        userId: 'user-c1',
+        cashierName: 'María Cajera',
+        invoiceCount: 0,
+        totalSales: 0,
+        ticketAverage: 0,
+        shiftCount: 2,
+        shiftsWithDiscrepancyCount: 0,
+        cashDiscrepancyNetNio: 0,
+        cashDiscrepancyAbsNio: 0,
+      });
+    });
+
+    it('includes cashiers who only have voids or closed shifts and resolves fallback name from shift', async () => {
+      mockInvoiceRepo.find.mockResolvedValue([
+        {
+          id: 'inv-void-only',
+          tenant_id: tenantId,
+          userId: 'user-void',
+          total: 320,
+          isCanceled: true,
+        },
+      ]);
+      boundUserRepo.find.mockResolvedValue([]);
+      boundCashShiftRepo.find.mockResolvedValue([
+        {
+          id: 'shift-only',
+          tenant_id: tenantId,
+          cashier_id: 'user-shift',
+          cashier_name: 'Pedro Turno',
+          status: CashShiftStatus.CLOSED,
+          difference_nio: -45.25,
+        },
+      ]);
+
+      const result = await service.getCashierPerformance(tenantId);
+
+      expect(result.cashiers).toHaveLength(2);
+      const voidOnly = result.cashiers.find((c) => c.userId === 'user-void');
+      expect(voidOnly).toMatchObject({
+        invoiceCount: 0,
+        totalSales: 0,
+        ticketAverage: 0,
+        voidCount: 1,
+        voidAmountNio: 320,
+      });
+
+      const shiftOnly = result.cashiers.find((c) => c.userId === 'user-shift');
+      expect(shiftOnly).toMatchObject({
+        cashierName: 'Pedro Turno',
+        invoiceCount: 0,
+        totalSales: 0,
+        ticketAverage: 0,
+        shiftCount: 1,
+        shiftsWithDiscrepancyCount: 1,
+        cashDiscrepancyNetNio: -45.25,
+        cashDiscrepancyAbsNio: 45.25,
+      });
+    });
+
+    it('applies date range bounds to both invoices (created_at) and closed shifts (closed_at)', async () => {
+      mockInvoiceRepo.find.mockResolvedValue([]);
+      boundUserRepo.find.mockResolvedValue([]);
+      boundCashShiftRepo.find.mockResolvedValue([]);
+
+      await service.getCashierPerformance(tenantId, {
+        startDate: '2026-08-01',
+        endDate: '2026-08-31',
+      });
+
+      expect(mockInvoiceRepo.find).toHaveBeenCalledWith({
+        where: {
+          tenant_id: tenantId,
+          created_at: Between(expect.any(Date), expect.any(Date)),
+        },
+      });
+      expect(boundCashShiftRepo.find).toHaveBeenCalledWith({
+        where: {
+          tenant_id: tenantId,
+          status: CashShiftStatus.CLOSED,
+          closed_at: Between(expect.any(Date), expect.any(Date)),
+        },
+      });
     });
 
     // Issue #556 stage 12d F1 (adversarial verification): users is
@@ -1500,11 +1717,12 @@ describe('SalesReportsService', () => {
 
       await service.getCashierPerformance(tenantId);
 
-      // Issue #581 WU1: the invoice read is now also bound, so the method
-      // opens TWO transactions (invoices, users); every binding carries the
-      // JWT tenant before its read.
-      expect(mockDataSource.transaction).toHaveBeenCalledTimes(2);
+      // Issue #581 WU1 + #1030: invoices, users, and closed shifts are all
+      // bound, so the method opens THREE transactions; every binding carries
+      // the JWT tenant before its read.
+      expect(mockDataSource.transaction).toHaveBeenCalledTimes(3);
       expect(setConfigQueries).toEqual([
+        { sql: TENANT_CONTEXT_SET_CONFIG_SQL, parameters: [tenantId] },
         { sql: TENANT_CONTEXT_SET_CONFIG_SQL, parameters: [tenantId] },
         { sql: TENANT_CONTEXT_SET_CONFIG_SQL, parameters: [tenantId] },
       ]);
@@ -1550,6 +1768,9 @@ describe('SalesReportsService', () => {
             getRepository: jest.fn((entity: unknown) => {
               if (entity === Invoice) return { find: boundInvoiceFind };
               if (entity === User) return boundUserRepo;
+              if (entity === CashShiftSession) {
+                return { find: jest.fn().mockResolvedValue([]) };
+              }
               throw new Error('Unexpected repository request');
             }),
           }),
@@ -1649,7 +1870,7 @@ describe('SalesReportsService', () => {
       expect(pooledInvoiceRepo.find).not.toHaveBeenCalled();
     });
 
-    it('binds both getCashierPerformance reads (invoices + users) through the tenant transaction; the pooled repositories stay silent', async () => {
+    it('binds getCashierPerformance reads (invoices + users + cash_shift_sessions) through the tenant transaction; the pooled repositories stay silent', async () => {
       const boundInvoiceFind = jest.fn().mockResolvedValue([]);
       const boundUserFind = jest.fn().mockResolvedValue([]);
       const { service, pooledInvoiceRepo, pooledUserRepo, setConfigQueries } =
@@ -1657,14 +1878,15 @@ describe('SalesReportsService', () => {
 
       await service.getCashierPerformance(tenantId);
 
-      // Two logical read units (invoices, users), each in its own bound
-      // transaction; every binding carries the JWT tenant as a parameter.
+      // Three logical read units (invoices, users, cash_shift_sessions), each
+      // in its own bound transaction; every binding carries the JWT tenant.
       expect(setConfigQueries).toEqual([
+        { sql: TENANT_CONTEXT_SET_CONFIG_SQL, parameters: [tenantId] },
         { sql: TENANT_CONTEXT_SET_CONFIG_SQL, parameters: [tenantId] },
         { sql: TENANT_CONTEXT_SET_CONFIG_SQL, parameters: [tenantId] },
       ]);
       expect(boundInvoiceFind).toHaveBeenCalledWith({
-        where: { tenant_id: tenantId, isCanceled: false },
+        where: { tenant_id: tenantId },
       });
       expect(boundUserFind).toHaveBeenCalledWith({
         where: { tenant_id: tenantId },
