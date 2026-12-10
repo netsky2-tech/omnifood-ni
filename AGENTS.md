@@ -38,6 +38,10 @@ This document provides essential context and instructions for AI agents working 
 
 - **Conventional Commits**: `feat:`, `fix:`, `docs:`, `chore:`, etc.
 - **Test-First (TDD)**: Meaningful logic changes must include unit/integration tests.
+- **Real Zero-Mock E2E (Mandatory for every `feat:`)**: Every new feature MUST include real end-to-end verification **without mocks** before opening/merging a PR:
+  - **Backend (`apps/admin_backend`)**: real HTTP + PostgreSQL `.db.e2e-spec.ts` using `createMigrationBuiltSchemaFixture()`, a `NOSUPERUSER NOBYPASSRLS` runtime role, real `INestApplication` + `supertest`, real `AuthGuard` / `RolesGuard` / `CapabilitiesGuard` / `EntitlementsService`, `ValidationPipe`, and real RLS multi-tenant isolation. Mocked controller or unit specs alone are NEVER sufficient to close a feature.
+  - **POS (`apps/pos_app`)**: real local SQLite (`Floor`) + real HTTP integration tests, and **execution/verification on a physical device** whenever the feature touches hardware, printing (ESC/POS, Sunmi, Q80/iPOS), Bluetooth/USB, offline sync, activation/onboarding, or platform-specific UI/lifecycle behavior.
+  - **Owner Dashboard (`apps/owner_dashboard`)**: contract + component tests verified against the real backend DTO/route contracts, plus real end-to-end verification against the live/local backend whenever a new surface or binary export is added.
 - **Error Handling**: Differentiate between local persistence errors and synchronization errors.
 - **Validation**: Strict input validation using NestJS Pipes (backend) and robust casting in Flutter `fromJson`.
 
