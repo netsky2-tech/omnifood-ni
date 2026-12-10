@@ -21,7 +21,9 @@ import {
   DateRangePicker,
   type DateRangeValue,
 } from "@/components/date-range-picker";
+import { ExportButtons } from "@/components/export-buttons";
 import { useDishMargins } from "./use-dish-margins";
+import { downloadDishMarginsExport } from "./inventory-api";
 import type { DishMargin } from "./dish-margins";
 
 /**
@@ -197,11 +199,19 @@ export function DishMarginsPage() {
         </p>
       </header>
 
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-muted-foreground">
-          Período del costo real:
-        </span>
-        <DateRangePicker value={period} onChange={setPeriod} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">
+            Período del costo real:
+          </span>
+          <DateRangePicker value={period} onChange={setPeriod} />
+        </div>
+        <ExportButtons
+          labelPrefix="Exportar margen por plato"
+          onExport={(format) =>
+            downloadDishMarginsExport(period.startDate, period.endDate, format)
+          }
+        />
       </div>
 
       {data && (data.unitsSold ?? 0) > 0 && (

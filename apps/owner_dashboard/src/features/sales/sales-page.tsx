@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSafeSearchParams } from "@/lib/safe-search-params";
 import { DateRangePicker, type DateRangeValue } from "@/components/date-range-picker";
+import { ExportButtons } from "@/components/export-buttons";
 import { StatCard } from "@/components/ui/stat-card";
 import { LoadingState } from "@/components/ui/loading-state";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -10,6 +11,7 @@ import {
   useTopProducts,
   useCashierPerformance,
 } from "./use-sales-reports";
+import { downloadCashierPerformanceExport } from "./sales-api";
 import { useRbac } from "@/lib/rbac";
 import { CreditNotesTab } from "./credit-notes-tab";
 import { ReconciliationsTab } from "./reconciliations-tab";
@@ -303,6 +305,14 @@ function CashiersTab({ startDate, endDate }: { startDate?: string; endDate?: str
 
   return (
     <div className="space-y-6">
+      <div className="flex justify-end">
+        <ExportButtons
+          labelPrefix="Exportar desempeño de cajeros"
+          onExport={(format) =>
+            downloadCashierPerformanceExport(startDate, endDate, format)
+          }
+        />
+      </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           label="Anulaciones"

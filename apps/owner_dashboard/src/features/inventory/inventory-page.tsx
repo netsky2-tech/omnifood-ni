@@ -8,6 +8,7 @@ import { formatLocalDate } from "@/lib/utils";
 import { toFiniteNumber } from "@/lib/numeric";
 import { localize, alertSeverityLabels } from "@/lib/labels";
 import { FreshnessBadge } from "@/components/freshness-badge";
+import { ExportButtons } from "@/components/export-buttons";
 import { DateRangePicker, type DateRangeValue } from "@/components/date-range-picker";
 import { StatCard } from "@/components/ui/stat-card";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -18,6 +19,10 @@ import {
   useKardex,
   useAlerts,
 } from "./use-inventory-reports";
+import {
+  downloadKardexExport,
+  downloadValuationExport,
+} from "./inventory-api";
 import { InsumosTab } from "./insumos-tab";
 import { InventoryDivergencePanel } from "./divergence-panel";
 import { SuppliersTab } from "./suppliers-tab";
@@ -100,6 +105,12 @@ function ValuationTab() {
 
   return (
     <div className="space-y-6">
+      <div className="flex justify-end">
+        <ExportButtons
+          labelPrefix="Exportar valoración"
+          onExport={(format) => downloadValuationExport(format)}
+        />
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard label="Valoración Total" value={formatCurrency(data.totalValuationNio)} />
         <StatCard label="Total Ítems" value={formatNumber(data.totalItemsCount)} />
@@ -421,6 +432,10 @@ function KardexTab({ startDate, endDate }: { startDate?: string; endDate?: strin
             <option value={25}>25</option>
             <option value={50}>50</option>
           </select>
+          <ExportButtons
+            labelPrefix="Exportar kardex"
+            onExport={(format) => downloadKardexExport(activeFilters, format)}
+          />
         </div>
       </div>
 

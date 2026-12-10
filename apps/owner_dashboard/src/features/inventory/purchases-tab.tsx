@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { usePurchases } from "./use-inventory-reports";
+import { downloadPurchasesExport } from "./inventory-api";
 import { PurchasesForm } from "./purchases-form";
+import { ExportButtons } from "@/components/export-buttons";
 import { useSafeSearchParams } from "@/lib/safe-search-params";
 import { StatCard } from "@/components/ui/stat-card";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -175,7 +177,11 @@ export function PurchasesTab({ startDate, endDate }: PurchasesTabProps) {
 
   return (
     <div className="space-y-6" data-testid="purchases-tab-container">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <ExportButtons
+          labelPrefix="Exportar compras"
+          onExport={(format) => downloadPurchasesExport(filters, format)}
+        />
         <Button data-testid="purchases-register-btn" onClick={() => setFormOpen(true)}>
           <Plus className="h-4 w-4 mr-2" />
           Registrar compra

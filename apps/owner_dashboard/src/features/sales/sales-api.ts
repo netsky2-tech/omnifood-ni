@@ -1,4 +1,5 @@
 import { api, type ApiClientMethodOptions } from "@/lib/api";
+import { downloadBinaryFile } from "@/lib/download";
 import type {
   SalesDashboardReport,
   HourlySalesReport,
@@ -40,4 +41,16 @@ export function fetchTopProducts(startDate?: string, endDate?: string, limit?: n
 export function fetchCashierPerformance(startDate?: string, endDate?: string, opts?: ApiClientMethodOptions) {
   const url = `/sales/reports/cashier-performance${toQueryParams({ startDate, endDate })}`;
   return opts ? api.get<CashierPerformanceReport>(url, opts) : api.get<CashierPerformanceReport>(url);
+}
+
+export async function downloadCashierPerformanceExport(
+  startDate: string | undefined,
+  endDate: string | undefined,
+  format: "csv" | "xlsx",
+): Promise<void> {
+  const query = toQueryParams({ startDate, endDate, format });
+  await downloadBinaryFile(
+    `/sales/reports/export/cashier-performance${query}`,
+    `desempeno-cajeros.${format}`,
+  );
 }

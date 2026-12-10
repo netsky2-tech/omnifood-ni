@@ -18,8 +18,10 @@ import { SalesReportsService } from '../services/sales-reports.service';
 import { FiscalReportsService } from '../services/fiscal-reports.service';
 import { SalesExportService } from '../services/sales-export.service';
 import {
+  CashierPerformanceItemDto,
   CashierPerformanceQueryDto,
   CashierPerformanceReportDto,
+  ExportCashierPerformanceQueryDto,
   CorporateMetricsQueryDto,
   CorporateMetricsReportDto,
   DailySeriesQueryDto,
@@ -56,6 +58,11 @@ import {
   REPORT_THROTTLE_TTL_MS,
   TENANT_REPORT_THROTTLER_NAME,
 } from '../security/report-throttle.config';
+import {
+  buildTabularExport,
+  parseTabularExportFormat,
+  toExportStreamableFile,
+} from '../../../core/reporting/tabular-export';
 
 /**
  * Wraps a non-JSON export in a StreamableFile.
@@ -129,6 +136,95 @@ export class ReportsController {
     @Query() query: CashierPerformanceQueryDto,
   ): Promise<CashierPerformanceReportDto> {
     return this.salesReportsService.getCashierPerformance(tenantId, query);
+  }
+
+  @Get('export/cashier-performance')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({
+    [TENANT_REPORT_THROTTLER_NAME]: {
+      limit: REPORTS_PER_TENANT_LIMIT,
+      ttl: REPORT_THROTTLE_TTL_MS,
+    },
+  })
+  async exportCashierPerformance(
+    @GetTenantId() tenantId: string,
+    @Query() query: ExportCashierPerformanceQueryDto,
+  ): Promise<StreamableFile> {
+    const parsedFormat = parseTabularExportFormat(query.format);
+    const report = await this.salesReportsService.getCashierPerformance(
+      tenantId,
+      query,
+    );
+    const payload = await buildTabularExport<CashierPerformanceItemDto>({
+      format: parsedFormat,
+      filenameBase: 'desempeno-cajeros',
+      sheetName: 'Cajeros',
+      columns: [
+        {
+          key: 'cashierName',
+          header: 'Cajero',
+          width: 26,
+          value: (r) => r.cashierName,
+        },
+        {
+          key: 'invoiceCount',
+          header: 'Facturas',
+          numFmt: '#,##0',
+          value: (r) => r.invoiceCount,
+        },
+        {
+          key: 'totalSales',
+          header: 'Ventas Netas (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => r.totalSales,
+        },
+        {
+          key: 'ticketAverage',
+          header: 'Ticket Promedio (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => r.ticketAverage,
+        },
+        {
+          key: 'voidCount',
+          header: 'Anulaciones',
+          numFmt: '#,##0',
+          value: (r) => r.voidCount,
+        },
+        {
+          key: 'voidAmountNio',
+          header: 'Monto Anulado (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => r.voidAmountNio,
+        },
+        {
+          key: 'shiftCount',
+          header: 'Turnos Cerrados',
+          numFmt: '#,##0',
+          value: (r) => r.shiftCount,
+        },
+        {
+          key: 'shiftsWithDiscrepancyCount',
+          header: 'Turnos con Diferencia',
+          numFmt: '#,##0',
+          value: (r) => r.shiftsWithDiscrepancyCount,
+        },
+        {
+          key: 'cashDiscrepancyNetNio',
+          header: 'Diferencia Neta (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => r.cashDiscrepancyNetNio,
+        },
+        {
+          key: 'cashDiscrepancyAbsNio',
+          header: 'Diferencia Abs. (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => r.cashDiscrepancyAbsNio,
+        },
+      ],
+      rows: report.cashiers,
+    });
+    return toExportStreamableFile(payload);
   }
 
   @Get('corporate-metrics')

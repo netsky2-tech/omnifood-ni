@@ -439,4 +439,119 @@ describe('InventoryReportsController', () => {
     ).toHaveBeenCalledWith('tenant-1', 'prod-1');
     expect(result).toBe(margin);
   });
+
+  describe('Operational CSV/XLSX exports (#1017)', () => {
+    it('exports valuation report as CSV and XLSX StreamableFile', async () => {
+      service.getValuationReport.mockResolvedValue({
+        totalValuationNio: 1200,
+        totalItemsCount: 1,
+        itemsWithStockCount: 1,
+        itemsLowStockCount: 0,
+        itemsNegativeStockCount: 0,
+        generatedAt: '2026-12-10T10:00:00Z',
+        items: [
+          {
+            id: 'i1',
+            name: 'Café Grano',
+            consumptionUom: 'kg',
+            stock: 10,
+            averageCostNio: 120,
+            totalValuationNio: 1200,
+            isLowStock: false,
+            isNegativeStock: false,
+            isPerishable: true,
+          },
+        ],
+      });
+
+      const csvFile = await controller.exportValuationReport('tenant-1', 'csv');
+      expect(csvFile).toBeInstanceOf(StreamableFile);
+      expect(csvFile.options.type).toBe('text/csv; charset=utf-8');
+      expect(csvFile.options.disposition).toBe(
+        'attachment; filename="valoracion-inventario.csv"',
+      );
+
+      const xlsxFile = await controller.exportValuationReport(
+        'tenant-1',
+        'xlsx',
+      );
+      expect(xlsxFile).toBeInstanceOf(StreamableFile);
+      expect(xlsxFile.options.type).toBe(
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      expect(xlsxFile.options.disposition).toBe(
+        'attachment; filename="valoracion-inventario.xlsx"',
+      );
+    });
+
+    it('exports kardex report respecting filters', async () => {
+      service.getKardexReport.mockResolvedValue({
+        totalCount: 1,
+        filters: {},
+        generatedAt: '2026-12-10T10:00:00Z',
+        movements: [
+          {
+            id: 'm1',
+            insumoId: 'i1',
+            insumoName: 'Café Grano',
+            consumptionUom: 'kg',
+            type: MovementType.PURCHASE,
+            quantity: 5,
+            stockBefore: 5,
+            stockAfter: 10,
+            unitCostNio: 120,
+            totalCostNio: 600,
+            createdAt: '2026-12-10T10:00:00Z',
+          },
+        ],
+      });
+
+      const file = await controller.exportKardexReport(
+        'tenant-1',
+        '2026-12-01',
+        '2026-12-10',
+        'i1',
+        MovementType.PURCHASE,
+        undefined,
+        'csv',
+      );
+
+      expect(service.getKardexReport).toHaveBeenCalledWith('tenant-1', {
+        from: '2026-12-01',
+        to: '2026-12-10',
+        insumoId: 'i1',
+        type: MovementType.PURCHASE,
+        warehouseId: undefined,
+        limit: 1000,
+        offset: 0,
+      });
+      expect(file).toBeInstanceOf(StreamableFile);
+      expect(file.options.disposition).toBe(
+        'attachment; filename="kardex-movimientos.csv"',
+      );
+    });
+
+    it('exports dish margins respecting date range', async () => {
+      theoreticalCostService.listDishMargins.mockResolvedValue({
+        dishes: [],
+        skipped: [],
+      } as never);
+
+      const file = await controller.exportDishMargins(
+        'tenant-1',
+        '2026-12-01',
+        '2026-12-10',
+        'xlsx',
+      );
+
+      expect(theoreticalCostService.listDishMargins).toHaveBeenCalledWith(
+        'tenant-1',
+        { from: '2026-12-01', to: '2026-12-10' },
+      );
+      expect(file).toBeInstanceOf(StreamableFile);
+      expect(file.options.disposition).toBe(
+        'attachment; filename="margen-por-plato.xlsx"',
+      );
+    });
+  });
 });

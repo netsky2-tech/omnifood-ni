@@ -11,7 +11,15 @@ import {
 } from '@nestjs/common';
 import { InventoryReportsService } from '../services/inventory-reports.service';
 import { InventoryValuationService } from '../inventory-valuation.service';
-import { TheoreticalCostService } from '../services/theoretical-cost.service';
+import {
+  TheoreticalCostService,
+  type DishMargin,
+} from '../services/theoretical-cost.service';
+import {
+  buildTabularExport,
+  parseTabularExportFormat,
+  toExportStreamableFile,
+} from '../../../core/reporting/tabular-export';
 import {
   ApplyValuationWritedownDto,
   SetMarketPriceDto,
@@ -30,8 +38,10 @@ import { MovementType } from '../entities/inventory-movement.entity';
 import {
   CogsReportDto,
   InventoryAlertsSummaryDto,
+  InventoryValuationItemDto,
   InventoryValuationReportDto,
   KardexReportDto,
+  KardexReportItemDto,
   LotExpirationAlertsReportDto,
   ShrinkageSummaryReportDto,
 } from '../dto/inventory-reports.dto';
@@ -60,6 +70,68 @@ export class InventoryReportsController {
     return this.reportsService.getValuationReport(tenantId);
   }
 
+  @Get('valuation/export')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @RequireCapability('reports.margins')
+  async exportValuationReport(
+    @GetTenantId() tenantId: string,
+    @Query('format') format?: string,
+  ): Promise<StreamableFile> {
+    const parsedFormat = parseTabularExportFormat(format);
+    const report = await this.reportsService.getValuationReport(tenantId);
+    const payload = await buildTabularExport<InventoryValuationItemDto>({
+      format: parsedFormat,
+      filenameBase: 'valoracion-inventario',
+      sheetName: 'Valoración',
+      columns: [
+        { key: 'name', header: 'Insumo', width: 28, value: (r) => r.name },
+        {
+          key: 'uom',
+          header: 'UoM',
+          width: 10,
+          value: (r) => r.consumptionUom,
+        },
+        {
+          key: 'stock',
+          header: 'Stock',
+          numFmt: '#,##0.0000',
+          value: (r) => r.stock,
+        },
+        {
+          key: 'avgCost',
+          header: 'Costo Prom. (NIO)',
+          numFmt: '#,##0.0000',
+          value: (r) => r.averageCostNio,
+        },
+        {
+          key: 'valuation',
+          header: 'Valoración (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => r.totalValuationNio,
+        },
+        {
+          key: 'minStock',
+          header: 'Stock Mínimo',
+          numFmt: '#,##0.0000',
+          value: (r) => r.stockMin ?? null,
+        },
+        {
+          key: 'status',
+          header: 'Estado',
+          width: 16,
+          value: (r) =>
+            r.isNegativeStock
+              ? 'Stock Negativo'
+              : r.isLowStock
+                ? 'Stock Bajo'
+                : 'Óptimo',
+        },
+      ],
+      rows: report.items,
+    });
+    return toExportStreamableFile(payload);
+  }
+
   /**
    * R8 (H8): the cost/margin surface per dish the theoretical-cost calculator
    * never had. `GET dish-margins` prices every COMPOUND/PREPARED product with
@@ -80,6 +152,73 @@ export class InventoryReportsController {
     @Query('to') to?: string,
   ): Promise<unknown> {
     return this.theoreticalCostService.listDishMargins(tenantId, { from, to });
+  }
+
+  @Get('dish-margins/export')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @RequireCapability('inventory.cooking')
+  async exportDishMargins(
+    @GetTenantId() tenantId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('format') format?: string,
+  ): Promise<StreamableFile> {
+    const parsedFormat = parseTabularExportFormat(format);
+    const result = await this.theoreticalCostService.listDishMargins(tenantId, {
+      from,
+      to,
+    });
+    const payload = await buildTabularExport<DishMargin>({
+      format: parsedFormat,
+      filenameBase: 'margen-por-plato',
+      sheetName: 'Márgenes por Plato',
+      columns: [
+        {
+          key: 'productName',
+          header: 'Plato',
+          width: 28,
+          value: (r) => r.productName,
+        },
+        {
+          key: 'unitTheoreticalCostNio',
+          header: 'Costo Receta (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => r.unitTheoreticalCostNio,
+        },
+        {
+          key: 'unitActualCostNio',
+          header: 'Costo Real (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => r.unitActualCostNio ?? null,
+        },
+        {
+          key: 'sellingPriceNio',
+          header: 'Precio Venta (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => r.sellingPriceNio ?? null,
+        },
+        {
+          key: 'grossMarginNio',
+          header: 'Margen Bruto (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => r.grossMarginNio ?? null,
+        },
+        {
+          key: 'grossMarginPct',
+          header: 'Margen %',
+          numFmt: '0.00',
+          value: (r) => r.grossMarginPct ?? null,
+        },
+        {
+          key: 'unitsSold',
+          header: 'Unidades Vendidas',
+          numFmt: '#,##0',
+          value: (r) => r.unitsSold ?? null,
+        },
+      ],
+      rows: result.dishes,
+    });
+    return toExportStreamableFile(payload);
   }
 
   @Get('theoretical-cost')
@@ -172,6 +311,100 @@ export class InventoryReportsController {
       limit: limit != null ? Number(limit) : undefined,
       offset: offset != null ? Number(offset) : undefined,
     });
+  }
+
+  @Get('kardex/export')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @RequireCapability('inventory.retail')
+  async exportKardexReport(
+    @GetTenantId() tenantId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('insumoId') insumoId?: string,
+    @Query('type') type?: MovementType,
+    @Query('warehouseId') warehouseId?: string,
+    @Query('format') format?: string,
+  ): Promise<StreamableFile> {
+    const parsedFormat = parseTabularExportFormat(format);
+    const report = await this.reportsService.getKardexReport(tenantId, {
+      from,
+      to,
+      insumoId,
+      type,
+      warehouseId,
+      limit: 1000,
+      offset: 0,
+    });
+    const payload = await buildTabularExport<KardexReportItemDto>({
+      format: parsedFormat,
+      filenameBase: 'kardex-movimientos',
+      sheetName: 'Kardex',
+      columns: [
+        {
+          key: 'createdAt',
+          header: 'Fecha',
+          width: 22,
+          value: (r) => r.createdAt,
+        },
+        {
+          key: 'insumoName',
+          header: 'Insumo',
+          width: 26,
+          value: (r) => r.insumoName,
+        },
+        {
+          key: 'uom',
+          header: 'UoM',
+          width: 10,
+          value: (r) => r.consumptionUom,
+        },
+        { key: 'type', header: 'Tipo', width: 18, value: (r) => r.type },
+        {
+          key: 'quantity',
+          header: 'Cantidad',
+          numFmt: '#,##0.0000',
+          value: (r) => r.quantity,
+        },
+        {
+          key: 'stockBefore',
+          header: 'Stock Anterior',
+          numFmt: '#,##0.0000',
+          value: (r) => r.stockBefore,
+        },
+        {
+          key: 'stockAfter',
+          header: 'Stock Posterior',
+          numFmt: '#,##0.0000',
+          value: (r) => r.stockAfter,
+        },
+        {
+          key: 'unitCostNio',
+          header: 'Costo Unit. (NIO)',
+          numFmt: '#,##0.0000',
+          value: (r) => r.unitCostNio ?? null,
+        },
+        {
+          key: 'totalCostNio',
+          header: 'Costo Total (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => r.totalCostNio ?? null,
+        },
+        {
+          key: 'sourceDocumentType',
+          header: 'Documento Origen',
+          width: 18,
+          value: (r) => r.sourceDocumentType ?? null,
+        },
+        {
+          key: 'reason',
+          header: 'Referencia / Motivo',
+          width: 24,
+          value: (r) => r.reason ?? null,
+        },
+      ],
+      rows: report.movements,
+    });
+    return toExportStreamableFile(payload);
   }
 
   @Get('alerts')
