@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FreshnessBadge } from "@/components/freshness-badge";
+import { ExportButtons } from "@/components/export-buttons";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
   localize,
@@ -29,7 +30,12 @@ import {
 } from "./use-audit-events";
 import type { AuditEvent, AuditSeverity } from "./types";
 import { SupervisionReviewPanel } from "./supervision-review-panel";
-import type { AuditLedgerEntry, AuditIntegrityAlert } from "./audit-api";
+import {
+  downloadAuditEventsExport,
+  downloadAuditLedgerExport,
+  type AuditLedgerEntry,
+  type AuditIntegrityAlert,
+} from "./audit-api";
 
 type SeverityFilter = AuditSeverity | undefined;
 
@@ -589,6 +595,28 @@ export function AuditPage() {
         >
           Revisión de supervisiones
         </button>
+        {!isSupervisionView && (
+          <div className="ml-auto">
+            <ExportButtons
+              labelPrefix={
+                isLedgerView
+                  ? "Exportar bitácora POS"
+                  : "Exportar eventos de auditoría"
+              }
+              onExport={(format) =>
+                isLedgerView
+                  ? downloadAuditLedgerExport(
+                      { startDate, endDate, actorUserId, targetType },
+                      format,
+                    )
+                  : downloadAuditEventsExport(
+                      { startDate, endDate, severity },
+                      format,
+                    )
+              }
+            />
+          </div>
+        )}
       </div>
       <p className="text-xs text-muted-foreground -mt-3">
         {isSupervisionView

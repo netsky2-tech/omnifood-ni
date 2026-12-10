@@ -182,3 +182,60 @@ export async function downloadCountSessionPrintablePdf(
     `conteo-fisico-${sanitized}.pdf`,
   );
 }
+
+export async function downloadValuationExport(
+  format: "csv" | "xlsx",
+): Promise<void> {
+  await downloadBinaryFile(
+    `/inventory/reports/valuation/export?format=${format}`,
+    `valoracion-inventario.${format}`,
+  );
+}
+
+export async function downloadKardexExport(
+  filters: KardexFilters = {},
+  format: "csv" | "xlsx",
+): Promise<void> {
+  const query = toQueryParams({
+    from: filters.from,
+    to: filters.to,
+    insumoId: filters.insumoId,
+    type: filters.type,
+    warehouseId: filters.warehouseId,
+    format,
+  });
+  await downloadBinaryFile(
+    `/inventory/reports/kardex/export${query}`,
+    `kardex-movimientos.${format}`,
+  );
+}
+
+export async function downloadPurchasesExport(
+  filters: PurchaseFilters = {},
+  format: "csv" | "xlsx",
+): Promise<void> {
+  const query = toQueryParams({
+    startDate: filters.startDate,
+    endDate: filters.endDate,
+    supplierId: filters.supplierId,
+    insumoId: filters.insumoId,
+    limit: filters.limit,
+    format,
+  });
+  await downloadBinaryFile(
+    `/inventory/purchases/export${query}`,
+    `historial-compras.${format}`,
+  );
+}
+
+export async function downloadDishMarginsExport(
+  from: string | undefined,
+  to: string | undefined,
+  format: "csv" | "xlsx",
+): Promise<void> {
+  const query = toQueryParams({ from, to, format });
+  await downloadBinaryFile(
+    `/inventory/reports/dish-margins/export${query}`,
+    `margen-por-plato.${format}`,
+  );
+}

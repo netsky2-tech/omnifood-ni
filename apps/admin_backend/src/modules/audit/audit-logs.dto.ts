@@ -164,3 +164,9 @@ export class AuditLedgerQueryDto {
   @Max(100)
   limit?: number;
 }
+
+export class ExportAuditLedgerQueryDto extends AuditLedgerQueryDto {
+  @IsOptional()
+  @IsString()
+  format?: string;
+}

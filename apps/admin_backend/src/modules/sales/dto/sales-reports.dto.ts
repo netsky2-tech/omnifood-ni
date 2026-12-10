@@ -58,6 +58,12 @@ export class CashierPerformanceQueryDto {
   endDate?: string;
 }
 
+export class ExportCashierPerformanceQueryDto extends CashierPerformanceQueryDto {
+  @IsOptional()
+  @IsString()
+  format?: string;
+}
+
 /**
  * Daily Sales Trend query (PRD §14, Dashboard V2 Batch 5a). Both bounds are
  * required: a range shorter than 2 days must use the hourly route, and the

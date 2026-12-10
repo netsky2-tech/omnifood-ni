@@ -1,4 +1,5 @@
 import { api, type ApiClientMethodOptions } from "@/lib/api";
+import { downloadBinaryFile } from "@/lib/download";
 import type {
   AuditEvent,
   AuditEventsResponse,
@@ -329,4 +330,39 @@ export function fetchAuditEvents(
   return opts
     ? api.get<unknown>(url, opts).then(normalizeAuditEvents)
     : api.get<unknown>(url).then(normalizeAuditEvents);
+}
+
+export async function downloadAuditEventsExport(
+  filters: {
+    startDate?: string;
+    endDate?: string;
+    severity?: AuditSeverity;
+    limit?: number;
+  },
+  format: "csv" | "xlsx",
+): Promise<void> {
+  const url = `/operations/audit/events/export${toQueryParams({
+    ...filters,
+    format,
+  })}`;
+  await downloadBinaryFile(url, `auditoria-eventos.${format}`);
+}
+
+export async function downloadAuditLedgerExport(
+  filters: {
+    startDate?: string;
+    endDate?: string;
+    actorUserId?: string;
+    targetType?: string;
+    targetId?: string;
+    action?: string;
+    limit?: number;
+  },
+  format: "csv" | "xlsx",
+): Promise<void> {
+  const url = `/operations/audit/ledger/export${toQueryParams({
+    ...filters,
+    format,
+  })}`;
+  await downloadBinaryFile(url, `auditoria-pos-ledger.${format}`);
 }

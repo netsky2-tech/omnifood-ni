@@ -7,11 +7,17 @@ import {
   Body,
   Param,
   Query,
+  StreamableFile,
   UnauthorizedException,
   UseGuards,
   UseInterceptors,
   Req,
 } from '@nestjs/common';
+import {
+  buildTabularExport,
+  parseTabularExportFormat,
+  toExportStreamableFile,
+} from '../../core/reporting/tabular-export';
 import { Request } from 'express';
 import { randomUUID } from 'crypto';
 import { ShrinkageService } from './shrinkage.service';
@@ -41,7 +47,10 @@ import { Roles } from '../../core/decorators/roles.decorator';
 import { UserRole } from '../identity/entities/user.entity';
 import { FxRateResolverService } from './fx-rate-resolver.service';
 import { GetBcnFxRateQueryDto } from './dto/get-bcn-fx-rate-query.dto';
-import { ListPurchasesQueryDto } from './dto/list-purchases-query.dto';
+import {
+  ExportPurchasesQueryDto,
+  ListPurchasesQueryDto,
+} from './dto/list-purchases-query.dto';
 import {
   serializePurchaseDocument,
   serializePurchaseDocuments,
@@ -219,6 +228,115 @@ export class InventoryMovementController {
         limit: query.limit,
       }),
     );
+  }
+
+  @Get('purchases/export')
+  @UseGuards(AuthGuard, RolesGuard, CapabilitiesGuard)
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @RequireCapability('inventory.retail')
+  async exportPurchases(
+    @Query() query: ExportPurchasesQueryDto,
+    @GetTenantId() tenantId: string,
+  ): Promise<StreamableFile> {
+    const parsedFormat = parseTabularExportFormat(query.format);
+    const docs = serializePurchaseDocuments(
+      await this.purchaseService.listPurchases({
+        tenantId,
+        startDate: query.startDate,
+        endDate: query.endDate,
+        supplierId: query.supplierId,
+        insumoId: query.insumoId,
+        limit: query.limit ?? 500,
+      }),
+    );
+    type PurchaseExportRow = (typeof docs)[number];
+    const payload = await buildTabularExport<PurchaseExportRow>({
+      format: parsedFormat,
+      filenameBase: 'historial-compras',
+      sheetName: 'Compras',
+      columns: [
+        {
+          key: 'invoiceDate',
+          header: 'Fecha Factura',
+          width: 14,
+          value: (r) => r.invoice_date,
+        },
+        {
+          key: 'invoiceNumber',
+          header: 'No. Factura',
+          width: 18,
+          value: (r) => r.invoice_number,
+        },
+        {
+          key: 'documentType',
+          header: 'Tipo Doc.',
+          width: 14,
+          value: (r) => r.document_type,
+        },
+        {
+          key: 'supplier',
+          header: 'Proveedor',
+          width: 24,
+          value: (r) => r.supplier?.name ?? r.supplier_id,
+        },
+        {
+          key: 'insumo',
+          header: 'Insumo',
+          width: 26,
+          value: (r) => r.insumo?.name ?? r.insumo_id,
+        },
+        {
+          key: 'uom',
+          header: 'UoM',
+          width: 10,
+          value: (r) => r.insumo?.consumptionUom ?? null,
+        },
+        {
+          key: 'quantity',
+          header: 'Cantidad',
+          numFmt: '#,##0.0000',
+          value: (r) => r.quantity,
+        },
+        {
+          key: 'currency',
+          header: 'Moneda',
+          width: 10,
+          value: (r) => r.currency,
+        },
+        {
+          key: 'unitCost',
+          header: 'Costo Unit. Orig.',
+          numFmt: '#,##0.0000',
+          value: (r) => r.unit_cost,
+        },
+        {
+          key: 'unitCostNio',
+          header: 'Costo Unit. (NIO)',
+          numFmt: '#,##0.0000',
+          value: (r) => r.unit_cost_nio,
+        },
+        {
+          key: 'totalNio',
+          header: 'Total (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => Number((r.quantity * r.unit_cost_nio).toFixed(2)),
+        },
+        {
+          key: 'lotCode',
+          header: 'Lote',
+          width: 16,
+          value: (r) => r.lot_code ?? null,
+        },
+        {
+          key: 'expirationDate',
+          header: 'Vencimiento',
+          width: 14,
+          value: (r) => r.expiration_date ?? null,
+        },
+      ],
+      rows: docs,
+    });
+    return toExportStreamableFile(payload);
   }
 
   @Post('purchases')
