@@ -32,6 +32,7 @@ import {
   InventoryAlertsSummaryDto,
   InventoryValuationReportDto,
   KardexReportDto,
+  LotExpirationAlertsReportDto,
   ShrinkageSummaryReportDto,
 } from '../dto/inventory-reports.dto';
 import { CapabilitiesGuard } from '../../entitlements/guards/capabilities.guard';
@@ -197,6 +198,23 @@ export class InventoryReportsController {
       fromDate,
       toDate,
     );
+  }
+
+  @Get('lot-expirations')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  // ENT-03 (issue #984 / #1026): lot expiration alerts → `inventory.retail` (catalog §3).
+  @RequireCapability('inventory.retail')
+  async getLotExpirationAlertsReport(
+    @GetTenantId() tenantId: string,
+    @Query('windowDays') windowDays?: string,
+    @Query('asOf') asOfDate?: string,
+  ): Promise<LotExpirationAlertsReportDto> {
+    const parsedWindow =
+      windowDays != null && windowDays !== '' ? Number(windowDays) : undefined;
+    return this.reportsService.getLotExpirationAlertsReport(tenantId, {
+      windowDays: Number.isFinite(parsedWindow) ? parsedWindow : undefined,
+      asOfDate,
+    });
   }
 
   @Get('count-sessions')

@@ -28,6 +28,7 @@ describe('InventoryReportsController', () => {
       getKardexReport: jest.fn(),
       getAlertsSummaryReport: jest.fn(),
       getShrinkageSummaryReport: jest.fn(),
+      getLotExpirationAlertsReport: jest.fn(),
     } as unknown as jest.Mocked<InventoryReportsService>;
 
     const printableService = {
@@ -313,6 +314,36 @@ describe('InventoryReportsController', () => {
       '2026-10-31',
     );
     expect(result).toBe(mockShrinkageSummary);
+  });
+
+  it('delegates lot expiration alerts report retrieval with parsed windowDays and asOfDate', async () => {
+    const mockReport = {
+      asOfDate: '2026-12-10',
+      windowDays: 30,
+      totalLotsCount: 1,
+      expiredCount: 1,
+      expiringSoonCount: 0,
+      expiredValueNio: 200,
+      expiringSoonValueNio: 0,
+      generatedAt: '2026-12-10T12:00:00Z',
+      lots: [],
+    };
+    service.getLotExpirationAlertsReport.mockResolvedValue(mockReport);
+
+    const result = await controller.getLotExpirationAlertsReport(
+      'tenant-1',
+      '30',
+      '2026-12-10',
+    );
+
+    expect(service.getLotExpirationAlertsReport).toHaveBeenCalledWith(
+      'tenant-1',
+      {
+        windowDays: 30,
+        asOfDate: '2026-12-10',
+      },
+    );
+    expect(result).toBe(mockReport);
   });
 
   it('delegates the market-price upsert to InventoryValuationService (R12)', async () => {

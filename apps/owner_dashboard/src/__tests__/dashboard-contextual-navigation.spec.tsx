@@ -42,6 +42,7 @@ vi.mock("@/features/inventory/use-inventory-reports", () => ({
     },
     isLoading: false,
   })),
+  useLotExpirations: vi.fn(() => ({ data: undefined, isLoading: false, error: null })),
 }));
 
 vi.mock("@/features/dashboard/use-dashboard-charts", () => ({

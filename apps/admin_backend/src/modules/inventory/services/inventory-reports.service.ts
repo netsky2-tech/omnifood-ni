@@ -2,12 +2,17 @@ import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { runInTenantTransaction } from '../../../core/database/tenant-transaction';
 import { Insumo } from '../entities/insumo.entity';
+import { Batch } from '../entities/batch.entity';
 import {
   InventoryMovement,
   MovementType,
 } from '../entities/inventory-movement.entity';
 import { Shrinkage } from '../entities/shrinkage.entity';
 import { MERMA_REASONS, normalizeMermaReason } from '../merma-taxonomy';
+import {
+  calendarDayOf,
+  toCalendarDay,
+} from '../../../core/database/calendar-day';
 import {
   CogsReportDto,
   CogsReportItemDto,
@@ -22,6 +27,9 @@ import {
   KardexFilterQueryDto,
   KardexReportDto,
   KardexReportItemDto,
+  LotExpirationAlertItemDto,
+  LotExpirationAlertsReportDto,
+  LotExpirationStatus,
   ShrinkageByInsumoItemDto,
   ShrinkageByInsumoReasonBreakdownDto,
   ShrinkageByReasonItemDto,
@@ -39,6 +47,16 @@ import {
 
 const round4 = (value: number): number =>
   Number((Math.round((value + Number.EPSILON) * 10000) / 10000).toFixed(4));
+
+const MS_PER_DAY = 86_400_000;
+
+const calendarDayDiff = (targetDay: string, baseDay: string): number => {
+  const [ty, tm, td] = targetDay.split('-').map(Number);
+  const [by, bm, bd] = baseDay.split('-').map(Number);
+  const targetUtc = Date.UTC(ty, tm - 1, td);
+  const baseUtc = Date.UTC(by, bm - 1, bd);
+  return Math.round((targetUtc - baseUtc) / MS_PER_DAY);
+};
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -927,6 +945,133 @@ export class InventoryReportsService {
       byReason,
       byInsumo,
       generatedAt: new Date().toISOString(),
+    };
+  }
+
+  async getLotExpirationAlertsReport(
+    tenantId: string,
+    options?: { windowDays?: number; asOfDate?: string },
+  ): Promise<LotExpirationAlertsReportDto> {
+    const rawWindow = options?.windowDays ?? 15;
+    const windowDays = Math.min(365, Math.max(1, Math.trunc(rawWindow)));
+    const asOfDate = options?.asOfDate?.trim()
+      ? toCalendarDay(options.asOfDate)
+      : currentLocalDateKey();
+
+    const { batches, insumos } = await runInTenantTransaction(
+      this.dataSource,
+      tenantId,
+      async (manager) => {
+        const batchRepo = manager.getRepository(Batch);
+        const insumoRepo = manager.getRepository(Insumo);
+
+        const batches = await batchRepo
+          .createQueryBuilder('b')
+          .where('b.tenant_id = :tenantId', { tenantId })
+          .andWhere('b.remaining_stock > 0')
+          .andWhere('b.expiration_date IS NOT NULL')
+          .getMany();
+
+        const insumos =
+          batches.length > 0
+            ? await insumoRepo.find({ where: { tenant_id: tenantId } })
+            : [];
+
+        return { batches, insumos };
+      },
+    );
+
+    const insumoMap = new Map(insumos.map((i) => [i.id, i]));
+    let expiredCount = 0;
+    let expiringSoonCount = 0;
+    let expiredValueNio = 0;
+    let expiringSoonValueNio = 0;
+    const lots: LotExpirationAlertItemDto[] = [];
+
+    for (const batch of batches) {
+      const remainingStock = round4(Number(batch.remaining_stock));
+      if (!Number.isFinite(remainingStock) || remainingStock <= 0) continue;
+
+      const rawExp: unknown = batch.expiration_date;
+      if (!rawExp) continue;
+
+      let expirationDate: string;
+      try {
+        expirationDate =
+          typeof rawExp === 'string'
+            ? toCalendarDay(rawExp)
+            : rawExp instanceof Date
+              ? calendarDayOf(rawExp)
+              : '';
+      } catch {
+        continue;
+      }
+      if (!expirationDate) continue;
+
+      const daysRemaining = calendarDayDiff(expirationDate, asOfDate);
+      if (daysRemaining > windowDays) continue;
+
+      const rawRec: unknown = batch.received_date;
+      let receivedDate = '';
+      if (typeof rawRec === 'string' && rawRec.trim() !== '') {
+        try {
+          receivedDate = toCalendarDay(rawRec);
+        } catch {
+          receivedDate = rawRec;
+        }
+      } else if (rawRec instanceof Date) {
+        receivedDate = calendarDayOf(rawRec);
+      }
+
+      const insumo = insumoMap.get(batch.insumo_id);
+      const status: LotExpirationStatus =
+        daysRemaining < 0 ? 'EXPIRED' : 'EXPIRING_SOON';
+      const unitCostNio = round4(
+        Number(batch.cost ?? insumo?.averageCost ?? 0),
+      );
+      const estimatedValueNio = round4(remainingStock * unitCostNio);
+
+      if (status === 'EXPIRED') {
+        expiredCount += 1;
+        expiredValueNio = round4(expiredValueNio + estimatedValueNio);
+      } else {
+        expiringSoonCount += 1;
+        expiringSoonValueNio = round4(expiringSoonValueNio + estimatedValueNio);
+      }
+
+      lots.push({
+        batchId: batch.id,
+        insumoId: batch.insumo_id,
+        insumoName: insumo?.name ?? batch.insumo_id,
+        consumptionUom: insumo?.consumptionUom ?? 'unit',
+        batchNumber: batch.batch_number,
+        receivedDate,
+        expirationDate,
+        daysRemaining,
+        status,
+        remainingStock,
+        unitCostNio,
+        estimatedValueNio,
+      });
+    }
+
+    lots.sort(
+      (a, b) =>
+        a.daysRemaining - b.daysRemaining ||
+        b.estimatedValueNio - a.estimatedValueNio ||
+        a.insumoName.localeCompare(b.insumoName),
+    );
+
+    return {
+      asOfDate,
+      windowDays,
+      totalLotsCount: lots.length,
+      expiredCount,
+      expiringSoonCount,
+      expiredValueNio,
+      expiringSoonValueNio,
+      generatedAt: new Date().toISOString(),
+      lots,
     };
   }
 }

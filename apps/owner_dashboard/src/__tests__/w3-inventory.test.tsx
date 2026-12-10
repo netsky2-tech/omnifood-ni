@@ -8,6 +8,7 @@ import {
   useKardex,
   useAlerts,
   useShrinkageSummary,
+  useLotExpirations,
 } from "@/features/inventory/use-inventory-reports";
 
 // ENT-05: these fixtures assert the valuation TABLE, not the plan. The page
@@ -246,6 +247,50 @@ vi.mock("@/features/inventory/use-inventory-reports", () => ({
     isLoading: false,
     error: null,
   })),
+  useLotExpirations: vi.fn(() => ({
+    data: {
+      asOfDate: "2026-12-10",
+      windowDays: 15,
+      totalLotsCount: 2,
+      expiredCount: 1,
+      expiringSoonCount: 1,
+      expiredValueNio: 200,
+      expiringSoonValueNio: 360,
+      generatedAt: "2026-12-10T15:30:00Z",
+      lots: [
+        {
+          batchId: "b1",
+          insumoId: "i6",
+          insumoName: "Crema Dulce",
+          consumptionUom: "L",
+          batchNumber: "LOT-001",
+          receivedDate: "2026-11-01",
+          expirationDate: "2026-12-06",
+          daysRemaining: -4,
+          status: "EXPIRED",
+          remainingStock: 4,
+          unitCostNio: 50,
+          estimatedValueNio: 200,
+        },
+        {
+          batchId: "b2",
+          insumoId: "i5",
+          insumoName: "Queso Mozzarella",
+          consumptionUom: "kg",
+          batchNumber: "LOT-002",
+          receivedDate: "2026-11-25",
+          expirationDate: "2026-12-20",
+          daysRemaining: 10,
+          status: "EXPIRING_SOON",
+          remainingStock: 3,
+          unitCostNio: 120,
+          estimatedValueNio: 360,
+        },
+      ],
+    },
+    isLoading: false,
+    error: null,
+  })),
 }));
 
 function TestWrapper({ children }: { children: React.ReactNode }) {
@@ -336,6 +381,33 @@ describe("W3 — InventoryPage", () => {
       expect(screen.getByText("Todos los motivos")).toBeInTheDocument();
       expect(screen.getByText("Pan Brioche")).toBeInTheDocument();
       expect(screen.queryByText("Carne Molida")).not.toBeInTheDocument();
+    });
+  });
+
+  it("renders lot expiration alerts inside Alertas tab with window selector and status filter", async () => {
+    render(<InventoryPage />, { wrapper: TestWrapper });
+    screen.getByText("Alertas").click();
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Lotes vencidos y próximos a vencer"),
+      ).toBeInTheDocument();
+      expect(screen.getByText("LOT-001")).toBeInTheDocument();
+      expect(screen.getByText("LOT-002")).toBeInTheDocument();
+      expect(screen.getByText("Vencido")).toBeInTheDocument();
+      expect(screen.getByText("Próximo a vencer")).toBeInTheDocument();
+      expect(screen.getByText("Vencido hace 4 días")).toBeInTheDocument();
+      expect(screen.getByText("En 10 días")).toBeInTheDocument();
+      expect(screen.getByText("7 días")).toBeInTheDocument();
+      expect(screen.getByText("15 días")).toBeInTheDocument();
+      expect(screen.getByText("30 días")).toBeInTheDocument();
+    });
+
+    // Filter to EXPIRED only
+    screen.getByText(/Vencidos \(1\)/).click();
+    await waitFor(() => {
+      expect(screen.getByText("LOT-001")).toBeInTheDocument();
+      expect(screen.queryByText("LOT-002")).not.toBeInTheDocument();
     });
   });
 
@@ -553,6 +625,9 @@ describe("W3 — InventoryPage error states", () => {
     vi.mocked(useShrinkageSummary).mockReturnValue({
       data: undefined, isLoading: false, error: new Error("DB connection lost"),
     } as ReturnType<typeof useShrinkageSummary>);
+    vi.mocked(useLotExpirations).mockReturnValue({
+      data: undefined, isLoading: false, error: new Error("DB connection lost"),
+    } as ReturnType<typeof useLotExpirations>);
   });
 
   it("renders empty state on valuation tab when error", () => {

@@ -9,6 +9,7 @@ import {
   MovementType,
 } from '../entities/inventory-movement.entity';
 import { Shrinkage } from '../entities/shrinkage.entity';
+import { Batch } from '../entities/batch.entity';
 import { MERMA_REASONS } from '../merma-taxonomy';
 
 describe('InventoryReportsService', () => {
@@ -17,6 +18,7 @@ describe('InventoryReportsService', () => {
   let movementRepo: jest.Mocked<Repository<InventoryMovement>>;
   let invoiceRepo: { createQueryBuilder: jest.Mock };
   let shrinkageRepo: { createQueryBuilder: jest.Mock };
+  let batchRepo: { createQueryBuilder: jest.Mock };
   // Issue #512: the service must resolve its repositories from the
   // tenant-bound transaction manager, so the DataSource mock hands back a
   // manager exposing exactly those manager-scoped repositories.
@@ -42,6 +44,10 @@ describe('InventoryReportsService', () => {
       createQueryBuilder: jest.fn(),
     };
 
+    batchRepo = {
+      createQueryBuilder: jest.fn(),
+    };
+
     txManager = {
       query: jest.fn().mockResolvedValue(undefined),
       getRepository: jest.fn().mockImplementation((entity: unknown) => {
@@ -49,6 +55,7 @@ describe('InventoryReportsService', () => {
         if (entity === InventoryMovement) return movementRepo;
         if (entity === Invoice) return invoiceRepo;
         if (entity === Shrinkage) return shrinkageRepo;
+        if (entity === Batch) return batchRepo;
         return null;
       }),
     };
@@ -1617,6 +1624,125 @@ describe('InventoryReportsService', () => {
       expect(report.totalCostNio).toBe(0);
       expect(report.byReason).toEqual([]);
       expect(report.byInsumo).toEqual([]);
+    });
+  });
+
+  describe('getLotExpirationAlertsReport', () => {
+    const makeQueryBuilder = (rows: unknown[]) => ({
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getMany: jest.fn().mockResolvedValue(rows),
+    });
+
+    it('classifies expired and expiring-soon lots, excludes depleted/missing-date/outside-window lots, and sorts FEFO', async () => {
+      const batches: Partial<Batch>[] = [
+        {
+          id: 'b-exp',
+          insumo_id: 'ins-leche',
+          batch_number: 'L-001',
+          received_date: '2026-11-01',
+          expiration_date: '2026-12-05', // -5 days -> EXPIRED
+          remaining_stock: 4,
+          cost: 50,
+        },
+        {
+          id: 'b-soon-10',
+          insumo_id: 'ins-queso',
+          batch_number: 'L-002',
+          received_date: '2026-11-20',
+          expiration_date: '2026-12-20', // +10 days -> EXPIRING_SOON (within 15)
+          remaining_stock: 3,
+          cost: 120,
+        },
+        {
+          id: 'b-far',
+          insumo_id: 'ins-queso',
+          batch_number: 'L-003',
+          received_date: '2026-12-01',
+          expiration_date: '2027-02-01', // +53 days -> outside 15d window
+          remaining_stock: 10,
+          cost: 120,
+        },
+        {
+          id: 'b-depleted',
+          insumo_id: 'ins-leche',
+          batch_number: 'L-004',
+          received_date: '2026-10-01',
+          expiration_date: '2026-12-01',
+          remaining_stock: 0, // excluded
+          cost: 50,
+        },
+        {
+          id: 'b-no-date',
+          insumo_id: 'ins-leche',
+          batch_number: 'L-005',
+          received_date: '2026-10-01',
+          expiration_date: undefined as unknown as string, // excluded
+          remaining_stock: 5,
+          cost: 50,
+        },
+      ];
+
+      batchRepo.createQueryBuilder.mockReturnValue(
+        makeQueryBuilder(batches) as never,
+      );
+      insumoRepo.find.mockResolvedValue([
+        { id: 'ins-leche', name: 'Leche Entera', consumptionUom: 'lt' },
+        { id: 'ins-queso', name: 'Queso Mozzarella', consumptionUom: 'kg' },
+      ] as Insumo[]);
+
+      const report = await service.getLotExpirationAlertsReport('tenant-1', {
+        windowDays: 15,
+        asOfDate: '2026-12-10',
+      });
+
+      expect(report.asOfDate).toBe('2026-12-10');
+      expect(report.windowDays).toBe(15);
+      expect(report.totalLotsCount).toBe(2);
+      expect(report.expiredCount).toBe(1);
+      expect(report.expiringSoonCount).toBe(1);
+      expect(report.expiredValueNio).toBe(200);
+      expect(report.expiringSoonValueNio).toBe(360);
+
+      expect(report.lots).toEqual([
+        {
+          batchId: 'b-exp',
+          insumoId: 'ins-leche',
+          insumoName: 'Leche Entera',
+          consumptionUom: 'lt',
+          batchNumber: 'L-001',
+          receivedDate: '2026-11-01',
+          expirationDate: '2026-12-05',
+          daysRemaining: -5,
+          status: 'EXPIRED',
+          remainingStock: 4,
+          unitCostNio: 50,
+          estimatedValueNio: 200,
+        },
+        {
+          batchId: 'b-soon-10',
+          insumoId: 'ins-queso',
+          insumoName: 'Queso Mozzarella',
+          consumptionUom: 'kg',
+          batchNumber: 'L-002',
+          receivedDate: '2026-11-20',
+          expirationDate: '2026-12-20',
+          daysRemaining: 10,
+          status: 'EXPIRING_SOON',
+          remainingStock: 3,
+          unitCostNio: 120,
+          estimatedValueNio: 360,
+        },
+      ]);
+
+      // Narrowing windowDays to 7 excludes the +10 day lot
+      const report7 = await service.getLotExpirationAlertsReport('tenant-1', {
+        windowDays: 7,
+        asOfDate: '2026-12-10',
+      });
+      expect(report7.totalLotsCount).toBe(1);
+      expect(report7.expiredCount).toBe(1);
+      expect(report7.expiringSoonCount).toBe(0);
     });
   });
 });
