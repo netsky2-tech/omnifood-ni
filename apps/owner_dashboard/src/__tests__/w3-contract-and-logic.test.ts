@@ -11,6 +11,7 @@ import type {
   MovementType,
   AlertSeverity,
   KardexFilters,
+  ShrinkageSummaryReport,
 } from "@/features/inventory/types";
 
 // ─── Contract Test: Frontend types must match backend DTOs ─────────────────
@@ -579,5 +580,55 @@ describe("W3 — KardexFilters shape matches backend query", () => {
     const filters: KardexFilters = {};
     expect(filters.from).toBeUndefined();
     expect(filters.type).toBeUndefined();
+  });
+});
+
+// ─── Shrinkage Summary Contract (#1022) ─────────────────────────────────────
+
+describe("W3 — ShrinkageSummaryReport contract matches backend DTO", () => {
+  it("accepts canonical byReason and byInsumo structures", () => {
+    const report: ShrinkageSummaryReport = {
+      fromDate: "2026-10-01T06:00:00.000Z",
+      toDate: "2026-11-01T05:59:59.999Z",
+      totalEventsCount: 2,
+      totalMovementsCount: 3,
+      totalCostNio: 500,
+      generatedAt: "2026-10-31T18:00:00.000Z",
+      byReason: [
+        {
+          reason: "VENCIDO",
+          eventCount: 1,
+          movementCount: 1,
+          totalQuantity: 2,
+          totalCostNio: 300,
+          costPercentage: 60,
+        },
+        {
+          reason: "DESECHO_COCINA",
+          eventCount: 1,
+          movementCount: 2,
+          totalQuantity: 4,
+          totalCostNio: 200,
+          costPercentage: 40,
+        },
+      ],
+      byInsumo: [
+        {
+          insumoId: "ins-1",
+          insumoName: "Queso",
+          consumptionUom: "kg",
+          eventCount: 1,
+          totalQuantity: 2,
+          totalCostNio: 300,
+          costPercentage: 60,
+          primaryReason: "VENCIDO",
+          reasonBreakdown: [{ reason: "VENCIDO", quantity: 2, costNio: 300 }],
+        },
+      ],
+    };
+
+    expect(report.totalCostNio).toBe(500);
+    expect(report.byReason[0]?.reason).toBe("VENCIDO");
+    expect(report.byInsumo[0]?.primaryReason).toBe("VENCIDO");
   });
 });

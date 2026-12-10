@@ -27,6 +27,7 @@ describe('InventoryReportsController', () => {
       getCogsReport: jest.fn(),
       getKardexReport: jest.fn(),
       getAlertsSummaryReport: jest.fn(),
+      getShrinkageSummaryReport: jest.fn(),
     } as unknown as jest.Mocked<InventoryReportsService>;
 
     const printableService = {
@@ -285,6 +286,33 @@ describe('InventoryReportsController', () => {
 
     expect(service.getAlertsSummaryReport).toHaveBeenCalledWith('tenant-1');
     expect(result).toBe(mockAlerts);
+  });
+
+  it('delegates shrinkage summary report retrieval to InventoryReportsService with tenant context and date filters', async () => {
+    const mockShrinkageSummary = {
+      fromDate: '2026-10-01T06:00:00.000Z',
+      toDate: '2026-11-01T05:59:59.999Z',
+      totalEventsCount: 2,
+      totalMovementsCount: 2,
+      totalCostNio: 350,
+      byReason: [],
+      byInsumo: [],
+      generatedAt: '2026-10-31T12:00:00Z',
+    };
+    service.getShrinkageSummaryReport.mockResolvedValue(mockShrinkageSummary);
+
+    const result = await controller.getShrinkageSummaryReport(
+      'tenant-1',
+      '2026-10-01',
+      '2026-10-31',
+    );
+
+    expect(service.getShrinkageSummaryReport).toHaveBeenCalledWith(
+      'tenant-1',
+      '2026-10-01',
+      '2026-10-31',
+    );
+    expect(result).toBe(mockShrinkageSummary);
   });
 
   it('delegates the market-price upsert to InventoryValuationService (R12)', async () => {

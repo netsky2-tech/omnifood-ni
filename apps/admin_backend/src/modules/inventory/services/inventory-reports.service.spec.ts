@@ -8,12 +8,15 @@ import {
   InventoryMovement,
   MovementType,
 } from '../entities/inventory-movement.entity';
+import { Shrinkage } from '../entities/shrinkage.entity';
+import { MERMA_REASONS } from '../merma-taxonomy';
 
 describe('InventoryReportsService', () => {
   let service: InventoryReportsService;
   let insumoRepo: jest.Mocked<Repository<Insumo>>;
   let movementRepo: jest.Mocked<Repository<InventoryMovement>>;
   let invoiceRepo: { createQueryBuilder: jest.Mock };
+  let shrinkageRepo: { createQueryBuilder: jest.Mock };
   // Issue #512: the service must resolve its repositories from the
   // tenant-bound transaction manager, so the DataSource mock hands back a
   // manager exposing exactly those manager-scoped repositories.
@@ -35,12 +38,17 @@ describe('InventoryReportsService', () => {
       createQueryBuilder: jest.fn(),
     };
 
+    shrinkageRepo = {
+      createQueryBuilder: jest.fn(),
+    };
+
     txManager = {
       query: jest.fn().mockResolvedValue(undefined),
       getRepository: jest.fn().mockImplementation((entity: unknown) => {
         if (entity === Insumo) return insumoRepo;
         if (entity === InventoryMovement) return movementRepo;
         if (entity === Invoice) return invoiceRepo;
+        if (entity === Shrinkage) return shrinkageRepo;
         return null;
       }),
     };
@@ -1373,6 +1381,242 @@ describe('InventoryReportsService', () => {
       expect(summary.totalEstimatedReplenishmentCostNio).toBe(0);
       expect(summary.itemsWithoutCostCount).toBe(0);
       expect(summary.alerts).toEqual([]);
+    });
+  });
+
+  describe('getShrinkageSummaryReport', () => {
+    const makeQueryBuilder = (rows: unknown[]) => ({
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getMany: jest.fn().mockResolvedValue(rows),
+    });
+
+    it('aggregates by canonical MERMA_REASONS and by insumo with primaryReason, reasonBreakdown, and costPercentage', async () => {
+      const docVencido = '11111111-1111-4111-8111-111111111111';
+      const docCocina = '22222222-2222-4222-8222-222222222222';
+      const docBodega = '33333333-3333-4333-8333-333333333333';
+      const docCortesia = '44444444-4444-4444-8444-444444444444';
+
+      const movements: Partial<InventoryMovement>[] = [
+        {
+          id: 'm1',
+          insumoId: 'ins-leche',
+          type: MovementType.SHRINKAGE,
+          quantity: -5,
+          unitCostNio: 40,
+          totalCostNio: 200,
+          sourceDocumentId: docVencido,
+        },
+        {
+          id: 'm2',
+          insumoId: 'ins-leche',
+          type: MovementType.SHRINKAGE,
+          quantity: -2,
+          unitCostNio: 40,
+          totalCostNio: 80,
+          sourceDocumentId: docCortesia,
+        },
+        {
+          id: 'm3',
+          insumoId: 'ins-pollo',
+          type: MovementType.SHRINKAGE,
+          quantity: -3,
+          unitCostNio: 150,
+          totalCostNio: 450,
+          sourceDocumentId: docCocina,
+        },
+        {
+          id: 'm4',
+          insumoId: 'ins-pan',
+          type: MovementType.SHRINKAGE,
+          quantity: -10,
+          unitCostNio: 7,
+          totalCostNio: 70,
+          sourceDocumentId: docBodega,
+        },
+      ];
+
+      const shrinkages: Partial<Shrinkage>[] = [
+        { id: docVencido, shrinkage_type: MERMA_REASONS.VENCIDO },
+        { id: docCocina, shrinkage_type: MERMA_REASONS.DESECHO_COCINA },
+        { id: docBodega, shrinkage_type: MERMA_REASONS.DETERIORO_BODEGA },
+        { id: docCortesia, shrinkage_type: MERMA_REASONS.CORTESIA_DEGUSTACION },
+      ];
+
+      const insumos: Partial<Insumo>[] = [
+        { id: 'ins-leche', name: 'Leche Entera', consumptionUom: 'lt' },
+        { id: 'ins-pollo', name: 'Pechuga de Pollo', consumptionUom: 'kg' },
+        { id: 'ins-pan', name: 'Pan Brioche', consumptionUom: 'pz' },
+      ];
+
+      movementRepo.createQueryBuilder.mockReturnValue(
+        makeQueryBuilder(movements) as never,
+      );
+      shrinkageRepo.createQueryBuilder.mockReturnValue(
+        makeQueryBuilder(shrinkages),
+      );
+      insumoRepo.find.mockResolvedValue(insumos as Insumo[]);
+
+      const report = await service.getShrinkageSummaryReport(
+        'tenant-1',
+        '2026-10-01',
+        '2026-10-31',
+      );
+
+      expect(report.totalEventsCount).toBe(4);
+      expect(report.totalMovementsCount).toBe(4);
+      expect(report.totalCostNio).toBe(800);
+
+      expect(report.byReason.map((r) => r.reason)).toEqual([
+        MERMA_REASONS.DESECHO_COCINA,
+        MERMA_REASONS.VENCIDO,
+        MERMA_REASONS.CORTESIA_DEGUSTACION,
+        MERMA_REASONS.DETERIORO_BODEGA,
+      ]);
+      expect(report.byReason[0]).toMatchObject({
+        reason: MERMA_REASONS.DESECHO_COCINA,
+        eventCount: 1,
+        movementCount: 1,
+        totalQuantity: 3,
+        totalCostNio: 450,
+        costPercentage: 56.25,
+      });
+
+      expect(report.byInsumo.map((i) => i.insumoName)).toEqual([
+        'Pechuga de Pollo',
+        'Leche Entera',
+        'Pan Brioche',
+      ]);
+      expect(report.byInsumo[1]).toMatchObject({
+        insumoId: 'ins-leche',
+        consumptionUom: 'lt',
+        eventCount: 2,
+        totalQuantity: 7,
+        totalCostNio: 280,
+        costPercentage: 35,
+        primaryReason: MERMA_REASONS.VENCIDO,
+      });
+      expect(report.byInsumo[1]?.reasonBreakdown).toEqual([
+        { reason: MERMA_REASONS.VENCIDO, quantity: 5, costNio: 200 },
+        {
+          reason: MERMA_REASONS.CORTESIA_DEGUSTACION,
+          quantity: 2,
+          costNio: 80,
+        },
+      ]);
+    });
+
+    it('deduplicates BOM-exploded product shrinkage sharing one sourceDocumentId', async () => {
+      const sharedDoc = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      const movements: Partial<InventoryMovement>[] = [
+        {
+          id: 'm1',
+          insumoId: 'ins-carne',
+          type: MovementType.SHRINKAGE,
+          quantity: -0.25,
+          totalCostNio: 55,
+          sourceDocumentId: sharedDoc,
+        },
+        {
+          id: 'm2',
+          insumoId: 'ins-pan',
+          type: MovementType.SHRINKAGE,
+          quantity: -1,
+          totalCostNio: 10,
+          sourceDocumentId: sharedDoc,
+        },
+      ];
+
+      movementRepo.createQueryBuilder.mockReturnValue(
+        makeQueryBuilder(movements) as never,
+      );
+      shrinkageRepo.createQueryBuilder.mockReturnValue(
+        makeQueryBuilder([
+          { id: sharedDoc, shrinkage_type: MERMA_REASONS.DESECHO_COCINA },
+        ]),
+      );
+      insumoRepo.find.mockResolvedValue([
+        { id: 'ins-carne', name: 'Carne Molida', consumptionUom: 'kg' },
+        { id: 'ins-pan', name: 'Pan', consumptionUom: 'pz' },
+      ] as Insumo[]);
+
+      const report = await service.getShrinkageSummaryReport(
+        'tenant-1',
+        '2026-10-01',
+        '2026-10-31',
+      );
+
+      expect(report.totalEventsCount).toBe(1);
+      expect(report.totalMovementsCount).toBe(2);
+      expect(report.totalCostNio).toBe(65);
+      expect(report.byReason).toEqual([
+        {
+          reason: MERMA_REASONS.DESECHO_COCINA,
+          eventCount: 1,
+          movementCount: 2,
+          totalQuantity: 1.25,
+          totalCostNio: 65,
+          costPercentage: 100,
+        },
+      ]);
+    });
+
+    it('handles legacy non-UUID sourceDocumentId without querying shrinkages by UUID', async () => {
+      const movements: Partial<InventoryMovement>[] = [
+        {
+          id: 'm1',
+          insumoId: 'ins-1',
+          type: MovementType.SHRINKAGE,
+          quantity: -2,
+          totalCostNio: 100,
+          sourceDocumentId: 'VENCIMIENTO',
+        },
+        {
+          id: 'm2',
+          insumoId: 'ins-1',
+          type: MovementType.SHRINKAGE,
+          quantity: -1,
+          totalCostNio: 50,
+          sourceDocumentId: 'manual-note-123',
+        },
+      ];
+
+      movementRepo.createQueryBuilder.mockReturnValue(
+        makeQueryBuilder(movements) as never,
+      );
+      insumoRepo.find.mockResolvedValue([
+        { id: 'ins-1', name: 'Queso', consumptionUom: 'kg' },
+      ] as Insumo[]);
+
+      const report = await service.getShrinkageSummaryReport('tenant-1');
+
+      expect(shrinkageRepo.createQueryBuilder).not.toHaveBeenCalled();
+      expect(report.totalEventsCount).toBe(2);
+      expect(report.totalCostNio).toBe(150);
+      expect(report.byReason.map((r) => r.reason)).toEqual([
+        MERMA_REASONS.VENCIDO,
+        'SIN_MOTIVO',
+      ]);
+    });
+
+    it('returns zeroed totals and empty arrays for an empty period', async () => {
+      movementRepo.createQueryBuilder.mockReturnValue(
+        makeQueryBuilder([]) as never,
+      );
+
+      const report = await service.getShrinkageSummaryReport(
+        'tenant-1',
+        '2026-10-01',
+        '2026-10-31',
+      );
+
+      expect(shrinkageRepo.createQueryBuilder).not.toHaveBeenCalled();
+      expect(insumoRepo.find).not.toHaveBeenCalled();
+      expect(report.totalEventsCount).toBe(0);
+      expect(report.totalMovementsCount).toBe(0);
+      expect(report.totalCostNio).toBe(0);
+      expect(report.byReason).toEqual([]);
+      expect(report.byInsumo).toEqual([]);
     });
   });
 });

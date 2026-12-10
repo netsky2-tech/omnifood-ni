@@ -1,4 +1,5 @@
 import { MovementType } from '../entities/inventory-movement.entity';
+import { MermaReason } from '../merma-taxonomy';
 
 export interface InventoryValuationItemDto {
   id: string;
@@ -141,4 +142,44 @@ export interface InventoryAlertsSummaryDto {
   itemsWithoutCostCount: number;
   generatedAt: string;
   alerts: InventoryAlertItemDto[];
+}
+
+export type ShrinkageReasonCode = MermaReason | 'SIN_MOTIVO';
+
+export interface ShrinkageByReasonItemDto {
+  reason: ShrinkageReasonCode;
+  eventCount: number;
+  movementCount: number;
+  totalQuantity: number;
+  totalCostNio: number;
+  costPercentage: number;
+}
+
+export interface ShrinkageByInsumoReasonBreakdownDto {
+  reason: ShrinkageReasonCode;
+  quantity: number;
+  costNio: number;
+}
+
+export interface ShrinkageByInsumoItemDto {
+  insumoId: string;
+  insumoName: string;
+  consumptionUom: string;
+  eventCount: number;
+  totalQuantity: number;
+  totalCostNio: number;
+  costPercentage: number;
+  primaryReason: ShrinkageReasonCode;
+  reasonBreakdown: ShrinkageByInsumoReasonBreakdownDto[];
+}
+
+export interface ShrinkageSummaryReportDto {
+  fromDate: string;
+  toDate: string;
+  totalEventsCount: number;
+  totalMovementsCount: number;
+  totalCostNio: number;
+  byReason: ShrinkageByReasonItemDto[];
+  byInsumo: ShrinkageByInsumoItemDto[];
+  generatedAt: string;
 }

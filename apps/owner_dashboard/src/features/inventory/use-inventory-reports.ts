@@ -12,6 +12,7 @@ import {
   updateSupplier,
   createManualPurchase,
   fetchCountSessions,
+  fetchShrinkageSummary,
 } from "./inventory-api";
 import type {
   KardexFilters,
@@ -142,5 +143,14 @@ export function useCountSessions(filters: CountSessionFilters = {}) {
     queryKey: ["inventory", tenantId, "countSessions", filters],
     queryFn: ({ signal }) => fetchCountSessions(filters, { signal }),
     staleTime: 2 * 60 * 1000,
+  });
+}
+
+export function useShrinkageSummary(from?: string, to?: string) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: ["inventory", tenantId, "shrinkage-summary", from, to],
+    queryFn: ({ signal }) => fetchShrinkageSummary(from, to, { signal }),
+    staleTime: 5 * 60 * 1000,
   });
 }

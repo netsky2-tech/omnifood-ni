@@ -18,6 +18,7 @@ import type {
   PlatformUomEntry,
   CountSessionSummary,
   CountSessionFilters,
+  ShrinkageSummaryReport,
 } from "./types";
 import {
   normalizeInventoryCoverage,
@@ -72,6 +73,17 @@ export function fetchKardex(filters: KardexFilters = {}, opts?: ApiClientMethodO
 
 export function fetchAlerts(opts?: ApiClientMethodOptions) {
   return opts ? api.get<AlertsSummary>("/inventory/reports/alerts", opts) : api.get<AlertsSummary>("/inventory/reports/alerts");
+}
+
+export function fetchShrinkageSummary(
+  from?: string,
+  to?: string,
+  opts?: ApiClientMethodOptions,
+) {
+  const url = `/inventory/reports/shrinkage-summary${toQueryParams({ from, to })}`;
+  return opts
+    ? api.get<ShrinkageSummaryReport>(url, opts)
+    : api.get<ShrinkageSummaryReport>(url);
 }
 
 /**

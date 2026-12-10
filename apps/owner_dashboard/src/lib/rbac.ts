@@ -130,6 +130,7 @@ export const SURFACE_PREMIUM_CAPABILITIES: Record<string, string[]> = {
   "inventory.purchases": ["inventory.retail"],
   "inventory.suppliers": ["inventory.retail"],
   "inventory.counts": ["inventory.retail"],
+  "inventory.shrinkage": ["inventory.retail"],
   "promotions.convenio": ["promotions.convenio"],
 };
 

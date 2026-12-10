@@ -7,6 +7,7 @@ import {
   useCogs,
   useKardex,
   useAlerts,
+  useShrinkageSummary,
 } from "@/features/inventory/use-inventory-reports";
 
 // ENT-05: these fixtures assert the valuation TABLE, not the plan. The page
@@ -189,6 +190,62 @@ vi.mock("@/features/inventory/use-inventory-reports", () => ({
     isLoading: false,
     error: null,
   })),
+  useShrinkageSummary: vi.fn(() => ({
+    data: {
+      fromDate: "2026-08-01T06:00:00.000Z",
+      toDate: "2026-09-01T05:59:59.999Z",
+      totalEventsCount: 3,
+      totalMovementsCount: 4,
+      totalCostNio: 1180,
+      generatedAt: "2026-08-31T15:30:00Z",
+      byReason: [
+        {
+          reason: "VENCIDO",
+          eventCount: 2,
+          movementCount: 2,
+          totalQuantity: 5,
+          totalCostNio: 1100,
+          costPercentage: 93.22,
+        },
+        {
+          reason: "DESECHO_COCINA",
+          eventCount: 1,
+          movementCount: 2,
+          totalQuantity: 10,
+          totalCostNio: 80,
+          costPercentage: 6.78,
+        },
+      ],
+      byInsumo: [
+        {
+          insumoId: "i1",
+          insumoName: "Carne Molida",
+          consumptionUom: "kg",
+          eventCount: 2,
+          totalQuantity: 5,
+          totalCostNio: 1100,
+          costPercentage: 93.22,
+          primaryReason: "VENCIDO",
+          reasonBreakdown: [{ reason: "VENCIDO", quantity: 5, costNio: 1100 }],
+        },
+        {
+          insumoId: "i2",
+          insumoName: "Pan Brioche",
+          consumptionUom: "pz",
+          eventCount: 1,
+          totalQuantity: 10,
+          totalCostNio: 80,
+          costPercentage: 6.78,
+          primaryReason: "DESECHO_COCINA",
+          reasonBreakdown: [
+            { reason: "DESECHO_COCINA", quantity: 10, costNio: 80 },
+          ],
+        },
+      ],
+    },
+    isLoading: false,
+    error: null,
+  })),
 }));
 
 function TestWrapper({ children }: { children: React.ReactNode }) {
@@ -238,12 +295,47 @@ describe("W3 — InventoryPage", () => {
     });
   });
 
-  it("renders COGS table with items", async () => {
+  it("renders COGS table with items and shrinkage cost column", async () => {
     render(<InventoryPage />, { wrapper: TestWrapper });
     screen.getByText("COGS / Margen").click();
     await waitFor(() => {
+      expect(screen.getByText("Costo Mermas")).toBeInTheDocument();
       expect(screen.getByText("Carne Molida")).toBeInTheDocument();
+      expect(screen.getByText("C$1,100.00")).toBeInTheDocument();
+      expect(screen.getByText("C$80.00")).toBeInTheDocument();
       expect(screen.getByText("33.5%")).toBeInTheDocument();
+    });
+  });
+
+  it("switches to Mermas tab and renders reason breakdown, ingredient ranking, and reason filter", async () => {
+    render(<InventoryPage />, { wrapper: TestWrapper });
+    screen.getByTestId("inventory-tab-shrinkage").click();
+
+    await waitFor(() => {
+      expect(screen.getByText("Costo Total de Mermas")).toBeInTheDocument();
+      expect(screen.getByText("Eventos de Merma")).toBeInTheDocument();
+      expect(screen.getByText("Motivo Principal")).toBeInTheDocument();
+      expect(screen.getAllByText("Vencido").length).toBeGreaterThanOrEqual(2);
+      expect(
+        screen.getAllByText("Desecho de cocina").length,
+      ).toBeGreaterThanOrEqual(2);
+      expect(screen.queryByText("VENCIDO")).not.toBeInTheDocument();
+      expect(screen.queryByText("DESECHO_COCINA")).not.toBeInTheDocument();
+      expect(screen.getByText("Carne Molida")).toBeInTheDocument();
+      expect(screen.getByText("Pan Brioche")).toBeInTheDocument();
+    });
+
+    // Click Desecho de cocina reason card to filter ingredients
+    const desechoButton = screen
+      .getAllByText("Desecho de cocina")[0]
+      ?.closest("button");
+    expect(desechoButton).not.toBeNull();
+    desechoButton?.click();
+
+    await waitFor(() => {
+      expect(screen.getByText("Todos los motivos")).toBeInTheDocument();
+      expect(screen.getByText("Pan Brioche")).toBeInTheDocument();
+      expect(screen.queryByText("Carne Molida")).not.toBeInTheDocument();
     });
   });
 
@@ -458,6 +550,9 @@ describe("W3 — InventoryPage error states", () => {
     vi.mocked(useAlerts).mockReturnValue({
       data: undefined, isLoading: false, error: new Error("DB connection lost"),
     } as ReturnType<typeof useAlerts>);
+    vi.mocked(useShrinkageSummary).mockReturnValue({
+      data: undefined, isLoading: false, error: new Error("DB connection lost"),
+    } as ReturnType<typeof useShrinkageSummary>);
   });
 
   it("renders empty state on valuation tab when error", () => {
@@ -486,6 +581,16 @@ describe("W3 — InventoryPage error states", () => {
     screen.getByText("Alertas").click();
     await waitFor(() => {
       expect(screen.getByText("Sin datos de alertas")).toBeInTheDocument();
+    });
+  });
+
+  it("renders empty state on Mermas tab when error or no shrinkage", async () => {
+    render(<InventoryPage />, { wrapper: TestWrapper });
+    screen.getByTestId("inventory-tab-shrinkage").click();
+    await waitFor(() => {
+      expect(
+        screen.getByText("No se registraron mermas en el período seleccionado"),
+      ).toBeInTheDocument();
     });
   });
 
