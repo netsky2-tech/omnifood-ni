@@ -128,8 +128,32 @@ vi.mock("@/features/sales/use-sales-reports", () => ({
     data: {
       generatedAt: "2026-08-31T15:30:00Z",
       cashiers: [
-        { userId: "u1", cashierName: "María", invoiceCount: 25, totalSales: 8500, ticketAverage: 340 },
-        { userId: "u2", cashierName: "Carlos", invoiceCount: 17, totalSales: 6500, ticketAverage: 382 },
+        {
+          userId: "u1",
+          cashierName: "María",
+          invoiceCount: 25,
+          totalSales: 8500,
+          ticketAverage: 340,
+          voidCount: 0,
+          voidAmountNio: 0,
+          shiftCount: 2,
+          shiftsWithDiscrepancyCount: 0,
+          cashDiscrepancyNetNio: 0,
+          cashDiscrepancyAbsNio: 0,
+        },
+        {
+          userId: "u2",
+          cashierName: "Carlos",
+          invoiceCount: 17,
+          totalSales: 6500,
+          ticketAverage: 382,
+          voidCount: 0,
+          voidAmountNio: 0,
+          shiftCount: 1,
+          shiftsWithDiscrepancyCount: 0,
+          cashDiscrepancyNetNio: 0,
+          cashDiscrepancyAbsNio: 0,
+        },
       ],
     },
     isLoading: false,
@@ -418,5 +442,96 @@ describe("HourlyTab range & contextual drilldown", () => {
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByText(/Agregado de 30 días/)).toBeInTheDocument();
     expect(useHourlySales).toHaveBeenCalledWith("2026-10-06", "2026-11-04");
+  });
+});
+
+describe("CashiersTab — voids and shift discrepancies (#1030)", () => {
+  it("renders void count/amount, compensating discrepancy badge, and em-dash ticket average for void-only cashiers", () => {
+    vi.mocked(useCashierPerformance).mockReturnValue({
+      data: {
+        generatedAt: "2026-08-31T15:30:00Z",
+        cashiers: [
+          {
+            userId: "u1",
+            cashierName: "María",
+            invoiceCount: 10,
+            totalSales: 4000,
+            ticketAverage: 400,
+            voidCount: 2,
+            voidAmountNio: 350,
+            shiftCount: 3,
+            shiftsWithDiscrepancyCount: 2,
+            cashDiscrepancyNetNio: 0,
+            cashDiscrepancyAbsNio: 300,
+          },
+          {
+            userId: "u2",
+            cashierName: "Lucía",
+            invoiceCount: 0,
+            totalSales: 0,
+            ticketAverage: 0,
+            voidCount: 1,
+            voidAmountNio: 120,
+            shiftCount: 0,
+            shiftsWithDiscrepancyCount: 0,
+            cashDiscrepancyNetNio: 0,
+            cashDiscrepancyAbsNio: 0,
+          },
+        ],
+      },
+      isLoading: false,
+      error: null,
+    } as ReturnType<typeof useCashierPerformance>);
+
+    render(
+      <MemoryRouter initialEntries={["/sales?tab=cashiers"]}>
+        <SalesPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getAllByText("Anulaciones").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("Cierres con Diferencia")).toBeInTheDocument();
+    expect(screen.getByText("Diferencia Acumulada (Abs.)")).toBeInTheDocument();
+
+    expect(screen.getByText("C$350.00")).toBeInTheDocument();
+    expect(screen.getByText("2 con dif.")).toBeInTheDocument();
+    expect(screen.getByText("Compensado")).toBeInTheDocument();
+    expect(screen.getAllByText("C$300.00").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("renders clean zero state when cashiers have no voids or shift discrepancies", () => {
+    vi.mocked(useCashierPerformance).mockReturnValue({
+      data: {
+        generatedAt: "2026-08-31T15:30:00Z",
+        cashiers: [
+          {
+            userId: "u1",
+            cashierName: "María",
+            invoiceCount: 5,
+            totalSales: 2000,
+            ticketAverage: 400,
+            voidCount: 0,
+            voidAmountNio: 0,
+            shiftCount: 2,
+            shiftsWithDiscrepancyCount: 0,
+            cashDiscrepancyNetNio: 0,
+            cashDiscrepancyAbsNio: 0,
+          },
+        ],
+      },
+      isLoading: false,
+      error: null,
+    } as ReturnType<typeof useCashierPerformance>);
+
+    render(
+      <MemoryRouter initialEntries={["/sales?tab=cashiers"]}>
+        <SalesPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.queryByText("Compensado")).not.toBeInTheDocument();
+    expect(screen.queryByText(/con dif\./)).not.toBeInTheDocument();
+    expect(screen.getByText("0 / 2")).toBeInTheDocument();
   });
 });
