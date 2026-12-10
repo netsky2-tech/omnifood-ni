@@ -293,14 +293,14 @@ test("G16 (S13): referenced captures and recipe video exist with exact real dime
     assert.match(tag, new RegExp(`height="${cap.height}"`));
   }
   // Video clip reused from hub (muted, playsinline, poster, no autoplay)
-  const videoTag = vis.match(/<video[^>]*src="media\/dsh_bom_recetas\.13330051\.mp4"[^>]*>/)?.[0];
+  const videoTag = vis.match(/<video[^>]*src="media\/dsh_bom_recetas\.3f64140d\.mp4"[^>]*>/)?.[0];
   assert.ok(videoTag, "missing recipe recalculation <video>");
-  assert.match(videoTag, /poster="media\/dsh_bom_recetas_poster\.7fa0d248\.webp"/);
+  assert.match(videoTag, /poster="media\/dsh_bom_recetas_poster\.20341c7a\.webp"/);
   assert.match(videoTag, /\bmuted\b/);
   assert.match(videoTag, /\bplaysinline\b/);
   assert.doesNotMatch(videoTag, /\bautoplay\b/);
-  assert.ok(fs.existsSync(path.join(ROOT, "design/nhilos-web-foundation/media/dsh_bom_recetas.13330051.mp4")));
-  assert.ok(fs.existsSync(path.join(ROOT, "design/nhilos-web-foundation/media/dsh_bom_recetas_poster.7fa0d248.webp")));
+  assert.ok(fs.existsSync(path.join(ROOT, "design/nhilos-web-foundation/media/dsh_bom_recetas.3f64140d.mp4")));
+  assert.ok(fs.existsSync(path.join(ROOT, "design/nhilos-web-foundation/media/dsh_bom_recetas_poster.20341c7a.webp")));
 });
 
 // 17. S13: Every capture/video figure carries 'datos de demostración' label

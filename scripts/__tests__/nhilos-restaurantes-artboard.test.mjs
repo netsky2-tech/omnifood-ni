@@ -267,8 +267,8 @@ test("G15 (S8.10): zero 'catálogo hidratado' or 'outbox' and uses owner transla
 // G16 (S12 / S17.16): Audited recipes clip exists with dimensions/poster and demo-tag
 test("G16 (S12): audited recipes clip exists on disk with poster, dimensions, and demo label", () => {
   const { src, vis } = loadPage();
-  const clip = "dsh_bom_recetas.13330051.mp4";
-  const poster = "dsh_bom_recetas_poster.7fa0d248.webp";
+  const clip = "dsh_bom_recetas.3f64140d.mp4";
+  const poster = "dsh_bom_recetas_poster.20341c7a.webp";
   assert.ok(fs.existsSync(path.join(MEDIA_DIR, clip)), `missing clip on disk: ${clip}`);
   assert.ok(fs.existsSync(path.join(MEDIA_DIR, poster)), `missing poster on disk: ${poster}`);
   const videoTag = src.match(/<video\b[^>]*>/)?.[0] || "";
