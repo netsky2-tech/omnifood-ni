@@ -361,7 +361,9 @@ describe('InvoicesService.voidAdminInvoice', () => {
       ).rejects.toThrow(
         expect.objectContaining({
           name: 'BadRequestException',
-          message: expect.stringMatching(/DT 09-2007.*3\.4\.b.*Nota de Cr[eé]dito/i),
+          message: expect.stringMatching(
+            /DT 09-2007.*3\.4\.b.*Nota de Cr[eé]dito/i,
+          ),
         }),
       );
 

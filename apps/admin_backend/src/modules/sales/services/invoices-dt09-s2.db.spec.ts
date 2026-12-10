@@ -184,10 +184,10 @@ describe('InvoicesService DT 09-2007 S2 (real PostgreSQL DB)', () => {
           ),
         ).rejects.toThrow(BadRequestException);
 
-        const [crossDayRow] = (await dataSource.query(
+        const [crossDayRow] = await dataSource.query(
           `SELECT is_canceled FROM invoices WHERE id = $1`,
           [crossDayInvId],
-        )) as Array<{ is_canceled: boolean }>;
+        );
         expect(crossDayRow.is_canceled).toBe(false);
 
         // 2) Cross-day syncBatch SALE_CANCEL MUST reject non-retryably
@@ -232,10 +232,10 @@ describe('InvoicesService DT 09-2007 S2 (real PostgreSQL DB)', () => {
         );
         expect(voided.isCanceled).toBe(true);
 
-        const [insumoAfterVoid] = (await dataSource.query(
+        const [insumoAfterVoid] = await dataSource.query(
           `SELECT stock FROM insumos WHERE id = $1`,
           [insumoId],
-        )) as Array<{ stock: string }>;
+        );
         expect(Number(insumoAfterVoid.stock)).toBe(13);
       } finally {
         await dataSource.destroy().catch(() => undefined);
@@ -367,10 +367,10 @@ describe('InvoicesService DT 09-2007 S2 (real PostgreSQL DB)', () => {
         );
         expect(cn2.number).toBe('NC-2');
 
-        const [insumoAfter] = (await dataSource.query(
+        const [insumoAfter] = await dataSource.query(
           `SELECT stock FROM insumos WHERE id = $1`,
           [insumoId],
-        )) as Array<{ stock: string }>;
+        );
         expect(Number(insumoAfter.stock)).toBe(10);
 
         const cnMovements = await dataSource
@@ -425,10 +425,10 @@ describe('InvoicesService DT 09-2007 S2 (real PostgreSQL DB)', () => {
         );
         expect(cnService.number).toBe('NC-3');
 
-        const [serviceMovCount] = (await dataSource.query(
+        const [serviceMovCount] = await dataSource.query(
           `SELECT count(*)::int AS cnt FROM inventory_kardex WHERE tenant_id = $1 AND source_document_id = $2`,
           [tenantId, cnService.id],
-        )) as Array<{ cnt: number }>;
+        );
         expect(serviceMovCount.cnt).toBe(0);
       } finally {
         await dataSource.destroy().catch(() => undefined);

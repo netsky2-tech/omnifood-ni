@@ -187,10 +187,9 @@ describe('AddContingencyManualRefToInvoices1811100000000 (real PostgreSQL)', () 
         );
 
         // 9. If prior back-entry is canceled, re-entry of same manual ticket succeeds
-        await qr.query(
-          `UPDATE invoices SET is_canceled = true WHERE id = $1`,
-          [firstValidId],
-        );
+        await qr.query(`UPDATE invoices SET is_canceled = true WHERE id = $1`, [
+          firstValidId,
+        ]);
         await qr.query(
           `INSERT INTO invoices (id, tenant_id, invoice_number, contingency_manual_series, contingency_manual_number, contingency_manual_issued_at)
            VALUES ($1, $2, $3, $4, $5, $6)`,

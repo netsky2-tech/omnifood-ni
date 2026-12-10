@@ -214,4 +214,39 @@ export const COMPOSITION_PRESETS = {
     fps: VIDEO_FPS,
     durationInFrames: 3, // Jueves 03/12 · Los 5 números del cierre de diciembre (3 láminas 9:16 TikTok Photo Mode)
   },
+  sabado05ModoAvionReel: {
+    id: 'Sabado05ModoAvionReel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 550, // Sábado 05/12 · D3 · T1→T5→T2 · Modo avión (150+250+90+60 = 550f @ 30fps)
+  },
+  martes08CelularIpadReel: {
+    id: 'Martes08CelularIpadReel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 744, // Martes 08/12 · D13 · G5 · T2→T1→T4 · Cobrás en tu celular (24.80s @ 30fps)
+  },
+  jueves10CarruselCierreAnio: {
+    id: 'Jueves10CarruselCierreAnio',
+    width: 1080,
+    height: 1350,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // Pieza 2 S7 · 4 láminas 4:5 IG/FB
+  },
+  jueves10CarruselCierreAnioVertical: {
+    id: 'Jueves10CarruselCierreAnioVertical',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // Pieza 2 S7 · 4 láminas 9:16 TikTok Modo Foto
+  },
+  sabado12CuadernoAPosReel: {
+    id: 'Sabado12CuadernoAPosReel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 981, // Pieza 3 S7 · D11 · G1 · T1→T2→Cierre · Cuaderno a POS (32.70s @ 30fps)
+  },
 } as const;

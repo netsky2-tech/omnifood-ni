@@ -460,11 +460,7 @@ export class InventoryPurchaseService {
           const preview = await this.buildPreview(
             input,
             insumo,
-            await this.countExistingBatches(
-              manager,
-              tenantId,
-              input.insumoId,
-            ),
+            await this.countExistingBatches(manager, tenantId, input.insumoId),
           );
 
           if (preview.requiresBatchTracking) {

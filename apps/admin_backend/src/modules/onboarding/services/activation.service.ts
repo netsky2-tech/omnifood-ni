@@ -430,7 +430,10 @@ export class ActivationService {
               const challengeRepo = manager.getRepository(
                 TerminalReactivationChallenge,
               );
-              if (challengeRepo && typeof challengeRepo.findOne === 'function') {
+              if (
+                challengeRepo &&
+                typeof challengeRepo.findOne === 'function'
+              ) {
                 const challenge = await challengeRepo.findOne({
                   where: {
                     id: challengeId,

@@ -144,7 +144,7 @@ describe('CountSessionPrintableService', () => {
   });
 
   describe('listCountSessions', () => {
-    const createQbMock = <T,>(result: T) => {
+    const createQbMock = <T>(result: T) => {
       const qb = {
         select: jest.fn().mockReturnThis(),
         addSelect: jest.fn().mockReturnThis(),

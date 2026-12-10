@@ -238,17 +238,12 @@ describe('seed-prospect-demo real DB & HTTP E2E', () => {
           const payments = await manager.find(Payment, {
             where: invoices.map((inv) => ({ invoiceId: inv.id })),
           });
-          const kardexRows = (await manager.query(
+          const kardexRows = await manager.query(
             `SELECT insumo_id, movement_type, unit_cost_nio, stock_after
                FROM inventory_kardex
               WHERE tenant_id = $1`,
             [cafeResult.tenantId],
-          )) as Array<{
-            insumo_id: string;
-            movement_type: string;
-            unit_cost_nio: string;
-            stock_after: string;
-          }>;
+          );
 
           expect(products.length).toBeGreaterThan(0);
           expect(insumos.length).toBeGreaterThan(0);

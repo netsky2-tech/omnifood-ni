@@ -28,13 +28,13 @@ const PAGES = [
     source: "08-facturacion-dgi.html",
     out: "facturacion-dgi/index.html",
     url: "/facturacion-dgi/",
-    title: "Facturación DGI Nicaragua: mecánica DT 09-2007 | NHILOS",
+    title: "Facturación DGI Nicaragua (DT 09-2007) en POS | NHILOS",
   },
   {
     source: "09-inventario.html",
     out: "inventario/index.html",
     url: "/inventario/",
-    title: "Sistema de inventario en Nicaragua · Kardex y merma | NHILOS",
+    title: "Sistema de inventario Nicaragua: Kardex y merma | NHILOS",
   },
   {
     source: "10-demo.html",
@@ -52,7 +52,7 @@ const PAGES = [
     source: "12-restaurantes.html",
     out: "software-pos/restaurantes/index.html",
     url: "/software-pos/restaurantes/",
-    title: "Sistema POS para restaurante en Nicaragua | NHILOS POS",
+    title: "Sistema de facturación y POS para restaurante NI | NHILOS",
   },
   {
     source: "13-food-parks.html",

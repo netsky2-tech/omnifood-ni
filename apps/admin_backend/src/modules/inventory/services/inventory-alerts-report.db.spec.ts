@@ -44,7 +44,11 @@ describe('InventoryReportsService.getAlertsSummaryReport (Real PostgreSQL DB, mi
     const tenantId = randomUUID();
     await admin.query(
       `INSERT INTO tenants (id, name, slug) VALUES ($1, $2, $3)`,
-      [tenantId, label, `${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${tenantId.slice(0, 8)}`],
+      [
+        tenantId,
+        label,
+        `${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${tenantId.slice(0, 8)}`,
+      ],
     );
     return tenantId;
   };
@@ -179,7 +183,9 @@ describe('InventoryReportsService.getAlertsSummaryReport (Real PostgreSQL DB, mi
     expect(reportA.negativeCount).toBe(1);
     expect(reportA.itemsWithoutCostCount).toBe(1);
     expect(reportA.totalEstimatedReplenishmentCostNio).toBe(2904);
-    expect(reportA.alerts.some((a) => a.insumoId === tenantBInsumoId)).toBe(false);
+    expect(reportA.alerts.some((a) => a.insumoId === tenantBInsumoId)).toBe(
+      false,
+    );
 
     const coffee = reportA.alerts.find((a) => a.insumoId === coffeeId);
     expect(coffee?.unitCostNio).toBe(150.25);

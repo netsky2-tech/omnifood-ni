@@ -68,9 +68,7 @@ describe('InstallKitService', () => {
       ),
     };
 
-    mockQuery = jest.fn<Promise<unknown>, [string, unknown[]?]>(
-      async () => [],
-    );
+    mockQuery = jest.fn<Promise<unknown>, [string, unknown[]?]>(async () => []);
     mockManager = {
       query: mockQuery,
       getRepository: jest.fn(() => mockRepo),
@@ -279,9 +277,7 @@ describe('InstallKitService', () => {
     });
 
     it('throws NotFoundException for an unknown token', async () => {
-      mockQuery
-        .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([]);
+      mockQuery.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
 
       await expect(service.resolveInstallToken(plaintext)).rejects.toThrow(
         NotFoundException,

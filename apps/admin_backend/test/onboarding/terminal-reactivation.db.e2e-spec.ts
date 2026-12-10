@@ -14,7 +14,10 @@ import {
   DeviceSyncCredential,
   DeviceSyncCredentialStatus,
 } from '../../src/modules/identity/entities/device-sync-credential.entity';
-import { User, UserRole } from '../../src/modules/identity/entities/user.entity';
+import {
+  User,
+  UserRole,
+} from '../../src/modules/identity/entities/user.entity';
 import {
   ACTIVATION_CONTRACT_V2,
   ActivationAttempt,
@@ -390,7 +393,7 @@ describe('Terminal Reactivation & Credential Lineage (#566) real DB & HTTP E2E',
       expect(lookupBody.maskedHint).not.toContain(tenantA.slug);
       expect(lookupBody.maskedHint).not.toContain(canonicalTerminalId);
 
-      const challengeId = lookupBody.recoveryChallengeId as string;
+      const challengeId = lookupBody.recoveryChallengeId;
 
       // 4. Without human approval or recovery code, reactivation CANNOT advance
       const blockedRes = await request(app.getHttpServer())
@@ -520,7 +523,7 @@ describe('Terminal Reactivation & Credential Lineage (#566) real DB & HTTP E2E',
 
       expect(lookup2Res.status).toBe(200);
       const challenge2Id = (lookup2Res.body as DeviceLookupResponseBody)
-        .recoveryChallengeId as string;
+        .recoveryChallengeId;
 
       const wrongCode = issuedRecoveryCode === '000000' ? '999999' : '000000';
       const wrongCodeRes = await request(app.getHttpServer())
@@ -566,7 +569,7 @@ describe('Terminal Reactivation & Credential Lineage (#566) real DB & HTTP E2E',
         .send({ hardwareFingerprint: hardwareFp1 });
       const challengeReplayId = (
         lookupReplayRes.body as DeviceLookupResponseBody
-      ).recoveryChallengeId as string;
+      ).recoveryChallengeId;
 
       const replayRes = await request(app.getHttpServer())
         .post(

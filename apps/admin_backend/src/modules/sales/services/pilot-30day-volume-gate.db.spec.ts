@@ -250,13 +250,13 @@ describe('Pilot 30-Day Volume Gate G4.5 & #534 Q-B1/Q-B2 (real PostgreSQL 16 DB)
       ]);
 
       const t0 = performance.now();
-      const rows = (await manager.query(sql, params)) as T[];
+      const rows = await manager.query(sql, params);
       const wallMs = Number((performance.now() - t0).toFixed(2));
 
-      const explainRows = (await manager.query(
+      const explainRows = await manager.query(
         `EXPLAIN (ANALYZE, FORMAT JSON) ${sql}`,
         params,
-      )) as Array<{ 'QUERY PLAN': ExplainAnalyzeResult[] | string }>;
+      );
 
       const rawPlan = explainRows[0]['QUERY PLAN'];
       const parsed = (
@@ -281,14 +281,14 @@ describe('Pilot 30-Day Volume Gate G4.5 & #534 Q-B1/Q-B2 (real PostgreSQL 16 DB)
         await manager.query("SELECT set_config('app.tenant_id', $1, true)", [
           TENANT_PILOT,
         ]);
-        const [invCount] = (await manager.query(
+        const [invCount] = await manager.query(
           `SELECT COUNT(*)::int AS cnt FROM invoices WHERE tenant_id = $1`,
           [TENANT_PILOT],
-        )) as Array<{ cnt: number }>;
-        const [itemCount] = (await manager.query(
+        );
+        const [itemCount] = await manager.query(
           `SELECT COUNT(*)::int AS cnt FROM invoice_items WHERE tenant_id = $1`,
           [TENANT_PILOT],
-        )) as Array<{ cnt: number }>;
+        );
         return { invCount: invCount.cnt, itemCount: itemCount.cnt };
       });
       expect(counts.invCount).toBe(3000);
@@ -426,16 +426,8 @@ describe('Pilot 30-Day Volume Gate G4.5 & #534 Q-B1/Q-B2 (real PostgreSQL 16 DB)
         await manager.query("SELECT set_config('app.tenant_id', $1, true)", [
           TENANT_PILOT,
         ]);
-        const dups = (await manager.query(qb1Sql, [TENANT_PILOT])) as Array<{
-          invoice_number: string;
-          copies: number;
-        }>;
-        const gaps = (await manager.query(qb2Sql, [TENANT_PILOT])) as Array<{
-          series_prefix: string;
-          gap_start: string;
-          gap_end: string;
-          missing_count: string;
-        }>;
+        const dups = await manager.query(qb1Sql, [TENANT_PILOT]);
+        const gaps = await manager.query(qb2Sql, [TENANT_PILOT]);
         return { dups, gaps };
       });
 
@@ -482,16 +474,8 @@ describe('Pilot 30-Day Volume Gate G4.5 & #534 Q-B1/Q-B2 (real PostgreSQL 16 DB)
         await manager.query("SELECT set_config('app.tenant_id', $1, true)", [
           TENANT_ANOMALY,
         ]);
-        const dups = (await manager.query(qb1Sql, [TENANT_ANOMALY])) as Array<{
-          invoice_number: string;
-          copies: number;
-        }>;
-        const gaps = (await manager.query(qb2Sql, [TENANT_ANOMALY])) as Array<{
-          series_prefix: string;
-          gap_start: string;
-          gap_end: string;
-          missing_count: string;
-        }>;
+        const dups = await manager.query(qb1Sql, [TENANT_ANOMALY]);
+        const gaps = await manager.query(qb2Sql, [TENANT_ANOMALY]);
         return { dups, gaps };
       });
 

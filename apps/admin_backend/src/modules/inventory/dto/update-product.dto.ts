@@ -8,7 +8,10 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { ProductInventoryPolicy, ProductType } from '../entities/product.entity';
+import {
+  ProductInventoryPolicy,
+  ProductType,
+} from '../entities/product.entity';
 
 export class UpdateProductDto {
   @IsOptional()

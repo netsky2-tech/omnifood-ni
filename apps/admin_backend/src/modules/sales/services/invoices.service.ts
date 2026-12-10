@@ -891,8 +891,7 @@ export class InvoicesService {
       lastDash > 0 ? invoiceNumber.slice(0, lastDash).trim() : null;
 
     if (
-      (invoicePrefix &&
-        series.toUpperCase() === invoicePrefix.toUpperCase()) ||
+      (invoicePrefix && series.toUpperCase() === invoicePrefix.toUpperCase()) ||
       manualNumber.toUpperCase() === invoiceNumber.toUpperCase() ||
       `${series}-${manualNumber}`.toUpperCase() === invoiceNumber.toUpperCase()
     ) {
@@ -918,7 +917,7 @@ export class InvoicesService {
         typeof rawParamValue === 'object' &&
         !Array.isArray(rawParamValue)
       ) {
-        const obj = rawParamValue as Record<string, unknown>;
+        const obj = rawParamValue;
         const candidate = obj.prefix ?? obj.value ?? obj.dgi_prefix;
         if (typeof candidate === 'string') {
           configuredPrefix = candidate.trim();

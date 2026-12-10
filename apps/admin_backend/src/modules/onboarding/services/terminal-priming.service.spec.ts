@@ -539,10 +539,20 @@ describe('L1-10a: TerminalPrimingService (Unit)', () => {
         fiscalBusinessName: 'Comidería Doña Rosa',
       });
       envelope.deltas.restaurantAreas = [
-        { id: 'SALON_PRINCIPAL', name: 'Salón Principal', displayOrder: 0, isActive: true },
+        {
+          id: 'SALON_PRINCIPAL',
+          name: 'Salón Principal',
+          displayOrder: 0,
+          isActive: true,
+        },
       ];
       envelope.deltas.restaurantTables = [
-        { id: 'M-01', areaId: 'SALON_PRINCIPAL', tableNumber: 'M-01', capacity: 4 },
+        {
+          id: 'M-01',
+          areaId: 'SALON_PRINCIPAL',
+          tableNumber: 'M-01',
+          capacity: 4,
+        },
       ];
       envelope.bcnOfficialExchangeRate = 36.6243;
       envelope.bcnOfficialExchangeRateDate = '2026-12-02';
@@ -550,8 +560,12 @@ describe('L1-10a: TerminalPrimingService (Unit)', () => {
 
       const result = await service.getPrimingPayload(tenantId);
 
-      expect(result.deltas.restaurantAreas).toEqual(envelope.deltas.restaurantAreas);
-      expect(result.deltas.restaurantTables).toEqual(envelope.deltas.restaurantTables);
+      expect(result.deltas.restaurantAreas).toEqual(
+        envelope.deltas.restaurantAreas,
+      );
+      expect(result.deltas.restaurantTables).toEqual(
+        envelope.deltas.restaurantTables,
+      );
       expect(result.bcnOfficialExchangeRate).toBe(36.6243);
       expect(result.bcnOfficialExchangeRateDate).toBe('2026-12-02');
       expect(result.deltas.bcnOfficialExchangeRate).toBe(36.6243);

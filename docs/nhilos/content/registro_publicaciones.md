@@ -196,6 +196,32 @@ del reporte nativo de cada red. **El copy completo no se registra:**
 `scripts/meta_insights.py` recorta el caption a 120 caracteres (`CAPTION_LIMIT`), así
 que solo queda la primera línea.
 
+### Search Console · `sc-domain:nhilospos.com` · ventana 23–29/11
+
+Medición orgánica Google (GSC API vía `gsc-local-mcp`). Consultada el 02/12/2026; datos
+finales al 29/11 (GSC aplica 3 días de retraso).
+
+| Dimensión | Datos |
+|---|---|
+| **Total semana** | **0 clics, 16 impresiones** · CTR 0% · posición media 6.1 |
+| **Por día** | 23: 0c/0i · 24: 0c/1i (pos 11) · 25: 0c/1i (pos 9) · 26: 0c/5i (pos 5.4) · 27: 0c/3i (pos 8.7) · 28: 0c/2i (pos 2.5) · 29: 0c/4i (pos 5.0) |
+| **Página** | Home **0i**; `/inventario/` 6i · `soho.` 5i · `/software-pos/` 2i · `/facturacion-dgi/` 1i · `/precios/` 1i · `/software-pos/sin-internet/` 1i (pos 1.0) |
+| **Dispositivo** | Mobile 0c/10i (pos 5.0) · Desktop 0c/6i (pos 8.0) |
+| **País** | Nicaragua 9i · Colombia 3i · EE.UU. 2i · India 1i · Sudáfrica 1i |
+| **Queries** | Sin filas: consultas individuales bajo el umbral de privacidad de GSC |
+
+- **Cambio de patrón vs. la semana 16–22/11:** la home pasa de concentrar el 100% de los
+  clics a **0 impresiones**, y las impresiones se reparten en páginas internas
+  (`/inventario/`, `/software-pos/`, `/facturacion-dgi/`, `/precios/`,
+  `/software-pos/sin-internet/`) y `soho.`. Es la primera señal de indexación del resto
+  del sitio, no de pérdida de la home.
+- **Cero clics con 16 impresiones y posición 6.1:** hay visibilidad de página 1/media,
+  pero el snippet no convierte. `/software-pos/sin-internet/` aparece en posición 1.0
+  con 1 impresión: vale revisar su título/meta cuando acumule volumen.
+- **Acumulado 28 días (02–29/11):** 2 clics, 26 impresiones, CTR 7.7%, posición media
+  6.0. Todo el clic sigue viniendo de la ventana 16–22/11.
+- **Atribución:** GSC mide solo orgánico Google; no incluye TikTok/IG.
+
 ### Lectura de la cuenta (corte 30/11) · lo que el reporte semanal no mostraba
 
 | Métrica | Valor |
@@ -306,6 +332,41 @@ Datos crudos: `/tmp/tt_h.json` (40 videos) y `/tmp/tt_p.json` (10 de `randt_inno
 - **Patrón de los que ganan:** instalación con **cliente nombrado**, **vertical nombrado** (abarrotes, minimarket, carnicería), **voseo** ("seguís", "pide el tuyo") y **WhatsApp en el copy**.
 - **Falso positivo excluido:** `posos.nicaragua` (273.200 plays) es perforación de pozos, no punto de venta.
 
+### Viper POS · `viperpos.net` · competencia directa no cubierta antes
+
+Verificado el 02/12/2026 contra la landing pública. Es competencia directa de producto y
+de copy; no estaba en el análisis SERP ni en los page briefs.
+
+| Eje | Viper POS | NHILOS (diferenciación real) |
+|---|---|---|
+| Modelo | **100% nube**; "solo necesitas conexión a internet" | **Local-first**: SQLite local es fuente de verdad; la nube es espejo |
+| Offline | "Optimizado para conexiones lentas… guarda información localmente y sincroniza cuando hay conexión estable" (buffer, no operación offline garantizada) | Venta, factura e inventario se completan sin conexión |
+| Fiscal | "Factura en córdobas"; **no declara cumplimiento DGI/SFC ni DT 09-2007** | Mecánica fiscal DT 09-2007 / SFC, numeración secuencial, anulación same-day, nota de crédito |
+| Precio | Desde **C$370/mes** (Emprendedor) hasta C$3,000/mes (Premium); 5 planes en córdobas | Precio por definir; el brief P0 ya exige publicar precios + CTA WhatsApp/demo |
+| Vertical | Pulperías, tiendas, farmacias, ferreterías, boutiques, distribuidoras, barberías, veterinarias | Food parks, restaurantes/cafeterías de alta rotación, retail de conveniencia |
+| Canal | WhatsApp **+505 8808 5444**, soporte 24/7, "hecho en Nicaragua" | WhatsApp +505 8194 8526, demo personalizada |
+| Prueba social | 6 testimonios nominales con negocio + ciudad; contadores "+0 años / +0 negocios" sin cargar en el HTML | Sin casos reales publicados (`/casos/` bloqueado) |
+| Equipos | No vende ni alquila hardware; solo software | Contempla integración con hardware POS (impresora/lector) |
+
+**Qué corregir en nuestro copy (brechas reales, no teóricas):**
+
+- **No decir "el único POS offline".** Viper ya comunica que "guarda información
+  localmente y sincroniza". El claim defendible es más preciso: *la venta y la factura se
+  completan y quedan firmes sin conexión; la nube es espejo, no requisito*. Esa
+  distinción sí la sostiene nuestra arquitectura y no la cloud-first de Viper.
+- **Viper ya publica precios en córdobas y CTA por WhatsApp.** Nuestro pendiente de
+  precios deja el flanco abierto: su plan de entrada (C$370/mes) es el ancla contra la
+  que nos van a comparar.
+- **Viper nombra vertical y ciudad en sus testimonios.** Nuestro `/casos/` vacío pierde
+  prueba social frente a 6 testimonios nominales; hay que conseguir 2–3 casos reales con
+  negocio y ciudad antes de competir en esa cancha.
+- **DGI sigue siendo nuestro foso.** Viper factura en córdobas pero no declara SFC/DT
+  09-2007. Mantener la precisión: mecánica fiscal sí, autorización DGI del contribuyente,
+  sin claim de "factura electrónica".
+- **Riesgo de comparación:** su landing trae una tabla "Viper vs. otros POS" que encuadra
+  a los demás como caros o "en dólares". Si no publicamos precios, esa tabla nos define
+  por defecto.
+
 ### Pendiente de esta línea base
 
 - La sección de medición de la semana 5 en
@@ -314,3 +375,89 @@ Datos crudos: `/tmp/tt_h.json` (40 videos) y `/tmp/tt_p.json` (10 de `randt_inno
   de reglas: los ajustes que los datos justifican (carrusel de 3 láminas con el artefacto
   en la 2, CTA por WhatsApp en vez de comentario, nombrar vertical y cliente real) son
   una decisión de producción y van en ese documento, no en este registro.
+
+## Semana del 1 al 6 de diciembre
+
+Corte de métricas: 07/12/2026 11:05 CST (retención de TikTok Studio completada el 07/12/2026 11:21 CST). Fuentes: Meta Graph API (`python3 scripts/meta_insights.py all 10`), Apify (`python3 scripts/tiktok_apify.py profile "nhilosapp" 6`, `hashtag "puntodeventa,posnicaragua"`, `hashtag "negociosnicaragua,emprendedoresnicaragua"` y `profile "sistemas_defacturacion,randt_innova"`) y reporte nativo de TikTok Studio. La `caída 0–3 s`, `visitas al perfil` y los leads entrantes a WhatsApp (`+505 8194 8526`) se declaran como `n/d`.
+
+### Resumen de cuenta (Semana 5 vs. Semana 6)
+
+| Métrica | Semana 5 (23–29/11) | Semana 6 (01–06/12) | Variación |
+|---|---|---|---|
+| Seguidores IG (`@nhilosapp`) | 9 | 9 | `0` |
+| Alcance promedio IG (3 piezas) | 21,3 | **13,7** | **−36%** |
+| Guardados / Comentarios IG | 0 / 0 | **0 / 0** | `=` |
+| Seguidores FB (`NHILOS`) | 16 | 16 | `0` |
+| Reproducciones TikTok (3 piezas) | 1.333 (mediana 438) | **1.091** (mediana 417) | **−18%** |
+| Me gusta TikTok (tasa/1k) | 49 (36,8/1k) | **33** (30,2/1k) | **−33%** |
+| Guardados TikTok (tasa/1k) | 10 (7,5/1k) | **4** (3,7/1k) | **−51%** |
+| Compartidos / Comentarios TikTok | 3 / 0 | **0 / 0** | `−100% / =` |
+
+- **Veredicto FASE 06 (Anti-Vanidad):** Semana 6 cierra con **0 comentarios, 0 compartidos en TikTok y 0 guardados en IG**. Los dos Reels chocaron con un **techo exacto de 4,5 s de retención promedio** (`24,1%` y `27,0%` visto vs. objetivo `40%`; `3,86%` y `5,31%` completado vs. objetivo `15%`): el espectador pasa el gancho de 3 s pero abandona justo al entrar a la interfaz. En contraste, el **carrusel de 3 láminas (`Cierre`) duplicó la retención (`8,3 s`) y alcanzó `21,75%` de completado (superando el objetivo `15%`)**, además de concentrar 3 de los 4 guardados de la semana (`7,19/1k`).
+
+### Martes 02/12 · Reel "El vuelto de C$200"
+
+- **Archivo / Formato:** Reel 100% digital (`T2 → T5 → T4 → Otro`), 18,70 s (561 frames)
+- **Gancho (primera línea):** "En diciembre, cada minuto en la fila cuenta. Si te pagan con C$200 y el vuelto se calcula a mano..."
+- **CTA único:** `Vuelto` al WhatsApp `+505 8194 8526`
+- **Redes:** Instagram Reels (`https://www.instagram.com/reel/DgbT0OEBReF/`), Facebook Reels (`https://www.facebook.com/reel/1029577702770739/`), TikTok (`https://www.tiktok.com/@nhilosapp/video/7714502673386540295`)
+- **Métricas (corte 07/12/2026):**
+  - **Instagram (Graph API):** alcance 10 · 1 me gusta · 0 comentarios · 0 guardados · 0 compartidos · 2 interacciones totales.
+  - **Facebook (Graph API):** 0 reacciones · 0 comentarios · compartidos `n/d`.
+  - **TikTok (Apify + TikTok Studio):** **471 reproducciones**, **4,5 s promedio** (**24,1% visto** sobre `18,70 s`, por debajo del objetivo `40%`), **3,86% completado** (objetivo `15%`), 18 me gusta (**38,2/1k**, mejor tasa de la semana), 0 comentarios, 0 compartidos, 1 guardado (2,12/1k). Caída `0–3 s`, visitas al perfil y leads WhatsApp: `n/d`.
+- **Veredicto FASE 06:** Mejor señal de agrado en TikTok (`38,2` likes/1k), pero **fallo de retención media (`4,5 s` / `3,86%` completado)** y baja utilidad guardable (`2,12/1k`). El pivote 100% digital sin cortes físicos rápidos perdió al espectador tras el segundo 4.
+
+### Jueves 03/12 · Carrusel "Los 5 números del cierre de diciembre"
+
+- **Archivo / Formato:** Carrusel 3 láminas (`T4`)
+- **Gancho (primera línea):** "El cierre no se trata de cuánto vendiste. Se trata de si podés probar que cuadra."
+- **CTA único:** `Cierre` al WhatsApp `+505 8194 8526`
+- **Redes:** Instagram Feed (`https://www.instagram.com/p/DgfcYpclbBV/`), Facebook (`https://www.facebook.com/122112667953529030/posts/122113274901529030`), TikTok Modo Foto (`https://www.tiktok.com/@nhilosapp/video/7715097982034578689`, publicado 04/12 UTC / 03/12 CST)
+- **Métricas (corte 07/12/2026):**
+  - **Instagram (Graph API):** alcance 12 · 3 me gusta · 0 comentarios · 0 guardados · 0 compartidos · 5 interacciones totales (mayor interacción de IG en la semana).
+  - **Facebook (Graph API):** 0 reacciones · 0 comentarios · compartidos `n/d`.
+  - **TikTok (Apify + TikTok Studio):** 417 reproducciones, **8,3 s promedio**, **21,75% completado** (**supera por primera vez el objetivo `15%`**), 10 me gusta (24,0/1k), 0 comentarios, 0 compartidos, **3 guardados (7,19/1k — mejor tasa de guardados de la semana)**. Caída `0–3 s`, visitas al perfil y leads WhatsApp: `n/d`.
+- **Veredicto FASE 06:** **Mejor retención y completado histórico del canal (`21,75%` en formato carrusel 3 láminas)** y mayor tasa de guardados de la semana (`7,19/1k`, aunque bajo el `17,24/1k` del carrusel DGI). Confirma que la estructura de 3 láminas con artefacto concreto retiene y convierte en lectura completa; falta reforzar la utilidad descargable para superar `15/1k` guardados y mover mensajes a WhatsApp.
+
+### Sábado 05/12 · Reel "Modo avión"
+
+- **Archivo / Formato:** Reel (`T1 + T5`), 16,67 s (`Sabado05ModoAvionReel`, toma física 4K iPad + captura S23 `Café Demo`)
+- **Gancho (primera línea):** "Un negocio en Nicaragua no puede parar porque se cayó el internet. Acá encendí el modo avión a propósito..."
+- **CTA único:** `Offline` al WhatsApp `+505 8194 8526`
+- **Redes:** Instagram Reels (`https://www.instagram.com/reel/DgkfrCriUu7/`), Facebook Reels (`https://www.facebook.com/reel/1702363481429638/`), TikTok (`https://www.tiktok.com/@nhilosapp/video/7715982379549986056`, publicado 06/12 UTC / 05/12 CST)
+- **Métricas (corte 07/12/2026):**
+  - **Instagram (Graph API):** **alcance 19** (el mayor de la semana en IG), 1 me gusta, 0 comentarios, 0 guardados, 0 compartidos, 3 interacciones totales.
+  - **Facebook (Graph API):** **1 reacción** (única pieza de la semana con reacción en FB), 0 comentarios, compartidos `n/d`.
+  - **TikTok (Apify + TikTok Studio):** **203 reproducciones** (menor alcance de la semana; solo ~40 h de vida al corte), **4,5 s promedio** (**27,0% visto** sobre `16,67 s`, por debajo del objetivo `40%`), **5,31% completado** (objetivo `15%`), 5 me gusta (24,6/1k), 0 comentarios, 0 compartidos, 0 guardados (0/1k). Caída `0–3 s`, visitas al perfil y leads WhatsApp: `n/d`.
+- **Veredicto FASE 06:** Obtuvo el mejor alcance relativo en IG (19) y la única reacción en FB gracias al arranque físico (`T1`), pero en TikTok replicó el **techo de `4,5 s`** de *Vuelto* (`5,31%` completado, `0` guardados): el espectador ve el modo avión inicial y abandona al quedarse la pantalla estática en la captura del teléfono sin cortes ni contexto de vertical/ciudad.
+
+### Pulso competitivo y tendencias · corte 07/12/2026
+
+Relevamiento con Apify (`#puntodeventa`, `#posnicaragua`, `#negociosnicaragua`, `#emprendedoresnicaragua` y perfiles locales):
+
+- **Caso local destacado de la semana (`@red_informatica`, Sébaco/Matagalpa, 03/12/2026):** **23.200 plays**, 824 me gusta, **58 comentarios**, 213 compartidos, **314 guardados (13,5/1k)**. Fórmula ganadora: enumera verticales exactas (*pulperías, tiendas de ropa, celulares, librerías*), declara cobertura geográfica (*"cualquier departamento"*) y ofrece **demo en vivo por mensaje**.
+- **Referentes regionales de alto guardado en `#puntodeventa`:**
+  - `@papeleria.juquili40` ("Tutorial punto de venta gratis"): **162.000 plays**, **5.310 guardados (`32,8/1k`)**, 1.768 compartidos.
+  - `@maxsbbq` ("Cómo tener tu propio punto de venta"): **59.500 plays**, **1.978 guardados (`33,2/1k`)**.
+  - `@ossielemejia` ("Instalando un punto de venta Parte 2"): **267.300 plays**, **4.029 guardados (`15,1/1k`)**.
+  - `@emprendemejor.online` ("Punto de Venta desde el Celular"): **38.000 plays**, **724 guardados (`19,1/1k`)**, 86 comentarios.
+  - `@rocioolguin21` (dueña real recomendando su POS): **63.900 plays**, 942 guardados (`14,7/1k`).
+- **Referentes en `#negociosnicaragua`:** `@nissiabarroteria` (*"¿Se puede comenzar una pulpería con C$50,000?"* → 147.900 plays; *"errores al poner pulpería"* el 28/11 → 12.800 plays) y `@naiyel_n` (*"costear la comisión bancaria del POS"* → 14.700 plays, 34 comentarios).
+- **Caída de competidores locales con contenido genérico:** `@sistemas_defacturacion` obtuvo apenas **860 plays** (03/12) y **374 plays** (07/12) en videos genéricos sin vertical ni ciudad, frente a 9.000–66.900 plays cuando nombra departamentos y rubros. `@randt_innova` cayó a **278–349 plays** (05/12) en posts navideños genéricos de gavetas, frente a 9.000–26.000 plays en demostraciones físicas de equipo.
+- **Conclusión accionable:** El mercado nicaragüense premia **paso a paso guardable ("cómo hacerlo")**, **verticales y departamentos explícitos** y **prueba física en dispositivos reales**, y castiga los anuncios genéricos de software o hardware.
+
+### Search Console · `sc-domain:nhilospos.com` · ventana 30/11–06/12
+
+Medición orgánica Google (GSC API vía `C:\work\gsc-local-mcp\service-account.json`). Consultada el 09/12/2026; datos finales al 06/12 (GSC aplica 3 días de retraso).
+
+| Dimensión | Datos |
+|---|---|
+| **Total semana** | **1 clic, 31 impresiones** (`+94%` vs. `16` previas) · CTR `3.2%` · posición media `7.3` |
+| **Por día** | 30/11: `1c/5i` (pos `4.0`) · 01/12: `0c/2i` (pos `5.0`) · 02/12: `0c/2i` (pos `10.0`) · 03/12: `0c/5i` (pos `7.8`) · 04/12: `0c/6i` (pos `7.7`) · 05/12: `0c/6i` (pos `5.5`) · 06/12: `0c/5i` (pos `11.8`) |
+| **Página** | `/inventario/` `9i` (pos `5.7`) · `/facturacion-dgi/` `9i` (pos `8.2`) · `/software-pos/restaurantes/` `7i` (pos `5.9`) · `/software-pos/` **`1c/2i`** (pos `24.0`) · `soho.nhilospos.com` `2i` (pos `7.5`) · `/` `1i` (pos `2.0`) · `/demo/` `1i` (pos `1.0`) · `/precios/` `1i` (pos `2.0`) |
+| **Queries visibles** | `sistema de facturacion para restaurante` (`1i`, pos `8.0`) · `sistema de facturacion restaurante` (`1i`, pos `9.0`) · `pos restaurante` (`1i`, pos `10.0`) · `pos lafise nicaragua` (`1i`, pos `47.0`) |
+| **Dispositivo** | Mobile `1c/20i` (`64.5%`, pos `7.5`) · Desktop `0c/11i` (pos `7.1`) |
+| **País** | Nicaragua **`1c/21i` (`67.7%`, pos `6.9`)** · Costa Rica `3i` · Colombia `1i` · EE.UU. `1i` · España `1i` · Alemania `1i` · Guatemala `1i` · India `1i` · Bielorrusia `1i` |
+| **Acumulado 28 días (09/11–06/12)** | **3 clics, 57 impresiones** · CTR `5.3%` · posición media `6.7` (`9` URLs con visibilidad) |
+
+- **Hallazgo clave:** Primeras 4 consultas comerciales legibles en GSC (superando el umbral de privacidad), todas en Página 1 (`pos 8–10`) para restaurante/facturación; `soho.nhilospos.com` apareció con `7i` en 28 días, motivando `noindex` en `owner_dashboard` y mejora de `<title>`/`meta description` en `/inventario/`, `/facturacion-dgi/` y `/software-pos/restaurantes/`.
