@@ -4,11 +4,14 @@ import {
   Between,
   DataSource,
   FindOptionsWhere,
+  In,
+  IsNull,
   LessThanOrEqual,
   MoreThanOrEqual,
   Repository,
 } from 'typeorm';
 import {
+  addLocalDays,
   currentLocalDateKey,
   localDateKeySpanDays,
   managuaHourBucket,
@@ -35,6 +38,12 @@ import { User } from '../../identity/entities/user.entity';
 import { Customer } from '../../customers/entities/customer.entity';
 import { Promotion } from '../../promotions/entities/promotion.entity';
 import {
+  Product,
+  ProductInventoryPolicy,
+} from '../../inventory/entities/product.entity';
+import { ProductInventoryMappingVersion } from '../../inventory/entities/product-inventory-mapping-version.entity';
+import { CatalogValue } from '../../catalog/entities/catalog-value.entity';
+import {
   CashierPerformanceItemDto,
   CashierPerformanceQueryDto,
   CashierPerformanceReportDto,
@@ -51,6 +60,9 @@ import {
   HourlySalesBucketDto,
   HourlySalesQueryDto,
   HourlySalesReportDto,
+  LowRotationProductItemDto,
+  LowRotationQueryDto,
+  LowRotationReportDto,
   PaymentMethodsBreakdownDto,
   SalesDashboardQueryDto,
   SalesDashboardReportDto,
@@ -1239,5 +1251,365 @@ export class SalesReportsService {
         };
       },
     );
+  }
+
+  /**
+   * Issue #1028: Low-rotation and zero-sales active products report.
+   * Evaluates active products against completed (non-canceled) invoices in
+   * the Managua-local date window, enriches DIRECT_STOCK products with live
+   * Insumo stock & CPP valuation, and tracks all-time last positive sale date.
+   */
+  async getLowRotationReport(
+    tenantId: string,
+    query?: LowRotationQueryDto,
+  ): Promise<LowRotationReportDto> {
+    const {
+      localStartDate,
+      localEndDate,
+      periodDays,
+      startInclusiveUtc,
+      endInclusiveUtc,
+    } = this.resolveLowRotationPeriod(query?.startDate, query?.endDate);
+
+    const limit = Math.min(Math.max(query?.limit ?? 50, 1), 200);
+    const categoryCode = query?.categoryCode?.trim() || undefined;
+    const generatedAt = new Date().toISOString();
+
+    return runInTenantTransaction(
+      this.dataSource,
+      tenantId,
+      async (manager): Promise<LowRotationReportDto> => {
+        const productWhere: FindOptionsWhere<Product> = {
+          tenant_id: tenantId,
+          is_active: true,
+        };
+        if (categoryCode) {
+          productWhere.category_code = categoryCode;
+        }
+
+        const activeProducts = await manager.getRepository(Product).find({
+          where: productWhere,
+          order: { name: 'ASC' },
+        });
+
+        if (activeProducts.length === 0) {
+          return {
+            startDate: localStartDate,
+            endDate: localEndDate,
+            periodDays,
+            reportingPeriod: {
+              timezone: 'America/Managua',
+              localStartDate,
+              localEndDate,
+            },
+            summary: {
+              totalActiveProducts: 0,
+              zeroSalesCount: 0,
+              withSalesCount: 0,
+              zeroSalesWithStockCount: 0,
+              zeroSalesImmobilizedCapitalNio: 0,
+              trackedDirectStockCount: 0,
+            },
+            zeroSalesProducts: [],
+            lowRotationProducts: [],
+            generatedAt,
+          };
+        }
+
+        const activeProductIds = activeProducts.map((p) => p.id);
+        const activeProductIdSet = new Set(activeProductIds);
+
+        const categoryCodes = Array.from(
+          new Set(
+            activeProducts
+              .map((p) => p.category_code)
+              .filter((code): code is string => Boolean(code)),
+          ),
+        );
+
+        const categoryLabelMap = new Map<string, string>();
+        if (categoryCodes.length > 0) {
+          const catalogValues = await manager.getRepository(CatalogValue).find({
+            where: {
+              tenant_id: tenantId,
+              code: In(categoryCodes),
+            },
+          });
+          for (const cv of catalogValues) {
+            if (!categoryLabelMap.has(cv.code)) {
+              categoryLabelMap.set(cv.code, cv.name);
+            }
+          }
+        }
+
+        const directStockMap = new Map<
+          string,
+          { stock: number; averageCost: number }
+        >();
+        const activeMappings = await manager
+          .getRepository(ProductInventoryMappingVersion)
+          .find({
+            where: {
+              tenant_id: tenantId,
+              product_id: In(activeProductIds),
+              superseded_at: IsNull(),
+            },
+            relations: ['insumo'],
+          });
+
+        for (const mapping of activeMappings) {
+          if (mapping.insumo && mapping.insumo.tenant_id === tenantId) {
+            directStockMap.set(mapping.product_id, {
+              stock: round4(Number(mapping.insumo.stock ?? 0)),
+              averageCost: round4(Number(mapping.insumo.averageCost ?? 0)),
+            });
+          }
+        }
+
+        const invoices = await manager.getRepository(Invoice).find({
+          where: {
+            tenant_id: tenantId,
+            isCanceled: false,
+            created_at: Between(startInclusiveUtc, endInclusiveUtc),
+          },
+          relations: ['items'],
+        });
+
+        const periodSalesMap = new Map<
+          string,
+          { unitsSold: number; netRevenueNio: number; totalRevenueNio: number }
+        >();
+
+        for (const inv of invoices) {
+          if (!inv.items || inv.items.length === 0) {
+            continue;
+          }
+          const lineNets = allocateInvoiceLineNetSales(inv);
+          inv.items.forEach((item, lineIndex) => {
+            if (!item.productId || !activeProductIdSet.has(item.productId)) {
+              return;
+            }
+            const qty = Number(item.quantity ?? 0);
+            const totalRev = Number(item.total ?? 0);
+            const netRev = lineNets[lineIndex] ?? 0;
+
+            const existing = periodSalesMap.get(item.productId);
+            if (existing) {
+              existing.unitsSold = round4(existing.unitsSold + qty);
+              existing.netRevenueNio = round2(existing.netRevenueNio + netRev);
+              existing.totalRevenueNio = round2(
+                existing.totalRevenueNio + totalRev,
+              );
+            } else {
+              periodSalesMap.set(item.productId, {
+                unitsSold: round4(qty),
+                netRevenueNio: round2(netRev),
+                totalRevenueNio: round2(totalRev),
+              });
+            }
+          });
+        }
+
+        const lastSaleRows = await manager
+          .createQueryBuilder(InvoiceItem, 'item')
+          .innerJoin(Invoice, 'inv', 'inv.id = item.invoice_id')
+          .select('item.product_id', 'productId')
+          .addSelect('MAX(inv.created_at)', 'lastSoldAt')
+          .where('inv.tenant_id = :tenantId', { tenantId })
+          .andWhere('inv.is_canceled = false')
+          .andWhere("inv.type != 'creditNote'")
+          .andWhere('item.quantity > 0')
+          .andWhere('item.product_id IN (:...activeProductIds)', {
+            activeProductIds,
+          })
+          .groupBy('item.product_id')
+          .getRawMany<{
+            productId: string;
+            lastSoldAt: Date | string | null;
+          }>();
+
+        const lastSaleMap = new Map<string, Date>();
+        for (const row of lastSaleRows) {
+          if (row.productId && row.lastSoldAt) {
+            const parsed =
+              row.lastSoldAt instanceof Date
+                ? row.lastSoldAt
+                : new Date(row.lastSoldAt);
+            if (!Number.isNaN(parsed.getTime())) {
+              lastSaleMap.set(row.productId, parsed);
+            }
+          }
+        }
+
+        const referenceEndMs = Math.min(Date.now(), endInclusiveUtc.getTime());
+        const zeroSalesProducts: LowRotationProductItemDto[] = [];
+        const allWithSales: LowRotationProductItemDto[] = [];
+        let trackedDirectStockCount = 0;
+
+        for (const product of activeProducts) {
+          const directStock =
+            product.inventory_policy === ProductInventoryPolicy.DIRECT_STOCK
+              ? directStockMap.get(product.id)
+              : undefined;
+
+          const tracksDirectStock = Boolean(directStock);
+          if (tracksDirectStock) {
+            trackedDirectStockCount += 1;
+          }
+
+          const currentStock = directStock ? directStock.stock : null;
+          const unitCostNio = directStock ? directStock.averageCost : null;
+          const immobilizedCapitalNio =
+            directStock !== undefined
+              ? directStock.stock > 0
+                ? round2(directStock.stock * directStock.averageCost)
+                : 0
+              : null;
+
+          const periodAgg = periodSalesMap.get(product.id);
+          const unitsSold = periodAgg ? periodAgg.unitsSold : 0;
+          const lastSoldDate = lastSaleMap.get(product.id) ?? null;
+          const lastSoldAt = lastSoldDate ? lastSoldDate.toISOString() : null;
+          const daysSinceLastSale = lastSoldDate
+            ? Math.max(
+                0,
+                Math.floor(
+                  (referenceEndMs - lastSoldDate.getTime()) / 86_400_000,
+                ),
+              )
+            : null;
+
+          const isZeroSales = unitsSold <= 0;
+
+          const itemDto: LowRotationProductItemDto = {
+            productId: product.id,
+            productName: product.name,
+            categoryCode: product.category_code ?? null,
+            categoryLabel: product.category_code
+              ? (categoryLabelMap.get(product.category_code) ?? null)
+              : null,
+            productType: product.product_type,
+            uom: product.uom,
+            sellPriceNio: round2(Number(product.sellPrice ?? 0)),
+            unitsSold: isZeroSales ? 0 : unitsSold,
+            netRevenueNio: isZeroSales ? 0 : (periodAgg?.netRevenueNio ?? 0),
+            totalRevenueNio: isZeroSales
+              ? 0
+              : (periodAgg?.totalRevenueNio ?? 0),
+            lastSoldAt,
+            daysSinceLastSale,
+            tracksDirectStock,
+            currentStock,
+            unitCostNio,
+            immobilizedCapitalNio,
+            rotationStatus: isZeroSales ? 'ZERO_SALES' : 'LOW_ROTATION',
+          };
+
+          if (isZeroSales) {
+            zeroSalesProducts.push(itemDto);
+          } else {
+            allWithSales.push(itemDto);
+          }
+        }
+
+        zeroSalesProducts.sort((a, b) => {
+          const capA = a.immobilizedCapitalNio ?? -1;
+          const capB = b.immobilizedCapitalNio ?? -1;
+          if (capB !== capA) {
+            return capB - capA;
+          }
+          const daysA =
+            a.daysSinceLastSale === null
+              ? Number.POSITIVE_INFINITY
+              : a.daysSinceLastSale;
+          const daysB =
+            b.daysSinceLastSale === null
+              ? Number.POSITIVE_INFINITY
+              : b.daysSinceLastSale;
+          if (daysB !== daysA) {
+            return daysB - daysA;
+          }
+          return a.productName.localeCompare(b.productName, 'es');
+        });
+
+        allWithSales.sort((a, b) => {
+          if (a.unitsSold !== b.unitsSold) {
+            return a.unitsSold - b.unitsSold;
+          }
+          if (a.netRevenueNio !== b.netRevenueNio) {
+            return a.netRevenueNio - b.netRevenueNio;
+          }
+          return a.productName.localeCompare(b.productName, 'es');
+        });
+
+        const zeroSalesWithStockCount = zeroSalesProducts.filter(
+          (p) => p.currentStock !== null && p.currentStock > 0,
+        ).length;
+        const zeroSalesImmobilizedCapitalNio = round2(
+          zeroSalesProducts.reduce(
+            (sum, p) => sum + (p.immobilizedCapitalNio ?? 0),
+            0,
+          ),
+        );
+
+        return {
+          startDate: localStartDate,
+          endDate: localEndDate,
+          periodDays,
+          reportingPeriod: {
+            timezone: 'America/Managua',
+            localStartDate,
+            localEndDate,
+          },
+          summary: {
+            totalActiveProducts: activeProducts.length,
+            zeroSalesCount: zeroSalesProducts.length,
+            withSalesCount: allWithSales.length,
+            zeroSalesWithStockCount,
+            zeroSalesImmobilizedCapitalNio,
+            trackedDirectStockCount,
+          },
+          zeroSalesProducts,
+          lowRotationProducts: allWithSales.slice(0, limit),
+          generatedAt,
+        };
+      },
+    );
+  }
+
+  private resolveLowRotationPeriod(
+    startDateStr?: string,
+    endDateStr?: string,
+  ): {
+    localStartDate: string;
+    localEndDate: string;
+    periodDays: number;
+    startInclusiveUtc: Date;
+    endInclusiveUtc: Date;
+  } {
+    const initialBounds = this.resolvePeriodBounds(startDateStr, endDateStr);
+    let localStartDate = initialBounds.localStartDate;
+    let localEndDate = initialBounds.localEndDate;
+
+    if (!localStartDate && !localEndDate) {
+      localEndDate = currentLocalDateKey();
+      localStartDate = addLocalDays(localEndDate, -29);
+    } else if (!localEndDate && localStartDate) {
+      localEndDate = currentLocalDateKey();
+    } else if (!localStartDate && localEndDate) {
+      localStartDate = addLocalDays(localEndDate, -29);
+    }
+
+    const finalBounds = this.resolvePeriodBounds(localStartDate, localEndDate);
+    const resolvedStart = finalBounds.localStartDate;
+    const resolvedEnd = finalBounds.localEndDate;
+
+    return {
+      localStartDate: resolvedStart,
+      localEndDate: resolvedEnd,
+      periodDays: localDateKeySpanDays(resolvedStart, resolvedEnd),
+      startInclusiveUtc: finalBounds.startInclusiveUtc,
+      endInclusiveUtc: finalBounds.endInclusiveUtc,
+    };
   }
 }

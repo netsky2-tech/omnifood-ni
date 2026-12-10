@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,7 @@ import {
   useHourlySales,
   useTopProducts,
   useCashierPerformance,
+  useLowRotationReport,
 } from "@/features/sales/use-sales-reports";
 
 // Dashboard V2 Batch 4 (#544): the legacy KPI grid was replaced by the
@@ -158,6 +159,91 @@ vi.mock("@/features/sales/use-sales-reports", () => ({
     },
     isLoading: false,
     error: null,
+  })),
+  useLowRotationReport: vi.fn(() => ({
+    data: {
+      startDate: "2026-11-11",
+      endDate: "2026-12-10",
+      periodDays: 30,
+      reportingPeriod: {
+        timezone: "America/Managua",
+        localStartDate: "2026-11-11",
+        localEndDate: "2026-12-10",
+      },
+      summary: {
+        totalActiveProducts: 3,
+        zeroSalesCount: 2,
+        withSalesCount: 1,
+        zeroSalesWithStockCount: 1,
+        zeroSalesImmobilizedCapitalNio: 1200,
+        trackedDirectStockCount: 1,
+      },
+      zeroSalesProducts: [
+        {
+          productId: "p-zero-1",
+          productName: "Café Molido 500g",
+          categoryCode: "CAFE",
+          categoryLabel: "Café Empacado",
+          productType: "SIMPLE",
+          uom: "BOLSA",
+          sellPriceNio: 280,
+          unitsSold: 0,
+          netRevenueNio: 0,
+          totalRevenueNio: 0,
+          lastSoldAt: "2026-10-15T15:00:00Z",
+          daysSinceLastSale: 56,
+          tracksDirectStock: true,
+          currentStock: 10,
+          unitCostNio: 120,
+          immobilizedCapitalNio: 1200,
+          rotationStatus: "ZERO_SALES",
+        },
+        {
+          productId: "p-zero-2",
+          productName: "Smoothie Mango",
+          categoryCode: "BEBIDAS",
+          categoryLabel: null,
+          productType: "PREPARED",
+          uom: "VASO",
+          sellPriceNio: 110,
+          unitsSold: 0,
+          netRevenueNio: 0,
+          totalRevenueNio: 0,
+          lastSoldAt: null,
+          daysSinceLastSale: null,
+          tracksDirectStock: false,
+          currentStock: null,
+          unitCostNio: null,
+          immobilizedCapitalNio: null,
+          rotationStatus: "ZERO_SALES",
+        },
+      ],
+      lowRotationProducts: [
+        {
+          productId: "p-low-1",
+          productName: "Croissant Almendras",
+          categoryCode: "PAN",
+          categoryLabel: "Panadería",
+          productType: "PREPARED",
+          uom: "UNIDAD",
+          sellPriceNio: 95,
+          unitsSold: 1,
+          netRevenueNio: 95,
+          totalRevenueNio: 95,
+          lastSoldAt: "2026-12-08T15:00:00Z",
+          daysSinceLastSale: 2,
+          tracksDirectStock: false,
+          currentStock: null,
+          unitCostNio: null,
+          immobilizedCapitalNio: null,
+          rotationStatus: "LOW_ROTATION",
+        },
+      ],
+      generatedAt: "2026-12-10T18:00:00Z",
+    },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
   })),
 }));
 
@@ -533,5 +619,42 @@ describe("CashiersTab — voids and shift discrepancies (#1030)", () => {
     expect(screen.queryByText("Compensado")).not.toBeInTheDocument();
     expect(screen.queryByText(/con dif\./)).not.toBeInTheDocument();
     expect(screen.getByText("0 / 2")).toBeInTheDocument();
+  });
+
+  it("renders Baja Rotación tab with zero-sales, never-sold, untracked stock, segment toggle, search filter, and presets (#1028)", async () => {
+    render(
+      <MemoryRouter initialEntries={["/sales?tab=low-rotation"]}>
+        <SalesPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Baja Rotación")).toBeInTheDocument();
+    expect(screen.getByText("Sin ventas en el período")).toBeInTheDocument();
+    expect(screen.getAllByText("Capital inmovilizado").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("C$1,200.00").length).toBeGreaterThanOrEqual(2);
+
+    expect(screen.getByText("Café Molido 500g")).toBeInTheDocument();
+    expect(screen.getByText("Hace 56 días")).toBeInTheDocument();
+    expect(screen.getByText("Smoothie Mango")).toBeInTheDocument();
+    expect(screen.getByText("Nunca vendido")).toBeInTheDocument();
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
+
+    // Switch to Menor rotación segment
+    fireEvent.click(screen.getByRole("button", { name: /Menor rotación/i }));
+    expect(screen.getByText("Croissant Almendras")).toBeInTheDocument();
+    expect(screen.queryByText("Café Molido 500g")).not.toBeInTheDocument();
+
+    // Search filter + empty filtered state + clear
+    const searchInput = screen.getByLabelText("Buscar producto o categoría");
+    fireEvent.change(searchInput, { target: { value: "Inexistente" } });
+    expect(
+      screen.getByText(/No encontramos productos para/i),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Limpiar búsqueda" }));
+    expect(screen.getByText("Croissant Almendras")).toBeInTheDocument();
+
+    // Quick window preset updates date range
+    fireEvent.click(screen.getByRole("button", { name: "60 días" }));
+    expect(useLowRotationReport).toHaveBeenCalled();
   });
 });

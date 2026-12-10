@@ -22,12 +22,16 @@ import {
   CashierPerformanceQueryDto,
   CashierPerformanceReportDto,
   ExportCashierPerformanceQueryDto,
+  ExportLowRotationQueryDto,
   CorporateMetricsQueryDto,
   CorporateMetricsReportDto,
   DailySeriesQueryDto,
   DailySeriesReportDto,
   HourlySalesQueryDto,
   HourlySalesReportDto,
+  LowRotationProductItemDto,
+  LowRotationQueryDto,
+  LowRotationReportDto,
   SalesDashboardQueryDto,
   SalesDashboardReportDto,
   TopProductsQueryDto,
@@ -127,6 +131,114 @@ export class ReportsController {
     @Query() query: TopProductsQueryDto,
   ): Promise<TopProductsReportDto> {
     return this.salesReportsService.getTopProducts(tenantId, query);
+  }
+
+  @Get('low-rotation')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  async getLowRotation(
+    @GetTenantId() tenantId: string,
+    @Query() query: LowRotationQueryDto,
+  ): Promise<LowRotationReportDto> {
+    return this.salesReportsService.getLowRotationReport(tenantId, query);
+  }
+
+  @Get('export/low-rotation')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({
+    [TENANT_REPORT_THROTTLER_NAME]: {
+      limit: REPORTS_PER_TENANT_LIMIT,
+      ttl: REPORT_THROTTLE_TTL_MS,
+    },
+  })
+  async exportLowRotation(
+    @GetTenantId() tenantId: string,
+    @Query() query: ExportLowRotationQueryDto,
+  ): Promise<StreamableFile> {
+    const parsedFormat = parseTabularExportFormat(query.format);
+    const report = await this.salesReportsService.getLowRotationReport(
+      tenantId,
+      query,
+    );
+    const segment = query.segment ?? 'all';
+    const rows: LowRotationProductItemDto[] =
+      segment === 'zero_sales'
+        ? report.zeroSalesProducts
+        : segment === 'low_rotation'
+          ? report.lowRotationProducts
+          : [...report.zeroSalesProducts, ...report.lowRotationProducts];
+
+    const payload = await buildTabularExport<LowRotationProductItemDto>({
+      format: parsedFormat,
+      filenameBase: 'baja-rotacion-sin-ventas',
+      sheetName: 'Baja Rotacion',
+      columns: [
+        {
+          key: 'rotationStatus',
+          header: 'Estado',
+          width: 16,
+          value: (r) =>
+            r.rotationStatus === 'ZERO_SALES' ? 'Sin ventas' : 'Baja rotación',
+        },
+        {
+          key: 'productName',
+          header: 'Producto',
+          width: 28,
+          value: (r) => r.productName,
+        },
+        {
+          key: 'categoryLabel',
+          header: 'Categoría',
+          width: 20,
+          value: (r) => r.categoryLabel ?? r.categoryCode ?? '',
+        },
+        {
+          key: 'unitsSold',
+          header: 'Unidades Vendidas',
+          numFmt: '#,##0.00',
+          value: (r) => r.unitsSold,
+        },
+        {
+          key: 'netRevenueNio',
+          header: 'Ingreso Neto (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => r.netRevenueNio,
+        },
+        {
+          key: 'lastSoldAt',
+          header: 'Última Venta',
+          width: 22,
+          value: (r) =>
+            r.lastSoldAt ? r.lastSoldAt.slice(0, 10) : 'Nunca vendido',
+        },
+        {
+          key: 'daysSinceLastSale',
+          header: 'Días Sin Vender',
+          numFmt: '#,##0',
+          value: (r) => r.daysSinceLastSale ?? '',
+        },
+        {
+          key: 'currentStock',
+          header: 'Stock Actual',
+          numFmt: '#,##0.00',
+          value: (r) => r.currentStock ?? '',
+        },
+        {
+          key: 'unitCostNio',
+          header: 'Costo Unitario (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => r.unitCostNio ?? '',
+        },
+        {
+          key: 'immobilizedCapitalNio',
+          header: 'Capital Inmovilizado (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => r.immobilizedCapitalNio ?? '',
+        },
+      ],
+      rows,
+    });
+    return toExportStreamableFile(payload);
   }
 
   @Get('cashier-performance')

@@ -98,6 +98,7 @@ describe('ReportsController RBAC & Analytics & Fiscal & Export', () => {
     getTopProducts: jest.Mock;
     getCashierPerformance: jest.Mock;
     getCorporateMetrics: jest.Mock;
+    getLowRotationReport: jest.Mock;
   };
   let mockFiscalReportsService: {
     getMonthlySummary: jest.Mock;
@@ -204,6 +205,67 @@ describe('ReportsController RBAC & Analytics & Fiscal & Export', () => {
             averageTicketNio: 450,
           },
         ],
+      }),
+      getLowRotationReport: jest.fn().mockResolvedValue({
+        startDate: '2026-11-11',
+        endDate: '2026-12-10',
+        periodDays: 30,
+        reportingPeriod: {
+          timezone: 'America/Managua',
+          localStartDate: '2026-11-11',
+          localEndDate: '2026-12-10',
+        },
+        summary: {
+          totalActiveProducts: 2,
+          zeroSalesCount: 1,
+          withSalesCount: 1,
+          zeroSalesWithStockCount: 1,
+          zeroSalesImmobilizedCapitalNio: 500,
+          trackedDirectStockCount: 1,
+        },
+        zeroSalesProducts: [
+          {
+            productId: 'prod-zero-1',
+            productName: 'Té Verde',
+            categoryCode: 'BEBIDAS',
+            categoryLabel: 'Bebidas',
+            productType: 'SIMPLE',
+            uom: 'CAJA',
+            sellPriceNio: 120,
+            unitsSold: 0,
+            netRevenueNio: 0,
+            totalRevenueNio: 0,
+            lastSoldAt: null,
+            daysSinceLastSale: null,
+            tracksDirectStock: true,
+            currentStock: 10,
+            unitCostNio: 50,
+            immobilizedCapitalNio: 500,
+            rotationStatus: 'ZERO_SALES',
+          },
+        ],
+        lowRotationProducts: [
+          {
+            productId: 'prod-low-1',
+            productName: 'Galleta Avena',
+            categoryCode: 'PAN',
+            categoryLabel: 'Panadería',
+            productType: 'PREPARED',
+            uom: 'UNIDAD',
+            sellPriceNio: 45,
+            unitsSold: 1,
+            netRevenueNio: 45,
+            totalRevenueNio: 45,
+            lastSoldAt: '2026-12-08T15:00:00.000Z',
+            daysSinceLastSale: 2,
+            tracksDirectStock: false,
+            currentStock: null,
+            unitCostNio: null,
+            immobilizedCapitalNio: null,
+            rotationStatus: 'LOW_ROTATION',
+          },
+        ],
+        generatedAt: '2026-12-10T18:00:00.000Z',
       }),
     };
 
@@ -992,5 +1054,40 @@ describe('ReportsController RBAC & Analytics & Fiscal & Export', () => {
       .get('/sales/reports/fiscal/sequence-audit?terminalId=001-001')
       .set('Authorization', `Bearer ${signTenantToken('tenant-throttle-b')}`)
       .expect(200);
+  });
+
+  it('serves GET /sales/reports/low-rotation and exports CSV/XLSX (#1028)', async () => {
+    const jwtService = app.get(JwtService);
+    const ownerToken = signToken(jwtService, UserRole.OWNER);
+    const cashierToken = signToken(jwtService, UserRole.CASHIER);
+
+    await request(getHttpServer())
+      .get('/sales/reports/low-rotation')
+      .set('Authorization', `Bearer ${cashierToken}`)
+      .expect(403);
+
+    const res = await request(getHttpServer())
+      .get(
+        '/sales/reports/low-rotation?startDate=2026-11-11&endDate=2026-12-10',
+      )
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+
+    expect(res.body.summary.zeroSalesCount).toBe(1);
+    expect(res.body.zeroSalesProducts[0].productName).toBe('Té Verde');
+    expect(res.body.lowRotationProducts[0].productName).toBe('Galleta Avena');
+
+    const csvRes = await request(getHttpServer())
+      .get('/sales/reports/export/low-rotation?format=csv&segment=zero_sales')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    expect(csvRes.headers['content-type']).toContain('text/csv');
+    expect(csvRes.text).toContain('Té Verde');
+    expect(csvRes.text).not.toContain('Galleta Avena');
+
+    await request(getHttpServer())
+      .get('/sales/reports/export/low-rotation?format=pdf')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(400);
   });
 });

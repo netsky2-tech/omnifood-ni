@@ -14,12 +14,14 @@ import {
 import { downloadCashierPerformanceExport } from "./sales-api";
 import { useRbac } from "@/lib/rbac";
 import { CreditNotesTab } from "./credit-notes-tab";
+import { LowRotationTab } from "./low-rotation-tab";
 import { ReconciliationsTab } from "./reconciliations-tab";
 
 type TabId =
   | "summary"
   | "hourly"
   | "products"
+  | "low-rotation"
   | "cashiers"
   | "reconciliations"
   | "credit-notes";
@@ -28,6 +30,7 @@ const BASE_TABS: { id: TabId; label: string }[] = [
   { id: "summary", label: "Resumen" },
   { id: "hourly", label: "Ventas por Hora" },
   { id: "products", label: "Top Productos" },
+  { id: "low-rotation", label: "Baja Rotación" },
   { id: "cashiers", label: "Rendimiento Cajeros" },
   { id: "reconciliations", label: "Reconciliaciones" },
 ];
@@ -477,7 +480,16 @@ export function SalesPage() {
   const startParam = searchParams.get("startDate");
   const endParam = searchParams.get("endDate");
   const [range, setRange] = useState<DateRangeValue>(() => {
-    const iso = formatLocalDate(new Date());
+    const today = new Date();
+    const iso = formatLocalDate(today);
+    if (initialTab === "low-rotation" && !startParam && !endParam) {
+      const start = new Date(today);
+      start.setDate(start.getDate() - 29);
+      return {
+        startDate: formatLocalDate(start),
+        endDate: iso,
+      };
+    }
     return {
       startDate: startParam || iso,
       endDate: endParam || iso,
@@ -497,6 +509,18 @@ export function SalesPage() {
 
   const handleTabChange = (tabId: TabId) => {
     setActiveTab(tabId);
+    if (tabId === "low-rotation" && !startParam && !endParam) {
+      const today = new Date();
+      const iso = formatLocalDate(today);
+      if (range.startDate === iso && range.endDate === iso) {
+        const start = new Date(today);
+        start.setDate(start.getDate() - 29);
+        setRange({
+          startDate: formatLocalDate(start),
+          endDate: iso,
+        });
+      }
+    }
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -560,6 +584,13 @@ export function SalesPage() {
             startDate={range.startDate}
             endDate={range.endDate}
             initialProductFilter={productFilter}
+          />
+        )}
+        {activeTab === "low-rotation" && (
+          <LowRotationTab
+            startDate={range.startDate}
+            endDate={range.endDate}
+            onSelectRange={setRange}
           />
         )}
         {activeTab === "cashiers" && (
