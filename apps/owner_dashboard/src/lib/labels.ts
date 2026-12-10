@@ -364,3 +364,11 @@ export const lotExpirationStatusLabels: Record<string, string> = {
   EXPIRED: "Vencido",
   EXPIRING_SOON: "Próximo a vencer",
 };
+
+/**
+ * Migration report execution types (issue #1039).
+ */
+export const migrationExecutionTypeLabels: Record<string, string> = {
+  dry_run: "Simulación (prueba)",
+  committed: "Importación definitiva",
+};

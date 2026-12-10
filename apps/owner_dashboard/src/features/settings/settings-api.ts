@@ -1,5 +1,6 @@
-import { api, ApiError, getAccessToken } from "@/lib/api";
+import { api, ApiError, getAccessToken, type ApiClientMethodOptions } from "@/lib/api";
 import { getApiBaseUrl } from "@/lib/api-base-url";
+import { downloadBinaryFile } from "@/lib/download";
 import {
   MAX_IMPORT_CHUNK_SIZE,
   type FiscalSetupFormValues,
@@ -14,6 +15,8 @@ import {
   type RowErrorDiagnostic,
   type ImportRowDto,
   type ImportProgressState,
+  type MigrationReport,
+  type MigrationReportExportFormat,
 } from "./types";
 
 // --- Fiscal Setup Endpoints ---
@@ -111,6 +114,25 @@ export async function fetchImportErrors(
 ): Promise<{ sessionToken: string; count: number; errors: RowErrorDiagnostic[] }> {
   return api.get<{ sessionToken: string; count: number; errors: RowErrorDiagnostic[] }>(
     `/onboarding/import/errors/${encodeURIComponent(sessionToken)}`,
+  );
+}
+
+export async function fetchMigrationReport(
+  sessionToken: string,
+  opts?: ApiClientMethodOptions,
+): Promise<MigrationReport> {
+  const url = `/onboarding/import/migration-report/${encodeURIComponent(sessionToken)}`;
+  return opts ? api.get<MigrationReport>(url, opts) : api.get<MigrationReport>(url);
+}
+
+export async function downloadMigrationReport(
+  sessionToken: string,
+  format: MigrationReportExportFormat,
+): Promise<void> {
+  const shortToken = sessionToken.slice(0, 8);
+  await downloadBinaryFile(
+    `/onboarding/import/migration-report/${encodeURIComponent(sessionToken)}/export?format=${format}`,
+    `informe-migracion-${shortToken}.${format}`,
   );
 }
 

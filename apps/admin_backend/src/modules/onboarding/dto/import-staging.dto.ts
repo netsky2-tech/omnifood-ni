@@ -1,5 +1,6 @@
 import {
   IsArray,
+  IsBoolean,
   IsIn,
   IsNotEmpty,
   IsOptional,
@@ -100,6 +101,10 @@ export class CommitImportDto {
   @IsOptional()
   @IsString()
   idempotencyKey?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  dryRun?: boolean;
 }
 
 export interface DuplicatePreviewItem {
@@ -148,6 +153,53 @@ export interface UploadSummaryResponse {
   errors: RowErrorDiagnostic[];
 }
 
+export type MigrationExecutionType = 'dry_run' | 'committed';
+
+export interface MigrationRowErrorItem {
+  rowNumber: number;
+  field: string;
+  rawNombre?: string;
+  rawSku?: string;
+  reason: string;
+}
+
+export interface MigrationDuplicateItem {
+  rowNumber: number;
+  productName: string;
+  sku: string | null;
+  matchedBy: 'NORMALIZED_NAME' | 'SKU' | 'BATCH_DUPLICATE';
+  targetProductId: string | null;
+  targetProductName: string | null;
+  isConflict: boolean;
+  conflictReason: string | null;
+}
+
+export interface MigrationQualityItem {
+  rowNumber: number;
+  productName: string;
+  sku: string | null;
+  detail: string;
+}
+
+export interface MigrationReportDto {
+  sessionToken: string;
+  executionType: MigrationExecutionType;
+  generatedAt: string;
+  executedBy: string;
+  totalReceived: number;
+  totalImported: number;
+  totalRejected: number;
+  duplicatesDetectedCount: number;
+  duplicatesDetected: MigrationDuplicateItem[];
+  itemsWithoutCostCount: number;
+  itemsWithoutCost: MigrationQualityItem[];
+  itemsWithoutCategoryCount: number;
+  itemsWithoutCategory: MigrationQualityItem[];
+  stockDiscrepanciesCount: number;
+  stockDiscrepancies: MigrationQualityItem[];
+  rowErrors: MigrationRowErrorItem[];
+}
+
 export interface CommitSummaryResponse {
   sessionToken: string;
   mode: CommitMode;
@@ -156,4 +208,6 @@ export interface CommitSummaryResponse {
   productsSkipped: number;
   totalCommitted: number;
   committedAt: Date;
+  executionType?: MigrationExecutionType;
+  migrationReport?: MigrationReportDto;
 }

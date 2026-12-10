@@ -1,12 +1,15 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
   Optional,
   Param,
   Post,
+  Query,
   Req,
   Res,
+  StreamableFile,
   UnauthorizedException,
   UseGuards,
   UseInterceptors,
@@ -17,7 +20,13 @@ import {
   UploadBatchDto,
   UploadRawCsvDto,
   CommitImportDto,
+  MigrationReportDto,
 } from '../dto/import-staging.dto';
+import {
+  buildTabularExport,
+  parseTabularExportFormat,
+  toExportStreamableFile,
+} from '../../../core/reporting/tabular-export';
 import { GetTenantId } from '../../../core/decorators/tenant.decorator';
 import { TenantInterceptor } from '../../../core/database/rls.interceptor';
 import { AuthGuard } from '../../identity/guards/auth.guard';
@@ -38,10 +47,20 @@ interface RequestWithUser extends Request {
   user?: {
     sub?: string;
     userId?: string;
+    email?: string;
     tenantId?: string;
     tenant_id?: string;
     role?: string;
   };
+}
+
+interface MigrationReportExportRow {
+  section: string;
+  rowNumber: number | string;
+  field: string;
+  productName: string;
+  sku: string;
+  detail: string;
 }
 
 @Controller('onboarding/import')
@@ -59,6 +78,15 @@ export class ImportStagingController {
       throw new UnauthorizedException('Tenant context is required');
     }
     return tenantId.trim();
+  }
+
+  private resolveExecutedBy(req: RequestWithUser): string {
+    return (
+      req.user?.email?.trim() ||
+      req.user?.sub?.trim() ||
+      req.user?.userId?.trim() ||
+      'SYSTEM'
+    );
   }
 
   /**
@@ -122,16 +150,243 @@ export class ImportStagingController {
 
   /**
    * Commit staged catalog items to live Product Master (AC-19, AC-20, AC-24).
+   * Supports dryRun=true for non-mutating simulation + Migration Report.
    */
   @Post('commit')
   @Roles(UserRole.OWNER, UserRole.MANAGER)
   @RequirePermissions(AppPermission.ONBOARDING_PRODUCT_IMPORT_MANAGE)
   async commitImport(
     @Body() dto: CommitImportDto,
+    @Req() req: RequestWithUser,
     @GetTenantId() tenantId?: string,
   ) {
     const validTenantId = this.requireTenant(tenantId);
-    return this.importStagingService.commitImport(validTenantId, dto);
+    const executedBy = this.resolveExecutedBy(req);
+    return this.importStagingService.commitImport(
+      validTenantId,
+      dto,
+      executedBy,
+    );
+  }
+
+  /**
+   * Structured Migration Report for a staging session (#1039).
+   */
+  @Get('migration-report/:sessionToken')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @RequirePermissions(AppPermission.ONBOARDING_READ)
+  async getMigrationReport(
+    @Param('sessionToken') sessionToken: string,
+    @Req() req: RequestWithUser,
+    @GetTenantId() tenantId?: string,
+  ): Promise<MigrationReportDto> {
+    const validTenantId = this.requireTenant(tenantId);
+    return this.importStagingService.getMigrationReport(
+      validTenantId,
+      sessionToken,
+      this.resolveExecutedBy(req),
+    );
+  }
+
+  /**
+   * Downloadable Migration Report in CSV, XLSX, or JSON format (#1039).
+   */
+  @Get('migration-report/:sessionToken/export')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @RequirePermissions(AppPermission.ONBOARDING_READ)
+  async exportMigrationReport(
+    @Param('sessionToken') sessionToken: string,
+    @Query('format') format: string | undefined,
+    @Req() req: RequestWithUser,
+    @GetTenantId() tenantId?: string,
+  ): Promise<StreamableFile> {
+    const validTenantId = this.requireTenant(tenantId);
+    const normalizedFormat = (format ?? 'csv').trim().toLowerCase();
+    const shortToken = sessionToken.slice(0, 8);
+    const report = await this.importStagingService.getMigrationReport(
+      validTenantId,
+      sessionToken,
+      this.resolveExecutedBy(req),
+    );
+
+    if (normalizedFormat === 'json') {
+      const jsonBuffer = Buffer.from(JSON.stringify(report, null, 2), 'utf8');
+      return new StreamableFile(jsonBuffer, {
+        type: 'application/json; charset=utf-8',
+        disposition: `attachment; filename="informe-migracion-${shortToken}.json"`,
+        length: jsonBuffer.length,
+      });
+    }
+
+    if (normalizedFormat !== 'csv' && normalizedFormat !== 'xlsx') {
+      throw new BadRequestException(
+        `Formato de exportación inválido: '${format}'. Use 'csv', 'xlsx' o 'json'.`,
+      );
+    }
+
+    const tabularFormat = parseTabularExportFormat(normalizedFormat);
+    const rows: MigrationReportExportRow[] = [
+      {
+        section: 'RESUMEN',
+        rowNumber: '',
+        field: 'executionType',
+        productName: '',
+        sku: '',
+        detail:
+          report.executionType === 'committed'
+            ? 'Importación definitiva'
+            : 'Simulación (prueba)',
+      },
+      {
+        section: 'RESUMEN',
+        rowNumber: '',
+        field: 'executedBy',
+        productName: '',
+        sku: '',
+        detail: report.executedBy,
+      },
+      {
+        section: 'RESUMEN',
+        rowNumber: '',
+        field: 'generatedAt',
+        productName: '',
+        sku: '',
+        detail: report.generatedAt,
+      },
+      {
+        section: 'RESUMEN',
+        rowNumber: '',
+        field: 'totalReceived',
+        productName: '',
+        sku: '',
+        detail: String(report.totalReceived),
+      },
+      {
+        section: 'RESUMEN',
+        rowNumber: '',
+        field: 'totalImported',
+        productName: '',
+        sku: '',
+        detail: String(report.totalImported),
+      },
+      {
+        section: 'RESUMEN',
+        rowNumber: '',
+        field: 'totalRejected',
+        productName: '',
+        sku: '',
+        detail: String(report.totalRejected),
+      },
+      {
+        section: 'RESUMEN',
+        rowNumber: '',
+        field: 'duplicatesDetectedCount',
+        productName: '',
+        sku: '',
+        detail: String(report.duplicatesDetectedCount),
+      },
+      {
+        section: 'RESUMEN',
+        rowNumber: '',
+        field: 'itemsWithoutCostCount',
+        productName: '',
+        sku: '',
+        detail: String(report.itemsWithoutCostCount),
+      },
+      {
+        section: 'RESUMEN',
+        rowNumber: '',
+        field: 'itemsWithoutCategoryCount',
+        productName: '',
+        sku: '',
+        detail: String(report.itemsWithoutCategoryCount),
+      },
+      {
+        section: 'RESUMEN',
+        rowNumber: '',
+        field: 'stockDiscrepanciesCount',
+        productName: '',
+        sku: '',
+        detail: String(report.stockDiscrepanciesCount),
+      },
+      ...report.rowErrors.map((err) => ({
+        section: 'ERROR_FILA',
+        rowNumber: err.rowNumber,
+        field: err.field,
+        productName: err.rawNombre ?? '',
+        sku: err.rawSku ?? '',
+        detail: err.reason,
+      })),
+      ...report.duplicatesDetected.map((dup) => ({
+        section: 'DUPLICADO',
+        rowNumber: dup.rowNumber,
+        field: dup.matchedBy,
+        productName: dup.productName,
+        sku: dup.sku ?? '',
+        detail: dup.conflictReason ?? `Coincidencia (${dup.matchedBy})`,
+      })),
+      ...report.itemsWithoutCost.map((item) => ({
+        section: 'SIN_COSTO',
+        rowNumber: item.rowNumber,
+        field: 'costoInsumo',
+        productName: item.productName,
+        sku: item.sku ?? '',
+        detail: item.detail,
+      })),
+      ...report.itemsWithoutCategory.map((item) => ({
+        section: 'SIN_CATEGORIA',
+        rowNumber: item.rowNumber,
+        field: 'categoria',
+        productName: item.productName,
+        sku: item.sku ?? '',
+        detail: item.detail,
+      })),
+      ...report.stockDiscrepancies.map((item) => ({
+        section: 'STOCK_INICIAL',
+        rowNumber: item.rowNumber,
+        field: 'stockInicial',
+        productName: item.productName,
+        sku: item.sku ?? '',
+        detail: item.detail,
+      })),
+    ];
+
+    const payload = await buildTabularExport<MigrationReportExportRow>({
+      format: tabularFormat,
+      filenameBase: `informe-migracion-${shortToken}`,
+      sheetName: 'Informe Migracion',
+      columns: [
+        {
+          key: 'section',
+          header: 'Sección',
+          width: 16,
+          value: (r) => r.section,
+        },
+        {
+          key: 'rowNumber',
+          header: 'Fila',
+          width: 10,
+          value: (r) => r.rowNumber,
+        },
+        { key: 'field', header: 'Campo', width: 24, value: (r) => r.field },
+        {
+          key: 'productName',
+          header: 'Producto',
+          width: 28,
+          value: (r) => r.productName,
+        },
+        { key: 'sku', header: 'SKU', width: 16, value: (r) => r.sku },
+        {
+          key: 'detail',
+          header: 'Detalle / Valor',
+          width: 52,
+          value: (r) => r.detail,
+        },
+      ],
+      rows,
+    });
+
+    return toExportStreamableFile(payload);
   }
 
   /**
