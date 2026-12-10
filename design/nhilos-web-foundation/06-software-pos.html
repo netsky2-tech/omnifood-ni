@@ -243,13 +243,14 @@
 
     /* Mapa de negocios: la sección que reparte el tráfico se ve como reparto — tres tarjetas de
        altura propia (número, nombre, una línea, destino), una columna en móvil. */
-    .map-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); margin-top: var(--space-6); align-items: start; }
-    .map-item { background: var(--web-bg-subtle); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-6); }
+    .map-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); margin-top: var(--space-6); align-items: stretch; }
+    .map-item { background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-6); display: flex; flex-direction: column; transition: transform var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out); }
+    .map-item:hover { transform: translateY(-2px); border-color: var(--web-navy-100); box-shadow: var(--shadow-card); }
     .map-item .map-num { display: block; font-family: var(--font-mono); font-weight: 700; font-size: var(--text-body-sm); color: var(--web-emerald-700); margin-bottom: var(--space-3); }
     .map-item h3 { font-family: var(--font-display); font-size: var(--text-heading-md); font-weight: 600; letter-spacing: -0.015em; margin-bottom: var(--space-3); }
     .map-item p { color: var(--web-text-secondary); font-size: var(--text-body-md); }
     .map-item p a { color: var(--web-emerald-700); font-weight: 600; }
-    .map-dest { margin-top: var(--space-4); }
+    .map-dest { margin-top: auto; padding-top: var(--space-4); }
     .map-dest a { font-weight: 600; color: var(--web-emerald-700); text-decoration: none; }
     .map-dest a::after { content: " →"; font-family: var(--font-mono); }
     .map-dest a:hover { text-decoration: underline; }
@@ -301,6 +302,7 @@
     .control-level ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
     .control-level li { display: grid; grid-template-columns: 18px 1fr; gap: var(--space-2); color: var(--web-text-secondary); font-size: var(--text-body-md); }
     .control-level li::before { content: "→"; font-family: var(--font-mono); font-weight: 700; color: var(--web-emerald-700); }
+    .control-grid .media-video { margin-top: 0; }
     @media (max-width: 1024px) { .control-grid { grid-template-columns: 1fr; gap: var(--space-6); } }
 
     /* Video real en el slot: el marco es el frame de captura (borde sólido del sistema de tokens),
@@ -327,15 +329,16 @@
 
     /* Galería de reportes reales (#1035): 2 columnas sobrias con capturas sin recorte */
     .reports-gallery { margin-top: var(--space-8); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
-    .report-entry { background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+    .report-entry { background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; transition: transform var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out); }
+    .report-entry:hover { transform: translateY(-2px); border-color: var(--web-navy-100); box-shadow: var(--shadow-card); }
     .report-entry h3 { font-family: var(--font-display); font-size: var(--text-heading-sm); font-weight: 700; color: var(--web-text-primary); }
     .report-entry p { font-size: var(--text-body-sm); color: var(--web-text-secondary); margin: 0; }
     .report-meta { font-size: 0.78rem; color: var(--web-text-secondary); }
-    .report-entry .capture-frame { margin-top: var(--space-2); }
+    .report-entry .capture-frame { margin-top: auto; }
     @media (max-width: 900px) { .reports-gallery { grid-template-columns: minmax(0, 1fr); } }
 
     @media (prefers-reduced-motion: reduce) {
-      .compare-col, .hero-question, .ledger-dest a, .map-dest a, .breadcrumb a { transition: none !important; }
+      .compare-col, .hero-question, .ledger-dest a, .map-dest a, .breadcrumb a, .map-item, .report-entry { transition: none !important; }
     }
   </style>
   <noscript>
@@ -715,7 +718,7 @@
       </div>
     </section>
 
-    <section class="section" id="reportes-reales" aria-labelledby="reportes-reales-title">
+    <section class="section section-subtle" id="reportes-reales" aria-labelledby="reportes-reales-title">
       <div class="container">
         <div class="reveal">
           <p class="eyebrow">Reportes reales del panel web</p>
@@ -806,7 +809,7 @@
 
     <!-- 6/7 · CONDICIONES DE COMPRA: las dos preguntas de cierre comparten una banda de dos columnas
          (costo a la izquierda, equipo a la derecha); sin texto nuevo, cada columna es su contenido. -->
-    <section class="section section-subtle">
+    <section class="section">
       <div class="container conditions-grid">
         <div class="reveal" id="cuanto">
           <p class="eyebrow">La pregunta del presupuesto</p>
