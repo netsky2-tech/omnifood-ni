@@ -11,6 +11,7 @@ import { Invoice } from '../../src/modules/sales/entities/invoice.entity';
 import { InvoiceItem } from '../../src/modules/sales/entities/invoice-item.entity';
 import { InvoiceItemModifier } from '../../src/modules/sales/entities/invoice-item-modifier.entity';
 import { Payment } from '../../src/modules/sales/entities/payment.entity';
+import { CashShiftSession } from '../../src/modules/sales/entities/cash-shift.entity';
 import { normalizeTenantSlug } from '../../src/modules/tenant/tenant-slug';
 
 /**
@@ -30,6 +31,7 @@ export const pooledReadsGateEntities = [
   InvoiceItem,
   InvoiceItemModifier,
   Payment,
+  CashShiftSession,
 ];
 
 /**
