@@ -589,3 +589,15 @@ test("G13 (#1040): #casos-de-uso renders 4 end-to-end profiles labeled as datos 
     assert.equal(steps.length, 4, "each use case must show 4 end-to-end steps");
   }
 });
+
+// #1018: reports catalog with real formats, historical comparison, and filter scope
+test("G14 (#1018): #catalogo-reportes details export formats, historical period comparison, and single-business filter scope", () => {
+  const catBlock = vis.split('id="catalogo-reportes"')[1].split("</div>\n      </div>")[0];
+  const catTxt = txt(catBlock);
+  assert.match(catTxt, /Catálogo de reportes, formatos y filtros del panel web/);
+  assert.match(catTxt, /Excel \(\.xlsx\)/);
+  assert.match(catTxt, /CSV/);
+  assert.match(catTxt, /PDF/);
+  assert.match(catTxt, /Comparación contra período anterior/i);
+  assert.match(catTxt, /no consolida varios locales distintos en una sola vista/i);
+});

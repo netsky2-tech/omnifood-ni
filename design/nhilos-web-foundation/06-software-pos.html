@@ -337,6 +337,19 @@
     .report-entry .capture-frame { margin-top: auto; }
     @media (max-width: 900px) { .reports-gallery { grid-template-columns: minmax(0, 1fr); } }
 
+    /* Catálogo de reportes, formatos y filtros (#1018) */
+    .reports-catalog { margin-top: var(--space-10); padding-top: var(--space-8); border-top: 1px solid var(--web-border-hairline); }
+    .reports-catalog h3 { font-family: var(--font-display); font-size: var(--text-heading-md); font-weight: 700; color: var(--web-text-primary); }
+    .reports-catalog-lead { margin-top: var(--space-2); font-size: var(--text-body-md); color: var(--web-text-secondary); max-width: 70ch; }
+    .reports-table-wrap { margin-top: var(--space-5); overflow-x: auto; background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); }
+    .reports-table { width: 100%; border-collapse: collapse; font-size: var(--text-body-sm); text-align: left; min-width: 640px; }
+    .reports-table th { font-family: var(--font-subheading); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--web-text-muted); background: var(--web-bg-subtle); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--web-border-hairline); }
+    .reports-table td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--web-border-hairline); color: var(--web-text-secondary); vertical-align: top; }
+    .reports-table tr:last-child td { border-bottom: 0; }
+    .reports-table td strong { color: var(--web-text-primary); }
+    .format-pill { display: inline-block; font-family: var(--font-mono); font-size: 0.75rem; font-weight: 700; color: var(--web-emerald-700); background: var(--web-emerald-50); border: 1px solid rgba(0, 122, 82, 0.22); border-radius: var(--radius-full); padding: 2px 8px; margin: 2px 4px 2px 0; white-space: nowrap; }
+    .reports-scope-note { margin-top: var(--space-4); font-size: var(--text-body-sm); color: var(--web-text-secondary); max-width: 74ch; }
+
     /* Casos de uso end-to-end (#1040): 4 recorridos de la venta en caja al reporte del dueño */
     .usecases-grid { margin-top: var(--space-8); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); align-items: stretch; }
     .usecase-card { background: var(--web-bg-subtle); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); transition: transform var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out); }
@@ -822,6 +835,62 @@
             </figure>
             <p class="demo-tag">Captura real del panel · datos de demostración</p>
           </article>
+        </div>
+
+        <div class="reports-catalog reveal" id="catalogo-reportes">
+          <h3>Catálogo de reportes, formatos y filtros del panel web</h3>
+          <p class="reports-catalog-lead">Consulta períodos anteriores, compara el tablero principal contra el período previo y descarga tus datos en formatos estándar sin pasos intermedios.</p>
+          <div class="reports-table-wrap">
+            <table class="reports-table">
+              <thead>
+                <tr>
+                  <th scope="col">Reporte o vista</th>
+                  <th scope="col">Formatos reales</th>
+                  <th scope="col">Filtros disponibles</th>
+                  <th scope="col">Consulta histórica</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Tablero principal (ventas y resumen)</strong></td>
+                  <td><span class="format-pill">En pantalla</span></td>
+                  <td>Rango de fechas libre</td>
+                  <td>Comparación contra período anterior</td>
+                </tr>
+                <tr>
+                  <td><strong>Libro de ventas y Reportes Z (Fiscal)</strong></td>
+                  <td><span class="format-pill">Excel (.xlsx)</span><span class="format-pill">PDF</span><span class="format-pill">CSV</span></td>
+                  <td>Rango de fechas libre; filtro por terminal en auditoría de correlativos</td>
+                  <td>Consulta histórica por mes o período</td>
+                </tr>
+                <tr>
+                  <td><strong>Valoración, Kardex y Compras (Inventario)</strong></td>
+                  <td><span class="format-pill">CSV</span><span class="format-pill">Excel (.xlsx)</span></td>
+                  <td>Fechas, insumo, tipo de movimiento y proveedor</td>
+                  <td>Historial cronológico completo</td>
+                </tr>
+                <tr>
+                  <td><strong>Costo y margen por plato</strong></td>
+                  <td><span class="format-pill">CSV</span><span class="format-pill">Excel (.xlsx)</span></td>
+                  <td>Período, tipo de plato y búsqueda por ingrediente</td>
+                  <td>Comparación por período de ventas</td>
+                </tr>
+                <tr>
+                  <td><strong>Conteos físicos de inventario</strong></td>
+                  <td><span class="format-pill">PDF</span></td>
+                  <td>Sesión de conteo y fechas</td>
+                  <td>Historial de sesiones con hojas listas para firma y fecha</td>
+                </tr>
+                <tr>
+                  <td><strong>Rendimiento por cajero y auditoría</strong></td>
+                  <td><span class="format-pill">CSV</span><span class="format-pill">Excel (.xlsx)</span></td>
+                  <td>Fechas, severidad, fuente de bitácora y usuario</td>
+                  <td>Registro histórico consultable</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="reports-scope-note"><strong>Alcance actual de filtros:</strong> el panel web opera por negocio o local individual. Hoy permite filtrar por fechas, producto, insumo, proveedor, usuario en auditoría y terminal en auditoría de correlativos; no consolida varios locales distintos en una sola vista.</p>
         </div>
       </div>
     </section>
