@@ -923,8 +923,8 @@ describe("InventoryPage tab bar (AT-08 / BX-013)", () => {
 
     const tablist = screen.getByRole("tablist", { name: "Secciones de inventario" });
     const tabs = within(tablist).getAllByRole("tab");
-    // 8 sections + the reconciliation tab (FD-01: what did not add up).
-    expect(tabs).toHaveLength(9);
+    // 9 sections (including Mermas) + the reconciliation tab (FD-01: what did not add up).
+    expect(tabs).toHaveLength(10);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     expect(tabs[1]).toHaveAttribute("aria-selected", "false");
     expect(screen.getByRole("tabpanel")).toBeInTheDocument();
@@ -946,7 +946,7 @@ describe("InventoryPage tab bar (AT-08 / BX-013)", () => {
 
     await user.keyboard("{End}");
     await waitFor(() => {
-      expect(tabs[8]).toHaveAttribute("aria-selected", "true");
+      expect(tabs[9]).toHaveAttribute("aria-selected", "true");
     });
 
     await user.keyboard("{Home}");
