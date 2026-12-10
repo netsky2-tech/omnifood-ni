@@ -343,3 +343,16 @@ export const onboardingWarningLabels: Record<string, string> = {
   INVENTORY_ENRICHMENT_PENDING:
     "Hay detalles de inventario que podés completar más adelante (mínimos, almacenes). No afectan la venta.",
 };
+
+/**
+ * Canonical shrinkage (merma) reason taxonomy labels (issue #1022).
+ * Keys match `MERMA_REASONS` in apps/admin_backend/src/modules/inventory/merma-taxonomy.ts
+ * plus `SIN_MOTIVO` for legacy movements without a recorded reason.
+ */
+export const mermaReasonLabels: Record<string, string> = {
+  VENCIDO: "Vencido",
+  DESECHO_COCINA: "Desecho de cocina",
+  DETERIORO_BODEGA: "Deterioro en bodega",
+  CORTESIA_DEGUSTACION: "Cortesía / Degustación",
+  SIN_MOTIVO: "Sin motivo registrado",
+};

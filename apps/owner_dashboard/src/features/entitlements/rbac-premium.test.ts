@@ -49,6 +49,7 @@ describe("ROUTE_PREMIUM_CAPABILITIES mapping", () => {
     expect(SURFACE_PREMIUM_CAPABILITIES["inventory.purchases"]).toEqual(["inventory.retail"]);
     expect(SURFACE_PREMIUM_CAPABILITIES["inventory.suppliers"]).toEqual(["inventory.retail"]);
     expect(SURFACE_PREMIUM_CAPABILITIES["inventory.counts"]).toEqual(["inventory.retail"]);
+    expect(SURFACE_PREMIUM_CAPABILITIES["inventory.shrinkage"]).toEqual(["inventory.retail"]);
     expect(SURFACE_PREMIUM_CAPABILITIES["inventory.valuation"]).toEqual(["reports.margins"]);
     expect(SURFACE_PREMIUM_CAPABILITIES["promotions.convenio"]).toEqual(["promotions.convenio"]);
   });

@@ -23,6 +23,7 @@ import { InventoryDivergencePanel } from "./divergence-panel";
 import { SuppliersTab } from "./suppliers-tab";
 import { PurchasesTab } from "./purchases-tab";
 import { CountSessionsTab } from "./count-sessions-tab";
+import { ShrinkageTab } from "./shrinkage-tab";
 import { useEntitlements } from "@/features/entitlements/use-entitlements";
 import { PremiumLocked } from "@/features/entitlements/premium-locked";
 import {
@@ -37,6 +38,7 @@ type TabId =
   | "suppliers"
   | "purchases"
   | "cogs"
+  | "shrinkage"
   | "kardex"
   | "alerts"
   | "counts"
@@ -48,6 +50,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "purchases", label: "Compras" },
   { id: "suppliers", label: "Proveedores" },
   { id: "cogs", label: "COGS / Margen" },
+  { id: "shrinkage", label: "Mermas" },
   { id: "kardex", label: "Kardex" },
   { id: "alerts", label: "Alertas" },
   { id: "counts", label: "Conteos" },
@@ -201,6 +204,9 @@ function CogsTab({ startDate, endDate }: { startDate?: string; endDate?: string 
                   Cant. Mermas
                 </th>
                 <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
+                  Costo Mermas
+                </th>
+                <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
                   Costo Total
                 </th>
                 <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
@@ -216,6 +222,15 @@ function CogsTab({ startDate, endDate }: { startDate?: string; endDate?: string 
                   <td className="px-4 py-3 text-right tabular-nums text-foreground">{formatNumber(item.salesQuantity)}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-foreground">{formatCurrency(item.salesCostNio)}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-foreground">{formatNumber(item.shrinkageQuantity)}</td>
+                  <td
+                    className={`px-4 py-3 text-right tabular-nums ${
+                      item.shrinkageCostNio > 0
+                        ? "font-medium text-amber-700"
+                        : "text-foreground"
+                    }`}
+                  >
+                    {formatCurrency(item.shrinkageCostNio)}
+                  </td>
                   <td className="px-4 py-3 text-right tabular-nums font-semibold text-foreground">
                     {formatCurrency(item.totalCostNio)}
                   </td>
@@ -766,6 +781,9 @@ export function InventoryPage() {
   const countsLocked =
     !entitlementsPending &&
     !canAccessPremiumSurface(capabilities, "inventory.counts");
+  const shrinkageLocked =
+    !entitlementsPending &&
+    !canAccessPremiumSurface(capabilities, "inventory.shrinkage");
   const tabParam = searchParams.get("tab") as TabId | null;
   const initialTab: TabId =
     tabParam && TABS.some((t) => t.id === tabParam)
@@ -913,6 +931,15 @@ export function InventoryPage() {
         {activeTab === "cogs" && (
           <CogsTab startDate={range.startDate} endDate={range.endDate} />
         )}
+        {activeTab === "shrinkage" &&
+          (shrinkageLocked ? (
+            <PremiumLocked
+              capability={surfacePremiumCapability("inventory.shrinkage")}
+              featureName="Análisis de mermas"
+            />
+          ) : (
+            <ShrinkageTab startDate={range.startDate} endDate={range.endDate} />
+          ))}
         {activeTab === "kardex" && (
           <KardexTab startDate={range.startDate} endDate={range.endDate} />
         )}

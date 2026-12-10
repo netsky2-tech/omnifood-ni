@@ -32,6 +32,7 @@ import {
   InventoryAlertsSummaryDto,
   InventoryValuationReportDto,
   KardexReportDto,
+  ShrinkageSummaryReportDto,
 } from '../dto/inventory-reports.dto';
 import { CapabilitiesGuard } from '../../entitlements/guards/capabilities.guard';
 import { RequireCapability } from '../../entitlements/decorators/require-capability.decorator';
@@ -180,6 +181,22 @@ export class InventoryReportsController {
     @GetTenantId() tenantId: string,
   ): Promise<InventoryAlertsSummaryDto> {
     return this.reportsService.getAlertsSummaryReport(tenantId);
+  }
+
+  @Get('shrinkage-summary')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  // ENT-03 (issue #984): mermas report → `inventory.retail` (catalog §3).
+  @RequireCapability('inventory.retail')
+  async getShrinkageSummaryReport(
+    @GetTenantId() tenantId: string,
+    @Query('from') fromDate?: string,
+    @Query('to') toDate?: string,
+  ): Promise<ShrinkageSummaryReportDto> {
+    return this.reportsService.getShrinkageSummaryReport(
+      tenantId,
+      fromDate,
+      toDate,
+    );
   }
 
   @Get('count-sessions')

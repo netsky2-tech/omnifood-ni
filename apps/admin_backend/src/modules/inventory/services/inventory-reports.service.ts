@@ -6,6 +6,8 @@ import {
   InventoryMovement,
   MovementType,
 } from '../entities/inventory-movement.entity';
+import { Shrinkage } from '../entities/shrinkage.entity';
+import { MERMA_REASONS, normalizeMermaReason } from '../merma-taxonomy';
 import {
   CogsReportDto,
   CogsReportItemDto,
@@ -20,6 +22,11 @@ import {
   KardexFilterQueryDto,
   KardexReportDto,
   KardexReportItemDto,
+  ShrinkageByInsumoItemDto,
+  ShrinkageByInsumoReasonBreakdownDto,
+  ShrinkageByReasonItemDto,
+  ShrinkageReasonCode,
+  ShrinkageSummaryReportDto,
 } from '../dto/inventory-reports.dto';
 import { Invoice } from '../../sales/entities/invoice.entity';
 import { isCogsCoverageRelevantSale } from '../../../core/reporting/sales-reporting-semantics';
@@ -32,6 +39,17 @@ import {
 
 const round4 = (value: number): number =>
   Number((Math.round((value + Number.EPSILON) * 10000) / 10000).toFixed(4));
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const CANONICAL_REASON_ORDER: ShrinkageReasonCode[] = [
+  MERMA_REASONS.VENCIDO,
+  MERMA_REASONS.DESECHO_COCINA,
+  MERMA_REASONS.DETERIORO_BODEGA,
+  MERMA_REASONS.CORTESIA_DEGUSTACION,
+  'SIN_MOTIVO',
+];
 
 // Mirrors invoices.service.ts: SALE movements stamp their source document as
 // `invoice:<invoiceId>`, which is how a movement is linked to its sale.
@@ -690,6 +708,225 @@ export class InventoryReportsService {
       itemsWithoutCostCount,
       generatedAt: new Date().toISOString(),
       alerts,
+    };
+  }
+
+  async getShrinkageSummaryReport(
+    tenantId: string,
+    fromDate?: string,
+    toDate?: string,
+  ): Promise<ShrinkageSummaryReportDto> {
+    const bounds = resolveReportingBounds(fromDate, toDate);
+    const todayKey = currentLocalDateKey();
+    const from = bounds.startInclusiveUtc ?? localDayStartUtc(todayKey);
+    const to =
+      bounds.endInclusiveUtc ??
+      new Date(localDayEndExclusiveUtc(todayKey).getTime() - 1);
+
+    const { movements, shrinkages, insumos } = await runInTenantTransaction(
+      this.dataSource,
+      tenantId,
+      async (manager) => {
+        const movementRepo = manager.getRepository(InventoryMovement);
+        const shrinkageRepo = manager.getRepository(Shrinkage);
+        const insumoRepo = manager.getRepository(Insumo);
+
+        const movements = await movementRepo
+          .createQueryBuilder('mov')
+          .where('mov.tenant_id = :tenantId', { tenantId })
+          .andWhere('mov.type = :type', { type: MovementType.SHRINKAGE })
+          .andWhere('mov.timestamp BETWEEN :from AND :to', { from, to })
+          .getMany();
+
+        const uuidIds = Array.from(
+          new Set(
+            movements
+              .map((m) => m.sourceDocumentId?.trim())
+              .filter((id): id is string => Boolean(id && UUID_REGEX.test(id))),
+          ),
+        );
+
+        const shrinkages =
+          uuidIds.length > 0
+            ? await shrinkageRepo
+                .createQueryBuilder('s')
+                .where('s.tenant_id = :tenantId', { tenantId })
+                .andWhere('s.id IN (:...ids)', { ids: uuidIds })
+                .getMany()
+            : [];
+
+        const insumos =
+          movements.length > 0
+            ? await insumoRepo.find({ where: { tenant_id: tenantId } })
+            : [];
+
+        return { movements, shrinkages, insumos };
+      },
+    );
+
+    const shrinkageById = new Map(shrinkages.map((s) => [s.id, s]));
+    const insumoMap = new Map(insumos.map((i) => [i.id, i]));
+
+    const globalEvents = new Set<string>();
+    let totalCostNio = 0;
+
+    const reasonAggregates = new Map<
+      ShrinkageReasonCode,
+      {
+        eventKeys: Set<string>;
+        movementCount: number;
+        totalQuantity: number;
+        totalCostNio: number;
+      }
+    >();
+
+    const insumoAggregates = new Map<
+      string,
+      {
+        eventKeys: Set<string>;
+        totalQuantity: number;
+        totalCostNio: number;
+        byReason: Map<
+          ShrinkageReasonCode,
+          { quantity: number; costNio: number }
+        >;
+      }
+    >();
+
+    for (const mov of movements) {
+      const docId = mov.sourceDocumentId?.trim() || undefined;
+      const doc = docId ? shrinkageById.get(docId) : undefined;
+      const resolvedReason: ShrinkageReasonCode =
+        (doc?.shrinkage_type
+          ? normalizeMermaReason(doc.shrinkage_type)
+          : null) ??
+        (doc?.reason ? normalizeMermaReason(doc.reason) : null) ??
+        (docId ? normalizeMermaReason(docId) : null) ??
+        'SIN_MOTIVO';
+
+      const eventKey = docId ?? `mov:${mov.id}`;
+      globalEvents.add(eventKey);
+
+      const qty = Math.abs(Number(mov.quantity));
+      const cost = Math.abs(
+        Number(mov.totalCostNio ?? qty * (mov.unitCostNio ?? 0)),
+      );
+      totalCostNio = round4(totalCostNio + cost);
+
+      let reasonAgg = reasonAggregates.get(resolvedReason);
+      if (!reasonAgg) {
+        reasonAgg = {
+          eventKeys: new Set<string>(),
+          movementCount: 0,
+          totalQuantity: 0,
+          totalCostNio: 0,
+        };
+        reasonAggregates.set(resolvedReason, reasonAgg);
+      }
+      reasonAgg.eventKeys.add(eventKey);
+      reasonAgg.movementCount += 1;
+      reasonAgg.totalQuantity = round4(reasonAgg.totalQuantity + qty);
+      reasonAgg.totalCostNio = round4(reasonAgg.totalCostNio + cost);
+
+      let insumoAgg = insumoAggregates.get(mov.insumoId);
+      if (!insumoAgg) {
+        insumoAgg = {
+          eventKeys: new Set<string>(),
+          totalQuantity: 0,
+          totalCostNio: 0,
+          byReason: new Map(),
+        };
+        insumoAggregates.set(mov.insumoId, insumoAgg);
+      }
+      insumoAgg.eventKeys.add(eventKey);
+      insumoAgg.totalQuantity = round4(insumoAgg.totalQuantity + qty);
+      insumoAgg.totalCostNio = round4(insumoAgg.totalCostNio + cost);
+
+      const insumoReasonAgg = insumoAgg.byReason.get(resolvedReason) ?? {
+        quantity: 0,
+        costNio: 0,
+      };
+      insumoReasonAgg.quantity = round4(insumoReasonAgg.quantity + qty);
+      insumoReasonAgg.costNio = round4(insumoReasonAgg.costNio + cost);
+      insumoAgg.byReason.set(resolvedReason, insumoReasonAgg);
+    }
+
+    const safeTotalCost = Math.max(0, round4(totalCostNio));
+
+    const byReason: ShrinkageByReasonItemDto[] = Array.from(
+      reasonAggregates.entries(),
+    )
+      .filter(([, agg]) => agg.movementCount > 0)
+      .map(([reason, agg]) => ({
+        reason,
+        eventCount: agg.eventKeys.size,
+        movementCount: agg.movementCount,
+        totalQuantity: agg.totalQuantity,
+        totalCostNio: agg.totalCostNio,
+        costPercentage:
+          safeTotalCost > 0
+            ? round4((agg.totalCostNio / safeTotalCost) * 100)
+            : 0,
+      }))
+      .sort(
+        (a, b) =>
+          b.totalCostNio - a.totalCostNio ||
+          b.eventCount - a.eventCount ||
+          CANONICAL_REASON_ORDER.indexOf(a.reason) -
+            CANONICAL_REASON_ORDER.indexOf(b.reason),
+      );
+
+    const byInsumo: ShrinkageByInsumoItemDto[] = Array.from(
+      insumoAggregates.entries(),
+    )
+      .map(([insumoId, agg]) => {
+        const insumo = insumoMap.get(insumoId);
+        const reasonBreakdown: ShrinkageByInsumoReasonBreakdownDto[] =
+          Array.from(agg.byReason.entries())
+            .map(([reason, rAgg]) => ({
+              reason,
+              quantity: rAgg.quantity,
+              costNio: rAgg.costNio,
+            }))
+            .sort(
+              (a, b) =>
+                b.costNio - a.costNio ||
+                b.quantity - a.quantity ||
+                CANONICAL_REASON_ORDER.indexOf(a.reason) -
+                  CANONICAL_REASON_ORDER.indexOf(b.reason),
+            );
+
+        return {
+          insumoId,
+          insumoName: insumo?.name ?? insumoId,
+          consumptionUom: insumo?.consumptionUom ?? 'unit',
+          eventCount: agg.eventKeys.size,
+          totalQuantity: agg.totalQuantity,
+          totalCostNio: agg.totalCostNio,
+          costPercentage:
+            safeTotalCost > 0
+              ? round4((agg.totalCostNio / safeTotalCost) * 100)
+              : 0,
+          primaryReason: reasonBreakdown[0]?.reason ?? 'SIN_MOTIVO',
+          reasonBreakdown,
+        };
+      })
+      .sort(
+        (a, b) =>
+          b.totalCostNio - a.totalCostNio ||
+          b.totalQuantity - a.totalQuantity ||
+          a.insumoName.localeCompare(b.insumoName),
+      );
+
+    return {
+      fromDate: from.toISOString(),
+      toDate: to.toISOString(),
+      totalEventsCount: globalEvents.size,
+      totalMovementsCount: movements.length,
+      totalCostNio: safeTotalCost,
+      byReason,
+      byInsumo,
+      generatedAt: new Date().toISOString(),
     };
   }
 }

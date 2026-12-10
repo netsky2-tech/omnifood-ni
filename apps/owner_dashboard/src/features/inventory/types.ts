@@ -263,3 +263,48 @@ export interface CountSessionFilters {
   to?: string;
   limit?: number;
 }
+
+export type ShrinkageReasonCode =
+  | "VENCIDO"
+  | "DESECHO_COCINA"
+  | "DETERIORO_BODEGA"
+  | "CORTESIA_DEGUSTACION"
+  | "SIN_MOTIVO";
+
+export interface ShrinkageByReasonItem {
+  reason: ShrinkageReasonCode;
+  eventCount: number;
+  movementCount: number;
+  totalQuantity: number;
+  totalCostNio: number;
+  costPercentage: number;
+}
+
+export interface ShrinkageByInsumoReasonBreakdown {
+  reason: ShrinkageReasonCode;
+  quantity: number;
+  costNio: number;
+}
+
+export interface ShrinkageByInsumoItem {
+  insumoId: string;
+  insumoName: string;
+  consumptionUom: string;
+  eventCount: number;
+  totalQuantity: number;
+  totalCostNio: number;
+  costPercentage: number;
+  primaryReason: ShrinkageReasonCode;
+  reasonBreakdown: ShrinkageByInsumoReasonBreakdown[];
+}
+
+export interface ShrinkageSummaryReport {
+  fromDate: string;
+  toDate: string;
+  totalEventsCount: number;
+  totalMovementsCount: number;
+  totalCostNio: number;
+  byReason: ShrinkageByReasonItem[];
+  byInsumo: ShrinkageByInsumoItem[];
+  generatedAt: string;
+}
