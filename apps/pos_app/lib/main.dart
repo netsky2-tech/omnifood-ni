@@ -914,6 +914,7 @@ void main() async {
         ChangeNotifierProvider(
           create: (_) => KitchenDisplayViewModel(
             kitchenOrderService: KitchenOrderService(database),
+            tenantConfigService: tenantConfigService,
           ),
         ),
         Provider<AppDatabase>.value(value: database),

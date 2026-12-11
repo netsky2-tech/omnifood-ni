@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
+import 'package:pos_app/domain/models/kitchen/kds_dispatch_mode.dart';
 import 'package:pos_app/domain/models/kitchen/kitchen_order.dart';
 import 'package:pos_app/domain/models/kitchen/kitchen_order_item.dart';
 import 'package:pos_app/domain/services/kitchen/kitchen_order_service.dart';
@@ -37,15 +38,29 @@ class MockKitchenOrderService extends Mock implements KitchenOrderService {
       );
 
   @override
-  Future<KitchenOrder> markItemStatus({String? orderId, String? itemId, String? status}) =>
+  Future<KitchenOrder> markItemStatus({
+    String? orderId,
+    String? itemId,
+    String? status,
+    bool autoDispatch = false,
+  }) =>
       super.noSuchMethod(
-        Invocation.method(#markItemStatus, [], {#orderId: orderId, #itemId: itemId, #status: status}),
+        Invocation.method(
+          #markItemStatus,
+          [],
+          {
+            #orderId: orderId,
+            #itemId: itemId,
+            #status: status,
+            #autoDispatch: autoDispatch,
+          },
+        ),
         returnValue: Future.value(
           KitchenOrder(
             id: orderId ?? '1',
             ticketId: 't1',
             createdAt: DateTime.now(),
-            status: 'LISTO',
+            status: autoDispatch ? 'ENTREGADO' : 'LISTO',
           ),
         ),
         returnValueForMissingStub: Future.value(
@@ -53,21 +68,21 @@ class MockKitchenOrderService extends Mock implements KitchenOrderService {
             id: orderId ?? '1',
             ticketId: 't1',
             createdAt: DateTime.now(),
-            status: 'LISTO',
+            status: autoDispatch ? 'ENTREGADO' : 'LISTO',
           ),
         ),
       );
 
   @override
-  Future<KitchenOrder> markOrderReady(String? orderId) =>
+  Future<KitchenOrder> markOrderReady(String? orderId, {bool autoDispatch = false}) =>
       super.noSuchMethod(
-        Invocation.method(#markOrderReady, [orderId]),
+        Invocation.method(#markOrderReady, [orderId], {#autoDispatch: autoDispatch}),
         returnValue: Future.value(
           KitchenOrder(
             id: orderId ?? '1',
             ticketId: 't1',
             createdAt: DateTime.now(),
-            status: 'LISTO',
+            status: autoDispatch ? 'ENTREGADO' : 'LISTO',
           ),
         ),
         returnValueForMissingStub: Future.value(
@@ -75,9 +90,39 @@ class MockKitchenOrderService extends Mock implements KitchenOrderService {
             id: orderId ?? '1',
             ticketId: 't1',
             createdAt: DateTime.now(),
-            status: 'LISTO',
+            status: autoDispatch ? 'ENTREGADO' : 'LISTO',
           ),
         ),
+      );
+
+  @override
+  Future<KitchenOrder> completeAndDispatchOrder(String? orderId) =>
+      super.noSuchMethod(
+        Invocation.method(#completeAndDispatchOrder, [orderId]),
+        returnValue: Future.value(
+          KitchenOrder(
+            id: orderId ?? '1',
+            ticketId: 't1',
+            createdAt: DateTime.now(),
+            status: 'ENTREGADO',
+          ),
+        ),
+        returnValueForMissingStub: Future.value(
+          KitchenOrder(
+            id: orderId ?? '1',
+            ticketId: 't1',
+            createdAt: DateTime.now(),
+            status: 'ENTREGADO',
+          ),
+        ),
+      );
+
+  @override
+  Future<int> getCompletedTodayCount([DateTime? now]) =>
+      super.noSuchMethod(
+        Invocation.method(#getCompletedTodayCount, [now]),
+        returnValue: Future.value(0),
+        returnValueForMissingStub: Future.value(0),
       );
 
   @override
@@ -223,6 +268,30 @@ void main() {
 
       verify(mockService.bumpOrder('k1')).called(1);
       verify(mockService.getActiveOrders(station: null)).called(1);
+    });
+
+    test('completeOrder delegates to completeAndDispatchOrder and reloads', () async {
+      when(mockService.completeAndDispatchOrder('k1')).thenAnswer(
+        (_) async => KitchenOrder(
+          id: 'k1',
+          ticketId: 't1',
+          station: 'COCINA',
+          status: 'ENTREGADO',
+          createdAt: DateTime.now(),
+        ),
+      );
+      when(mockService.getActiveOrders(station: null)).thenAnswer((_) async => []);
+      when(mockService.getCompletedTodayCount(any)).thenAnswer((_) async => 3);
+
+      viewModel.setTestData(
+        const [],
+        dispatchMode: KdsDispatchMode.autoDispatchOnComplete,
+      );
+      await viewModel.completeOrder('k1');
+
+      verify(mockService.completeAndDispatchOrder('k1')).called(1);
+      verify(mockService.getActiveOrders(station: null)).called(1);
+      expect(viewModel.completedTodayCount, 3);
     });
   });
 }

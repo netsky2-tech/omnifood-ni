@@ -48,6 +48,7 @@ class RecordedKitchenDispatch {
 class RecordingKitchenOrderService extends KitchenOrderService {
   final List<RecordedKitchenDispatch> calls = [];
   final List<String> relabeledTicketIds = [];
+  bool throwOnDispatch = false;
 
   RecordingKitchenOrderService(super.database);
 
@@ -61,6 +62,9 @@ class RecordingKitchenOrderService extends KitchenOrderService {
     String? waiterName,
     Map<String, String>? productCategories,
   }) async {
+    if (throwOnDispatch) {
+      throw StateError('KDS unavailable / broken');
+    }
     calls.add(
       RecordedKitchenDispatch(
         invoiceId: invoiceId,
@@ -403,6 +407,21 @@ void main() {
           // under test is only that the kitchen never receives a dispatch.
         }
 
+        expect(recordingKitchenService.calls, isEmpty);
+      },
+    );
+
+    test(
+      'issue #993 (2.4 fiscal independence): checkout and DGI invoice still commit when KDS dispatch throws',
+      () async {
+        recordingKitchenService.throwOnDispatch = true;
+        viewModel.addToCart(product);
+
+        await viewModel.processSale([PaymentMethod.cash]);
+
+        final invoice = fakeSalesRepo.savedInvoice;
+        expect(invoice, isNotNull);
+        expect(invoice!.number, FakeSalesRepository.realInvoiceNumber);
         expect(recordingKitchenService.calls, isEmpty);
       },
     );
