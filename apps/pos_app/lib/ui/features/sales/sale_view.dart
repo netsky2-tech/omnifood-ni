@@ -31,6 +31,7 @@ import '../../design_system/design_system.dart';
 import '../cash/cash_shift_view_model.dart';
 import '../cash/widgets/close_shift_dialog.dart' show showCloseShiftFlow;
 import 'widgets/category_filter_bar.dart';
+import 'open_account_actions_dialogs.dart';
 import 'widgets/product_grid_skeleton.dart';
 import 'widgets/product_card.dart';
 import 'widgets/product_card_thumbnail.dart';
@@ -1096,14 +1097,44 @@ class RecallTicketsDialog extends StatelessWidget {
     SaleViewModel viewModel,
     HoldTicket ticket,
   ) {
+    final subtitleParts = <String>['${ticket.items.length} productos'];
+    if (ticket.waiterName != null && ticket.waiterName!.trim().isNotEmpty) {
+      subtitleParts.add('Mesero: ${ticket.waiterName}');
+    }
+    if (ticket.tableId != null) {
+      subtitleParts.add('Mesa asignada');
+    }
+
     return ListTile(
       title: Text(ticket.name),
-      subtitle: Text('${ticket.items.length} productos'),
+      subtitle: Text(subtitleParts.join(' · ')),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text('C\$ ${ticket.items.fold(0.0, (sum, i) => sum + i.grossAmount).toStringAsFixed(2)}'),
           const SizedBox(width: 4),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_vert),
+            tooltip: 'Acciones de cuenta',
+            onSelected: (action) =>
+                _handleAccountAction(context, viewModel, ticket, action),
+            itemBuilder: (_) => [
+              PopupMenuItem<String>(
+                value: 'merge',
+                enabled: viewModel.holdTickets.length >= 2,
+                child: const Text('Fusionar cuentas'),
+              ),
+              const PopupMenuItem<String>(
+                value: 'transfer',
+                child: Text('Transferir cuenta'),
+              ),
+              PopupMenuItem<String>(
+                value: 'split',
+                enabled: ticket.items.length >= 2,
+                child: const Text('Dividir cuenta'),
+              ),
+            ],
+          ),
           // F4 (open accounts fix): discard an account that will never be
           // invoiced. Destructive styling (error color) separates it from
           // the frequent, safe recall tap, per the nhilos experience
@@ -1116,11 +1147,93 @@ class RecallTicketsDialog extends StatelessWidget {
           ),
         ],
       ),
+      onLongPress: () => _showLongPressActions(context, viewModel, ticket),
       onTap: () {
         viewModel.recallTicket(ticket);
         Navigator.pop(context);
       },
     );
+  }
+
+  Future<void> _showLongPressActions(
+    BuildContext context,
+    SaleViewModel viewModel,
+    HoldTicket ticket,
+  ) async {
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(ticket.name),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.merge_type),
+              title: const Text('Fusionar cuentas'),
+              enabled: viewModel.holdTickets.length >= 2,
+              onTap: () => Navigator.pop(dialogCtx, 'merge'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.swap_horiz),
+              title: const Text('Transferir cuenta'),
+              onTap: () => Navigator.pop(dialogCtx, 'transfer'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.call_split),
+              title: const Text('Dividir cuenta'),
+              enabled: ticket.items.length >= 2,
+              onTap: () => Navigator.pop(dialogCtx, 'split'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('CERRAR'),
+          ),
+        ],
+      ),
+    );
+    if (action != null && context.mounted) {
+      await _handleAccountAction(context, viewModel, ticket, action);
+    }
+  }
+
+  Future<void> _handleAccountAction(
+    BuildContext context,
+    SaleViewModel viewModel,
+    HoldTicket ticket,
+    String action,
+  ) async {
+    switch (action) {
+      case 'merge':
+        await showDialog<bool>(
+          context: context,
+          builder: (_) => MergeAccountsDialog(
+            viewModel: viewModel,
+            targetTicket: ticket,
+          ),
+        );
+        break;
+      case 'transfer':
+        await showDialog<bool>(
+          context: context,
+          builder: (_) => TransferAccountDialog(
+            viewModel: viewModel,
+            ticket: ticket,
+          ),
+        );
+        break;
+      case 'split':
+        await showDialog<bool>(
+          context: context,
+          builder: (_) => SplitAccountDialog(
+            viewModel: viewModel,
+            ticket: ticket,
+          ),
+        );
+        break;
+    }
   }
 
   Future<void> _confirmAbandon(

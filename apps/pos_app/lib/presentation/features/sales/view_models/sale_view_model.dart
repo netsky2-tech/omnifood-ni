@@ -23,6 +23,8 @@ import '../../../../domain/repositories/inventory/inventory_repository.dart';
 import '../../../../domain/repositories/auth_repository.dart';
 import 'dart:convert';
 import '../../../../data/database/app_database.dart';
+import '../../../../data/models/sales/restaurant_table_entity.dart';
+import '../../../../data/models/user_entity.dart';
 import '../../../../data/mappers/sales_mapper.dart';
 import '../../../../data/mappers/customer_mapper.dart';
 import '../../../../data/models/customer/customer_entity.dart';
@@ -1821,6 +1823,95 @@ class SaleViewModel extends ChangeNotifier {
     }
 
     await loadHoldTickets();
+  }
+
+  /// F9 (#777): Merge 2+ open accounts into [targetTicket].
+  Future<HoldTicket> mergeHoldTickets({
+    required HoldTicket targetTicket,
+    required List<HoldTicket> sourceTickets,
+  }) async {
+    final merged = await _tableOrderService.mergeMultipleOrders(
+      targetTicketId: targetTicket.id,
+      sourceTicketIds: sourceTickets.map((t) => t.id).toList(),
+      targetExpectedVersion: targetTicket.version,
+    );
+
+    if (_activeLoadedHoldTicket != null) {
+      final activeId = _activeLoadedHoldTicket!.id;
+      if (activeId == targetTicket.id) {
+        _activeLoadedHoldTicket = merged;
+        _cart.clear();
+        _cart.addAll(merged.items);
+        _applyPromotions();
+      } else if (sourceTickets.any((s) => s.id == activeId)) {
+        _activeLoadedHoldTicket = null;
+        clearCart();
+      }
+    }
+
+    await loadHoldTickets();
+    return merged;
+  }
+
+  /// F9 (#777): Transfer an open account's table and/or waiter assignment.
+  Future<HoldTicket> transferHoldTicket({
+    required HoldTicket ticket,
+    String? targetTableId,
+    bool clearTable = false,
+    String? waiterId,
+    String? waiterName,
+    bool clearWaiter = false,
+  }) async {
+    final updated = await _tableOrderService.transferAccount(
+      ticketId: ticket.id,
+      targetTableId: targetTableId,
+      clearTable: clearTable,
+      waiterId: waiterId,
+      waiterName: waiterName,
+      clearWaiter: clearWaiter,
+      expectedVersion: ticket.version,
+    );
+
+    if (_activeLoadedHoldTicket?.id == ticket.id) {
+      _activeLoadedHoldTicket = updated;
+    }
+
+    await loadHoldTickets();
+    return updated;
+  }
+
+  /// F9 (#777): Split an open account into two accounts by selected line indices.
+  Future<SplitOrderResult> splitHoldTicket({
+    required HoldTicket ticket,
+    required Set<int> selectedIndices,
+    required String firstAccountName,
+    required String secondAccountName,
+  }) async {
+    final result = await _tableOrderService.splitAccountByIndices(
+      sourceTicketId: ticket.id,
+      selectedIndices: selectedIndices,
+      firstAccountName: firstAccountName,
+      secondAccountName: secondAccountName,
+      expectedVersion: ticket.version,
+    );
+
+    if (_activeLoadedHoldTicket?.id == ticket.id) {
+      _activeLoadedHoldTicket = null;
+      clearCart();
+    }
+
+    await loadHoldTickets();
+    return result;
+  }
+
+  Future<List<RestaurantTableEntity>> getTransferableTables(
+    String? currentTableId,
+  ) {
+    return _tableOrderService.getAvailableTablesForTransfer(currentTableId);
+  }
+
+  Future<List<UserEntity>> getActiveWaitersForTransfer() {
+    return _tableOrderService.getActiveWaiters();
   }
 
   Future<void> checkActiveSession() async {
