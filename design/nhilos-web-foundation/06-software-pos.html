@@ -243,13 +243,14 @@
 
     /* Mapa de negocios: la sección que reparte el tráfico se ve como reparto — tres tarjetas de
        altura propia (número, nombre, una línea, destino), una columna en móvil. */
-    .map-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); margin-top: var(--space-6); align-items: start; }
-    .map-item { background: var(--web-bg-subtle); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-6); }
+    .map-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); margin-top: var(--space-6); align-items: stretch; }
+    .map-item { background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-6); display: flex; flex-direction: column; transition: transform var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out); }
+    .map-item:hover { transform: translateY(-2px); border-color: var(--web-navy-100); box-shadow: var(--shadow-card); }
     .map-item .map-num { display: block; font-family: var(--font-mono); font-weight: 700; font-size: var(--text-body-sm); color: var(--web-emerald-700); margin-bottom: var(--space-3); }
     .map-item h3 { font-family: var(--font-display); font-size: var(--text-heading-md); font-weight: 600; letter-spacing: -0.015em; margin-bottom: var(--space-3); }
     .map-item p { color: var(--web-text-secondary); font-size: var(--text-body-md); }
     .map-item p a { color: var(--web-emerald-700); font-weight: 600; }
-    .map-dest { margin-top: var(--space-4); }
+    .map-dest { margin-top: auto; padding-top: var(--space-4); }
     .map-dest a { font-weight: 600; color: var(--web-emerald-700); text-decoration: none; }
     .map-dest a::after { content: " →"; font-family: var(--font-mono); }
     .map-dest a:hover { text-decoration: underline; }
@@ -301,6 +302,7 @@
     .control-level ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
     .control-level li { display: grid; grid-template-columns: 18px 1fr; gap: var(--space-2); color: var(--web-text-secondary); font-size: var(--text-body-md); }
     .control-level li::before { content: "→"; font-family: var(--font-mono); font-weight: 700; color: var(--web-emerald-700); }
+    .control-grid .media-video { margin-top: 0; }
     @media (max-width: 1024px) { .control-grid { grid-template-columns: 1fr; gap: var(--space-6); } }
 
     /* Video real en el slot: el marco es el frame de captura (borde sólido del sistema de tokens),
@@ -325,8 +327,18 @@
     .scope-list { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); font-size: var(--text-body-sm); color: var(--web-text-secondary); }
     @media (max-width: 900px) { .scope-grid { grid-template-columns: minmax(0, 1fr); } }
 
+    /* Galería de reportes reales (#1035): 2 columnas sobrias con capturas sin recorte */
+    .reports-gallery { margin-top: var(--space-8); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
+    .report-entry { background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; transition: transform var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out); }
+    .report-entry:hover { transform: translateY(-2px); border-color: var(--web-navy-100); box-shadow: var(--shadow-card); }
+    .report-entry h3 { font-family: var(--font-display); font-size: var(--text-heading-sm); font-weight: 700; color: var(--web-text-primary); }
+    .report-entry p { font-size: var(--text-body-sm); color: var(--web-text-secondary); margin: 0; }
+    .report-meta { font-size: 0.78rem; color: var(--web-text-secondary); }
+    .report-entry .capture-frame { margin-top: auto; }
+    @media (max-width: 900px) { .reports-gallery { grid-template-columns: minmax(0, 1fr); } }
+
     @media (prefers-reduced-motion: reduce) {
-      .compare-col, .hero-question, .ledger-dest a, .map-dest a, .breadcrumb a { transition: none !important; }
+      .compare-col, .hero-question, .ledger-dest a, .map-dest a, .breadcrumb a, .map-item, .report-entry { transition: none !important; }
     }
   </style>
   <noscript>
@@ -349,10 +361,11 @@
     <a href="#control" data-target="control" data-label="Nivel de control" aria-label="Nivel de control"><span class="num">04</span></a>
     <a href="#negocios" data-target="negocios" data-label="Para qué negocios" aria-label="Para qué negocios"><span class="num">05</span></a>
     <a href="#tres-preguntas" data-target="tres-preguntas" data-label="Las 3 preguntas" aria-label="Las 3 preguntas"><span class="num">06</span></a>
-    <a href="#cuanto" data-target="cuanto" data-label="Cuánto cuesta" aria-label="Cuánto cuesta"><span class="num">07</span></a>
-    <a href="#equipo" data-target="equipo" data-label="Equipo" aria-label="Equipo"><span class="num">08</span></a>
-    <a href="#faq" data-target="faq" data-label="Preguntas" aria-label="Preguntas"><span class="num">09</span></a>
-    <a href="#demo" data-target="demo" data-label="Solicitar demo" aria-label="Solicitar demo"><span class="num">10</span></a>
+    <a href="#reportes-reales" data-target="reportes-reales" data-label="Reportes reales" aria-label="Reportes reales"><span class="num">07</span></a>
+    <a href="#cuanto" data-target="cuanto" data-label="Cuánto cuesta" aria-label="Cuánto cuesta"><span class="num">08</span></a>
+    <a href="#equipo" data-target="equipo" data-label="Equipo" aria-label="Equipo"><span class="num">09</span></a>
+    <a href="#faq" data-target="faq" data-label="Preguntas" aria-label="Preguntas"><span class="num">10</span></a>
+    <a href="#demo" data-target="demo" data-label="Solicitar demo" aria-label="Solicitar demo"><span class="num">11</span></a>
     <a href="#inicio" class="spine-top" data-label="Volver arriba" aria-label="Volver arriba"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg></a>
   </nav>
 
@@ -579,13 +592,14 @@
             </div>
           </div>
           <div>
-            <!-- media-slot: dsh_bom_recetas.13330051.mp4. Clip real del dashboard (grabación de pantalla del panel de
-                 administración de NHILOS Market & Café) que muestra: la página Recetas y BOM con la receta del
-                 Capuchino Vainilla activa (3 ingredientes, costo C$27.20) y la entrada del lote de leche con el
-                 costo recalculado en Kardex (NIC 2). No muestra el descuento por venta: eso vive en el kardex.
+            <!-- media-slot: dsh_bom_recetas.3f64140d.mp4. Clip real del dashboard (panel de administración de
+                 NHILOS Market & Café) en 3 pasos: (1) Recetas y BOM mostrando productos en modo simple
+                 ("Sin receta vigente") junto a platos con Receta v1 activa, (2) modal "Editar Receta:
+                 Capuchino Vainilla 12oz" con sus ingredientes y costo real C$27.20, y (3) "Costo y
+                 margen por plato" con precio C$115.00, costo C$27.20 y margen 76.30%.
                  Etiqueta "datos de demostración" obligatoria. -->
             <figure class="media-slot media-video capture-frame" data-media-slot="recetas-descuento-dashboard">
-              <video src="media/dsh_bom_recetas.13330051.mp4" poster="media/dsh_bom_recetas_poster.7fa0d248.webp" width="1440" height="900" muted loop playsinline preload="none" disablepictureinpicture title="NHILOS POS: recetas y BOM con costo por receta y costo recalculado en kardex al recibir un lote"></video>
+              <video src="media/dsh_bom_recetas.3f64140d.mp4" poster="media/dsh_bom_recetas_poster.20341c7a.webp" width="1440" height="900" muted loop playsinline preload="none" disablepictureinpicture title="NHILOS POS: productos en modo simple y platos con receta activa conviviendo en el mismo panel, detalle de ingredientes de Capuchino Vainilla 12oz (C$27.20) y margen en Costo por plato (76.30%)"></video>
             </figure>
             <p class="demo-tag">Grabación real del panel de administración · datos de demostración</p>
           </div>
@@ -704,9 +718,98 @@
       </div>
     </section>
 
+    <section class="section section-subtle" id="reportes-reales" aria-labelledby="reportes-reales-title">
+      <div class="container">
+        <div class="reveal">
+          <p class="eyebrow">Reportes reales del panel web</p>
+          <h2 class="h-lg" id="reportes-reales-title">Lo que puedes conocer de tu negocio</h2>
+          <p class="lead measure" style="margin-top: var(--space-4);">Cada pantalla del panel responde una pregunta operativa concreta con filtros por fecha, columnas verificables y descarga directa en CSV y Excel.</p>
+        </div>
+        <div class="reports-gallery stagger">
+          <article class="report-entry">
+            <h3>Ventas y productos más vendidos</h3>
+            <p>Identifica qué platos o artículos generan mayor volumen e ingreso neto en un rango de fechas.</p>
+            <p class="report-meta">Filtros: fecha de inicio y fin. Columnas: producto, unidades vendidas, ingreso neto.</p>
+            <figure class="capture-frame">
+              <a class="shot capture-shot" href="media/dsh_19_top_productos.webp" data-shot="Panel de administración: reporte de productos más vendidos (datos de demostración)" aria-label="Ampliar captura de productos más vendidos">
+                <img src="media/dsh_19_top_productos.webp" width="1440" height="900" alt="Reporte de productos más vendidos en el panel web de NHILOS POS con cantidades e ingresos netos (datos de demostración)" loading="lazy" decoding="async">
+                <span class="shot-cta">Ampliar captura de productos más vendidos</span>
+              </a>
+            </figure>
+            <p class="demo-tag">Captura real del panel · datos de demostración</p>
+          </article>
+
+          <article class="report-entry">
+            <h3>Caja y arqueos de turno</h3>
+            <p>Revisa apertura, efectivo esperado, monto contado al cierre y diferencias en córdobas o dólares por turno.</p>
+            <p class="report-meta">Filtros: rango de fechas y estado de turno. Columnas: cajero, apertura, contado y diferencia.</p>
+            <figure class="capture-frame">
+              <a class="shot capture-shot" href="media/dsh_05_sesiones_caja.webp" data-shot="Panel de administración: sesiones de caja y arqueos por turno (datos de demostración)" aria-label="Ampliar captura de sesiones de caja">
+                <img src="media/dsh_05_sesiones_caja.webp" width="1440" height="900" alt="Listado de sesiones de caja y diferencias de arqueo en el panel web de NHILOS POS (datos de demostración)" loading="lazy" decoding="async">
+                <span class="shot-cta">Ampliar captura de sesiones de caja</span>
+              </a>
+            </figure>
+            <p class="demo-tag">Captura real del panel · datos de demostración</p>
+          </article>
+
+          <article class="report-entry">
+            <h3>Kardex, existencias y movimientos</h3>
+            <p>Audita cada entrada por compra, descarga por venta y ajuste de merma con saldo antes y después del movimiento.</p>
+            <p class="report-meta">Filtros: rango de fechas, insumo y tipo de movimiento. Exportación: CSV y Excel.</p>
+            <figure class="capture-frame">
+              <a class="shot capture-shot" href="media/dsh_23_kardex_movimientos.webp" data-shot="Panel de administración: kardex de movimientos y saldos (datos de demostración)" aria-label="Ampliar captura de kardex de movimientos">
+                <img src="media/dsh_23_kardex_movimientos.webp" width="1440" height="900" alt="Kardex de movimientos de inventario con costo promedio y saldo resultante en NHILOS POS (datos de demostración)" loading="lazy" decoding="async">
+                <span class="shot-cta">Ampliar captura de kardex de movimientos</span>
+              </a>
+            </figure>
+            <p class="demo-tag">Captura real del panel · datos de demostración</p>
+          </article>
+
+          <article class="report-entry">
+            <h3>Rentabilidad y margen por plato</h3>
+            <p>Compara el costo teórico de cada receta contra su costo real en el período y su margen bruto en córdobas y porcentaje.</p>
+            <p class="report-meta">Filtros: período, tipo de plato y búsqueda por ingrediente. Exportación: CSV y Excel.</p>
+            <figure class="capture-frame">
+              <a class="shot capture-shot" href="media/dsh_24_margenes_plato.webp" data-shot="Panel de administración: costo y margen por plato (datos de demostración)" aria-label="Ampliar captura de márgenes por plato">
+                <img src="media/dsh_24_margenes_plato.webp" width="1440" height="900" alt="Tabla de costo teórico, costo real, precio y margen por plato en NHILOS POS (datos de demostración)" loading="lazy" decoding="async">
+                <span class="shot-cta">Ampliar captura de márgenes por plato</span>
+              </a>
+            </figure>
+            <p class="demo-tag">Captura real del panel · datos de demostración</p>
+          </article>
+
+          <article class="report-entry">
+            <h3>Rendimiento por cajero</h3>
+            <p>Evalúa facturas emitidas, ticket promedio, anulaciones y variaciones netas o acumuladas de caja por operador.</p>
+            <p class="report-meta">Filtros: fecha de inicio y fin. Exportación: CSV y Excel.</p>
+            <figure class="capture-frame">
+              <a class="shot capture-shot" href="media/dsh_26_rendimiento_cajeros.webp" data-shot="Panel de administración: rendimiento y diferencias por cajero (datos de demostración)" aria-label="Ampliar captura de rendimiento por cajero">
+                <img src="media/dsh_26_rendimiento_cajeros.webp" width="1440" height="900" alt="Reporte de rendimiento por cajero con ventas, ticket promedio, anulaciones y diferencias de caja (datos de demostración)" loading="lazy" decoding="async">
+                <span class="shot-cta">Ampliar captura de rendimiento por cajero</span>
+              </a>
+            </figure>
+            <p class="demo-tag">Captura real del panel · datos de demostración</p>
+          </article>
+
+          <article class="report-entry">
+            <h3>Auditoría de operaciones</h3>
+            <p>Consulta quién ejecutó anulaciones, cambios de precio, descuentos manuales y cierres, clasificados por severidad.</p>
+            <p class="report-meta">Filtros: severidad, fuente de bitácora, usuario y rango de fechas. Exportación: CSV y Excel.</p>
+            <figure class="capture-frame">
+              <a class="shot capture-shot" href="media/dsh_25_auditoria_operaciones.webp" data-shot="Panel de administración: auditoría de operaciones y eventos de seguridad (datos de demostración)" aria-label="Ampliar captura de auditoría de operaciones">
+                <img src="media/dsh_25_auditoria_operaciones.webp" width="1440" height="900" alt="Bitácora de auditoría de operaciones con eventos críticos, advertencias y usuario ejecutor en NHILOS POS (datos de demostración)" loading="lazy" decoding="async">
+                <span class="shot-cta">Ampliar captura de auditoría de operaciones</span>
+              </a>
+            </figure>
+            <p class="demo-tag">Captura real del panel · datos de demostración</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- 6/7 · CONDICIONES DE COMPRA: las dos preguntas de cierre comparten una banda de dos columnas
          (costo a la izquierda, equipo a la derecha); sin texto nuevo, cada columna es su contenido. -->
-    <section class="section section-subtle">
+    <section class="section">
       <div class="container conditions-grid">
         <div class="reveal" id="cuanto">
           <p class="eyebrow">La pregunta del presupuesto</p>
