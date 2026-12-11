@@ -63,6 +63,32 @@ class _KitchenDisplayViewState extends State<KitchenDisplayView> {
           ],
         ),
         actions: [
+          Center(
+            child: Container(
+              key: const Key('kds_dispatch_mode_badge'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: vm.isAutoDispatch
+                    ? Colors.green.shade900.withOpacity(0.55)
+                    : const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: vm.isAutoDispatch
+                      ? Colors.green.shade500
+                      : const Color(0xFF334155),
+                ),
+              ),
+              child: Text(
+                '${vm.dispatchMode.displayName} · Completadas hoy: ${vm.completedTodayCount}',
+                style: const TextStyle(
+                  color: Color(0xFFE2E8F0),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.white),
             tooltip: 'Actualizar',
@@ -248,9 +274,11 @@ class _KitchenDisplayViewState extends State<KitchenDisplayView> {
             order: order,
             slaStatus: sla,
             elapsedMinutes: elapsed,
+            autoDispatchOnComplete: vm.isAutoDispatch,
             onStartPreparation: () => vm.startPreparation(order.id),
             onMarkReady: () => vm.markOrderReady(order.id),
             onBump: () => vm.bumpOrder(order.id),
+            onCompleteAndDispatch: () => vm.completeOrder(order.id),
             onToggleItem: (itemId) => vm.markItemReady(order.id, itemId),
           );
         }).toList(),

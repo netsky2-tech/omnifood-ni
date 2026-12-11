@@ -95,11 +95,11 @@ test("G04 (S10): title (<=60) and description (<=155) match S10 without comider�
   const { src } = loadPage();
   const title = src.match(/<title>([^<]+)<\/title>/)?.[1];
   const desc = src.match(/<meta name="description" content="([^"]+)">/)?.[1];
-  assert.equal(title, "Sistema POS para restaurante en Nicaragua | NHILOS POS");
+  assert.equal(title, "Sistema de facturación y POS para restaurante NI | NHILOS");
   assert.ok(title.length <= 60, `title too long (${title.length})`);
   assert.equal(
     desc,
-    "POS para restaurante que sigue cobrando sin internet: cada plato vendido descuenta sus ingredientes, con costo por plato. Demo con tu menú. NHILOS POS.",
+    "Sistema de facturación y POS para restaurante en Nicaragua: cobra sin internet, descuenta recetas por plato y cuadra caja en C$ y US$. Demo con tu menú.",
   );
   assert.ok(desc.length <= 155, `description too long (${desc.length})`);
   for (const banned of ["comidería", "comideria", "fritanga"]) {
@@ -267,8 +267,8 @@ test("G15 (S8.10): zero 'catálogo hidratado' or 'outbox' and uses owner transla
 // G16 (S12 / S17.16): Audited recipes clip exists with dimensions/poster and demo-tag
 test("G16 (S12): audited recipes clip exists on disk with poster, dimensions, and demo label", () => {
   const { src, vis } = loadPage();
-  const clip = "dsh_bom_recetas.13330051.mp4";
-  const poster = "dsh_bom_recetas_poster.7fa0d248.webp";
+  const clip = "dsh_bom_recetas.3f64140d.mp4";
+  const poster = "dsh_bom_recetas_poster.20341c7a.webp";
   assert.ok(fs.existsSync(path.join(MEDIA_DIR, clip)), `missing clip on disk: ${clip}`);
   assert.ok(fs.existsSync(path.join(MEDIA_DIR, poster)), `missing poster on disk: ${poster}`);
   const videoTag = src.match(/<video\b[^>]*>/)?.[0] || "";

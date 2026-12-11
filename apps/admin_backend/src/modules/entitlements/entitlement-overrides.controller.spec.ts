@@ -7,6 +7,7 @@ import { UserRole } from '../identity/entities/user.entity';
 import { EntitlementOverridesService } from './entitlement-overrides.service';
 import { EntitlementsController } from './entitlements.controller';
 import { EntitlementsService } from './entitlements.service';
+import { TenantQuotaService } from './tenant-quota.service';
 
 /**
  * ENT-06 of issue #984 — the read side of audited overrides.
@@ -24,9 +25,15 @@ const buildController = () => {
   const snapshot = jest.fn();
   const list = jest.fn();
   const history = jest.fn();
+  const countOccupiedTerminalSeats = jest.fn();
+  const countActiveOwnerAccounts = jest.fn();
   const controller = new EntitlementsController(
     { snapshot } as unknown as EntitlementsService,
     { list, history } as unknown as EntitlementOverridesService,
+    {
+      countOccupiedTerminalSeats,
+      countActiveOwnerAccounts,
+    } as unknown as TenantQuotaService,
   );
   return { controller, snapshot, list, history };
 };

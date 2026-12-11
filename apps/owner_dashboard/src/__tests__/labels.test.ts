@@ -24,6 +24,7 @@ import {
   credentialMethodLabels,
   mermaReasonLabels,
   lotExpirationStatusLabels,
+  rotationStatusLabels,
   migrationExecutionTypeLabels,
 } from "@/lib/labels";
 import * as labelsLib from "@/lib/labels";
@@ -67,6 +68,7 @@ const families: Record<string, Record<string, string>> = {
   credentialMethodLabels,
   mermaReasonLabels,
   lotExpirationStatusLabels,
+  rotationStatusLabels,
   migrationExecutionTypeLabels,
 };
 

@@ -57,6 +57,7 @@ import '../../../../data/services/sync_service.dart';
 import '../../../../domain/services/sales/tip_engine.dart';
 import '../../../../domain/services/sales/split_bill_engine.dart';
 import '../../../../domain/services/config/business_mode_evaluator.dart';
+import '../../../../domain/services/licensing/offline_license_service.dart';
 
 /// #67/T2a: why a recorded exchange rate could not be resolved. Recorded per
 /// rate so the failure can be surfaced and diagnosed instead of silently
@@ -123,6 +124,7 @@ class SaleViewModel extends ChangeNotifier {
   final CustomerIdentificationService? _identificationService;
   final LoyaltyRewardInteractionService? _rewardInteraction;
   final LoyaltyEvaluationService? _evaluationService;
+  final OfflineLicenseService? _licenseService;
   final String _terminalId;
   final bool _hasCustomPrinterPort;
   SyncService? _syncService;
@@ -166,6 +168,7 @@ class SaleViewModel extends ChangeNotifier {
        _identificationService = identificationService,
        _rewardInteraction = null,
        _evaluationService = null,
+       _licenseService = null,
        _terminalId = terminalId {
     _syncService = syncService;
     if (syncService != null) {
@@ -213,6 +216,7 @@ class SaleViewModel extends ChangeNotifier {
     CustomerIdentificationService? identificationService,
     LoyaltyRewardInteractionService? rewardInteractionService,
     LoyaltyEvaluationService? evaluationService,
+    OfflineLicenseService? licenseService,
   }) : _tableOrderService = tableOrderService ?? TableOrderService(_database),
        _tenantConfigService =
            tenantConfigService ?? TenantConfigService(_database.localConfigDao),
@@ -230,6 +234,7 @@ class SaleViewModel extends ChangeNotifier {
        _identificationService = identificationService,
        _rewardInteraction = rewardInteractionService,
        _evaluationService = evaluationService,
+       _licenseService = licenseService,
        _terminalId = terminalId {
     _syncService = syncService;
     if (syncService != null) {
@@ -1862,6 +1867,15 @@ class SaleViewModel extends ChangeNotifier {
 
     if (user.role == UserRole.waiter) {
       _errorMessage = 'Acceso denegado.';
+      notifyListeners();
+      return;
+    }
+
+    // Issue #1008: verify signed offline license before opening a new shift.
+    final licenseEval = _licenseService?.evaluate();
+    if (licenseEval != null && !licenseEval.isAllowedToOpenShift) {
+      _errorMessage = licenseEval.blockingMessage ??
+          'No es posible abrir un nuevo turno de caja por estado de licencia.';
       notifyListeners();
       return;
     }

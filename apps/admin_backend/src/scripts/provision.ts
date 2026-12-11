@@ -74,6 +74,30 @@ async function provision() {
   let failed = false;
   try {
     const tenantName = await ask('Nombre del Tenant (Negocio): ');
+    const suggestedSlug = normalizeTenantSlug(tenantName);
+    let finalSlug: string;
+    if (planArgs.slugOverride) {
+      finalSlug = planArgs.slugOverride;
+      console.log(`Slug especificado (--slug): ${finalSlug}`);
+    } else {
+      const rawSlugOverride = await ask(
+        `Slug del subdominio [${suggestedSlug}]: `,
+      );
+      finalSlug = rawSlugOverride.trim()
+        ? normalizeTenantSlug(rawSlugOverride)
+        : suggestedSlug;
+    }
+
+    const existingSlugTenant = await dataSource.getRepository(Tenant).findOne({
+      where: { slug: finalSlug },
+      select: ['id', 'name', 'slug'],
+    });
+    if (existingSlugTenant) {
+      throw new Error(
+        `TENANT_SLUG_CONFLICT: El slug "${finalSlug}" ya está en uso por el comercio "${existingSlugTenant.name}". Indique un slug distinto con --slug=<valor> o en el prompt. Nada fue creado.`,
+      );
+    }
+
     const ruc = await ask('RUC del Negocio (opcional): ');
     const ownerName = await ask('Nombre del Dueño/Administrador: ');
     const ownerEmail = await ask('Email del Dueño: ');
@@ -93,13 +117,14 @@ async function provision() {
       const tenant = new Tenant();
       tenant.id = tenantId;
       tenant.name = tenantName;
-      // Issue #556 slice 11: the stable provisioning slug, derived with the
-      // canonical normalization rule (src/modules/tenant/tenant-slug.ts).
-      tenant.slug = normalizeTenantSlug(tenantName);
+      // Issue #556 slice 11 / #883: decoupled commercial name vs subdomain slug.
+      tenant.slug = finalSlug;
       tenant.ruc = ruc || null;
       tenant.is_active = true;
       const savedTenant = await manager.save(tenant);
-      console.log(`✅ Tenant creado: ${savedTenant.id}`);
+      console.log(
+        `✅ Tenant creado: ${savedTenant.id} (slug: ${savedTenant.slug})`,
+      );
 
       // 2. Create Owner User
       const user = new User();

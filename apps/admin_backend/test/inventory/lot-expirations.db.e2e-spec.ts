@@ -54,7 +54,10 @@ describe('GET /inventory/reports/lot-expirations (Real HTTP + PostgreSQL RLS E2E
   let tenantB: string;
   let tenantBasic: string;
 
-  const seedTenant = async (label: string, planCode: string): Promise<string> => {
+  const seedTenant = async (
+    label: string,
+    planCode: string,
+  ): Promise<string> => {
     const tenantId = randomUUID();
     await admin.query(
       `INSERT INTO tenants (id, name, slug) VALUES ($1, $2, $3)`,

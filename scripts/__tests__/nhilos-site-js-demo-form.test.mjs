@@ -148,6 +148,7 @@ function runSiteJsWithForm(controls) {
       innerHeight: 900,
       innerWidth: 1440,
       scrollTo() {},
+      location: { pathname: "/" },
       open: (url, target, features) => opened.push({ url, target, features }),
     },
     document: {

@@ -382,8 +382,8 @@ test("G18 (S16.18): zero catálogo hidratado, outbox, or visible BOM", () => {
 test("G19 (S11): audited media exist with dimensions, poster, preload=none, no autoplay, demo-tag", () => {
   const { vis } = loadPage();
   const requiredFiles = [
-    "dsh_bom_recetas.13330051.mp4",
-    "dsh_bom_recetas_poster.7fa0d248.webp",
+    "dsh_bom_recetas.3f64140d.mp4",
+    "dsh_bom_recetas_poster.20341c7a.webp",
     "dsh_16_recetas_bom.webp",
     "pos_offline_cola_sync_poster.cf458b78.webp",
   ];
@@ -394,7 +394,7 @@ test("G19 (S11): audited media exist with dimensions, poster, preload=none, no a
 
   const videoTags = [...vis.matchAll(/<video\b[^>]*>/g)].map((m) => m[0]);
   assert.equal(videoTags.length, 1, "expected exactly 1 audited video element");
-  assert.match(videoTags[0], /poster="media\/dsh_bom_recetas_poster\.7fa0d248\.webp"/);
+  assert.match(videoTags[0], /poster="media\/dsh_bom_recetas_poster\.20341c7a\.webp"/);
   assert.match(videoTags[0], /preload="none"/, "video must ship preload=none: site.js starts it on intersection");
   assert.match(videoTags[0], /width="\d+"/);
   assert.match(videoTags[0], /height="\d+"/);

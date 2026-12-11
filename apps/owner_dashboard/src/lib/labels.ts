@@ -366,6 +366,14 @@ export const lotExpirationStatusLabels: Record<string, string> = {
 };
 
 /**
+ * Product rotation status labels (issue #1028).
+ */
+export const rotationStatusLabels: Record<string, string> = {
+  ZERO_SALES: "Sin ventas",
+  LOW_ROTATION: "Baja rotación",
+};
+
+/**
  * Migration report execution types (issue #1039).
  */
 export const migrationExecutionTypeLabels: Record<string, string> = {

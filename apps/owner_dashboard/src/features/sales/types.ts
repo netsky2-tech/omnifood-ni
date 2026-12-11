@@ -89,3 +89,50 @@ export interface DateRange {
   startDate: string;
   endDate: string;
 }
+
+export type LowRotationStatus = "ZERO_SALES" | "LOW_ROTATION";
+export type LowRotationSegment = "all" | "zero_sales" | "low_rotation";
+
+export interface LowRotationProductItem {
+  productId: string;
+  productName: string;
+  categoryCode: string | null;
+  categoryLabel: string | null;
+  productType: string;
+  uom: string;
+  sellPriceNio: number;
+  unitsSold: number;
+  netRevenueNio: number;
+  totalRevenueNio: number;
+  lastSoldAt: string | null;
+  daysSinceLastSale: number | null;
+  tracksDirectStock: boolean;
+  currentStock: number | null;
+  unitCostNio: number | null;
+  immobilizedCapitalNio: number | null;
+  rotationStatus: LowRotationStatus;
+}
+
+export interface LowRotationSummary {
+  totalActiveProducts: number;
+  zeroSalesCount: number;
+  withSalesCount: number;
+  zeroSalesWithStockCount: number;
+  zeroSalesImmobilizedCapitalNio: number;
+  trackedDirectStockCount: number;
+}
+
+export interface LowRotationReport {
+  startDate: string;
+  endDate: string;
+  periodDays: number;
+  reportingPeriod: {
+    timezone: string;
+    localStartDate: string | null;
+    localEndDate: string | null;
+  };
+  summary: LowRotationSummary;
+  zeroSalesProducts: LowRotationProductItem[];
+  lowRotationProducts: LowRotationProductItem[];
+  generatedAt: string;
+}

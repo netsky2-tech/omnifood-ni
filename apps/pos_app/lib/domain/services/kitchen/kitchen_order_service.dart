@@ -416,11 +416,16 @@ class KitchenOrderService {
     return order;
   }
 
-  /// Marks a single item status in an order
+  /// Marks a single item status in an order.
+  ///
+  /// When [autoDispatch] is true and all items in the order are now `LISTO`,
+  /// the order is immediately transitioned to `ENTREGADO` so it clears from the
+  /// active KDS queue without requiring a separate bump step.
   Future<KitchenOrder> markItemStatus({
     required String orderId,
     required String itemId,
     required String status,
+    bool autoDispatch = false,
   }) async {
     await _database.kitchenOrderDao.updateItemStatus(itemId, status);
 
@@ -429,11 +434,52 @@ class KitchenOrderService {
     final allReady = items.isNotEmpty && items.every((i) => i.status == 'LISTO');
 
     if (allReady) {
-      final now = DateTime.now();
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
       await _database.kitchenOrderDao.updateOrderStatus(
         orderId,
         'LISTO',
-        now.millisecondsSinceEpoch,
+        nowMs,
+      );
+      if (autoDispatch) {
+        await _database.kitchenOrderDao.markOrderServed(
+          orderId,
+          'ENTREGADO',
+          nowMs,
+        );
+      }
+    }
+
+    final order = await getOrderById(orderId);
+    if (order == null) {
+      throw StateError('La orden de cocina $orderId no existe.');
+    }
+    return order;
+  }
+
+  /// Marks entire order and all its items as ready.
+  ///
+  /// When [autoDispatch] is true, immediately marks the order `ENTREGADO` so
+  /// it leaves the active KDS queue in single-stage topologies (`FOODPARK_QSR`).
+  Future<KitchenOrder> markOrderReady(
+    String orderId, {
+    bool autoDispatch = false,
+  }) async {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final items = await _database.kitchenOrderDao.getItemsForOrder(orderId);
+    for (final item in items) {
+      await _database.kitchenOrderDao.updateItemStatus(item.id, 'LISTO');
+    }
+
+    await _database.kitchenOrderDao.updateOrderStatus(
+      orderId,
+      'LISTO',
+      nowMs,
+    );
+    if (autoDispatch) {
+      await _database.kitchenOrderDao.markOrderServed(
+        orderId,
+        'ENTREGADO',
+        nowMs,
       );
     }
 
@@ -444,25 +490,23 @@ class KitchenOrderService {
     return order;
   }
 
-  /// Marks entire order and all its items as ready
-  Future<KitchenOrder> markOrderReady(String orderId) async {
-    final now = DateTime.now();
-    final items = await _database.kitchenOrderDao.getItemsForOrder(orderId);
-    for (final item in items) {
-      await _database.kitchenOrderDao.updateItemStatus(item.id, 'LISTO');
-    }
+  /// Single-tap completion + dispatch for topologies without a separate bump stage.
+  Future<KitchenOrder> completeAndDispatchOrder(String orderId) {
+    return markOrderReady(orderId, autoDispatch: true);
+  }
 
-    await _database.kitchenOrderDao.updateOrderStatus(
-      orderId,
-      'LISTO',
-      now.millisecondsSinceEpoch,
-    );
-
-    final order = await getOrderById(orderId);
-    if (order == null) {
-      throw StateError('La orden de cocina $orderId no existe.');
-    }
-    return order;
+  /// Returns the number of kitchen orders served (`ENTREGADO`) on the local
+  /// calendar day of [now] (defaults to `DateTime.now()`).
+  Future<int> getCompletedTodayCount([DateTime? now]) async {
+    final ref = now ?? DateTime.now();
+    final dayStart = DateTime(ref.year, ref.month, ref.day).millisecondsSinceEpoch;
+    final dayEnd = DateTime(ref.year, ref.month, ref.day + 1).millisecondsSinceEpoch;
+    final allOrders = await _database.kitchenOrderDao.getAllOrders();
+    return allOrders.where((entity) {
+      if (entity.status != 'ENTREGADO') return false;
+      final servedAt = entity.servedAt ?? entity.readyAt ?? entity.createdAt;
+      return servedAt >= dayStart && servedAt < dayEnd;
+    }).length;
   }
 
   /// Bumps/serves the order

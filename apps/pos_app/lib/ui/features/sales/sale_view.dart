@@ -22,6 +22,9 @@ import '../../../data/database/app_database.dart';
 import '../../../core/localization/label_map.dart';
 import '../../../core/navigation/route_observer.dart';
 import '../../widgets/app_drawer.dart';
+import '../../widgets/licensing/offline_license_lock_view.dart';
+import '../../widgets/licensing/offline_license_warning_banner.dart';
+import '../../../domain/services/licensing/offline_license_service.dart';
 import '../../features/identity/supervisor_override_modal.dart';
 import '../../features/identity/supervisor_authorization.dart';
 import '../../design_system/design_system.dart';
@@ -604,6 +607,7 @@ class _SaleViewState extends State<SaleView> with WidgetsBindingObserver, RouteA
       body: hasActiveSession
           ? Column(
               children: [
+                const OfflineLicenseWarningBanner(),
                 const InventoryEnrichmentWarningBanner(),
                 // FD-01: the sales the cloud applied while declaring that
                 // part of the stock was not backed. Informational only — it
@@ -669,7 +673,21 @@ class _SaleViewState extends State<SaleView> with WidgetsBindingObserver, RouteA
               ),
             ],
           )
-          : const BoxOpeningContent(),
+          : Builder(
+              builder: (context) {
+                final licenseEval =
+                    context.watch<OfflineLicenseService?>()?.evaluate();
+                if (licenseEval != null && !licenseEval.isAllowedToOpenShift) {
+                  return OfflineLicenseLockView(evaluation: licenseEval);
+                }
+                return const Column(
+                  children: [
+                    OfflineLicenseWarningBanner(),
+                    Expanded(child: BoxOpeningContent()),
+                  ],
+                );
+              },
+            ),
     );
   }
 

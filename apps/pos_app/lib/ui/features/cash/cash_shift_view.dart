@@ -19,6 +19,9 @@ import '../../../domain/repositories/auth_repository.dart';
 import '../../../domain/repositories/audit_repository.dart';
 import '../identity/supervisor_authorization.dart';
 import '../identity/supervisor_override_modal.dart';
+import '../../../domain/services/licensing/offline_license_service.dart';
+import '../../widgets/licensing/offline_license_lock_view.dart';
+import '../../widgets/licensing/offline_license_warning_banner.dart';
 
 class CashShiftView extends StatefulWidget {
   const CashShiftView({super.key});
@@ -138,142 +141,161 @@ class _CashShiftViewState extends State<CashShiftView> {
   }
 
   Widget _buildEmptyState(BuildContext context, CashShiftViewModel vm) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.lock_clock, size: 72, color: NhilosColors.textMuted),
-            const SizedBox(height: 16),
-            const Text(
-              'No hay turno de caja abierto',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Para procesar ventas y registrar movimientos, debes abrir un turno con el fondo inicial.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: NhilosColors.textSecondary),
-            ),
-            const SizedBox(height: 24),
-            if (vm.hasOrphanShifts) ...[
-              Container(
-                margin: const EdgeInsets.only(bottom: 24),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: NhilosColors.warningLight,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                      color: NhilosColors.warningBorder, width: 1.5),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.warning_amber_rounded,
-                            color: NhilosColors.warning, size: 28),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Text(
-                            '⚠️ Existen ${vm.orphanShifts.length} turno(s) abierto(s) por otro operador en esta terminal',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                              color: NhilosColors.warning,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ],
+    final licenseEval = context.watch<OfflineLicenseService?>()?.evaluate();
+    final isBlocked = licenseEval != null && !licenseEval.isAllowedToOpenShift;
+
+    return Column(
+      children: [
+        if (!isBlocked) const OfflineLicenseWarningBanner(),
+        Expanded(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (isBlocked)
+                    OfflineLicenseLockView(evaluation: licenseEval)
+                  else ...[
+                    Icon(Icons.lock_clock, size: 72, color: NhilosColors.textMuted),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'No hay turno de caja abierto',
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Un supervisor o encargado debe auditar o cerrar estos turnos huérfanos para liberar el dispositivo y emitir el Corte Z correspondiente.',
-                      style: TextStyle(
-                          fontSize: 13, color: NhilosColors.textPrimary),
+                      'Para procesar ventas y registrar movimientos, debes abrir un turno con el fondo inicial.',
                       textAlign: TextAlign.center,
+                      style: TextStyle(color: NhilosColors.textSecondary),
                     ),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: () => showDialog<void>(
-                        context: context,
-                        builder: (_) =>
-                            ChangeNotifierProvider<CashShiftViewModel>.value(
-                          value: vm,
-                          child: DeviceShiftsDialog(usersById: _usersById),
+                    const SizedBox(height: 24),
+                    if (vm.hasOrphanShifts) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 24),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: NhilosColors.warningLight,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                              color: NhilosColors.warningBorder, width: 1.5),
+                        ),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.warning_amber_rounded,
+                                    color: NhilosColors.warning, size: 28),
+                                const SizedBox(width: 10),
+                                Flexible(
+                                  child: Text(
+                                    '⚠️ Existen ${vm.orphanShifts.length} turno(s) abierto(s) por otro operador en esta terminal',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                      color: NhilosColors.warning,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Un supervisor o encargado debe auditar o cerrar estos turnos huérfanos para liberar el dispositivo y emitir el Corte Z correspondiente.',
+                              style: TextStyle(
+                                  fontSize: 13, color: NhilosColors.textPrimary),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton.icon(
+                              onPressed: () => showDialog<void>(
+                                context: context,
+                                builder: (_) =>
+                                    ChangeNotifierProvider<CashShiftViewModel>.value(
+                                  value: vm,
+                                  child: DeviceShiftsDialog(usersById: _usersById),
+                                ),
+                              ),
+                              icon: const Icon(Icons.devices_other, size: 18),
+                              label: const Text('Gestionar Turnos del Dispositivo'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: NhilosColors.warning,
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      icon: const Icon(Icons.devices_other, size: 18),
-                      label: const Text('Gestionar Turnos del Dispositivo'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: NhilosColors.warning,
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
+                    ],
                   ],
-                ),
+                  if (!isBlocked || vm.lastClosedShift != null)
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        if (!isBlocked)
+                          ElevatedButton.icon(
+                            onPressed: () => showDialog<bool>(
+                              context: context,
+                              builder: (_) =>
+                                  ChangeNotifierProvider<CashShiftViewModel>.value(
+                                value: vm,
+                                child: const OpenShiftDialog(),
+                              ),
+                            ),
+                            icon: const Icon(Icons.point_of_sale),
+                            label: const Text('Abrir Turno de Caja'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: NhilosColors.brandPrimary,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 24, vertical: 12),
+                              textStyle: const TextStyle(fontSize: 16),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: NhilosRadii.buttonRadius,
+                              ),
+                            ),
+                          ),
+                        if (vm.lastClosedShift != null)
+                          OutlinedButton.icon(
+                            onPressed: () => showDialog<void>(
+                              context: context,
+                              builder: (_) => ZReportDialog(
+                                shift: vm.lastClosedShift!,
+                                cashierName:
+                                    vm.lastClosedShift!.cashierName ??
+                                    _userName(vm.lastClosedShift!.userId),
+                                supervisorName:
+                                    vm.lastClosedShift!.supervisorId == null
+                                        ? null
+                                        : _userName(
+                                            vm.lastClosedShift!.supervisorId),
+                              ),
+                            ),
+                            icon: const Icon(Icons.receipt_long),
+                            label: const Text('Ver Último Corte Z'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: NhilosColors.brandPrimary,
+                              side: const BorderSide(color: NhilosColors.border),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 20, vertical: 12),
+                              textStyle: const TextStyle(fontSize: 16),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: NhilosRadii.buttonRadius,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
               ),
-            ],
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              alignment: WrapAlignment.center,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: () => showDialog<bool>(
-                    context: context,
-                    builder: (_) => ChangeNotifierProvider<CashShiftViewModel>.value(
-                      value: vm,
-                      child: const OpenShiftDialog(),
-                    ),
-                  ),
-                  icon: const Icon(Icons.point_of_sale),
-                  label: const Text('Abrir Turno de Caja'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: NhilosColors.brandPrimary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                    textStyle: const TextStyle(fontSize: 16),
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: NhilosRadii.buttonRadius,
-                    ),
-                  ),
-                ),
-                if (vm.lastClosedShift != null)
-                  OutlinedButton.icon(
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => ZReportDialog(
-                        shift: vm.lastClosedShift!,
-                        // D-14: person names, resolved from the id→name map
-                        // built once per view load.
-                        cashierName:
-                            vm.lastClosedShift!.cashierName ??
-                            _userName(vm.lastClosedShift!.userId),
-                        supervisorName: vm.lastClosedShift!.supervisorId == null
-                            ? null
-                            : _userName(vm.lastClosedShift!.supervisorId),
-                      ),
-                    ),
-                    icon: const Icon(Icons.receipt_long),
-                    label: const Text('Ver Último Corte Z'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: NhilosColors.brandPrimary,
-                      side: const BorderSide(color: NhilosColors.border),
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      textStyle: const TextStyle(fontSize: 16),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: NhilosRadii.buttonRadius,
-                      ),
-                    ),
-                  ),
-              ],
             ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 

@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sistema de inventario Nicaragua: Kardex y merma | NHILOS</title>
-  <meta name="description" content="Controlá tu inventario en Nicaragua: cada venta descuenta insumos y stock con Kardex, costo promedio y merma real. Agendá demo guiada con tu catálogo.">
+  <meta name="description" content="Controla tu inventario en Nicaragua: cada venta descuenta insumos y stock con Kardex, costo promedio y merma real. Agenda demo guiada con tu catálogo.">
   <link rel="canonical" href="https://nhilospos.com/inventario/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="es_NI">
   <meta property="og:site_name" content="NHILOS POS">
-  <meta property="og:title" content="Sistema de inventario en Nicaragua · Kardex y merma | NHILOS">
-  <meta property="og:description" content="Cada venta descuenta lo que consumió: kardex con costo promedio ponderado, conteos y merma teórica vs física. El marco legal, explicado. Pide una demo.">
+  <meta property="og:title" content="Sistema de inventario Nicaragua: Kardex y merma | NHILOS">
+  <meta property="og:description" content="Controla tu inventario en Nicaragua: cada venta descuenta insumos y stock con Kardex, costo promedio y merma real. Agenda demo guiada con tu catálogo.">
   <meta property="og:url" content="https://nhilospos.com/inventario/">
   <meta name="robots" content="index, follow">
 
@@ -416,9 +416,9 @@
               </ul>
             </div>
             <figure class="inv-figure">
-              <video src="media/dsh_bom_recetas.13330051.mp4" poster="media/dsh_bom_recetas_poster.7fa0d248.webp" width="1440" height="900" muted loop playsinline preload="none" disablepictureinpicture title="Pantalla Recetas y BOM de NHILOS POS mostrando el recálculo de costo de Capuchino Vainilla 12oz de C$24.50 a C$20 con aviso de costo recalculado en Kardex (NIC 2)"></video>
+              <video src="media/dsh_bom_recetas.3f64140d.mp4" poster="media/dsh_bom_recetas_poster.20341c7a.webp" width="1440" height="900" muted loop playsinline preload="none" disablepictureinpicture title="NHILOS POS: Recetas y BOM con productos en modo simple y platos con receta activa, ingredientes de Capuchino Vainilla 12oz (C$27.20) y Costo y margen por plato (76.30%)"></video>
               <figcaption>
-                <span class="inv-fig-cap">Recálculo automático del costo de receta en el panel web: al recibir un lote a costo distinto, el costo del Capuchino Vainilla 12oz se actualiza de C$24.50 a C$20 en el kardex.</span>
+                <span class="inv-fig-cap">Del catálogo al margen en el panel web: productos en modo simple conviven con platos con receta activa (Capuchino Vainilla 12oz, costo C$27.20, precio C$115.00 y margen 76.30%).</span>
                 <span class="demo-tag">Grabación real del panel web · datos de demostración</span>
               </figcaption>
             </figure>
@@ -448,7 +448,7 @@
           <div class="inv-formula-step">
             <span class="inv-formula-idx">01 · ENTRADA</span>
             <p class="inv-formula-title">Compra registrada con costo</p>
-            <p>Al asentar una factura de proveedor, el insumo entra al kardex con cantidad recibida y costo unitario real.</p>
+            <p>Al asentar una factura de proveedor, el insumo entra al kardex con cantidad recibida y costo unitario real; si compras por caja, paquete o saco, el sistema convierte automáticamente a la unidad de consumo y calcula el costo unitario.</p>
           </div>
           <div class="inv-formula-step">
             <span class="inv-formula-idx">02 · CÁLCULO</span>
@@ -468,6 +468,8 @@
         </div>
 
         <p class="inv-plan-note reveal">En el pack Retail el alcance publicado es kardex y costo promedio ponderado; el kardex valorizado y los reportes de margen corresponden al plan Pro. Esos reportes muestran margen bruto sobre ventas y costo de recetas e insumos (compras de inventario): no sustituyen la contabilidad de gastos fijos (alquiler, planilla, servicios) ni un estado de resultados (PyL) completo.</p>
+        <p class="inv-plan-note reveal"><strong>Formatos y filtros disponibles en el panel web:</strong> Valoración, Kardex, Compras y Costo por plato se descargan en CSV y Excel (.xlsx), con filtros históricos por rango de fechas, insumo, tipo de movimiento, proveedor o plato; las sesiones de conteo físico generan PDF listo para firma y fecha. Cada consulta corresponde a un negocio o local individual.</p>
+        <p class="inv-plan-note reveal"><strong>Conversión automática de compras (cajas a unidades o gramos):</strong> si registras la entrada de 1 caja de 24 refrescos o 1 saco de café con su costo de compra, el sistema aplica el factor de conversión configurado, ingresa las unidades o gramos exactos al kardex y divide el costo unitario automáticamente para que cada venta o receta descuente en su unidad real de consumo.</p>
 
         <div class="inv-evidence-stack reveal">
           <figure class="inv-figure">
@@ -534,6 +536,7 @@
               <li>Sesiones de conteo físico en operación y cálculo de merma teórica vs física.</li>
               <li>Control de lotes y fechas de vencimiento dentro del pack Retail.</li>
               <li>Valuación al menor entre costo y precio de mercado declarado por insumo con fecha de vigencia, con asiento de castigo registrado cuando aplica.</li>
+              <li>Registro directo de facturas de compra recibidas con conversión automática de unidades de compra (caja, paquete o saco) a unidades de consumo (unidades, gramos o mililitros) y cálculo automático de costo unitario.</li>
             </ul>
           </div>
           <div class="inv-resp-col inv-resp-col--negocio" data-col="negocio">
@@ -545,6 +548,7 @@
               <li>Ejecutar el inventario físico de fin de año con sus listas firmadas y fechadas por hoja por quienes contaron.</li>
               <li>Responder y presentar respaldos ante cualquier requerimiento de la Administración Tributaria.</li>
               <li>Llevar la contabilidad de gastos operativos (alquiler, planilla, servicios) y el estado de resultados (PyL) completo del negocio; el sistema exporta para tu contador los libros de ventas, cierres Z, anulaciones y notas de crédito.</li>
+              <li>Órdenes de compra con recepción parcial y prorrateo de fletes, aduana o costos adicionales de importación: hoy el sistema asienta compras por factura recibida directamente, sin ciclo de órdenes de compra parciales ni prorrateo automático de flete o costos de importación.</li>
             </ul>
           </div>
         </div>
@@ -662,7 +666,7 @@
         <p class="lead" style="margin-top: var(--space-4); max-width: 62ch;">Te mostramos el kardex, el descuento automático por receta y el flujo de conteo usando datos de demostración etiquetados. Al terminar la sesión recibes una cotización con alcance y cronograma real según tu operación.</p>
         <div class="inv-close-actions">
           <a class="btn btn-on-dark" href="https://wa.me/50581948526?utm_medium=inventario" data-event="cta_demo_inventario">Solicitar una demo de tu inventario</a>
-          <a class="btn btn-ghost-dark" href="https://wa.me/50581948526?utm_medium=inventario" data-event="cta_whatsapp_inventario">Escribir por WhatsApp</a>
+          <a class="btn btn-ghost-dark" href="https://wa.me/50581948526?utm_medium=inventario" data-event="cta_whatsapp_inventario">Preguntar por WhatsApp</a>
         </div>
         <div class="inv-close-links">
           <a href="/precios/">la tabla completa de precios de NHILOS POS</a>

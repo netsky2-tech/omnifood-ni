@@ -11,16 +11,22 @@ Desde la carpeta raíz del proyecto:
 
 ```bash
 cd apps/admin_backend
-npx ts-node src/scripts/provision.ts
+npm run provision -- --plan=OPERACION
+# Opciones disponibles:
+#   --plan=ESENCIAL|OPERACION|PRO   (obligatorio, sin valor por defecto)
+#   --slug=mi-negocio               (opcional, sobreescribe el slug sugerido)
+#   --support-tier=standard|priority
+#   --add-ons=pack.retail,terminal.extra
 ```
 
 El script solicitará interactivamente:
-1.  **Nombre del Negocio**: Nombre legal o comercial.
-2.  **RUC**: Registro único de contribuyente. El provisioning puede omitirlo (el tenant existe sin configuración fiscal), pero un tenant sin RUC válido **no alcanza `SALE_READY` ni puede emitir documentos fiscales** hasta completar el Fiscal Setup.
-3.  **Nombre del Dueño**: Nombre de la persona que administrará el tenant.
-4.  **Email**: Correo para acceso web.
-5.  **Contraseña**: Clave para el dashboard administrativo.
-6.  **PIN**: Código numérico (4-6 dígitos) para acceso rápido al POS.
+1.  **Nombre del Negocio**: Nombre legal o comercial (conserva tildes y formato).
+2.  **Slug del subdominio**: Sugiere automáticamente el slug transliterado (ej. `Café La Loma` → `cafe-la-loma`) y permite confirmarlo o ingresar uno personalizado. Si el slug ya existe o es inválido, el script aborta antes de abrir la transacción (nunca agrega sufijos `-2` silenciosos).
+3.  **RUC**: Registro único de contribuyente. El provisioning puede omitirlo (el tenant existe sin configuración fiscal), pero un tenant sin RUC válido **no alcanza `SALE_READY` ni puede emitir documentos fiscales** hasta completar el Fiscal Setup.
+4.  **Nombre del Dueño**: Nombre de la persona que administrará el tenant.
+5.  **Email**: Correo para acceso web.
+6.  **Contraseña**: Clave para el dashboard administrativo.
+7.  **PIN**: Código numérico (6 dígitos) para acceso rápido al POS.
 
 ## 2. Administración de Usuarios (Dashboard / API)
 

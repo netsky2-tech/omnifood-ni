@@ -12,8 +12,14 @@ describe('normalizeTenantSlug', () => {
     );
   });
 
-  it('strips every character outside [a-z0-9-]', () => {
-    expect(normalizeTenantSlug('Café El Nica!')).toBe('caf-el-nica');
+  it('transliterates Spanish diacritics and strips every character outside [a-z0-9-]', () => {
+    expect(normalizeTenantSlug('Café El Nica!')).toBe('cafe-el-nica');
+    expect(normalizeTenantSlug('Casa del Café')).toBe('casa-del-cafe');
+    expect(normalizeTenantSlug('La Cabaña')).toBe('la-cabana');
+    expect(normalizeTenantSlug('Pingüino Árbol Ónix Útil Ícono')).toBe(
+      'pinguino-arbol-onix-util-icono',
+    );
+    expect(normalizeTenantSlug('ÑANDÚ')).toBe('nandu');
     expect(normalizeTenantSlug('Q80 Food Park 2024')).toBe(
       'q80-food-park-2024',
     );

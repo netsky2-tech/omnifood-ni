@@ -101,6 +101,12 @@ vi.mock("@/features/sales/use-sales-reports", () => ({
     isLoading: false,
   })),
   useCashierPerformance: vi.fn(() => ({ data: null, isLoading: false })),
+  useLowRotationReport: vi.fn(() => ({
+    data: null,
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  })),
 }));
 
 vi.mock("@/features/fiscal/use-fiscal-reports", () => ({

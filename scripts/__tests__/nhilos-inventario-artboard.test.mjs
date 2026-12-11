@@ -86,10 +86,10 @@ test("G04 (S12b): title (<=60) and description (<=155) match brief §8.8 verbati
   const { src } = loadPage();
   const title = src.match(/<title>([^<]+)<\/title>/)?.[1];
   const desc = src.match(/<meta name="description" content="([^"]+)">/)?.[1];
-  assert.equal(title, "Sistema de inventario en Nicaragua · Kardex y merma | NHILOS");
+  assert.equal(title, "Sistema de inventario Nicaragua: Kardex y merma | NHILOS");
   assert.equal(
     desc,
-    "Cada venta descuenta lo que consumió: kardex con costo promedio ponderado, conteos y merma teórica vs física. El marco legal, explicado. Pide una demo.",
+    "Controla tu inventario en Nicaragua: cada venta descuenta insumos y stock con Kardex, costo promedio y merma real. Agenda demo guiada con tu catálogo.",
   );
   assert.ok(title.length <= 60, `title length ${title.length} > 60`);
   assert.ok(desc.length <= 155, `description length ${desc.length} > 155`);
@@ -293,14 +293,14 @@ test("G16 (S13): referenced captures and recipe video exist with exact real dime
     assert.match(tag, new RegExp(`height="${cap.height}"`));
   }
   // Video clip reused from hub (muted, playsinline, poster, no autoplay)
-  const videoTag = vis.match(/<video[^>]*src="media\/dsh_bom_recetas\.13330051\.mp4"[^>]*>/)?.[0];
+  const videoTag = vis.match(/<video[^>]*src="media\/dsh_bom_recetas\.3f64140d\.mp4"[^>]*>/)?.[0];
   assert.ok(videoTag, "missing recipe recalculation <video>");
-  assert.match(videoTag, /poster="media\/dsh_bom_recetas_poster\.7fa0d248\.webp"/);
+  assert.match(videoTag, /poster="media\/dsh_bom_recetas_poster\.20341c7a\.webp"/);
   assert.match(videoTag, /\bmuted\b/);
   assert.match(videoTag, /\bplaysinline\b/);
   assert.doesNotMatch(videoTag, /\bautoplay\b/);
-  assert.ok(fs.existsSync(path.join(ROOT, "design/nhilos-web-foundation/media/dsh_bom_recetas.13330051.mp4")));
-  assert.ok(fs.existsSync(path.join(ROOT, "design/nhilos-web-foundation/media/dsh_bom_recetas_poster.7fa0d248.webp")));
+  assert.ok(fs.existsSync(path.join(ROOT, "design/nhilos-web-foundation/media/dsh_bom_recetas.3f64140d.mp4")));
+  assert.ok(fs.existsSync(path.join(ROOT, "design/nhilos-web-foundation/media/dsh_bom_recetas_poster.20341c7a.webp")));
 });
 
 // 17. S13: Every capture/video figure carries 'datos de demostración' label
@@ -539,4 +539,18 @@ test("G28 (#1014): delimits gross margin over recipe/ingredient costs vs expense
   assert.match(plain, /gastos fijos \(alquiler, planilla, servicios\)/i);
   assert.match(plain, /estado de resultados \(PyL\) completo/i);
   assert.match(plain, /libros de ventas, cierres Z, anulaciones y notas de crédito/i);
+});
+
+// G29 (issue #1027): unit-of-measure conversion (cases -> units/grams) and purchase boundaries
+test("G29 (#1027): #kardex and #marco document UOM purchase conversion and direct-invoice purchase boundaries", () => {
+  const { vis } = loadPage();
+  const kardexTxt = txt((vis.split('id="kardex"')[1] || "").split("</section>")[0] || "");
+  const marcoTxt = txt((vis.split('id="marco"')[1] || "").split("</section>")[0] || "");
+  assert.match(kardexTxt, /Conversión automática de compras/i);
+  assert.match(kardexTxt, /caja de 24/i);
+  assert.match(kardexTxt, /factor de conversión/i);
+  assert.match(kardexTxt, /divide el costo unitario automáticamente/i);
+  assert.match(marcoTxt, /facturas de compra recibidas/i);
+  assert.match(marcoTxt, /sin ciclo de órdenes de compra parciales/i);
+  assert.match(marcoTxt, /prorrateo automático de flete o costos de importación/i);
 });

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
+import 'package:pos_app/domain/models/kitchen/kds_dispatch_mode.dart';
 import 'package:pos_app/domain/models/kitchen/kitchen_order.dart';
 import 'package:pos_app/domain/models/kitchen/kitchen_order_item.dart';
 import 'package:pos_app/ui/features/kitchen/kitchen_display_view.dart';
@@ -402,6 +403,62 @@ void main() {
       // The failure must still be visible and actionable without losing the list.
       expect(find.textContaining('Error al iniciar preparación'), findsOneWidget);
       expect(find.text('Reintentar'), findsOneWidget);
+    });
+
+    testWidgets(
+        'issue #993: renders single-tap Listo y Entregar and mode badge in Food Park auto-dispatch mode',
+        (tester) async {
+      final order = KitchenOrder(
+        id: 'k-qsr-1',
+        ticketId: 't-qsr-1',
+        tableNumber: '14',
+        tableName: 'Buzzer #14',
+        station: 'COCINA',
+        status: 'PENDIENTE',
+        createdAt: DateTime.now(),
+        items: const [
+          KitchenOrderItem(
+            id: 'it-qsr-1',
+            kitchenOrderId: 'k-qsr-1',
+            productId: 'p1',
+            productName: 'Hamburguesa',
+            quantity: 1,
+            status: 'PENDIENTE',
+          ),
+        ],
+      );
+
+      when(mockService.completeAndDispatchOrder('k-qsr-1')).thenAnswer(
+        (_) async => order.copyWith(status: 'ENTREGADO'),
+      );
+      when(mockService.getActiveOrders(station: null))
+          .thenAnswer((_) async => []);
+      when(mockService.getCompletedTodayCount(any)).thenAnswer((_) async => 4);
+
+      viewModel.setTestData(
+        [order],
+        dispatchMode: KdsDispatchMode.autoDispatchOnComplete,
+        completedTodayCount: 3,
+      );
+
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Auto-despacho · Completadas hoy: 3'),
+        findsOneWidget,
+      );
+      expect(find.text('Listo y Entregar'), findsOneWidget);
+      expect(find.text('Iniciar Preparación'), findsNothing);
+
+      await tester.tap(find.text('Listo y Entregar'));
+      await tester.pumpAndSettle();
+
+      verify(mockService.completeAndDispatchOrder('k-qsr-1')).called(1);
+      expect(
+        find.text('Auto-despacho · Completadas hoy: 4'),
+        findsOneWidget,
+      );
     });
   });
 }

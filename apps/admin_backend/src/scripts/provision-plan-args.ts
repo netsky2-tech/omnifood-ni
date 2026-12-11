@@ -21,6 +21,7 @@ import {
   type SupportTier,
 } from '../modules/entitlements/capability-registry';
 import { SUPPORT_TIERS } from '../modules/entitlements/tenant-subscription.service';
+import { normalizeTenantSlug } from '../modules/tenant/tenant-slug';
 
 /** Rejection codes, stable strings callers branch on. */
 export const PROVISION_ARG_REJECTION_CODES = {
@@ -30,6 +31,7 @@ export const PROVISION_ARG_REJECTION_CODES = {
   SUBSCRIPTION_SUPPORT_TIER_INVALID: 'SUBSCRIPTION_SUPPORT_TIER_INVALID',
   ADD_ON_LIST_EMPTY_SEGMENT: 'PROVISION_ADD_ON_LIST_EMPTY_SEGMENT',
   FLAG_NOT_RECOGNIZED: 'PROVISION_FLAG_NOT_RECOGNIZED',
+  SLUG_INVALID: 'PROVISION_SLUG_INVALID',
 } as const;
 
 export type ProvisionArgRejectionCode =
@@ -49,9 +51,15 @@ export interface ProvisionPlanArgs {
   readonly planCode: PlanCode;
   readonly supportTier: SupportTier;
   readonly addOns: string[];
+  readonly slugOverride?: string;
 }
 
-const KNOWN_FLAGS: readonly string[] = ['plan', 'support-tier', 'add-ons'];
+const KNOWN_FLAGS: readonly string[] = [
+  'plan',
+  'support-tier',
+  'add-ons',
+  'slug',
+];
 
 /**
  * Parses and validates `--plan=<code>` (required — issue #997 forbids a
@@ -130,9 +138,29 @@ export function parseProvisionPlanArgs(
     );
   }
 
+  let slugOverride: string | undefined;
+  if (flags.has('slug')) {
+    const rawSlug = (flags.get('slug') ?? '').trim();
+    if (!rawSlug) {
+      throw new ProvisionArgsError(
+        PROVISION_ARG_REJECTION_CODES.SLUG_INVALID,
+        '--slug no puede estar vacío. Indique un identificador válido (ej. --slug=mi-cafe). Nada fue creado.',
+      );
+    }
+    try {
+      slugOverride = normalizeTenantSlug(rawSlug);
+    } catch {
+      throw new ProvisionArgsError(
+        PROVISION_ARG_REJECTION_CODES.SLUG_INVALID,
+        `--slug="${rawSlug}" no produce un slug válido. Use caracteres alfanuméricos o guiones. Nada fue creado.`,
+      );
+    }
+  }
+
   return {
     planCode: plan.planCode,
     supportTier: supportTier as SupportTier,
     addOns,
+    ...(slugOverride !== undefined ? { slugOverride } : {}),
   };
 }

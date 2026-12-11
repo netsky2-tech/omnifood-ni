@@ -21,6 +21,7 @@ import '../../domain/security/cloud_auth_unavailable_exception.dart';
 import '../../domain/security/device_sync_exceptions.dart';
 import '../../domain/services/inventory/authority_hydration_status.dart';
 import '../../domain/services/entitlements/entitlement_snapshot_service.dart';
+import '../../domain/services/licensing/offline_license_service.dart';
 import '../../domain/services/sync/sync_failure_classification.dart';
 import '../database/app_database.dart';
 import '../mappers/inventory_mapper.dart';
@@ -302,6 +303,7 @@ class SyncService {
   /// null (legacy constructors / tests) every plan-refusal behaviour stays
   /// inert and sync behaves exactly as before.
   final EntitlementSnapshotService? _entitlements;
+  final OfflineLicenseService? _offlineLicense;
 
   /// Capability or limit keys the current plan does not include, learned from
   /// the last plan refusal (403 `CAPABILITY_REQUIRED` body or 409
@@ -351,6 +353,7 @@ class SyncService {
     void Function(OhacObservabilityFact fact)? ohacFactObserver,
     Future<String?> Function()? resolveActingUserId,
     EntitlementSnapshotService? entitlements,
+    OfflineLicenseService? offlineLicense,
   }) : _role = role,
        _database = database,
        _connectivityService = connectivityService,
@@ -360,7 +363,8 @@ class SyncService {
        _ohacOutboxRegistry = ohacOutboxRegistry ?? OhacOutboxRegistry(),
        _ohacFactObserver = ohacFactObserver,
        _resolveActingUserId = resolveActingUserId,
-       _entitlements = entitlements;
+       _entitlements = entitlements,
+       _offlineLicense = offlineLicense;
 
   /// Test/production seam for OHAC observability facts (design §12): when
   /// null, facts go to `developer.log` via [logOhacFact].
@@ -850,6 +854,15 @@ class SyncService {
     } catch (e) {
       developer.log(
         '[SYNC_ENTITLEMENTS] snapshot refresh threw unexpectedly; ignoring.',
+        name: 'SyncService',
+        error: e,
+      );
+    }
+    try {
+      await _offlineLicense?.refresh();
+    } catch (e) {
+      developer.log(
+        '[SYNC_OFFLINE_LICENSE] lease refresh threw unexpectedly; ignoring.',
         name: 'SyncService',
         error: e,
       );

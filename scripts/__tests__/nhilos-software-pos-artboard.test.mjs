@@ -53,6 +53,8 @@ test("S2: H2 hierarchy matches brief §3.4 verbatim, in order", () => {
     "¿Cuánto control necesitas? Elige el nivel, no aceptes uno fijo",
     "Para qué negocios sirve: entra por el tuyo",
     "Las tres preguntas que deciden: sin internet, DGI e inventario",
+    "Lo que puedes conocer de tu negocio",
+    "Cuatro negocios, de la venta en caja al reporte del dueño",
     "¿Cuánto cuesta un sistema POS en Nicaragua?",
     "¿Necesito equipo especial?",
     "Preguntas frecuentes sobre sistemas POS en Nicaragua",
@@ -569,4 +571,94 @@ test("G12 (#1032): #seguridad-datos covers isolation, immediate revocation, dail
   assert.match(secTxt, /respaldos diarios programados/i);
   assert.match(secTxt, /sin prometer inmutabilidad certificada ni SLA garantizado/i);
   assert.match(secTxt, /facturas DGI no se borran/i);
+});
+
+// #1040: 4 end-to-end use cases from sale to owner report
+test("G13 (#1040): #casos-de-uso renders 4 end-to-end profiles labeled as datos de demostración", () => {
+  const ucBlock = vis.split('id="casos-de-uso"')[1].split("</section>")[0];
+  const cards = [...ucBlock.matchAll(/<article class="usecase-card">([\s\S]*?)<\/article>/g)];
+  assert.equal(cards.length, 4, "expected 4 end-to-end use case cards");
+  const ucTxt = txt(ucBlock);
+  assert.match(ucTxt, /Pulpería o comercio de reventa/i);
+  assert.match(ucTxt, /Cafetería/i);
+  assert.match(ucTxt, /Restaurante con mesas y mostrador/i);
+  assert.match(ucTxt, /Puesto independiente en food park/i);
+  assert.match(ucTxt, /datos de demostración/i);
+  for (const [, cardHtml] of cards) {
+    const steps = [...cardHtml.matchAll(/<span class="usecase-step-idx">/g)];
+    assert.equal(steps.length, 4, "each use case must show 4 end-to-end steps");
+  }
+});
+
+// #1018: reports catalog with real formats, historical comparison, and filter scope
+test("G14 (#1018): #catalogo-reportes details export formats, historical period comparison, and single-business filter scope", () => {
+  const catBlock = vis.split('id="catalogo-reportes"')[1].split("</div>\n      </div>")[0];
+  const catTxt = txt(catBlock);
+  assert.match(catTxt, /Catálogo de reportes, formatos y filtros del panel web/);
+  assert.match(catTxt, /Excel \(\.xlsx\)/);
+  assert.match(catTxt, /CSV/);
+  assert.match(catTxt, /PDF/);
+  assert.match(catTxt, /Comparación contra período anterior/i);
+  assert.match(catTxt, /no consolida varios locales distintos en una sola vista/i);
+});
+
+// #1013: cashier performance and anomaly/void audit visibility
+test("G15 (#1013): #seguridad-datos and #reportes-reales surface cashier sales and risk-classified anomaly auditing", () => {
+  const secTxt = txt(vis.split('id="seguridad-datos"')[1].split("</section>")[0]);
+  const repTxt = txt(vis.split('id="reportes-reales"')[1].split("</section>")[0]);
+  assert.match(secTxt, /cuánto vendió cada cajero por turno/i);
+  assert.match(secTxt, /eventos de riesgo clasificados por severidad/i);
+  assert.match(repTxt, /Rendimiento por cajero/i);
+  assert.match(repTxt, /Auditoría de operaciones/i);
+});
+
+// #1019: roles, granular permissions, and individual PIN login
+test("G16 (#1019): #roles-permisos lists 4 product roles, granular permissions, PIN login, and real captures", () => {
+  const rbacBlock = vis.split('id="roles-permisos"')[1].split("</section>")[0];
+  const rbacTxt = txt(rbacBlock);
+  for (const role of ["Propietario", "Gerente", "Cajero", "Mesero"]) {
+    assert.match(rbacTxt, new RegExp(`\\b${role}\\b`), `missing role ${role}`);
+  }
+  assert.match(rbacTxt, /permisos granulares/i);
+  assert.match(rbacTxt, /PIN individual/i);
+  assert.ok(rbacBlock.includes("media/dsh_17_gestion_usuarios.webp"), "missing dsh_17_gestion_usuarios.webp");
+  assert.ok(rbacBlock.includes("media/pos_02_login_pin.webp"), "missing pos_02_login_pin.webp");
+});
+
+// #1024: operational Q&A (mobile/PC web, catalog sync, ticket PNG logo, variants, unit-only sales)
+test("G17 (#1024): #operacion-cotidiana and #equipo answer mobile/PC web access, catalog sync, ticket PNG logo, variants, and unit-only sales", () => {
+  const eqTxt = txt(vis.split('id="equipo"')[1].split("</div>")[0]);
+  assert.match(eqTxt, /teléfono o computadora/i);
+  assert.match(eqTxt, /terminales táctiles Android/i);
+
+  const opsTxt = txt(vis.split('id="operacion-cotidiana"')[1].split('id="seguridad-datos"')[0]);
+  assert.match(opsTxt, /navegador/i);
+  assert.match(opsTxt, /teléfono o computadora/i);
+  assert.match(opsTxt, /únicamente desde el panel web/i);
+  assert.match(opsTxt, /5 minutos/i);
+  assert.match(opsTxt, /sin detener ni cerrar los turnos abiertos/i);
+  assert.match(opsTxt, /logotipo/i);
+  assert.match(opsTxt, /\bPNG\b/);
+  assert.match(opsTxt, /ticket térmico/i);
+  assert.match(opsTxt, /variantes/i);
+  assert.match(opsTxt, /ajuste de precio/i);
+  assert.match(opsTxt, /modificadores/i);
+  assert.match(opsTxt, /no vende por báscula/i);
+  assert.match(opsTxt, /gramos y mililitros/i);
+});
+
+// #1025: mixed payment methods, partial returns, X report / multiple shifts, and no-credit boundary
+test("G18 (#1025): #fronteras-operativas documents mixed payments, partial returns, multiple shifts, Corte X, and no-credit boundary", () => {
+  const scopeTxt = txt(vis.split('id="fronteras-operativas"')[1].split('id="operacion-cotidiana"')[0]);
+  assert.match(scopeTxt, /registro de voucher/i);
+  assert.match(scopeTxt, /transferencia bancaria o QR/i);
+  assert.match(scopeTxt, /pagos combinados/i);
+  assert.match(scopeTxt, /desglose por método de pago/i);
+  assert.match(scopeTxt, /devoluciones parciales por línea/i);
+  assert.match(scopeTxt, /Nota de Crédito autorizada/i);
+  assert.match(scopeTxt, /Múltiples turnos al día/i);
+  assert.match(scopeTxt, /Lectura Parcial \(Corte X\)[\s\S]*sin cerrar el turno/i);
+  assert.match(scopeTxt, /Corte Z/i);
+  assert.match(scopeTxt, /Ventas a crédito \(fiado\)/i);
+  assert.match(scopeTxt, /abonos sobre saldos pendientes/i);
 });

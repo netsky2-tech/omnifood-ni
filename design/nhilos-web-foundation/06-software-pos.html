@@ -243,13 +243,14 @@
 
     /* Mapa de negocios: la sección que reparte el tráfico se ve como reparto — tres tarjetas de
        altura propia (número, nombre, una línea, destino), una columna en móvil. */
-    .map-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); margin-top: var(--space-6); align-items: start; }
-    .map-item { background: var(--web-bg-subtle); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-6); }
+    .map-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); margin-top: var(--space-6); align-items: stretch; }
+    .map-item { background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-6); display: flex; flex-direction: column; transition: transform var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out); }
+    .map-item:hover { transform: translateY(-2px); border-color: var(--web-navy-100); box-shadow: var(--shadow-card); }
     .map-item .map-num { display: block; font-family: var(--font-mono); font-weight: 700; font-size: var(--text-body-sm); color: var(--web-emerald-700); margin-bottom: var(--space-3); }
     .map-item h3 { font-family: var(--font-display); font-size: var(--text-heading-md); font-weight: 600; letter-spacing: -0.015em; margin-bottom: var(--space-3); }
     .map-item p { color: var(--web-text-secondary); font-size: var(--text-body-md); }
     .map-item p a { color: var(--web-emerald-700); font-weight: 600; }
-    .map-dest { margin-top: var(--space-4); }
+    .map-dest { margin-top: auto; padding-top: var(--space-4); }
     .map-dest a { font-weight: 600; color: var(--web-emerald-700); text-decoration: none; }
     .map-dest a::after { content: " →"; font-family: var(--font-mono); }
     .map-dest a:hover { text-decoration: underline; }
@@ -301,6 +302,7 @@
     .control-level ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
     .control-level li { display: grid; grid-template-columns: 18px 1fr; gap: var(--space-2); color: var(--web-text-secondary); font-size: var(--text-body-md); }
     .control-level li::before { content: "→"; font-family: var(--font-mono); font-weight: 700; color: var(--web-emerald-700); }
+    .control-grid .media-video { margin-top: 0; }
     @media (max-width: 1024px) { .control-grid { grid-template-columns: 1fr; gap: var(--space-6); } }
 
     /* Video real en el slot: el marco es el frame de captura (borde sólido del sistema de tokens),
@@ -325,8 +327,66 @@
     .scope-list { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); font-size: var(--text-body-sm); color: var(--web-text-secondary); }
     @media (max-width: 900px) { .scope-grid { grid-template-columns: minmax(0, 1fr); } }
 
+    /* Roles, permisos granulares y acceso por PIN (#1019) */
+    .rbac-block { margin-top: var(--space-8); padding-top: var(--space-6); border-top: 1px solid var(--web-border-hairline); }
+    .rbac-roles { margin-top: var(--space-4); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+    .rbac-role { background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-md); padding: var(--space-4); }
+    .rbac-role strong { display: block; font-family: var(--font-display); font-size: var(--text-body-md); color: var(--web-text-primary); margin-bottom: var(--space-1); }
+    .rbac-role p { margin: 0; font-size: var(--text-body-sm); color: var(--web-text-secondary); }
+    .rbac-media { margin-top: var(--space-6); display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: var(--space-6); align-items: start; }
+    .rbac-media-item { min-width: 0; }
+    .rbac-media-item .capture-frame { margin-top: 0; }
+    @media (max-width: 900px) {
+      .rbac-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .rbac-media { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .rbac-roles { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    /* Galería de reportes reales (#1035): 2 columnas sobrias con capturas sin recorte */
+    .reports-gallery { margin-top: var(--space-8); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
+    .report-entry { background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; transition: transform var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out); }
+    .report-entry:hover { transform: translateY(-2px); border-color: var(--web-navy-100); box-shadow: var(--shadow-card); }
+    .report-entry h3 { font-family: var(--font-display); font-size: var(--text-heading-sm); font-weight: 700; color: var(--web-text-primary); }
+    .report-entry p { font-size: var(--text-body-sm); color: var(--web-text-secondary); margin: 0; }
+    .report-meta { font-size: 0.78rem; color: var(--web-text-secondary); }
+    .report-entry .capture-frame { margin-top: auto; }
+    @media (max-width: 900px) { .reports-gallery { grid-template-columns: minmax(0, 1fr); } }
+
+    /* Catálogo de reportes, formatos y filtros (#1018) */
+    .reports-catalog { margin-top: var(--space-10); padding-top: var(--space-8); border-top: 1px solid var(--web-border-hairline); }
+    .reports-catalog h3 { font-family: var(--font-display); font-size: var(--text-heading-md); font-weight: 700; color: var(--web-text-primary); }
+    .reports-catalog-lead { margin-top: var(--space-2); font-size: var(--text-body-md); color: var(--web-text-secondary); max-width: 70ch; }
+    .reports-table-wrap { margin-top: var(--space-5); overflow-x: auto; background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); }
+    .reports-table { width: 100%; border-collapse: collapse; font-size: var(--text-body-sm); text-align: left; min-width: 640px; }
+    .reports-table th { font-family: var(--font-subheading); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--web-text-muted); background: var(--web-bg-subtle); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--web-border-hairline); }
+    .reports-table td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--web-border-hairline); color: var(--web-text-secondary); vertical-align: top; }
+    .reports-table tr:last-child td { border-bottom: 0; }
+    .reports-table td strong { color: var(--web-text-primary); }
+    .format-pill { display: inline-block; font-family: var(--font-mono); font-size: 0.75rem; font-weight: 700; color: var(--web-emerald-700); background: var(--web-emerald-50); border: 1px solid rgba(0, 122, 82, 0.22); border-radius: var(--radius-full); padding: 2px 8px; margin: 2px 4px 2px 0; white-space: nowrap; }
+    .reports-scope-note { margin-top: var(--space-4); font-size: var(--text-body-sm); color: var(--web-text-secondary); max-width: 74ch; }
+
+    /* Casos de uso end-to-end (#1040): 4 recorridos de la venta en caja al reporte del dueño */
+    .usecases-grid { margin-top: var(--space-8); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); align-items: stretch; }
+    .usecase-card { background: var(--web-bg-subtle); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); transition: transform var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out); }
+    .usecase-card:hover { transform: translateY(-2px); border-color: var(--web-navy-100); box-shadow: var(--shadow-card); }
+    .usecase-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+    .usecase-num { font-family: var(--font-mono); font-weight: 700; font-size: var(--text-body-sm); color: var(--web-emerald-700); }
+    .usecase-tag { font-family: var(--font-subheading); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--web-emerald-700); background: var(--web-emerald-50); border: 1px solid rgba(0, 122, 82, 0.22); border-radius: var(--radius-full); padding: 4px 10px; }
+    .usecase-card h3 { font-family: var(--font-display); font-size: var(--text-heading-md); font-weight: 700; color: var(--web-text-primary); margin: 0; }
+    .usecase-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+    .usecase-steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--space-3); align-items: start; background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); font-size: var(--text-body-sm); color: var(--web-text-secondary); }
+    .usecase-step-idx { font-family: var(--font-mono); font-weight: 700; font-size: 0.75rem; color: var(--web-emerald-700); padding-top: 2px; }
+    .usecase-steps strong { color: var(--web-text-primary); }
+    .usecase-foot { margin-top: auto; padding-top: var(--space-2); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+    .usecase-link { font-size: var(--text-body-sm); font-weight: 600; color: var(--web-emerald-700); text-decoration: none; transition: color var(--motion-fast) var(--ease-out); }
+    .usecase-link::after { content: " →"; font-family: var(--font-mono); }
+    .usecase-link:hover { text-decoration: underline; }
+    @media (max-width: 900px) { .usecases-grid { grid-template-columns: minmax(0, 1fr); } }
+
     @media (prefers-reduced-motion: reduce) {
-      .compare-col, .hero-question, .ledger-dest a, .map-dest a, .breadcrumb a { transition: none !important; }
+      .compare-col, .hero-question, .ledger-dest a, .map-dest a, .breadcrumb a, .map-item, .report-entry, .usecase-card, .usecase-link { transition: none !important; }
     }
   </style>
   <noscript>
@@ -349,10 +409,12 @@
     <a href="#control" data-target="control" data-label="Nivel de control" aria-label="Nivel de control"><span class="num">04</span></a>
     <a href="#negocios" data-target="negocios" data-label="Para qué negocios" aria-label="Para qué negocios"><span class="num">05</span></a>
     <a href="#tres-preguntas" data-target="tres-preguntas" data-label="Las 3 preguntas" aria-label="Las 3 preguntas"><span class="num">06</span></a>
-    <a href="#cuanto" data-target="cuanto" data-label="Cuánto cuesta" aria-label="Cuánto cuesta"><span class="num">07</span></a>
-    <a href="#equipo" data-target="equipo" data-label="Equipo" aria-label="Equipo"><span class="num">08</span></a>
-    <a href="#faq" data-target="faq" data-label="Preguntas" aria-label="Preguntas"><span class="num">09</span></a>
-    <a href="#demo" data-target="demo" data-label="Solicitar demo" aria-label="Solicitar demo"><span class="num">10</span></a>
+    <a href="#reportes-reales" data-target="reportes-reales" data-label="Reportes reales" aria-label="Reportes reales"><span class="num">07</span></a>
+    <a href="#casos-de-uso" data-target="casos-de-uso" data-label="Casos de uso" aria-label="Casos de uso"><span class="num">08</span></a>
+    <a href="#cuanto" data-target="cuanto" data-label="Cuánto cuesta" aria-label="Cuánto cuesta"><span class="num">09</span></a>
+    <a href="#equipo" data-target="equipo" data-label="Equipo" aria-label="Equipo"><span class="num">10</span></a>
+    <a href="#faq" data-target="faq" data-label="Preguntas" aria-label="Preguntas"><span class="num">11</span></a>
+    <a href="#demo" data-target="demo" data-label="Solicitar demo" aria-label="Solicitar demo"><span class="num">12</span></a>
     <a href="#inicio" class="spine-top" data-label="Volver arriba" aria-label="Volver arriba"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg></a>
   </nav>
 
@@ -507,9 +569,10 @@
             <div class="scope-col">
               <h4 class="scope-title">Qué sí cubre NHILOS en tu operación diaria</h4>
               <ul class="scope-list">
-                <li>Cobro en caja (con o sin internet) en córdobas y dólares, con facturación conforme a la DT 09-2007.</li>
+                <li>Cobro en caja (con o sin internet) con efectivo en córdobas o dólares, tarjeta (registro de voucher), transferencia bancaria o QR y pagos combinados en una misma venta, con desglose por método de pago en cierres y reportes y facturación conforme a la DT 09-2007.</li>
                 <li>Recepción de mercancía y asiento de facturas de compra de proveedores para actualizar inventario y costo promedio ponderado.</li>
-                <li>Movimientos de efectivo dentro del turno (ingresos, retiros, caja chica y entregas a caja fuerte), reflejados en el arqueo y reporte X.</li>
+                <li>Múltiples turnos al día en la terminal (uno abierto a la vez), Lectura Parcial (Corte X) en cualquier momento sin cerrar el turno, movimientos de efectivo dentro del turno (ingresos, retiros, caja chica y entregas a caja fuerte) y arqueo al cierre (Corte Z) comparando esperado contra contado por método de pago, reflejados en el arqueo y reporte X.</li>
+                <li>Anulaciones totales y devoluciones parciales por línea mediante Nota de Crédito autorizada (con reposición de inventario o ajuste financiero según el caso), sin borrar facturas.</li>
                 <li>Conteos físicos, merma, recetas con descuento de insumos y margen bruto sobre ventas y costo de recetas e insumos.</li>
                 <li>Reportes exportables para tu contador: libros de ventas, cierres Z, anulaciones y notas de crédito.</li>
                 <li>Soporte base de plataforma en horario hábil (lunes a viernes de 8:00 a.m. a 5:00 p.m., hora Nicaragua) por WhatsApp oficial y correo, con atención en fines de semana solo para incidentes críticos que impidan cobrar en caja, sin guardia 24/7.</li>
@@ -522,6 +585,30 @@
                 <li>Registro o conciliación de depósitos y cuentas bancarias.</li>
                 <li>Pago de servicios, planilla y libro general de gastos fijos operativos.</li>
                 <li>Contabilidad general y estado de resultados (PyL) completo, que quedan a cargo de tu contador.</li>
+                <li>Ventas a crédito (fiado), cartera de clientes y abonos sobre saldos pendientes: cada venta exige liquidación completa al cobrar (sí admite cuentas abiertas en piso y pagos combinados al liquidar).</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="scope-block reveal" id="operacion-cotidiana">
+          <h3>Operación cotidiana: dispositivos, catálogo, tickets y presentaciones</h3>
+          <p class="scope-lead">Respuestas directas sobre cómo se administra el catálogo, en qué dispositivos se usa el sistema, cómo salen los tickets y qué presentaciones de venta soporta la caja.</p>
+          <div class="scope-grid">
+            <div class="scope-col">
+              <h4 class="scope-title">Cómo operas día a día</h4>
+              <ul class="scope-list">
+                <li><strong>Terminal Android en caja y panel web en teléfono o computadora:</strong> cobras en la terminal táctil Android y administras tu negocio (catálogo, precios, inventario y reportes) desde el panel web en cualquier navegador de celular o computadora.</li>
+                <li><strong>Edición de catálogo sin cerrar turnos:</strong> los productos y precios se editan únicamente desde el panel web (no desde la terminal). Cada terminal descarga los cambios automáticamente aproximadamente cada 5 minutos con conexión, o al reconectar, sin detener ni cerrar los turnos abiertos.</li>
+                <li><strong>Tickets térmicos con tu logotipo:</strong> puedes subir el logotipo de tu negocio en formato PNG desde la configuración del panel web; el sistema lo sincroniza a la terminal para incluirlo en el encabezado de cada ticket térmico emitido.</li>
+                <li><strong>Variantes, tamaños y modificadores:</strong> el catálogo soporta productos con variantes o presentaciones (por ejemplo, tamaños con ajuste de precio) y modificadores rápidos al tomar la orden en caja.</li>
+              </ul>
+            </div>
+            <div class="scope-col scope-col--out">
+              <h4 class="scope-title">Límites de catálogo y venta en caja</h4>
+              <ul class="scope-list">
+                <li><strong>Venta por unidad o porción, no por peso:</strong> el carrito en caja opera por unidades o porciones enteras y no vende por báscula ni por kilogramos o litros fraccionados. Los gramos y mililitros se utilizan únicamente en recetas, insumos y control de inventario.</li>
+                <li><strong>Catálogo centralizado en el panel web:</strong> las altas y modificaciones de productos y precios se realizan desde el panel web del propietario o gerente autorizado; la terminal de caja consume el catálogo sincronizado para mantener el control de precios.</li>
               </ul>
             </div>
           </div>
@@ -536,6 +623,7 @@
               <ul class="scope-list">
                 <li><strong>Aislamiento por negocio:</strong> cada comercio opera con su información aislada de los demás clientes; solo acceden los usuarios autorizados por el propietario.</li>
                 <li><strong>Revocación de personal y equipos:</strong> si sale un empleado o se pierde o roba un teléfono, computadora o terminal, puedes desactivar al usuario y revocar de inmediato la sincronización del dispositivo desde el panel web.</li>
+                <li><strong>Ventas por cajero y auditoría de anomalías:</strong> el panel web reporta cuánto vendió cada cajero por turno (exportable en CSV y Excel) y registra anulaciones, notas de crédito, descuentos manuales y eventos de riesgo clasificados por severidad para revisión del propietario.</li>
               </ul>
             </div>
             <div class="scope-col scope-col--out">
@@ -544,6 +632,49 @@
                 <li><strong>Respaldos en la nube:</strong> los datos ya sincronizados cuentan con respaldos diarios programados (sin prometer inmutabilidad certificada ni SLA garantizado); las ventas aún pendientes en una terminal sin red permanecen en el dispositivo hasta reconectar.</li>
                 <li><strong>Inmutabilidad fiscal y propiedad:</strong> las facturas DGI no se borran (solo se anulan con motivo auditado y Nota de Crédito); tus datos son tuyos y los libros exportables salen cuando tu contador los pida.</li>
               </ul>
+            </div>
+          </div>
+
+          <div class="rbac-block" id="roles-permisos">
+            <h4 class="scope-title">Roles, permisos granulares y acceso por PIN en caja</h4>
+            <p class="scope-lead">El sistema separa responsabilidades con 4 roles base y permisos granulares configurables por usuario (anulaciones, descuentos manuales, recetas y reportes gerenciales). En la terminal, cada empleado ingresa con su PIN individual para atribuir cada venta y cierre de turno.</p>
+            <div class="rbac-roles">
+              <div class="rbac-role">
+                <strong>Propietario</strong>
+                <p>Acceso completo al panel web, gestión de usuarios, reportes, precios y configuración del negocio.</p>
+              </div>
+              <div class="rbac-role">
+                <strong>Gerente</strong>
+                <p>Supervisión operativa, revisión de auditoría y permisos delegados según la matriz del propietario.</p>
+              </div>
+              <div class="rbac-role">
+                <strong>Cajero</strong>
+                <p>Cobro en terminal, apertura y cierre de turno; anulaciones y descuentos sensibles protegidos por permiso.</p>
+              </div>
+              <div class="rbac-role">
+                <strong>Mesero</strong>
+                <p>Atención de mesas y toma de pedidos en terminal sin acceso a reportes gerenciales ni configuración.</p>
+              </div>
+            </div>
+            <div class="rbac-media">
+              <div class="rbac-media-item">
+                <figure class="capture-frame">
+                  <a class="shot capture-shot" href="media/dsh_17_gestion_usuarios.webp" data-shot="Panel de administración: gestión de usuarios, roles y permisos granulares (datos de demostración)" aria-label="Ampliar captura de gestión de usuarios y roles">
+                    <img src="media/dsh_17_gestion_usuarios.webp" width="1440" height="900" alt="Pantalla de Gestión de Usuarios en el panel web de NHILOS POS con roles Cajero, Gerente y Dueño y acceso a permisos por usuario (datos de demostración)" loading="lazy" decoding="async">
+                    <span class="shot-cta">Ampliar captura de gestión de usuarios y roles</span>
+                  </a>
+                </figure>
+                <p class="demo-tag">Captura real del panel · datos de demostración</p>
+              </div>
+              <div class="rbac-media-item">
+                <figure class="capture-frame capture-frame--phone">
+                  <a class="shot capture-shot" href="media/pos_02_login_pin.webp" data-shot="Terminal POS: acceso individual por PIN de empleado (datos de demostración)" aria-label="Ampliar captura de acceso por PIN en terminal">
+                    <img src="media/pos_02_login_pin.webp" width="800" height="1280" alt="Pantalla de ingreso por PIN individual de cajero en la terminal táctil de NHILOS POS (datos de demostración)" loading="lazy" decoding="async">
+                    <span class="shot-cta">Ampliar captura de acceso por PIN en terminal</span>
+                  </a>
+                </figure>
+                <p class="demo-tag">Captura real de la terminal · datos de demostración</p>
+              </div>
             </div>
           </div>
         </div>
@@ -579,13 +710,14 @@
             </div>
           </div>
           <div>
-            <!-- media-slot: dsh_bom_recetas.13330051.mp4. Clip real del dashboard (grabación de pantalla del panel de
-                 administración de NHILOS Market & Café) que muestra: la página Recetas y BOM con la receta del
-                 Capuchino Vainilla activa (3 ingredientes, costo C$27.20) y la entrada del lote de leche con el
-                 costo recalculado en Kardex (NIC 2). No muestra el descuento por venta: eso vive en el kardex.
+            <!-- media-slot: dsh_bom_recetas.3f64140d.mp4. Clip real del dashboard (panel de administración de
+                 NHILOS Market & Café) en 3 pasos: (1) Recetas y BOM mostrando productos en modo simple
+                 ("Sin receta vigente") junto a platos con Receta v1 activa, (2) modal "Editar Receta:
+                 Capuchino Vainilla 12oz" con sus ingredientes y costo real C$27.20, y (3) "Costo y
+                 margen por plato" con precio C$115.00, costo C$27.20 y margen 76.30%.
                  Etiqueta "datos de demostración" obligatoria. -->
             <figure class="media-slot media-video capture-frame" data-media-slot="recetas-descuento-dashboard">
-              <video src="media/dsh_bom_recetas.13330051.mp4" poster="media/dsh_bom_recetas_poster.7fa0d248.webp" width="1440" height="900" muted loop playsinline preload="none" disablepictureinpicture title="NHILOS POS: recetas y BOM con costo por receta y costo recalculado en kardex al recibir un lote"></video>
+              <video src="media/dsh_bom_recetas.3f64140d.mp4" poster="media/dsh_bom_recetas_poster.20341c7a.webp" width="1440" height="900" muted loop playsinline preload="none" disablepictureinpicture title="NHILOS POS: productos en modo simple y platos con receta activa conviviendo en el mismo panel, detalle de ingredientes de Capuchino Vainilla 12oz (C$27.20) y margen en Costo por plato (76.30%)"></video>
             </figure>
             <p class="demo-tag">Grabación real del panel de administración · datos de demostración</p>
           </div>
@@ -704,6 +836,231 @@
       </div>
     </section>
 
+    <section class="section section-subtle" id="reportes-reales" aria-labelledby="reportes-reales-title">
+      <div class="container">
+        <div class="reveal">
+          <p class="eyebrow">Reportes reales del panel web</p>
+          <h2 class="h-lg" id="reportes-reales-title">Lo que puedes conocer de tu negocio</h2>
+          <p class="lead measure" style="margin-top: var(--space-4);">Cada pantalla del panel responde una pregunta operativa concreta con filtros por fecha, columnas verificables y descarga directa en CSV y Excel.</p>
+        </div>
+        <div class="reports-gallery stagger">
+          <article class="report-entry">
+            <h3>Ventas y productos más vendidos</h3>
+            <p>Identifica qué platos o artículos generan mayor volumen e ingreso neto en un rango de fechas.</p>
+            <p class="report-meta">Filtros: fecha de inicio y fin. Columnas: producto, unidades vendidas, ingreso neto.</p>
+            <figure class="capture-frame">
+              <a class="shot capture-shot" href="media/dsh_19_top_productos.webp" data-shot="Panel de administración: reporte de productos más vendidos (datos de demostración)" aria-label="Ampliar captura de productos más vendidos">
+                <img src="media/dsh_19_top_productos.webp" width="1440" height="900" alt="Reporte de productos más vendidos en el panel web de NHILOS POS con cantidades e ingresos netos (datos de demostración)" loading="lazy" decoding="async">
+                <span class="shot-cta">Ampliar captura de productos más vendidos</span>
+              </a>
+            </figure>
+            <p class="demo-tag">Captura real del panel · datos de demostración</p>
+          </article>
+
+          <article class="report-entry">
+            <h3>Caja y arqueos de turno</h3>
+            <p>Revisa apertura, efectivo esperado, monto contado al cierre y diferencias en córdobas o dólares por turno.</p>
+            <p class="report-meta">Filtros: rango de fechas y estado de turno. Columnas: cajero, apertura, contado y diferencia.</p>
+            <figure class="capture-frame">
+              <a class="shot capture-shot" href="media/dsh_05_sesiones_caja.webp" data-shot="Panel de administración: sesiones de caja y arqueos por turno (datos de demostración)" aria-label="Ampliar captura de sesiones de caja">
+                <img src="media/dsh_05_sesiones_caja.webp" width="1440" height="900" alt="Listado de sesiones de caja y diferencias de arqueo en el panel web de NHILOS POS (datos de demostración)" loading="lazy" decoding="async">
+                <span class="shot-cta">Ampliar captura de sesiones de caja</span>
+              </a>
+            </figure>
+            <p class="demo-tag">Captura real del panel · datos de demostración</p>
+          </article>
+
+          <article class="report-entry">
+            <h3>Kardex, existencias y movimientos</h3>
+            <p>Audita cada entrada por compra, descarga por venta y ajuste de merma con saldo antes y después del movimiento.</p>
+            <p class="report-meta">Filtros: rango de fechas, insumo y tipo de movimiento. Exportación: CSV y Excel.</p>
+            <figure class="capture-frame">
+              <a class="shot capture-shot" href="media/dsh_23_kardex_movimientos.webp" data-shot="Panel de administración: kardex de movimientos y saldos (datos de demostración)" aria-label="Ampliar captura de kardex de movimientos">
+                <img src="media/dsh_23_kardex_movimientos.webp" width="1440" height="900" alt="Kardex de movimientos de inventario con costo promedio y saldo resultante en NHILOS POS (datos de demostración)" loading="lazy" decoding="async">
+                <span class="shot-cta">Ampliar captura de kardex de movimientos</span>
+              </a>
+            </figure>
+            <p class="demo-tag">Captura real del panel · datos de demostración</p>
+          </article>
+
+          <article class="report-entry">
+            <h3>Rentabilidad y margen por plato</h3>
+            <p>Compara el costo teórico de cada receta contra su costo real en el período y su margen bruto en córdobas y porcentaje.</p>
+            <p class="report-meta">Filtros: período, tipo de plato y búsqueda por ingrediente. Exportación: CSV y Excel.</p>
+            <figure class="capture-frame">
+              <a class="shot capture-shot" href="media/dsh_24_margenes_plato.webp" data-shot="Panel de administración: costo y margen por plato (datos de demostración)" aria-label="Ampliar captura de márgenes por plato">
+                <img src="media/dsh_24_margenes_plato.webp" width="1440" height="900" alt="Tabla de costo teórico, costo real, precio y margen por plato en NHILOS POS (datos de demostración)" loading="lazy" decoding="async">
+                <span class="shot-cta">Ampliar captura de márgenes por plato</span>
+              </a>
+            </figure>
+            <p class="demo-tag">Captura real del panel · datos de demostración</p>
+          </article>
+
+          <article class="report-entry">
+            <h3>Rendimiento por cajero</h3>
+            <p>Evalúa facturas emitidas, ticket promedio, anulaciones y variaciones netas o acumuladas de caja por operador.</p>
+            <p class="report-meta">Filtros: fecha de inicio y fin. Exportación: CSV y Excel.</p>
+            <figure class="capture-frame">
+              <a class="shot capture-shot" href="media/dsh_26_rendimiento_cajeros.webp" data-shot="Panel de administración: rendimiento y diferencias por cajero (datos de demostración)" aria-label="Ampliar captura de rendimiento por cajero">
+                <img src="media/dsh_26_rendimiento_cajeros.webp" width="1440" height="900" alt="Reporte de rendimiento por cajero con ventas, ticket promedio, anulaciones y diferencias de caja (datos de demostración)" loading="lazy" decoding="async">
+                <span class="shot-cta">Ampliar captura de rendimiento por cajero</span>
+              </a>
+            </figure>
+            <p class="demo-tag">Captura real del panel · datos de demostración</p>
+          </article>
+
+          <article class="report-entry">
+            <h3>Auditoría de operaciones</h3>
+            <p>Consulta quién ejecutó anulaciones, cambios de precio, descuentos manuales y cierres, clasificados por severidad.</p>
+            <p class="report-meta">Filtros: severidad, fuente de bitácora, usuario y rango de fechas. Exportación: CSV y Excel.</p>
+            <figure class="capture-frame">
+              <a class="shot capture-shot" href="media/dsh_25_auditoria_operaciones.webp" data-shot="Panel de administración: auditoría de operaciones y eventos de seguridad (datos de demostración)" aria-label="Ampliar captura de auditoría de operaciones">
+                <img src="media/dsh_25_auditoria_operaciones.webp" width="1440" height="900" alt="Bitácora de auditoría de operaciones con eventos críticos, advertencias y usuario ejecutor en NHILOS POS (datos de demostración)" loading="lazy" decoding="async">
+                <span class="shot-cta">Ampliar captura de auditoría de operaciones</span>
+              </a>
+            </figure>
+            <p class="demo-tag">Captura real del panel · datos de demostración</p>
+          </article>
+        </div>
+
+        <div class="reports-catalog reveal" id="catalogo-reportes">
+          <h3>Catálogo de reportes, formatos y filtros del panel web</h3>
+          <p class="reports-catalog-lead">Consulta períodos anteriores, compara el tablero principal contra el período previo y descarga tus datos en formatos estándar sin pasos intermedios.</p>
+          <div class="reports-table-wrap">
+            <table class="reports-table">
+              <thead>
+                <tr>
+                  <th scope="col">Reporte o vista</th>
+                  <th scope="col">Formatos reales</th>
+                  <th scope="col">Filtros disponibles</th>
+                  <th scope="col">Consulta histórica</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Tablero principal (ventas y resumen)</strong></td>
+                  <td><span class="format-pill">En pantalla</span></td>
+                  <td>Rango de fechas libre</td>
+                  <td>Comparación contra período anterior</td>
+                </tr>
+                <tr>
+                  <td><strong>Libro de ventas y Reportes Z (Fiscal)</strong></td>
+                  <td><span class="format-pill">Excel (.xlsx)</span><span class="format-pill">PDF</span><span class="format-pill">CSV</span></td>
+                  <td>Rango de fechas libre; filtro por terminal en auditoría de correlativos</td>
+                  <td>Consulta histórica por mes o período</td>
+                </tr>
+                <tr>
+                  <td><strong>Valoración, Kardex y Compras (Inventario)</strong></td>
+                  <td><span class="format-pill">CSV</span><span class="format-pill">Excel (.xlsx)</span></td>
+                  <td>Fechas, insumo, tipo de movimiento y proveedor</td>
+                  <td>Historial cronológico completo</td>
+                </tr>
+                <tr>
+                  <td><strong>Costo y margen por plato</strong></td>
+                  <td><span class="format-pill">CSV</span><span class="format-pill">Excel (.xlsx)</span></td>
+                  <td>Período, tipo de plato y búsqueda por ingrediente</td>
+                  <td>Comparación por período de ventas</td>
+                </tr>
+                <tr>
+                  <td><strong>Conteos físicos de inventario</strong></td>
+                  <td><span class="format-pill">PDF</span></td>
+                  <td>Sesión de conteo y fechas</td>
+                  <td>Historial de sesiones con hojas listas para firma y fecha</td>
+                </tr>
+                <tr>
+                  <td><strong>Rendimiento por cajero y auditoría</strong></td>
+                  <td><span class="format-pill">CSV</span><span class="format-pill">Excel (.xlsx)</span></td>
+                  <td>Fechas, severidad, fuente de bitácora y usuario</td>
+                  <td>Registro histórico consultable</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="reports-scope-note"><strong>Alcance actual de filtros:</strong> el panel web opera por negocio o local individual. Hoy permite filtrar por fechas, producto, insumo, proveedor, usuario en auditoría y terminal en auditoría de correlativos; no consolida varios locales distintos en una sola vista.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="casos-de-uso" aria-labelledby="casos-de-uso-title">
+      <div class="container">
+        <div class="reveal">
+          <p class="eyebrow">Recorridos de punta a punta</p>
+          <h2 class="h-lg" id="casos-de-uso-title">Cuatro negocios, de la venta en caja al reporte del dueño</h2>
+          <p class="lead measure" style="margin-top: var(--space-4);">Cada operación conecta el cobro en mostrador o mesa con su descuento real de inventario, el arqueo de turno y la vista del propietario al cierre del día.</p>
+        </div>
+        <div class="usecases-grid stagger">
+          <article class="usecase-card">
+            <div class="usecase-head">
+              <span class="usecase-num">01</span>
+              <span class="usecase-tag">Modo simple</span>
+            </div>
+            <h3>Pulpería o comercio de reventa (~100 productos)</h3>
+            <ol class="usecase-steps">
+              <li><span class="usecase-step-idx">01</span><div><strong>Compra por caja a unidades:</strong> registras la entrada por caja y el stock se convierte a unidades vendibles.</div></li>
+              <li><span class="usecase-step-idx">02</span><div><strong>Venta rápida en caja:</strong> cobro ágil en córdobas o dólares con cálculo automático de vuelto bimoneda.</div></li>
+              <li><span class="usecase-step-idx">03</span><div><strong>Descuento de stock:</strong> cada artículo vendido descuenta existencias al instante sin configurar recetas.</div></li>
+              <li><span class="usecase-step-idx">04</span><div><strong>Cierre Z y reporte del día:</strong> arqueo de turno y ventas totales por producto en el panel web.</div></li>
+            </ol>
+            <div class="usecase-foot">
+              <a class="usecase-link" href="/inventario/">Ver control de inventario y stock</a>
+            </div>
+          </article>
+
+          <article class="usecase-card">
+            <div class="usecase-head">
+              <span class="usecase-num">02</span>
+              <span class="usecase-tag">Recetas activadas</span>
+            </div>
+            <h3>Cafetería (~25 bebidas y acompañamientos con recetas)</h3>
+            <ol class="usecase-steps">
+              <li><span class="usecase-step-idx">01</span><div><strong>Venta con modificadores:</strong> registras tamaño, tipo de leche o extras desde la misma orden en caja.</div></li>
+              <li><span class="usecase-step-idx">02</span><div><strong>Descuento de insumos por receta:</strong> cada taza descuenta automáticamente café, leche y jarabes en kardex.</div></li>
+              <li><span class="usecase-step-idx">03</span><div><strong>Costo y margen por bebida:</strong> comparas costo de receta y costo real frente al precio de carta.</div></li>
+              <li><span class="usecase-step-idx">04</span><div><strong>Alerta de reorden:</strong> el panel avisa cuando un insumo baja del nivel mínimo para reponer a tiempo.</div></li>
+            </ol>
+            <div class="usecase-foot">
+              <a class="usecase-link" href="/inventario/">Ver recetas, insumos y alertas</a>
+            </div>
+          </article>
+
+          <article class="usecase-card">
+            <div class="usecase-head">
+              <span class="usecase-num">03</span>
+              <span class="usecase-tag">Mesas y cocina</span>
+            </div>
+            <h3>Restaurante con mesas y mostrador</h3>
+            <ol class="usecase-steps">
+              <li><span class="usecase-step-idx">01</span><div><strong>Cuenta abierta en mesa:</strong> agregas rondas y comandas, con opción de dividir o unir cuentas al pagar.</div></li>
+              <li><span class="usecase-step-idx">02</span><div><strong>Cobro mixto:</strong> recibes efectivo, tarjeta o transferencia combinados en el mismo comprobante.</div></li>
+              <li><span class="usecase-step-idx">03</span><div><strong>Impacto de compras en el costo:</strong> una nueva compra de insumos recalcula el costo promedio y el margen por plato.</div></li>
+              <li><span class="usecase-step-idx">04</span><div><strong>Cierre y auditoría:</strong> arqueo de turno y bitácora de anulaciones, descuentos y cambios de precio.</div></li>
+            </ol>
+            <div class="usecase-foot">
+              <a class="usecase-link" href="/software-pos/restaurantes/">Ver flujo para restaurantes</a>
+            </div>
+          </article>
+
+          <article class="usecase-card">
+            <div class="usecase-head">
+              <span class="usecase-num">04</span>
+              <span class="usecase-tag">Operación propia</span>
+            </div>
+            <h3>Puesto independiente en food park</h3>
+            <ol class="usecase-steps">
+              <li><span class="usecase-step-idx">01</span><div><strong>Operación independiente:</strong> catálogo, caja y facturación propios del puesto, sin depender de la administración del patio.</div></li>
+              <li><span class="usecase-step-idx">02</span><div><strong>Hora pico sin internet:</strong> si falla la red, la terminal sigue cobrando y guarda cada venta en cola ordenada.</div></li>
+              <li><span class="usecase-step-idx">03</span><div><strong>Sincronización automática:</strong> al volver la señal, las ventas registradas suben en orden al panel web.</div></li>
+              <li><span class="usecase-step-idx">04</span><div><strong>Arqueo propio del negocio:</strong> cierre de turno y reportes exclusivos del propietario del puesto.</div></li>
+            </ol>
+            <div class="usecase-foot">
+              <a class="usecase-link" href="/software-pos/food-parks/">Ver operación para food parks</a>
+            </div>
+          </article>
+        </div>
+        <p class="demo-tag" style="margin-top: var(--space-5);">Escenarios ilustrativos de flujo operativo · datos de demostración</p>
+      </div>
+    </section>
+
     <!-- 6/7 · CONDICIONES DE COMPRA: las dos preguntas de cierre comparten una banda de dos columnas
          (costo a la izquierda, equipo a la derecha); sin texto nuevo, cada columna es su contenido. -->
     <section class="section section-subtle">
@@ -716,13 +1073,13 @@
         <div class="reveal" id="equipo">
           <p class="eyebrow">La pregunta del hardware</p>
           <h2 class="h-lg" id="equipo-title">¿Necesito equipo especial?</h2>
-          <p class="lead" style="margin-top: var(--space-4);">NHILOS POS opera en terminales táctiles Android. Si ya tienes equipo, se evalúa antes de empezar; si no, se cotiza un kit con proveedores locales. Precios y compatibilidades de hardware se definen al cotizar.</p>
+          <p class="lead" style="margin-top: var(--space-4);">El cobro en caja corre en terminales táctiles Android; el panel web de administración se abre desde cualquier navegador en tu teléfono o computadora para revisar ventas, editar el catálogo y consultar reportes. Si ya tienes equipo Android, se evalúa antes de empezar; si no, se cotiza un kit con proveedores locales. Precios y compatibilidades de hardware se definen al cotizar.</p>
         </div>
       </div>
     </section>
 
     <!-- 8 · FAQ: acordeón nativo -->
-    <section class="section section-subtle" id="faq" aria-labelledby="faq-title">
+    <section class="section" id="faq" aria-labelledby="faq-title">
       <div class="container">
         <div class="reveal">
           <p class="eyebrow">Antes de decidir</p>

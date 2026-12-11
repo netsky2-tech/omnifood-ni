@@ -9,8 +9,8 @@
   <meta property="og:type" content="website">
   <meta property="og:locale" content="es_NI">
   <meta property="og:site_name" content="NHILOS POS">
-  <meta property="og:title" content="Sistema POS para restaurante en Nicaragua | NHILOS POS">
-  <meta property="og:description" content="POS para restaurante que sigue cobrando sin internet: cada plato vendido descuenta sus ingredientes, con costo por plato. Demo con tu menú. NHILOS POS.">
+  <meta property="og:title" content="Sistema de facturación y POS para restaurante NI | NHILOS">
+  <meta property="og:description" content="Sistema de facturación y POS para restaurante en Nicaragua: cobra sin internet, descuenta recetas por plato y cuadra caja en C$ y US$. Demo con tu menú.">
   <meta property="og:url" content="https://nhilospos.com/software-pos/restaurantes/">
   <meta name="robots" content="index, follow">
 
@@ -36,7 +36,7 @@
        3. DGI: la autorizacion (carta, codigo y numeracion) la posee el contribuyente; sin miedo ni promesas de multas.
        4. Continuidad: condicionada a "la terminal quedo configurada con tu catalogo"; sincronizacion eventual.
        5. Escala (S5b): cuerpo abierto a comiderias, fritangas, comedores, puestos de comida, cafeterias y restaurantes pequenos o medianos.
-       6. Evidencia auditada: dsh_bom_recetas.13330051.mp4 muestra recalculo de costo al recibir un lote, no la venta. Control de Mesas verificado en codigo, sin captura disponible (media-slot documentado).
+       6. Evidencia auditada: dsh_bom_recetas.3f64140d.mp4 muestra recalculo de costo al recibir un lote, no la venta. Control de Mesas verificado en codigo, sin captura disponible (media-slot documentado).
        Analitica (S14): atributos data-event en marcado; sin scripts de terceros. -->
   <script type="application/ld+json">
 {
@@ -1274,8 +1274,8 @@
 
             <div class="rst-op-card">
               <span class="rst-op-idx">04</span>
-              <strong>Arqueo firmado por usuario</strong>
-              <p>Al cerrar turno, cada cajero declara su conteo y deja el arqueo firmado por usuario. El detalle del cierre queda en el reporte del turno.</p>
+              <strong>Ventas por cajero, arqueo y auditoría</strong>
+              <p>Cada empleado ingresa en la terminal con su PIN individual y permisos según su rol (Propietario, Gerente, Cajero o Mesero). Al cerrar turno, cada cajero declara su conteo y deja el arqueo firmado por usuario; en el panel web revisas cuánto vendió cada cajero (exportable), las anulaciones y notas de crédito, y los eventos de riesgo clasificados por severidad.</p>
             </div>
           </div>
         </div>
@@ -1319,8 +1319,8 @@
             <div class="rst-video-bezel">
               <video
                 id="rstRecetasVideo"
-                src="media/dsh_bom_recetas.13330051.mp4"
-                poster="media/dsh_bom_recetas_poster.7fa0d248.webp"
+                src="media/dsh_bom_recetas.3f64140d.mp4"
+                poster="media/dsh_bom_recetas_poster.20341c7a.webp"
                 width="1440"
                 height="900"
                 muted
@@ -1328,7 +1328,7 @@
                 playsinline
                 preload="none"
                 disablepictureinpicture
-                title="Pantalla Recetas y BOM de NHILOS POS: costo de Capuchino Vainilla 12oz pasando de C$24.50 tachado a C$20 tras recibir un lote de leche, con aviso Costo recalculado en Kardex (NIC 2)"
+                title="NHILOS POS: Recetas y BOM con productos en modo simple y platos con receta activa, detalle de ingredientes de Capuchino Vainilla 12oz (C$27.20) y Costo y margen por plato (76.30%)"
               ></video>
             </div>
             <div class="rst-video-controls">
@@ -1346,7 +1346,7 @@
 
           <div class="rst-video-aside">
             <h4>Costo por plato para decidir tu menú a tiempo</h4>
-            <p>La grabación muestra el recálculo automático en el panel web cuando se recibe un lote de leche: el costo de receta de Capuchino Vainilla 12oz pasa de C$24.50 tachado a C$20 frente a su precio de carta de C$115.00. Lo que ves aquí es el recálculo del costo, no la pantalla de venta en caja.</p>
+            <p>La grabación recorre el panel web en tres pasos: productos en modo simple junto a platos con receta activa, los ingredientes y rendimiento de Capuchino Vainilla 12oz (costo C$27.20) y la tabla de Costo por plato (precio C$115.00, margen 76.30%). Lo que ves aquí es el panel de administración, no la pantalla de venta en caja.</p>
             <p>Valuación, conteos físicos y control de merma se trabajan completos en <a href="/inventario/">el control de inventario</a>.</p>
             <a class="rst-video-link" href="/inventario/">kardex, conteos y merma, explicados</a>
           </div>
@@ -1412,6 +1412,7 @@
                 <li>Rendimiento por lote y merma técnica de preparación: contempla el rendimiento real y el ajuste por recorte, cocción o evaporación en el costo del plato.</li>
                 <li>Producción anticipada: registra lotes preelaborados antes del servicio para descontar materias primas y cargar el producto preparado al inventario.</li>
                 <li>Control de Mesas, mostrador y para llevar desde la misma terminal, con cobro bimoneda y margen bruto sobre ventas y costo de recetas e insumos.</li>
+                <li>Variantes o tamaños con ajuste de precio, modificadores rápidos y personalización del ticket térmico con el logotipo de tu negocio en formato PNG desde el panel web.</li>
               </ul>
             </div>
             <div class="rst-scope-card rst-scope-card--out">
@@ -1421,6 +1422,7 @@
                 <li>Sin integración automática con aplicaciones externas de delivery ni cambios automáticos de menú por horario.</li>
                 <li>Sin toma de pedidos ni autopedido desde menú QR.</li>
                 <li>Sin división, traslado ni unión de cuentas abiertas entre mesas, y cada caja opera por su lado si se cae el internet.</li>
+                <li>La venta en caja es por unidad o porción entera (sin venta por báscula ni por peso en kilogramos o litros); los gramos y mililitros se usan únicamente en recetas e inventario.</li>
               </ul>
             </div>
           </div>

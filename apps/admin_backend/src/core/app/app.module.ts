@@ -115,6 +115,12 @@ import { TenantEntitlementOverride } from '../../modules/entitlements/entities/t
 import { TenantEntitlementChangeHistory } from '../../modules/entitlements/entities/tenant-entitlement-change-history.entity';
 import { EntitlementsModule } from '../../modules/entitlements/entitlements.module';
 import { ReleasesModule } from '../../modules/releases/releases.module';
+import { PlatformAdmin } from '../../modules/platform/entities/platform-admin.entity';
+import { PlatformModule } from '../../modules/platform/platform.module';
+import { TenantLicenseState } from '../../modules/licensing/entities/tenant-license-state.entity';
+import { TenantLicenseEvent } from '../../modules/licensing/entities/tenant-license-event.entity';
+import { TerminalHardwareCustody } from '../../modules/licensing/entities/terminal-hardware-custody.entity';
+import { LicensingModule } from '../../modules/licensing/licensing.module';
 export const getRequiredConfigValue = (
   configService: ConfigService,
   key: string,
@@ -240,6 +246,10 @@ export const createTypeOrmOptions = (configService: ConfigService) => ({
     TenantSubscription,
     TenantEntitlementOverride,
     TenantEntitlementChangeHistory,
+    PlatformAdmin,
+    TenantLicenseState,
+    TenantLicenseEvent,
+    TerminalHardwareCustody,
   ],
   synchronize: false,
 });
@@ -279,6 +289,8 @@ export const createTypeOrmOptions = (configService: ConfigService) => ({
     DeviceSyncModule,
     ReleasesModule,
     EntitlementsModule,
+    PlatformModule,
+    LicensingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

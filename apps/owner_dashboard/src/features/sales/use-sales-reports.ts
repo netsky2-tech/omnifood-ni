@@ -5,6 +5,7 @@ import {
   fetchHourlySales,
   fetchTopProducts,
   fetchCashierPerformance,
+  fetchLowRotationReport,
 } from "./sales-api";
 
 /** Foreground polling cadence for the main sales dashboard query (issue #1081). */
@@ -43,6 +44,21 @@ export function useCashierPerformance(startDate?: string, endDate?: string) {
   return useQuery({
     queryKey: ["sales", tenantId, "cashierPerformance", startDate, endDate],
     queryFn: ({ signal }) => fetchCashierPerformance(startDate, endDate, { signal }),
+    staleTime: 2 * 60 * 1000,
+  });
+}
+
+export function useLowRotationReport(
+  startDate?: string,
+  endDate?: string,
+  limit = 50,
+  categoryCode?: string,
+) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: ["sales", tenantId, "lowRotation", startDate, endDate, limit, categoryCode],
+    queryFn: ({ signal }) =>
+      fetchLowRotationReport({ startDate, endDate, limit, categoryCode }, { signal }),
     staleTime: 2 * 60 * 1000,
   });
 }

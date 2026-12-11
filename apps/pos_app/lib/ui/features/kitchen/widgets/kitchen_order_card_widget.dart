@@ -10,6 +10,8 @@ class KitchenOrderCardWidget extends StatelessWidget {
   final VoidCallback? onStartPreparation;
   final VoidCallback? onMarkReady;
   final VoidCallback? onBump;
+  final VoidCallback? onCompleteAndDispatch;
+  final bool autoDispatchOnComplete;
   final Function(String itemId)? onToggleItem;
 
   const KitchenOrderCardWidget({
@@ -20,6 +22,8 @@ class KitchenOrderCardWidget extends StatelessWidget {
     this.onStartPreparation,
     this.onMarkReady,
     this.onBump,
+    this.onCompleteAndDispatch,
+    this.autoDispatchOnComplete = false,
     this.onToggleItem,
   });
 
@@ -410,6 +414,20 @@ class KitchenOrderCardWidget extends StatelessWidget {
   }
 
   Widget _buildActionButton(bool isReady, bool isPrep) {
+    if (autoDispatchOnComplete && (order.status == 'PENDIENTE' || isPrep)) {
+      return ElevatedButton.icon(
+        onPressed: onCompleteAndDispatch ?? onMarkReady,
+        icon: const Icon(Icons.check_circle_outline, size: 18),
+        label: const Text('Listo y Entregar'),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.green.shade600,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      );
+    }
+
     if (order.status == 'PENDIENTE') {
       return ElevatedButton.icon(
         onPressed: onStartPreparation,

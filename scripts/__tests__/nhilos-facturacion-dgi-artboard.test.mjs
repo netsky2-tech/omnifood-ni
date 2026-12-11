@@ -24,7 +24,7 @@ const DESIGN_JSON = path.join(ROOT, "design/nhilos-web-foundation/design.json");
 const SITE_CSS = path.join(ROOT, "design/nhilos-web-foundation/assets/site.css");
 const CLAIM_AUDIT = path.join(ROOT, "docs/nhilos/branding/claims/product_claim_audit_od02_v1.3.md");
 
-const txt = (s) => s.replace(/<[^>]+>/g, " ").replace(/&[a-z]+;/g, " ").replace(/\s+/g, " ").trim();
+const txt = (s) => s.replace(/<[^>]+>/g, "").replace(/&[a-z]+;/g, " ").replace(/\s+/g, " ").trim();
 
 function loadPage() {
   assert.ok(fs.existsSync(ART), `missing artboard: ${ART}`);
@@ -91,10 +91,10 @@ test("G04 (S11): title (<=60) and description (<=155) match brief §4.8 without 
   assert.ok(descMatch, "missing meta description");
   const title = titleMatch[1];
   const desc = descMatch[1];
-  assert.equal(title, "Facturación DGI Nicaragua: mecánica DT 09-2007 | NHILOS");
+  assert.equal(title, "Facturación DGI Nicaragua (DT 09-2007) en POS | NHILOS");
   assert.equal(
     desc,
-    "Facturación DGI Nicaragua: mecánica DT 09-2007, correlativo inalterable, anulación auditada y libros exportables. La autorización es de tu negocio.",
+    "Sistema POS en Nicaragua conforme a DT 09-2007 de la DGI: numeración consecutiva inalterable, anulaciones auditadas y libros exportables. Pide tu demo.",
   );
   assert.ok(title.length <= 60, `title too long: ${title.length}`);
   assert.ok(desc.length <= 155, `description too long: ${desc.length}`);
@@ -218,8 +218,8 @@ test("G09 (S9/S18): inherited site bans and NHILOS-price IVA claims are absent",
 // 10. S10: FAQPage parity cell-by-cell
 test("G10 (S10): FAQPage JSON-LD matches visible FAQ cells character-for-character", () => {
   const { faq, cells } = loadPage();
-  assert.equal(cells.length, 7, `expected 7 visible FAQ cells, got ${cells.length}`);
-  assert.equal(faq.length, 7, `expected 7 FAQPage items, got ${faq.length}`);
+  assert.equal(cells.length, 8, `expected 8 visible FAQ cells, got ${cells.length}`);
+  assert.equal(faq.length, 8, `expected 8 FAQPage items, got ${faq.length}`);
   assert.deepEqual(
     faq.map((q) => q.name),
     cells.map((c) => c[0]),
@@ -246,6 +246,7 @@ test("G11 (S10): all 7 FAQ questions are present verbatim and in order", () => {
     "¿Qué pasa con mi facturación si se cae el internet?",
     "¿NHILOS POS imprime la factura en mi impresora?",
     "¿Qué le entrego a mi contador?",
+    "¿Qué debe llevar una factura legal computarizada en Nicaragua (DT 09-2007)?",
   ];
   assert.deepEqual(
     cells.map((c) => c[0]),
@@ -553,4 +554,18 @@ test("G28 (#1014): accountant FAQ lists exports and excludes fixed expenses and 
   assert.match(accFaq[1], /facturas anuladas/i);
   assert.match(accFaq[1], /notas de crédito/i);
   assert.match(accFaq[1], /gastos fijos, el estado de resultados \(PyL\)/i);
+});
+
+// G29 (#1025): partial credit notes, payment-method breakdown, Corte X, and no-credit boundary
+test("G29 (#1025): #anulacion and #norma document partial returns, mixed payments, Corte X, and no-credit boundary", () => {
+  const { vis } = loadPage();
+  const anulTxt = txt((vis.split('id="anulacion"')[1] || "").split("</section>")[0] || "");
+  const normaTxt = txt((vis.split('id="norma"')[1] || "").split("</section>")[0] || "");
+  assert.match(anulTxt, /devoluciones parciales por línea/i);
+  assert.match(anulTxt, /ajuste financiero/i);
+  assert.match(normaTxt, /desglose por método de pago/i);
+  assert.match(normaTxt, /registro de voucher/i);
+  assert.match(normaTxt, /Corte X/i);
+  assert.match(normaTxt, /múltiples turnos al día/i);
+  assert.match(normaTxt, /sin ventas a crédito ni abonos/i);
 });

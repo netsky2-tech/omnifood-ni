@@ -95,7 +95,7 @@ describe('AddTenantSlug1809350000000', () => {
     );
     expect(updates).toHaveLength(2);
     expect(updates[0].parameters).toEqual(['mi-negocio', 't-1']);
-    expect(updates[1].parameters).toEqual(['caf-el-nica', 't-2']);
+    expect(updates[1].parameters).toEqual(['cafe-el-nica', 't-2']);
   });
 
   it('resolves backfill collisions with -2 suffixes deterministically', async () => {

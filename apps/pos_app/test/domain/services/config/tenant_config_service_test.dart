@@ -4,6 +4,7 @@ import 'package:pos_app/data/database/app_database.dart';
 import 'package:pos_app/data/models/local_config_entity.dart';
 import 'package:pos_app/domain/models/config/tenant_config.dart';
 import 'package:pos_app/domain/models/config/tenant_operation_mode.dart';
+import 'package:pos_app/domain/models/kitchen/kds_dispatch_mode.dart';
 import 'package:pos_app/domain/services/config/tenant_config_service.dart';
 
 void main() {
@@ -238,6 +239,23 @@ void main() {
 
       final mode = await service.getOperationMode();
       expect(mode, TenantOperationMode.foodparkQsr);
+    });
+
+    test('getKdsDispatchMode defaults by operation mode and supports explicit override (#993)', () async {
+      // Default FOODPARK_QSR -> autoDispatchOnComplete
+      expect(await service.getKdsDispatchMode(), KdsDispatchMode.autoDispatchOnComplete);
+
+      // RESTAURANT -> explicitDispatch
+      await service.setOperationMode(TenantOperationMode.restaurant);
+      expect(await service.getKdsDispatchMode(), KdsDispatchMode.explicitDispatch);
+
+      // Explicit override -> autoDispatchOnComplete even in RESTAURANT
+      await service.setKdsDispatchMode(KdsDispatchMode.autoDispatchOnComplete);
+      expect(await service.getKdsDispatchMode(), KdsDispatchMode.autoDispatchOnComplete);
+
+      // Clearing override reverts to topology default
+      await service.setKdsDispatchMode(null);
+      expect(await service.getKdsDispatchMode(), KdsDispatchMode.explicitDispatch);
     });
   });
 }
