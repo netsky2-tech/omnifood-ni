@@ -1,4 +1,13 @@
-import { IsOptional, IsString, IsNumber, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class SalesDashboardQueryDto {
@@ -393,4 +402,78 @@ export interface CorporateMetricsReportDto {
   overallTopProducts: CorporateCustomerProductDto[];
   overallDayDistribution: CorporateDayDistributionDto[];
   overallPeakHours: CorporatePeakHourDto[];
+}
+
+export class LowRotationQueryDto {
+  @IsOptional()
+  @IsString()
+  startDate?: string;
+
+  @IsOptional()
+  @IsString()
+  endDate?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  categoryCode?: string;
+}
+
+export class ExportLowRotationQueryDto extends LowRotationQueryDto {
+  @IsOptional()
+  @IsString()
+  format?: string;
+
+  @IsOptional()
+  @IsIn(['all', 'zero_sales', 'low_rotation'])
+  segment?: string;
+}
+
+export type LowRotationStatus = 'ZERO_SALES' | 'LOW_ROTATION';
+
+export interface LowRotationProductItemDto {
+  productId: string;
+  productName: string;
+  categoryCode: string | null;
+  categoryLabel: string | null;
+  productType: string;
+  uom: string;
+  sellPriceNio: number;
+  unitsSold: number;
+  netRevenueNio: number;
+  totalRevenueNio: number;
+  lastSoldAt: string | null;
+  daysSinceLastSale: number | null;
+  tracksDirectStock: boolean;
+  currentStock: number | null;
+  unitCostNio: number | null;
+  immobilizedCapitalNio: number | null;
+  rotationStatus: LowRotationStatus;
+}
+
+export interface LowRotationSummaryDto {
+  totalActiveProducts: number;
+  zeroSalesCount: number;
+  withSalesCount: number;
+  zeroSalesWithStockCount: number;
+  zeroSalesImmobilizedCapitalNio: number;
+  trackedDirectStockCount: number;
+}
+
+export interface LowRotationReportDto {
+  startDate: string;
+  endDate: string;
+  periodDays: number;
+  reportingPeriod: ReportingPeriodMetadataDto;
+  summary: LowRotationSummaryDto;
+  zeroSalesProducts: LowRotationProductItemDto[];
+  lowRotationProducts: LowRotationProductItemDto[];
+  generatedAt: string;
 }

@@ -9,7 +9,10 @@ import {
   downloadPurchasesExport,
   downloadValuationExport,
 } from "@/features/inventory/inventory-api";
-import { downloadCashierPerformanceExport } from "@/features/sales/sales-api";
+import {
+  downloadCashierPerformanceExport,
+  downloadLowRotationExport,
+} from "@/features/sales/sales-api";
 import {
   downloadAuditEventsExport,
   downloadAuditLedgerExport,
@@ -85,6 +88,15 @@ describe("Operational CSV/XLSX exports (#1017)", () => {
     expect(downloadBinaryFile).toHaveBeenCalledWith(
       "/operations/audit/ledger/export?startDate=2026-12-01&actorUserId=u-1&targetType=invoice&format=xlsx",
       "auditoria-pos-ledger.xlsx",
+    );
+
+    await downloadLowRotationExport(
+      { startDate: "2026-11-11", endDate: "2026-12-10", segment: "zero_sales" },
+      "xlsx",
+    );
+    expect(downloadBinaryFile).toHaveBeenCalledWith(
+      "/sales/reports/export/low-rotation?startDate=2026-11-11&endDate=2026-12-10&segment=zero_sales&format=xlsx",
+      "baja-rotacion-sin-ventas.xlsx",
     );
   });
 

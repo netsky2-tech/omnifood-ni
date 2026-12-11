@@ -5,6 +5,8 @@ import type {
   HourlySalesReport,
   TopProductsReport,
   CashierPerformanceReport,
+  LowRotationReport,
+  LowRotationSegment,
 } from "./types";
 
 function toQueryParams(params: Record<string, string | number | undefined>): string {
@@ -52,5 +54,47 @@ export async function downloadCashierPerformanceExport(
   await downloadBinaryFile(
     `/sales/reports/export/cashier-performance${query}`,
     `desempeno-cajeros.${format}`,
+  );
+}
+
+export interface FetchLowRotationParams {
+  startDate?: string;
+  endDate?: string;
+  limit?: number;
+  categoryCode?: string;
+}
+
+export function fetchLowRotationReport(
+  params?: FetchLowRotationParams,
+  opts?: ApiClientMethodOptions,
+) {
+  const url = `/sales/reports/low-rotation${toQueryParams({
+    startDate: params?.startDate,
+    endDate: params?.endDate,
+    limit: params?.limit,
+    categoryCode: params?.categoryCode,
+  })}`;
+  return opts ? api.get<LowRotationReport>(url, opts) : api.get<LowRotationReport>(url);
+}
+
+export async function downloadLowRotationExport(
+  params: {
+    startDate?: string;
+    endDate?: string;
+    segment?: LowRotationSegment;
+    categoryCode?: string;
+  },
+  format: "csv" | "xlsx",
+): Promise<void> {
+  const query = toQueryParams({
+    startDate: params.startDate,
+    endDate: params.endDate,
+    segment: params.segment,
+    categoryCode: params.categoryCode,
+    format,
+  });
+  await downloadBinaryFile(
+    `/sales/reports/export/low-rotation${query}`,
+    `baja-rotacion-sin-ventas.${format}`,
   );
 }
