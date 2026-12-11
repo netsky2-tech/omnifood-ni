@@ -62,6 +62,7 @@ export const ROUTE_ROLE_PERMISSIONS: Record<string, UserRole[]> = {
   "/customers": ["OWNER", "MANAGER", "CASHIER", "WAITER"],
   "/loyalty": ["OWNER", "MANAGER"],
   "/settings": ["OWNER", "MANAGER"],
+  "/plan": ["OWNER", "MANAGER"],
   "/menu-qr": ["OWNER", "MANAGER"],
   "/kardex": ["OWNER", "MANAGER"],
   "/devices": ["OWNER", "MANAGER"],

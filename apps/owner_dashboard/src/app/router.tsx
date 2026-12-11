@@ -84,6 +84,9 @@ const UsersPage = lazyWithRetry(() =>
 const SettingsPage = lazyWithRetry(() =>
   import("@/features/settings/settings-page").then((m) => ({ default: m.SettingsPage })),
 );
+const MyPlanPage = lazyWithRetry(() =>
+  import("@/features/entitlements/my-plan-page").then((m) => ({ default: m.MyPlanPage })),
+);
 const MenuQrPage = lazyWithRetry(() =>
   import("@/features/menu-qr/menu-qr-page").then((m) => ({ default: m.MenuQrPage })),
 );
@@ -338,6 +341,16 @@ export const router = createBrowserRouter([
           <ProtectedRoute requiredRoles={ROUTE_ROLE_PERMISSIONS["/settings"]}>
             <SuspenseWrapper>
               <SettingsPage />
+            </SuspenseWrapper>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "plan",
+        element: (
+          <ProtectedRoute requiredRoles={ROUTE_ROLE_PERMISSIONS["/plan"]}>
+            <SuspenseWrapper>
+              <MyPlanPage />
             </SuspenseWrapper>
           </ProtectedRoute>
         ),

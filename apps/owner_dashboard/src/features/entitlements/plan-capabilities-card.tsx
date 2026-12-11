@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useAuthStore } from "@/features/auth/auth-store";
 import { useUserStore } from "@/hooks/use-user";
 import {
   AlertTriangle,
@@ -47,6 +48,9 @@ const LIMIT_LABELS: Record<string, string> = {
 const ADDON_LABELS: Record<string, string> = {
   "pack.retail": "Pack Retail",
   "pack.cooking": "Pack Cocina",
+  "bundle.marketing": "Bundle Marketing",
+  "bundle.cost_intelligence": "Bundle Márgenes y Costos",
+  "bundle.convenio": "Bundle Convenios",
   "terminal.extra": "Terminal adicional",
   "owner.account.extra": "Cuenta propietario adicional",
 };
@@ -116,7 +120,9 @@ export function PlanCapabilitiesCard() {
     refetch,
   } = useEntitlements();
 
-  const userRole = useUserStore((s) => s.user?.role);
+  const authRole = useAuthStore((s) => s.user?.role);
+  const legacyRole = useUserStore((s) => s.user?.role);
+  const userRole = authRole ?? legacyRole;
   const isOwner = userRole === "OWNER";
   const { overrides, isError: overridesError } = useEntitlementOverrides(isOwner);
 
