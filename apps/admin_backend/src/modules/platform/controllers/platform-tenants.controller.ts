@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
@@ -14,7 +15,9 @@ import {
 import { CurrentPlatformAdmin } from '../decorators/current-platform-admin.decorator';
 import {
   ChangePlatformSubscriptionDto,
+  CheckSlugAvailabilityQueryDto,
   CreatePlatformTenantDto,
+  GeneratePlatformLinkingCodeDto,
   GrantPlatformOverrideDto,
   ListEntitlementHistoryQueryDto,
   ListPlatformTenantsQueryDto,
@@ -22,6 +25,7 @@ import {
   PreviewSubscriptionChangeDto,
   RevokePlatformOverrideDto,
   UpdatePlatformLicenseStatusDto,
+  UpdatePlatformTenantStatusDto,
   UpsertPlatformTerminalCustodyDto,
 } from '../dto/platform-tenants.dto';
 import { PlatformAuthGuard } from '../guards/platform-auth.guard';
@@ -60,9 +64,28 @@ export class PlatformTenantsController {
     return this.platformTenantsService.listTenants(query);
   }
 
+  @Get('tenants/slug-availability')
+  checkSlugAvailability(@Query() query: CheckSlugAvailabilityQueryDto) {
+    return this.platformTenantsService.checkSlugAvailability(query.slug);
+  }
+
   @Get('tenants/:tenantId')
   getTenantDetail(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     return this.platformTenantsService.getTenantDetail(tenantId);
+  }
+
+  @Patch('tenants/:tenantId/status')
+  @HttpCode(HttpStatus.OK)
+  updateTenantStatus(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Body() dto: UpdatePlatformTenantStatusDto,
+    @CurrentPlatformAdmin() admin: PlatformAdminPrincipal,
+  ) {
+    return this.platformTenantsService.updateTenantStatus(
+      tenantId,
+      dto,
+      admin.email,
+    );
   }
 
   @Post('tenants/:tenantId/subscription/preview')
@@ -164,5 +187,24 @@ export class PlatformTenantsController {
       dto,
       admin.email,
     );
+  }
+
+  @Post('tenants/:tenantId/linking-codes')
+  @HttpCode(HttpStatus.CREATED)
+  generateTenantLinkingCode(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Body() dto: GeneratePlatformLinkingCodeDto,
+    @CurrentPlatformAdmin() admin: PlatformAdminPrincipal,
+  ) {
+    return this.platformTenantsService.generateTenantLinkingCode(
+      tenantId,
+      dto,
+      admin.email,
+    );
+  }
+
+  @Get('tenants/:tenantId/linking-codes')
+  listTenantLinkingCodes(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+    return this.platformTenantsService.listTenantLinkingCodes(tenantId);
   }
 }

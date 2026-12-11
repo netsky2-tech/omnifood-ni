@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsInt,
@@ -292,4 +293,36 @@ export class UpsertPlatformTerminalCustodyDto {
   @IsString()
   @MaxLength(500)
   notes?: string | null;
+}
+
+export class CheckSlugAvailabilityQueryDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(120)
+  slug!: string;
+}
+
+export class UpdatePlatformTenantStatusDto {
+  @IsBoolean()
+  is_active!: boolean;
+
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason!: string;
+}
+
+export class GeneratePlatformLinkingCodeDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  expiry_minutes?: number;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  replaces_terminal_id?: string;
 }

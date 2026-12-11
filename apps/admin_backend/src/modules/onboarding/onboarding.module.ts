@@ -256,6 +256,7 @@ export const getRequiredOnboardingJwtSecret = (
     OnboardingIdempotencyCoordinator,
     OnboardingCatalogService,
     ActivationService,
+    DeviceLinkingService,
     InstallKitService,
     OnboardingTelemetryService,
     OnboardingCustomerSaleObserver,

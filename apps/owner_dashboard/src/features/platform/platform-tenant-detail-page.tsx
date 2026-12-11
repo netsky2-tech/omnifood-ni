@@ -54,6 +54,7 @@ import {
   grantPlatformOverride,
   previewPlatformSubscription,
   revokePlatformOverride,
+  updatePlatformTenantStatus,
 } from "./platform-api";
 import type {
   EntitlementStatus,
@@ -209,6 +210,10 @@ export function PlatformTenantDetailPage() {
   const [historyTypeFilter, setHistoryTypeFilter] = useState<
     "" | "plan" | "override"
   >("");
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [statusReason, setStatusReason] = useState("");
+  const [statusSaving, setStatusSaving] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [historyActorFilter, setHistoryActorFilter] = useState("");
 
   const { data: historyData, isPending: historyPending } = useQuery({
@@ -389,6 +394,34 @@ export function PlatformTenantDetailPage() {
     }
   }
 
+  async function handleConfirmTenantStatus() {
+    if (!detail) return;
+    setStatusError(null);
+    if (statusReason.trim().length < 3) {
+      setStatusError("Debe indicar el motivo (mínimo 3 caracteres).");
+      return;
+    }
+
+    setStatusSaving(true);
+    try {
+      await updatePlatformTenantStatus(tenantId, {
+        is_active: !detail.tenant.is_active,
+        reason: statusReason.trim(),
+      });
+      setStatusDialogOpen(false);
+      setStatusReason("");
+      await refreshAllTenantQueries();
+    } catch (err: unknown) {
+      setStatusError(
+        isApiError(err)
+          ? err.message
+          : "No se pudo actualizar el estado del comercio.",
+      );
+    } finally {
+      setStatusSaving(false);
+    }
+  }
+
   if (isPending) {
     return (
       <Card className="border-slate-200">
@@ -447,6 +480,11 @@ export function PlatformTenantDetailPage() {
               <Badge variant={statusBadgeVariant(detail.snapshot.status)}>
                 {STATUS_LABELS[detail.snapshot.status]}
               </Badge>
+              <Badge variant={detail.tenant.is_active ? "success" : "destructive"}>
+                {detail.tenant.is_active
+                  ? "Comercio activo"
+                  : "Comercio suspendido"}
+              </Badge>
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
               <span className="font-mono">{detail.tenant.slug}</span>
@@ -455,6 +493,21 @@ export function PlatformTenantDetailPage() {
             </div>
           </div>
         </div>
+
+        <Button
+          type="button"
+          variant={detail.tenant.is_active ? "outline" : "default"}
+          size="sm"
+          onClick={() => {
+            setStatusError(null);
+            setStatusReason("");
+            setStatusDialogOpen(true);
+          }}
+        >
+          {detail.tenant.is_active
+            ? "Suspender comercio"
+            : "Reactivar comercio"}
+        </Button>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -1198,6 +1251,71 @@ export function PlatformTenantDetailPage() {
               disabled={revoking || revokeReason.trim().length < 3}
             >
               {revoking ? "Revocando…" : "Confirmar revocación"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={statusDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) setStatusDialogOpen(false);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {detail.tenant.is_active
+                ? "Suspender comercio"
+                : "Reactivar comercio"}
+            </DialogTitle>
+            <DialogDescription>
+              {detail.tenant.is_active
+                ? `Suspender "${detail.tenant.name}" bloqueará el acceso operativo de sus usuarios.`
+                : `Reactivar "${detail.tenant.name}" restaurará el acceso operativo del comercio.`}
+            </DialogDescription>
+          </DialogHeader>
+
+          {statusError && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>No se pudo actualizar el estado</AlertTitle>
+              <AlertDescription>{statusError}</AlertDescription>
+            </Alert>
+          )}
+
+          <div className="space-y-2">
+            <Label htmlFor="tenant-status-reason">
+              Motivo del cambio (obligatorio)
+            </Label>
+            <Input
+              id="tenant-status-reason"
+              placeholder="Ej. Confirmación de pago mensual"
+              value={statusReason}
+              onChange={(e) => setStatusReason(e.target.value)}
+            />
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setStatusDialogOpen(false)}
+              disabled={statusSaving}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant={detail.tenant.is_active ? "destructive" : "default"}
+              onClick={() => void handleConfirmTenantStatus()}
+              disabled={statusSaving || statusReason.trim().length < 3}
+            >
+              {statusSaving
+                ? "Guardando…"
+                : detail.tenant.is_active
+                  ? "Confirmar suspensión"
+                  : "Confirmar reactivación"}
             </Button>
           </DialogFooter>
         </DialogContent>

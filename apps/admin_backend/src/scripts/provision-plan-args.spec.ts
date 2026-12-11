@@ -136,4 +136,36 @@ describe('provision plan arguments (#997 / ENT-08 #984)', () => {
       );
     }
   });
+
+  it('acepta --slug explícito y lo normaliza preservando transliteración ASCII', () => {
+    expect(parseProvisionPlanArgs(['--plan=PRO', '--slug=mi-cafe'])).toEqual({
+      planCode: 'PRO',
+      supportTier: 'priority',
+      addOns: [],
+      slugOverride: 'mi-cafe',
+    });
+
+    expect(
+      parseProvisionPlanArgs(['--plan=ESENCIAL', '--slug=Casa del Café']),
+    ).toEqual({
+      planCode: 'ESENCIAL',
+      supportTier: 'standard',
+      addOns: [],
+      slugOverride: 'casa-del-cafe',
+    });
+  });
+
+  it('rechaza --slug vacío o inválido con PROVISION_SLUG_INVALID antes de crear nada', () => {
+    for (const rawSlug of ['', '   ', '!!!']) {
+      try {
+        parseProvisionPlanArgs(['--plan=PRO', `--slug=${rawSlug}`]);
+        throw new Error(`should have thrown for "${rawSlug}"`);
+      } catch (error) {
+        expect(error).toBeInstanceOf(ProvisionArgsError);
+        expect((error as ProvisionArgsError).code).toBe(
+          PROVISION_ARG_REJECTION_CODES.SLUG_INVALID,
+        );
+      }
+    }
+  });
 });

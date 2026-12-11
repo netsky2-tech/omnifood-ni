@@ -7,11 +7,12 @@
  * post-login authority remains the JWT `tenant_id`.
  *
  * Normalization rule (binding):
- *   1. lowercase
- *   2. whitespace runs -> '-'
- *   3. strip every character outside [a-z0-9-]
- *   4. trim leading/trailing '-'
- *   5. cap at 50 chars, truncating on a dash boundary when one exists
+ *   1. NFD Unicode decomposition + strip combining diacritical marks ([\u0300-\u036f])
+ *   2. lowercase
+ *   3. whitespace runs -> '-'
+ *   4. strip every character outside [a-z0-9-]
+ *   5. trim leading/trailing '-'
+ *   6. cap at 50 chars, truncating on a dash boundary when one exists
  *
  * Collisions are resolved by `assignUniqueTenantSlug` with -2, -3, ... suffixes.
  * The migration backfill and every tenant-creating script MUST use this exact
@@ -29,7 +30,10 @@ const SLUG_ALLOWED = /[a-z0-9-]/;
  * silently inventing a placeholder.
  */
 export function normalizeTenantSlug(rawName: string): string {
-  const lowercased = (rawName ?? '').toLowerCase();
+  const normalized = (rawName ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const lowercased = normalized.toLowerCase();
   const dashed = lowercased.replace(/\s+/g, '-');
   const stripped = Array.from(dashed)
     .filter((char) => SLUG_ALLOWED.test(char))
