@@ -91,8 +91,22 @@ const SAMPLE_DETAIL: PlatformTenantDetail = {
   active_overrides: [],
   operations: {
     last_activity_at: null,
-    offline_license: null,
-    hardware_ownership: null,
+    offline_license: {
+      license_status: "ACTIVE" as const,
+      grace_days: 15,
+      grace_override_until: null,
+      suspended_at: null,
+      lease_version: 1,
+      reason: null,
+      updated_by: "system",
+      updated_at: null,
+      is_configured: false,
+    },
+    hardware_ownership: {
+      total_registered: 0,
+      counts: { BYOD: 0, SOLD: 0, FINANCED: 0, LOANED: 0 },
+      financed_balance_total_nio: 0,
+    },
   },
 };
 
@@ -191,7 +205,8 @@ describe("Platform Backoffice UI", () => {
     );
 
     expect(await screen.findByText("Café Central")).toBeTruthy();
-    expect(screen.getByText(/Pendiente de integración \(#1008\)/)).toBeTruthy();
+    expect(screen.getByText(/\(15d\)/)).toBeTruthy();
+    expect(screen.getByText(/BYOD por defecto/)).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("Plan comercial"), {
       target: { value: "PRO" },

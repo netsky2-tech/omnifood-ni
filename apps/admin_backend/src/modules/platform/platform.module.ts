@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { CatalogModule } from '../catalog/catalog.module';
 import { EntitlementsModule } from '../entitlements/entitlements.module';
 import { IdentityGuardsModule } from '../identity/guards/identity-guards.module';
+import { LicensingModule } from '../licensing/licensing.module';
 import { PlatformJwtConfigModule } from './config/platform-jwt.config';
 import { PlatformAuthController } from './controllers/platform-auth.controller';
 import { PlatformTenantsController } from './controllers/platform-tenants.controller';
@@ -18,6 +19,7 @@ import { PlatformTenantsService } from './services/platform-tenants.service';
     IdentityGuardsModule,
     EntitlementsModule,
     CatalogModule,
+    LicensingModule,
   ],
   controllers: [PlatformAuthController, PlatformTenantsController],
   providers: [PlatformAuthService, PlatformAuthGuard, PlatformTenantsService],

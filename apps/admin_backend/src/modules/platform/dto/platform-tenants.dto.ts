@@ -5,6 +5,7 @@ import {
   IsIn,
   IsInt,
   IsISO8601,
+  IsNumber,
   IsObject,
   IsOptional,
   IsString,
@@ -14,6 +15,12 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import {
+  HARDWARE_OWNERSHIP_MODES,
+  LICENSE_STATUSES,
+  type HardwareOwnershipMode,
+  type LicenseStatus,
+} from '../../licensing/licensing.types';
 import {
   PLAN_CODES,
   type PlanCode,
@@ -225,4 +232,64 @@ export class ListEntitlementHistoryQueryDto {
   @Min(1)
   @Max(200)
   limit?: number;
+}
+
+export class UpdatePlatformLicenseStatusDto {
+  @IsIn(LICENSE_STATUSES)
+  license_status!: LicenseStatus;
+
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason!: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(90)
+  grace_days?: number;
+
+  @IsOptional()
+  @IsISO8601()
+  grace_override_until?: string | null;
+}
+
+export class UpsertPlatformTerminalCustodyDto {
+  @IsIn(HARDWARE_OWNERSHIP_MODES)
+  ownership_mode!: HardwareOwnershipMode;
+
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  serial_number?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  hardware_model?: string | null;
+
+  @IsOptional()
+  @IsISO8601()
+  delivered_at?: string | null;
+
+  @IsOptional()
+  @IsISO8601()
+  returned_at?: string | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  financing_balance_nio?: number | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  notes?: string | null;
 }
