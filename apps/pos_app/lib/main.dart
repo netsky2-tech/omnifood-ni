@@ -65,6 +65,7 @@ import 'data/services/network_connectivity_service.dart';
 import 'data/services/sync_service.dart';
 import 'data/services/terminal_identity_service.dart';
 import 'domain/services/entitlements/entitlement_snapshot_service.dart';
+import 'domain/services/licensing/offline_license_service.dart';
 import 'core/di/ota_providers.dart';
 import 'domain/services/update/ota_discovery_service.dart';
 import 'domain/services/update/ota_update_coordinator.dart';
@@ -357,6 +358,23 @@ void main() async {
             ?.value,
   );
 
+  // Issue #1008: Ed25519-signed offline license lease cache + clock-rollback guard.
+  final offlineLicenseService = OfflineLicenseService(
+    configDao: database.localConfigDao,
+    dio: syncDio,
+    resolveTenantId: () async =>
+        (await database.localConfigDao.getConfigByKey(
+          TenantConfigService.tenantIdKey,
+        ))
+            ?.value,
+    resolveTerminalId: () async =>
+        (await database.localConfigDao.getConfigByKey(
+          TerminalIdentityService.localDeviceIdKey,
+        ))
+            ?.value ??
+        deviceId,
+  );
+
   // Activation Sync Adapter & Bootstrap Coordinator (Derived one-shot provisioning for OWNER)
   final activationSyncPort = DioActivationSyncPort(dio, deviceSyncCoordinator);
   final deviceSyncBootstrapCoordinator = DeviceSyncBootstrapCoordinator(
@@ -592,6 +610,7 @@ void main() async {
     // ENT-04 (catalog §6.3): plan refusals are recorded here and released
     // when the snapshot changes; the UI (ENT-05) watches the same service.
     entitlements: entitlementSnapshotService,
+    offlineLicense: offlineLicenseService,
   );
   activeSyncService = syncService;
 
@@ -610,6 +629,8 @@ void main() async {
     // on the network. Both calls swallow their own failures by contract.
     await entitlementSnapshotService.load();
     unawaited(entitlementSnapshotService.refresh());
+    await offlineLicenseService.load();
+    unawaited(offlineLicenseService.refresh());
     syncService.start();
 
     // #528 R1+R2: the retention/lifecycle trigger. The purge existed inside
@@ -860,6 +881,7 @@ void main() async {
             database: database,
             syncService: syncService,
             deviceId: deviceId,
+            licenseService: offlineLicenseService,
           ),
         ),
         ChangeNotifierProvider(
@@ -873,6 +895,7 @@ void main() async {
               authRepository: authRepository,
               auditRepository: auditRepository,
               currentUserRole: saleVm.currentUserRole,
+              licenseService: offlineLicenseService,
               // FC-1 (JD-A-002 residual): the cash-shift opener must stamp
               // the SAME terminal the sale path does, or the void guard's
               // scoped session lookup never matches for shifts opened here.
@@ -915,6 +938,9 @@ void main() async {
         // the first frame already knows the plan without blocking the UI.
         Provider<EntitlementSnapshotService>.value(
           value: entitlementSnapshotService,
+        ),
+        ChangeNotifierProvider<OfflineLicenseService>.value(
+          value: offlineLicenseService,
         ),
         Provider<DeviceSyncBootstrapCoordinator>.value(
           value: deviceSyncBootstrapCoordinator,

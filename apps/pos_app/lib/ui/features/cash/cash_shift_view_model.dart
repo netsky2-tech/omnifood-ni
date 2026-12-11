@@ -12,6 +12,7 @@ import '../../../domain/models/sales/hold_ticket.dart';
 import '../../../domain/models/user.dart';
 import '../../../domain/repositories/audit_repository.dart';
 import '../../../domain/repositories/auth_repository.dart';
+import '../../../domain/services/licensing/offline_license_service.dart';
 import '../../../domain/services/sales/table_order_service.dart';
 import '../../../domain/services/sales/waiter_settlement_service.dart';
 
@@ -29,6 +30,7 @@ class CashShiftViewModel extends ChangeNotifier {
   /// hard-coded literal captured at construction.
   final AuthRepository? authRepository;
   final AuditRepository? auditRepository;
+  final OfflineLicenseService? licenseService;
   UserRole? _currentUserRole;
 
   /// Issue #940: all open cashier sessions on this terminal. Allows
@@ -88,6 +90,7 @@ class CashShiftViewModel extends ChangeNotifier {
     this.authRepository,
     UserRole? currentUserRole,
     this.openAccountsLoader,
+    this.licenseService,
   }) : _currentUserRole = currentUserRole;
 
   factory CashShiftViewModel.fromDatabase({
@@ -101,6 +104,7 @@ class CashShiftViewModel extends ChangeNotifier {
     AuthRepository? authRepository,
     AuditRepository? auditRepository,
     UserRole? currentUserRole,
+    OfflineLicenseService? licenseService,
   }) {
     return CashShiftViewModel(
       sessionDao: database.cashierSessionDao,
@@ -116,6 +120,7 @@ class CashShiftViewModel extends ChangeNotifier {
       // loader is built from it. Hold tickets never sync (no references in
       // sync_service), so this list is this device's own accounts.
       openAccountsLoader: () => TableOrderService(database).getAllOpenOrders(),
+      licenseService: licenseService,
     );
   }
 
@@ -328,6 +333,17 @@ class CashShiftViewModel extends ChangeNotifier {
 
       if (_currentUserRole == UserRole.waiter) {
         _errorMessage = 'No tiene permiso para abrir turno de caja.';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+
+      // Issue #1008: verify signed offline license before opening a new shift.
+      // Never interrupts an already-open shift or DGI read-only access.
+      final licenseEval = licenseService?.evaluate();
+      if (licenseEval != null && !licenseEval.isAllowedToOpenShift) {
+        _errorMessage = licenseEval.blockingMessage ??
+            'No es posible abrir un nuevo turno de caja por estado de licencia.';
         _isLoading = false;
         notifyListeners();
         return false;
