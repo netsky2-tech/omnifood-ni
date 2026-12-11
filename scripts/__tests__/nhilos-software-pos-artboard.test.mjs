@@ -601,3 +601,13 @@ test("G14 (#1018): #catalogo-reportes details export formats, historical period 
   assert.match(catTxt, /Comparación contra período anterior/i);
   assert.match(catTxt, /no consolida varios locales distintos en una sola vista/i);
 });
+
+// #1013: cashier performance and anomaly/void audit visibility
+test("G15 (#1013): #seguridad-datos and #reportes-reales surface cashier sales and risk-classified anomaly auditing", () => {
+  const secTxt = txt(vis.split('id="seguridad-datos"')[1].split("</section>")[0]);
+  const repTxt = txt(vis.split('id="reportes-reales"')[1].split("</section>")[0]);
+  assert.match(secTxt, /cuánto vendió cada cajero por turno/i);
+  assert.match(secTxt, /eventos de riesgo clasificados por severidad/i);
+  assert.match(repTxt, /Rendimiento por cajero/i);
+  assert.match(repTxt, /Auditoría de operaciones/i);
+});
