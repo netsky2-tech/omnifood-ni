@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { IdentityModule } from '../identity/identity.module';
+import { DeviceSyncModule } from '../identity/device-sync.module';
 import { LicensingConfigModule } from './config/licensing.config';
 import { TenantLicenseEvent } from './entities/tenant-license-event.entity';
 import { TenantLicenseState } from './entities/tenant-license-state.entity';
@@ -12,7 +12,7 @@ import { LicensingService } from './licensing.service';
 @Module({
   imports: [
     LicensingConfigModule,
-    IdentityModule,
+    DeviceSyncModule,
     TypeOrmModule.forFeature([
       TenantLicenseState,
       TenantLicenseEvent,
