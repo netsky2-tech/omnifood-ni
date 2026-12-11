@@ -86,10 +86,10 @@ test("G04 (S12b): title (<=60) and description (<=155) match brief §8.8 verbati
   const { src } = loadPage();
   const title = src.match(/<title>([^<]+)<\/title>/)?.[1];
   const desc = src.match(/<meta name="description" content="([^"]+)">/)?.[1];
-  assert.equal(title, "Sistema de inventario en Nicaragua · Kardex y merma | NHILOS");
+  assert.equal(title, "Sistema de inventario Nicaragua: Kardex y merma | NHILOS");
   assert.equal(
     desc,
-    "Cada venta descuenta lo que consumió: kardex con costo promedio ponderado, conteos y merma teórica vs física. El marco legal, explicado. Pide una demo.",
+    "Controla tu inventario en Nicaragua: cada venta descuenta insumos y stock con Kardex, costo promedio y merma real. Agenda demo guiada con tu catálogo.",
   );
   assert.ok(title.length <= 60, `title length ${title.length} > 60`);
   assert.ok(desc.length <= 155, `description length ${desc.length} > 155`);
