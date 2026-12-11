@@ -8,6 +8,7 @@ import 'package:pos_app/domain/services/sales/customer_identification_service.da
 import 'package:pos_app/domain/services/sales/loyalty_evaluation_service.dart';
 import 'package:pos_app/domain/services/sales/loyalty_reward_interaction_service.dart';
 import 'package:pos_app/domain/services/sales/table_order_service.dart';
+import 'package:pos_app/domain/services/licensing/offline_license_service.dart';
 import 'package:pos_app/presentation/features/sales/view_models/sale_view_model.dart';
 
 /// WHY THIS FILE EXISTS: a wiring defect (production constructing the VM with
@@ -28,6 +29,7 @@ SaleViewModel buildSaleViewModel({
   required AppDatabase database,
   SyncService? syncService,
   String deviceId = '',
+  OfflineLicenseService? licenseService,
 }) {
   // One shared evaluation service: the reward interaction service reads the
   // evaluation through it, so both loyalty surfaces MUST receive the SAME
@@ -67,5 +69,6 @@ SaleViewModel buildSaleViewModel({
     rewardInteractionService:
         LoyaltyRewardInteractionService(evaluationService),
     evaluationService: evaluationService,
+    licenseService: licenseService,
   );
 }
