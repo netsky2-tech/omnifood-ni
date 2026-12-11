@@ -3,16 +3,21 @@ import { getApiBaseUrl } from "@/lib/api-base-url";
 import type {
   CreatePlatformTenantPayload,
   CreatePlatformTenantResponse,
+  HardwareOwnershipMode,
+  LicenseStatus,
   PlanCode,
   PlatformAdminProfile,
   PlatformAuthSession,
   PlatformCatalog,
   PlatformEntitlementHistoryItem,
   PlatformEntitlementSnapshot,
+  PlatformLicenseEventItem,
+  PlatformOfflineLicenseSummary,
   PlatformPlanPreview,
   PlatformSubscriptionPreviewResponse,
   PlatformTenantDetail,
   PlatformTenantListResponse,
+  PlatformTerminalCustodyItem,
   SubscriptionStatus,
   SupportTier,
 } from "./platform-types";
@@ -315,5 +320,60 @@ export function fetchPlatformEntitlementHistory(
   const queryString = qs.toString();
   return platformFetch<{ items: PlatformEntitlementHistoryItem[] }>(
     `/platform/tenants/${tenantId}/entitlement-history${queryString ? `?${queryString}` : ""}`,
+  );
+}
+
+export function updatePlatformTenantLicense(
+  tenantId: string,
+  payload: {
+    license_status: LicenseStatus;
+    reason: string;
+    grace_days?: number;
+    grace_override_until?: string | null;
+  },
+): Promise<PlatformOfflineLicenseSummary> {
+  return platformFetch<PlatformOfflineLicenseSummary>(
+    `/platform/tenants/${tenantId}/license`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function fetchPlatformTenantLicenseHistory(
+  tenantId: string,
+): Promise<{ items: PlatformLicenseEventItem[] }> {
+  return platformFetch<{ items: PlatformLicenseEventItem[] }>(
+    `/platform/tenants/${tenantId}/license/history`,
+  );
+}
+
+export function fetchPlatformTenantTerminals(
+  tenantId: string,
+): Promise<{ items: PlatformTerminalCustodyItem[] }> {
+  return platformFetch<{ items: PlatformTerminalCustodyItem[] }>(
+    `/platform/tenants/${tenantId}/terminals`,
+  );
+}
+
+export function upsertPlatformTerminalCustody(
+  tenantId: string,
+  terminalId: string,
+  payload: {
+    ownership_mode: HardwareOwnershipMode;
+    reason: string;
+    serial_number?: string | null;
+    hardware_model?: string | null;
+    financing_balance_nio?: number | null;
+    notes?: string | null;
+  },
+): Promise<PlatformTerminalCustodyItem> {
+  return platformFetch<PlatformTerminalCustodyItem>(
+    `/platform/tenants/${tenantId}/terminals/${encodeURIComponent(terminalId)}/custody`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    },
   );
 }

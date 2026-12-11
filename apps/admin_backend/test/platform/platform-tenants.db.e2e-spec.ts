@@ -193,7 +193,14 @@ describe('Platform Control Plane Tenants API (DB E2E)', () => {
 
     expect(detailRes.body.quotas.owner_accounts.used).toBe(1);
     expect(detailRes.body.snapshot.planCode).toBe('ESENCIAL');
-    expect(detailRes.body.operations.offline_license).toBeNull();
+    expect(detailRes.body.operations.offline_license).toMatchObject({
+      license_status: 'ACTIVE',
+      grace_days: 15,
+      lease_version: 1,
+    });
+    expect(detailRes.body.operations.hardware_ownership).toMatchObject({
+      total_registered: 0,
+    });
 
     // 4. Preview & Execute subscription upgrade ESENCIAL -> PRO
     const upgradePreviewRes = await request(http)

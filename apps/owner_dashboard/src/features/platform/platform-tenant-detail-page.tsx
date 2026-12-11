@@ -6,11 +6,16 @@ import {
   ArrowLeft,
   CheckCircle2,
   History,
+  KeyRound,
   Layers,
   Plus,
   ShieldAlert,
   Trash2,
 } from "lucide-react";
+import {
+  licenseStatusBadge,
+  PlatformLicenseCustodyTab,
+} from "./platform-license-custody-tab";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,7 +64,7 @@ import type {
   SupportTier,
 } from "./platform-types";
 
-type DetailTab = "subscription" | "overrides" | "history";
+type DetailTab = "subscription" | "overrides" | "licensing" | "history";
 
 const STATUS_LABELS: Record<EntitlementStatus, string> = {
   active: "Activa",
@@ -540,15 +545,28 @@ export function PlatformTenantDetailPage() {
             </div>
             <div className="flex items-center justify-between">
               <span className="text-slate-600">Licencia offline</span>
-              <span className="text-xs text-slate-500">
-                Pendiente de integración (#1008)
-              </span>
+              {detail.operations.offline_license ? (
+                <div className="flex items-center gap-2">
+                  {licenseStatusBadge(detail.operations.offline_license.license_status)}
+                  <span className="text-xs text-slate-600">
+                    ({detail.operations.offline_license.grace_days}d)
+                  </span>
+                </div>
+              ) : (
+                <span className="text-xs text-slate-500">Sin datos</span>
+              )}
             </div>
             <div className="flex items-center justify-between">
               <span className="text-slate-600">Tenencia hardware</span>
-              <span className="text-xs text-slate-500">
-                Pendiente de registro (#1008)
-              </span>
+              {detail.operations.hardware_ownership ? (
+                <span className="text-xs font-medium text-slate-800">
+                  {detail.operations.hardware_ownership.total_registered === 0
+                    ? "BYOD por defecto"
+                    : `${detail.operations.hardware_ownership.total_registered} reg. (Comodato: ${detail.operations.hardware_ownership.counts.LOANED}, Fin.: ${detail.operations.hardware_ownership.counts.FINANCED})`}
+                </span>
+              ) : (
+                <span className="text-xs text-slate-500">Sin datos</span>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -588,6 +606,21 @@ export function PlatformTenantDetailPage() {
         >
           <ShieldAlert className="mr-2 h-4 w-4" />
           Excepciones temporales ({detail.active_overrides.length})
+        </Button>
+        <Button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "licensing"}
+          variant={activeTab === "licensing" ? "default" : "ghost"}
+          className={
+            activeTab === "licensing"
+              ? "bg-[#013a57] text-white hover:bg-[#012d44]"
+              : ""
+          }
+          onClick={() => setActiveTab("licensing")}
+        >
+          <KeyRound className="mr-2 h-4 w-4" />
+          Licencia y hardware
         </Button>
         <Button
           type="button"
@@ -1011,6 +1044,13 @@ export function PlatformTenantDetailPage() {
             </CardContent>
           </Card>
         </div>
+      )}
+
+      {activeTab === "licensing" && (
+        <PlatformLicenseCustodyTab
+          tenantId={tenantId}
+          offlineLicense={detail.operations.offline_license}
+        />
       )}
 
       {activeTab === "history" && (

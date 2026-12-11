@@ -36,6 +36,11 @@ import {
 } from '../../entitlements/tenant-subscription.service';
 import { SecurityProfile } from '../../identity/entities/security-profile.entity';
 import { User, UserRole } from '../../identity/entities/user.entity';
+import {
+  LicenseOperationRejectedError,
+  LicensingService,
+} from '../../licensing/licensing.service';
+import type { HardwareOwnershipMode } from '../../licensing/licensing.types';
 import { Tenant } from '../../tenant/entities/tenant.entity';
 import { normalizeTenantSlug } from '../../tenant/tenant-slug';
 import type {
@@ -47,6 +52,8 @@ import type {
   PreviewPlanDto,
   PreviewSubscriptionChangeDto,
   RevokePlatformOverrideDto,
+  UpdatePlatformLicenseStatusDto,
+  UpsertPlatformTerminalCustodyDto,
 } from '../dto/platform-tenants.dto';
 import {
   describeResolutionError,
@@ -155,6 +162,7 @@ export class PlatformTenantsService {
     private readonly subscriptions: TenantSubscriptionService,
     private readonly overrides: EntitlementOverridesService,
     private readonly catalogService: CatalogService,
+    private readonly licensing: LicensingService,
   ) {}
 
   getCatalog() {
@@ -446,6 +454,8 @@ export class PlatformTenantsService {
       terminalsUsed,
       ownersUsed,
       overrideRows,
+      licenseState,
+      custodyRows,
     ] = await Promise.all([
       this.readCurrentSubscriptionRow(tenantId),
       this.readLastActivityAt(tenantId),
@@ -453,7 +463,26 @@ export class PlatformTenantsService {
       this.quotas.countOccupiedTerminalSeats(tenantId, now),
       this.quotas.countActiveOwnerAccounts(tenantId),
       this.overrides.list({ tenantId, now }),
+      this.licensing.getTenantLicenseState(tenantId),
+      this.licensing.listTerminalCustody(tenantId),
     ]);
+
+    const ownershipCounts: Record<HardwareOwnershipMode, number> = {
+      BYOD: 0,
+      SOLD: 0,
+      FINANCED: 0,
+      LOANED: 0,
+    };
+    let financedBalanceTotal = 0;
+    for (const row of custodyRows) {
+      ownershipCounts[row.ownershipMode] += 1;
+      if (row.financingBalanceNio !== null) {
+        const parsed = Number(row.financingBalanceNio);
+        if (Number.isFinite(parsed)) {
+          financedBalanceTotal += parsed;
+        }
+      }
+    }
 
     const terminalsLimit = snapshot.limits[LIMIT_TERMINALS_KEY] ?? null;
     const ownersLimit = snapshot.limits[LIMIT_OWNER_ACCOUNTS_KEY] ?? null;
@@ -489,8 +518,28 @@ export class PlatformTenantsService {
       active_overrides: overrideRows.filter((row) => row.isActive),
       operations: {
         last_activity_at: lastActivityAt,
-        offline_license: null,
-        hardware_ownership: null,
+        offline_license: {
+          license_status: licenseState.licenseStatus,
+          grace_days: licenseState.graceDays,
+          grace_override_until: licenseState.graceOverrideUntil
+            ? licenseState.graceOverrideUntil.toISOString()
+            : null,
+          suspended_at: licenseState.suspendedAt
+            ? licenseState.suspendedAt.toISOString()
+            : null,
+          lease_version: licenseState.leaseVersion,
+          reason: licenseState.reason,
+          updated_by: licenseState.updatedBy,
+          updated_at: licenseState.updatedAt
+            ? licenseState.updatedAt.toISOString()
+            : null,
+          is_configured: licenseState.isConfigured,
+        },
+        hardware_ownership: {
+          total_registered: custodyRows.length,
+          counts: ownershipCounts,
+          financed_balance_total_nio: Number(financedBalanceTotal.toFixed(2)),
+        },
       },
     };
   }
@@ -744,6 +793,198 @@ export class PlatformTenantsService {
         ),
     );
     return rows[0] ?? null;
+  }
+
+  async updateTenantLicense(
+    tenantId: string,
+    dto: UpdatePlatformLicenseStatusDto,
+    actor: string,
+  ) {
+    await this.requireTenant(tenantId);
+    try {
+      const updated = await this.licensing.setTenantLicenseStatus({
+        tenantId,
+        licenseStatus: dto.license_status,
+        actor,
+        reason: dto.reason,
+        graceDays: dto.grace_days,
+        graceOverrideUntil:
+          dto.grace_override_until === undefined
+            ? undefined
+            : dto.grace_override_until === null
+              ? null
+              : new Date(dto.grace_override_until),
+      });
+      return {
+        tenant_id: updated.tenantId,
+        license_status: updated.licenseStatus,
+        grace_days: updated.graceDays,
+        grace_override_until: updated.graceOverrideUntil
+          ? updated.graceOverrideUntil.toISOString()
+          : null,
+        suspended_at: updated.suspendedAt
+          ? updated.suspendedAt.toISOString()
+          : null,
+        lease_version: updated.leaseVersion,
+        reason: updated.reason,
+        updated_by: updated.updatedBy,
+        updated_at: updated.updatedAt ? updated.updatedAt.toISOString() : null,
+        is_configured: updated.isConfigured,
+      };
+    } catch (error) {
+      if (error instanceof LicenseOperationRejectedError) {
+        throw new BadRequestException({
+          code: error.code,
+          message: error.message,
+        });
+      }
+      throw error;
+    }
+  }
+
+  async listTenantLicenseHistory(tenantId: string) {
+    await this.requireTenant(tenantId);
+    const events = await this.licensing.listLicenseEvents(tenantId, 100);
+    return {
+      items: events.map((event) => ({
+        id: event.id,
+        event_type: event.eventType,
+        previous_status: event.previousStatus,
+        new_status: event.newStatus,
+        terminal_id: event.terminalId,
+        actor: event.actor,
+        reason: event.reason,
+        metadata_json: event.metadataJson,
+        occurred_at: event.occurredAt.toISOString(),
+      })),
+    };
+  }
+
+  async listTenantTerminals(tenantId: string) {
+    await this.requireTenant(tenantId);
+    const [custodyRows, activatedRows] = await Promise.all([
+      this.licensing.listTerminalCustody(tenantId),
+      runInTenantTransaction(this.dataSource, tenantId, (manager) =>
+        manager.query<
+          Array<{ terminal_id: string; last_seen_at: Date | null }>
+        >(
+          `SELECT DISTINCT ON (trusted_terminal_id)
+                  trusted_terminal_id AS terminal_id,
+                  completed_at AS last_seen_at
+             FROM onboarding_activation_attempts
+            WHERE tenant_id = $1
+              AND trusted_terminal_id IS NOT NULL
+              AND trusted_terminal_id <> ''
+            ORDER BY trusted_terminal_id, completed_at DESC NULLS LAST`,
+          [tenantId],
+        ),
+      ),
+    ]);
+
+    const custodyByTerminal = new Map(
+      custodyRows.map((row) => [row.terminalId, row]),
+    );
+    const activatedByTerminal = new Map(
+      activatedRows.map((row) => [
+        row.terminal_id,
+        toIsoOrNull(row.last_seen_at),
+      ]),
+    );
+
+    const allTerminalIds = Array.from(
+      new Set([...custodyByTerminal.keys(), ...activatedByTerminal.keys()]),
+    ).sort();
+
+    return {
+      items: allTerminalIds.map((terminalId) => {
+        const custody = custodyByTerminal.get(terminalId);
+        return {
+          terminal_id: terminalId,
+          activated: activatedByTerminal.has(terminalId),
+          last_activated_at: activatedByTerminal.get(terminalId) ?? null,
+          ownership_mode: custody?.ownershipMode ?? 'BYOD',
+          is_custody_registered: Boolean(custody),
+          serial_number: custody?.serialNumber ?? null,
+          hardware_model: custody?.hardwareModel ?? null,
+          delivered_at: custody?.deliveredAt
+            ? custody.deliveredAt.toISOString()
+            : null,
+          returned_at: custody?.returnedAt
+            ? custody.returnedAt.toISOString()
+            : null,
+          financing_balance_nio:
+            custody?.financingBalanceNio !== null &&
+            custody?.financingBalanceNio !== undefined
+              ? Number(custody.financingBalanceNio)
+              : null,
+          notes: custody?.notes ?? null,
+          updated_by: custody?.updatedBy ?? null,
+          updated_at: custody?.updatedAt
+            ? custody.updatedAt.toISOString()
+            : null,
+        };
+      }),
+    };
+  }
+
+  async upsertTenantTerminalCustody(
+    tenantId: string,
+    terminalId: string,
+    dto: UpsertPlatformTerminalCustodyDto,
+    actor: string,
+  ) {
+    await this.requireTenant(tenantId);
+    try {
+      const saved = await this.licensing.upsertTerminalCustody({
+        tenantId,
+        terminalId,
+        ownershipMode: dto.ownership_mode,
+        actor,
+        reason: dto.reason,
+        serialNumber: dto.serial_number,
+        hardwareModel: dto.hardware_model,
+        deliveredAt:
+          dto.delivered_at === undefined
+            ? undefined
+            : dto.delivered_at === null
+              ? null
+              : new Date(dto.delivered_at),
+        returnedAt:
+          dto.returned_at === undefined
+            ? undefined
+            : dto.returned_at === null
+              ? null
+              : new Date(dto.returned_at),
+        financingBalanceNio: dto.financing_balance_nio,
+        notes: dto.notes,
+      });
+
+      return {
+        terminal_id: saved.terminalId,
+        ownership_mode: saved.ownershipMode,
+        serial_number: saved.serialNumber,
+        hardware_model: saved.hardwareModel,
+        delivered_at: saved.deliveredAt
+          ? saved.deliveredAt.toISOString()
+          : null,
+        returned_at: saved.returnedAt ? saved.returnedAt.toISOString() : null,
+        financing_balance_nio:
+          saved.financingBalanceNio !== null
+            ? Number(saved.financingBalanceNio)
+            : null,
+        notes: saved.notes,
+        updated_by: saved.updatedBy,
+        updated_at: saved.updatedAt.toISOString(),
+      };
+    } catch (error) {
+      if (error instanceof LicenseOperationRejectedError) {
+        throw new BadRequestException({
+          code: error.code,
+          message: error.message,
+        });
+      }
+      throw error;
+    }
   }
 }
 

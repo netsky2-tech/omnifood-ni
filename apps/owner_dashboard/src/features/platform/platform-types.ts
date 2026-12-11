@@ -1,3 +1,52 @@
+export type LicenseStatus = "ACTIVE" | "GRACE" | "SUSPENDED";
+export type HardwareOwnershipMode = "BYOD" | "SOLD" | "FINANCED" | "LOANED";
+
+export interface PlatformOfflineLicenseSummary {
+  license_status: LicenseStatus;
+  grace_days: number;
+  grace_override_until: string | null;
+  suspended_at: string | null;
+  lease_version: number;
+  reason: string | null;
+  updated_by: string;
+  updated_at: string | null;
+  is_configured: boolean;
+}
+
+export interface PlatformHardwareOwnershipSummary {
+  total_registered: number;
+  counts: Record<HardwareOwnershipMode, number>;
+  financed_balance_total_nio: number;
+}
+
+export interface PlatformTerminalCustodyItem {
+  terminal_id: string;
+  activated: boolean;
+  last_activated_at: string | null;
+  ownership_mode: HardwareOwnershipMode;
+  is_custody_registered: boolean;
+  serial_number: string | null;
+  hardware_model: string | null;
+  delivered_at: string | null;
+  returned_at: string | null;
+  financing_balance_nio: number | null;
+  notes: string | null;
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+export interface PlatformLicenseEventItem {
+  id: string;
+  event_type: "STATUS_CHANGED" | "CUSTODY_UPDATED";
+  previous_status: LicenseStatus | null;
+  new_status: LicenseStatus | null;
+  terminal_id: string | null;
+  actor: string;
+  reason: string;
+  metadata_json: Record<string, unknown>;
+  occurred_at: string;
+}
+
 export type PlanCode = "ESENCIAL" | "OPERACION" | "PRO";
 export type SupportTier = "standard" | "priority";
 export type SubscriptionStatus = "active" | "suspended" | "expired";
@@ -160,8 +209,8 @@ export interface PlatformTenantDetail {
   active_overrides: PlatformOverrideRow[];
   operations: {
     last_activity_at: string | null;
-    offline_license: unknown;
-    hardware_ownership: unknown;
+    offline_license: PlatformOfflineLicenseSummary | null;
+    hardware_ownership: PlatformHardwareOwnershipSummary | null;
   };
 }
 

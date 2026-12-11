@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -20,6 +21,8 @@ import {
   PreviewPlanDto,
   PreviewSubscriptionChangeDto,
   RevokePlatformOverrideDto,
+  UpdatePlatformLicenseStatusDto,
+  UpsertPlatformTerminalCustodyDto,
 } from '../dto/platform-tenants.dto';
 import { PlatformAuthGuard } from '../guards/platform-auth.guard';
 import type { PlatformAdminPrincipal } from '../security/platform-jwt-token.types';
@@ -121,5 +124,45 @@ export class PlatformTenantsController {
     @Query() query: ListEntitlementHistoryQueryDto,
   ) {
     return this.platformTenantsService.listEntitlementHistory(tenantId, query);
+  }
+
+  @Post('tenants/:tenantId/license')
+  @HttpCode(HttpStatus.OK)
+  updateTenantLicense(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Body() dto: UpdatePlatformLicenseStatusDto,
+    @CurrentPlatformAdmin() admin: PlatformAdminPrincipal,
+  ) {
+    return this.platformTenantsService.updateTenantLicense(
+      tenantId,
+      dto,
+      admin.email,
+    );
+  }
+
+  @Get('tenants/:tenantId/license/history')
+  listTenantLicenseHistory(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+    return this.platformTenantsService.listTenantLicenseHistory(tenantId);
+  }
+
+  @Get('tenants/:tenantId/terminals')
+  listTenantTerminals(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+    return this.platformTenantsService.listTenantTerminals(tenantId);
+  }
+
+  @Put('tenants/:tenantId/terminals/:terminalId/custody')
+  @HttpCode(HttpStatus.OK)
+  upsertTenantTerminalCustody(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('terminalId') terminalId: string,
+    @Body() dto: UpsertPlatformTerminalCustodyDto,
+    @CurrentPlatformAdmin() admin: PlatformAdminPrincipal,
+  ) {
+    return this.platformTenantsService.upsertTenantTerminalCustody(
+      tenantId,
+      terminalId,
+      dto,
+      admin.email,
+    );
   }
 }
