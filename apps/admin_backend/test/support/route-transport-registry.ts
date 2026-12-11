@@ -830,4 +830,9 @@ export const TRANSPORT_DECLARATIONS: TransportDeclaration[] = [
       },
     ],
   },
+  // Issue #1009 (Slice 2): Control-plane tenant, subscription, override, and audit endpoints.
+  {
+    controller: 'PlatformTenantsController',
+    transport: 'platform',
+  },
 ];
