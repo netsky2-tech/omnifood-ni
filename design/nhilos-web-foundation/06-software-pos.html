@@ -337,8 +337,26 @@
     .report-entry .capture-frame { margin-top: auto; }
     @media (max-width: 900px) { .reports-gallery { grid-template-columns: minmax(0, 1fr); } }
 
+    /* Casos de uso end-to-end (#1040): 4 recorridos de la venta en caja al reporte del dueño */
+    .usecases-grid { margin-top: var(--space-8); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); align-items: stretch; }
+    .usecase-card { background: var(--web-bg-subtle); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); transition: transform var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out); }
+    .usecase-card:hover { transform: translateY(-2px); border-color: var(--web-navy-100); box-shadow: var(--shadow-card); }
+    .usecase-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+    .usecase-num { font-family: var(--font-mono); font-weight: 700; font-size: var(--text-body-sm); color: var(--web-emerald-700); }
+    .usecase-tag { font-family: var(--font-subheading); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--web-emerald-700); background: var(--web-emerald-50); border: 1px solid rgba(0, 122, 82, 0.22); border-radius: var(--radius-full); padding: 4px 10px; }
+    .usecase-card h3 { font-family: var(--font-display); font-size: var(--text-heading-md); font-weight: 700; color: var(--web-text-primary); margin: 0; }
+    .usecase-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+    .usecase-steps li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--space-3); align-items: start; background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); font-size: var(--text-body-sm); color: var(--web-text-secondary); }
+    .usecase-step-idx { font-family: var(--font-mono); font-weight: 700; font-size: 0.75rem; color: var(--web-emerald-700); padding-top: 2px; }
+    .usecase-steps strong { color: var(--web-text-primary); }
+    .usecase-foot { margin-top: auto; padding-top: var(--space-2); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+    .usecase-link { font-size: var(--text-body-sm); font-weight: 600; color: var(--web-emerald-700); text-decoration: none; transition: color var(--motion-fast) var(--ease-out); }
+    .usecase-link::after { content: " →"; font-family: var(--font-mono); }
+    .usecase-link:hover { text-decoration: underline; }
+    @media (max-width: 900px) { .usecases-grid { grid-template-columns: minmax(0, 1fr); } }
+
     @media (prefers-reduced-motion: reduce) {
-      .compare-col, .hero-question, .ledger-dest a, .map-dest a, .breadcrumb a, .map-item, .report-entry { transition: none !important; }
+      .compare-col, .hero-question, .ledger-dest a, .map-dest a, .breadcrumb a, .map-item, .report-entry, .usecase-card, .usecase-link { transition: none !important; }
     }
   </style>
   <noscript>
@@ -362,10 +380,11 @@
     <a href="#negocios" data-target="negocios" data-label="Para qué negocios" aria-label="Para qué negocios"><span class="num">05</span></a>
     <a href="#tres-preguntas" data-target="tres-preguntas" data-label="Las 3 preguntas" aria-label="Las 3 preguntas"><span class="num">06</span></a>
     <a href="#reportes-reales" data-target="reportes-reales" data-label="Reportes reales" aria-label="Reportes reales"><span class="num">07</span></a>
-    <a href="#cuanto" data-target="cuanto" data-label="Cuánto cuesta" aria-label="Cuánto cuesta"><span class="num">08</span></a>
-    <a href="#equipo" data-target="equipo" data-label="Equipo" aria-label="Equipo"><span class="num">09</span></a>
-    <a href="#faq" data-target="faq" data-label="Preguntas" aria-label="Preguntas"><span class="num">10</span></a>
-    <a href="#demo" data-target="demo" data-label="Solicitar demo" aria-label="Solicitar demo"><span class="num">11</span></a>
+    <a href="#casos-de-uso" data-target="casos-de-uso" data-label="Casos de uso" aria-label="Casos de uso"><span class="num">08</span></a>
+    <a href="#cuanto" data-target="cuanto" data-label="Cuánto cuesta" aria-label="Cuánto cuesta"><span class="num">09</span></a>
+    <a href="#equipo" data-target="equipo" data-label="Equipo" aria-label="Equipo"><span class="num">10</span></a>
+    <a href="#faq" data-target="faq" data-label="Preguntas" aria-label="Preguntas"><span class="num">11</span></a>
+    <a href="#demo" data-target="demo" data-label="Solicitar demo" aria-label="Solicitar demo"><span class="num">12</span></a>
     <a href="#inicio" class="spine-top" data-label="Volver arriba" aria-label="Volver arriba"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg></a>
   </nav>
 
@@ -807,9 +826,89 @@
       </div>
     </section>
 
+    <section class="section" id="casos-de-uso" aria-labelledby="casos-de-uso-title">
+      <div class="container">
+        <div class="reveal">
+          <p class="eyebrow">Recorridos de punta a punta</p>
+          <h2 class="h-lg" id="casos-de-uso-title">Cuatro negocios, de la venta en caja al reporte del dueño</h2>
+          <p class="lead measure" style="margin-top: var(--space-4);">Cada operación conecta el cobro en mostrador o mesa con su descuento real de inventario, el arqueo de turno y la vista del propietario al cierre del día.</p>
+        </div>
+        <div class="usecases-grid stagger">
+          <article class="usecase-card">
+            <div class="usecase-head">
+              <span class="usecase-num">01</span>
+              <span class="usecase-tag">Modo simple</span>
+            </div>
+            <h3>Pulpería o comercio de reventa (~100 productos)</h3>
+            <ol class="usecase-steps">
+              <li><span class="usecase-step-idx">01</span><div><strong>Compra por caja a unidades:</strong> registras la entrada por caja y el stock se convierte a unidades vendibles.</div></li>
+              <li><span class="usecase-step-idx">02</span><div><strong>Venta rápida en caja:</strong> cobro ágil en córdobas o dólares con cálculo automático de vuelto bimoneda.</div></li>
+              <li><span class="usecase-step-idx">03</span><div><strong>Descuento de stock:</strong> cada artículo vendido descuenta existencias al instante sin configurar recetas.</div></li>
+              <li><span class="usecase-step-idx">04</span><div><strong>Cierre Z y reporte del día:</strong> arqueo de turno y ventas totales por producto en el panel web.</div></li>
+            </ol>
+            <div class="usecase-foot">
+              <a class="usecase-link" href="/inventario/">Ver control de inventario y stock</a>
+            </div>
+          </article>
+
+          <article class="usecase-card">
+            <div class="usecase-head">
+              <span class="usecase-num">02</span>
+              <span class="usecase-tag">Recetas activadas</span>
+            </div>
+            <h3>Cafetería (~25 bebidas y acompañamientos con recetas)</h3>
+            <ol class="usecase-steps">
+              <li><span class="usecase-step-idx">01</span><div><strong>Venta con modificadores:</strong> registras tamaño, tipo de leche o extras desde la misma orden en caja.</div></li>
+              <li><span class="usecase-step-idx">02</span><div><strong>Descuento de insumos por receta:</strong> cada taza descuenta automáticamente café, leche y jarabes en kardex.</div></li>
+              <li><span class="usecase-step-idx">03</span><div><strong>Costo y margen por bebida:</strong> comparas costo de receta y costo real frente al precio de carta.</div></li>
+              <li><span class="usecase-step-idx">04</span><div><strong>Alerta de reorden:</strong> el panel avisa cuando un insumo baja del nivel mínimo para reponer a tiempo.</div></li>
+            </ol>
+            <div class="usecase-foot">
+              <a class="usecase-link" href="/inventario/">Ver recetas, insumos y alertas</a>
+            </div>
+          </article>
+
+          <article class="usecase-card">
+            <div class="usecase-head">
+              <span class="usecase-num">03</span>
+              <span class="usecase-tag">Mesas y cocina</span>
+            </div>
+            <h3>Restaurante con mesas y mostrador</h3>
+            <ol class="usecase-steps">
+              <li><span class="usecase-step-idx">01</span><div><strong>Cuenta abierta en mesa:</strong> agregas rondas y comandas, con opción de dividir o unir cuentas al pagar.</div></li>
+              <li><span class="usecase-step-idx">02</span><div><strong>Cobro mixto:</strong> recibes efectivo, tarjeta o transferencia combinados en el mismo comprobante.</div></li>
+              <li><span class="usecase-step-idx">03</span><div><strong>Impacto de compras en el costo:</strong> una nueva compra de insumos recalcula el costo promedio y el margen por plato.</div></li>
+              <li><span class="usecase-step-idx">04</span><div><strong>Cierre y auditoría:</strong> arqueo de turno y bitácora de anulaciones, descuentos y cambios de precio.</div></li>
+            </ol>
+            <div class="usecase-foot">
+              <a class="usecase-link" href="/software-pos/restaurantes/">Ver flujo para restaurantes</a>
+            </div>
+          </article>
+
+          <article class="usecase-card">
+            <div class="usecase-head">
+              <span class="usecase-num">04</span>
+              <span class="usecase-tag">Operación propia</span>
+            </div>
+            <h3>Puesto independiente en food park</h3>
+            <ol class="usecase-steps">
+              <li><span class="usecase-step-idx">01</span><div><strong>Operación independiente:</strong> catálogo, caja y facturación propios del puesto, sin depender de la administración del patio.</div></li>
+              <li><span class="usecase-step-idx">02</span><div><strong>Hora pico sin internet:</strong> si falla la red, la terminal sigue cobrando y guarda cada venta en cola ordenada.</div></li>
+              <li><span class="usecase-step-idx">03</span><div><strong>Sincronización automática:</strong> al volver la señal, las ventas registradas suben en orden al panel web.</div></li>
+              <li><span class="usecase-step-idx">04</span><div><strong>Arqueo propio del negocio:</strong> cierre de turno y reportes exclusivos del propietario del puesto.</div></li>
+            </ol>
+            <div class="usecase-foot">
+              <a class="usecase-link" href="/software-pos/food-parks/">Ver operación para food parks</a>
+            </div>
+          </article>
+        </div>
+        <p class="demo-tag" style="margin-top: var(--space-5);">Escenarios ilustrativos de flujo operativo · datos de demostración</p>
+      </div>
+    </section>
+
     <!-- 6/7 · CONDICIONES DE COMPRA: las dos preguntas de cierre comparten una banda de dos columnas
          (costo a la izquierda, equipo a la derecha); sin texto nuevo, cada columna es su contenido. -->
-    <section class="section">
+    <section class="section section-subtle">
       <div class="container conditions-grid">
         <div class="reveal" id="cuanto">
           <p class="eyebrow">La pregunta del presupuesto</p>
@@ -825,7 +924,7 @@
     </section>
 
     <!-- 8 · FAQ: acordeón nativo -->
-    <section class="section section-subtle" id="faq" aria-labelledby="faq-title">
+    <section class="section" id="faq" aria-labelledby="faq-title">
       <div class="container">
         <div class="reveal">
           <p class="eyebrow">Antes de decidir</p>
