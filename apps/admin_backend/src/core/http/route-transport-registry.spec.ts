@@ -303,4 +303,37 @@ describe('route transport registry (verification rules)', () => {
       },
     ]);
   });
+
+  it('requires PlatformAuthGuard and forbids tenant/device guards on platform routes', () => {
+    expect(
+      verifyRouteTransportRegistry(
+        [route({ guards: ['PlatformAuthGuard'] })],
+        [{ controller: 'FixtureController', transport: 'platform' }],
+      ),
+    ).toEqual([]);
+
+    expect(
+      verifyRouteTransportRegistry(
+        [route({ guards: [] })],
+        [{ controller: 'FixtureController', transport: 'platform' }],
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        controller: 'FixtureController',
+        violation: expect.stringContaining('platform authentication guard'),
+      }),
+    ]);
+
+    expect(
+      verifyRouteTransportRegistry(
+        [route({ guards: ['PlatformAuthGuard', 'AuthGuard'] })],
+        [{ controller: 'FixtureController', transport: 'platform' }],
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        controller: 'FixtureController',
+        violation: expect.stringContaining('human authentication guard'),
+      }),
+    ]);
+  });
 });

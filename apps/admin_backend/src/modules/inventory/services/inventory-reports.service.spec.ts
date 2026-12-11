@@ -1677,15 +1677,13 @@ describe('InventoryReportsService', () => {
           insumo_id: 'ins-leche',
           batch_number: 'L-005',
           received_date: '2026-10-01',
-          expiration_date: undefined as unknown as string, // excluded
+          expiration_date: undefined, // excluded
           remaining_stock: 5,
           cost: 50,
         },
       ];
 
-      batchRepo.createQueryBuilder.mockReturnValue(
-        makeQueryBuilder(batches) as never,
-      );
+      batchRepo.createQueryBuilder.mockReturnValue(makeQueryBuilder(batches));
       insumoRepo.find.mockResolvedValue([
         { id: 'ins-leche', name: 'Leche Entera', consumptionUom: 'lt' },
         { id: 'ins-queso', name: 'Queso Mozzarella', consumptionUom: 'kg' },
