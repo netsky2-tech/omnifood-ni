@@ -517,6 +517,12 @@ export const TRANSPORT_DECLARATIONS: TransportDeclaration[] = [
       'POS device-transport read of the tenant entitlement snapshot (issue #1079); mirrors GET /api/tenant/entitlements over SyncTransportGuard + sync:pull so activated terminals do not depend on a human session',
   },
   {
+    controller: 'LicensingDeviceController',
+    transport: 'device',
+    reason:
+      'POS device-transport read of the Ed25519-signed offline license lease (issue #1008) over SyncTransportGuard + sync:pull',
+  },
+  {
     controller: 'AuthController',
     transport: 'human',
     overrides: [

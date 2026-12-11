@@ -140,10 +140,13 @@ tenant_capability_event|direct:SIUD
 tenant_entitlement_change_history|direct:SI
 # ENT-01 (#984): the tenant's commercial contract and its audited exceptions.
 tenant_entitlement_override|direct:SIUD
+tenant_license_events|direct:SI
+tenant_license_state|direct:SIUD
 tenant_subscription|direct:SIUD
 tenant_fulfillment_records|direct:SIUD
 tenant_topology_revisions|direct:SI
 tenant_brand_assets|direct:SIU
+terminal_hardware_custody|direct:SIUD
 warehouses|direct:SIUD
 uom_conversions|direct:SIUD
 # Onboarding Install Kit (#958) & Terminal Reactivation (#566): tenant_id + ENABLE/FORCE RLS + SIUD policies.
