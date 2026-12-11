@@ -6,8 +6,10 @@ import {
   type CommitMode,
   type DuplicateResolution,
   type ImportProgressState,
+  type MigrationReport,
   MAX_IMPORT_CHUNK_SIZE,
 } from "./types";
+import { MigrationReportCard } from "../onboarding/migration-report-card";
 import { generateOdav32Dataset } from "./odav32-dataset";
 import { localize, importModeLabels, duplicateResolutionLabels } from "@/lib/labels";
 import {
@@ -138,6 +140,7 @@ export function BulkImportWizard() {
   const [progress, setProgress] = useState<ImportProgressState | null>(null);
   const [uploadSummary, setUploadSummary] = useState<UploadSummaryResponse | null>(null);
   const [commitSummary, setCommitSummary] = useState<CommitSummaryResponse | null>(null);
+  const [dryRunReport, setDryRunReport] = useState<MigrationReport | null>(null);
 
   // Commit configuration
   const [commitMode, setCommitMode] = useState<CommitMode>("VALID_ONLY");
@@ -188,6 +191,26 @@ export function BulkImportWizard() {
     );
   };
 
+  const handleDryRun = () => {
+    if (!uploadSummary) return;
+
+    commitMutation.mutate(
+      {
+        sessionToken: uploadSummary.sessionToken,
+        mode: commitMode,
+        duplicateResolution,
+        dryRun: true,
+      },
+      {
+        onSuccess: (summary) => {
+          if (summary.migrationReport) {
+            setDryRunReport(summary.migrationReport);
+          }
+        },
+      },
+    );
+  };
+
   const handleCommit = () => {
     if (!uploadSummary) return;
 
@@ -200,6 +223,7 @@ export function BulkImportWizard() {
       {
         onSuccess: (summary) => {
           setCommitSummary(summary);
+          setDryRunReport(null);
           setStep("committed");
         },
       },
@@ -213,6 +237,7 @@ export function BulkImportWizard() {
     setProgress(null);
     setUploadSummary(null);
     setCommitSummary(null);
+    setDryRunReport(null);
   };
 
   return (
@@ -473,20 +498,34 @@ export function BulkImportWizard() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-4 border-t">
+            {dryRunReport && <MigrationReportCard report={dryRunReport} />}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t">
               <Button variant="outline" size="sm" onClick={handleReset}>
                 Cancelar / Subir Otro
               </Button>
-              <Button
-                onClick={handleCommit}
-                disabled={commitMutation.isPending || (commitMode === "ALL_OR_NOTHING" && uploadSummary.errorRows > 0)}
-                data-testid="confirm-commit-btn"
-                className="flex items-center gap-2"
-              >
-                {commitMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                <ArrowRight className="h-4 w-4" />
-                Confirmar e Importar al Catálogo
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleDryRun}
+                  disabled={commitMutation.isPending || (commitMode === "ALL_OR_NOTHING" && uploadSummary.errorRows > 0)}
+                  data-testid="dry-run-commit-btn"
+                >
+                  Simular (prueba)
+                </Button>
+                <Button
+                  onClick={handleCommit}
+                  disabled={commitMutation.isPending || (commitMode === "ALL_OR_NOTHING" && uploadSummary.errorRows > 0)}
+                  data-testid="confirm-commit-btn"
+                  className="flex items-center gap-2"
+                >
+                  {commitMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  <ArrowRight className="h-4 w-4" />
+                  Confirmar e Importar al Catálogo
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -537,6 +576,10 @@ export function BulkImportWizard() {
                 </span>
               </div>
             </div>
+
+            {commitSummary.migrationReport && (
+              <MigrationReportCard report={commitSummary.migrationReport} />
+            )}
 
             <div className="flex justify-end pt-4 border-t">
               <Button onClick={handleReset} variant="outline" className="flex items-center gap-2">

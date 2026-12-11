@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { Response } from 'express';
 import { ImportStagingController } from './import-staging.controller';
 import { ImportStagingService } from '../services/import-staging.service';
@@ -24,6 +24,7 @@ describe('ImportStagingController (Unit)', () => {
       getPreview: jest.fn(),
       commitImport: jest.fn(),
       getFailedRows: jest.fn(),
+      getMigrationReport: jest.fn(),
     } as unknown as jest.Mocked<ImportStagingService>;
 
     integrityService = {
@@ -151,14 +152,14 @@ describe('ImportStagingController (Unit)', () => {
         mode: 'VALID_ONLY',
       };
 
-      await expect(controller.commitImport(dto, undefined)).rejects.toThrow(
-        UnauthorizedException,
-      );
+      await expect(
+        controller.commitImport(dto, {} as never, undefined),
+      ).rejects.toThrow(UnauthorizedException);
 
       expect(service.commitImport).not.toHaveBeenCalled();
     });
 
-    it('delegates to service.commitImport with trimmed tenantId', async () => {
+    it('delegates to service.commitImport with trimmed tenantId and executedBy', async () => {
       const dto: CommitImportDto = {
         sessionToken,
         mode: 'VALID_ONLY',
@@ -176,9 +177,14 @@ describe('ImportStagingController (Unit)', () => {
 
       service.commitImport.mockResolvedValueOnce(mockResponse);
 
-      const result = await controller.commitImport(dto, ' tenant-1 ');
+      const req = { user: { email: 'owner@cafe.ni', sub: 'u-1' } } as never;
+      const result = await controller.commitImport(dto, req, ' tenant-1 ');
       expect(result).toEqual(mockResponse);
-      expect(service.commitImport).toHaveBeenCalledWith('tenant-1', dto);
+      expect(service.commitImport).toHaveBeenCalledWith(
+        'tenant-1',
+        dto,
+        'owner@cafe.ni',
+      );
     });
   });
 
@@ -322,6 +328,103 @@ describe('ImportStagingController (Unit)', () => {
         'Approved immaterial promotional samples',
         'user-finance-1',
       );
+    });
+  });
+
+  describe('getMigrationReport & exportMigrationReport (#1039)', () => {
+    const sampleReport = {
+      sessionToken,
+      executionType: 'dry_run' as const,
+      generatedAt: '2026-12-10T18:00:00.000Z',
+      executedBy: 'owner@cafe.ni',
+      totalReceived: 3,
+      totalImported: 2,
+      totalRejected: 1,
+      duplicatesDetectedCount: 1,
+      duplicatesDetected: [
+        {
+          rowNumber: 2,
+          productName: 'Café Americano',
+          sku: 'CAF-01',
+          matchedBy: 'NORMALIZED_NAME' as const,
+          targetProductId: 'p-1',
+          targetProductName: null,
+          isConflict: false,
+          conflictReason: null,
+        },
+      ],
+      itemsWithoutCostCount: 1,
+      itemsWithoutCost: [
+        {
+          rowNumber: 2,
+          productName: 'Café Americano',
+          sku: 'CAF-01',
+          detail: 'Sin costo',
+        },
+      ],
+      itemsWithoutCategoryCount: 0,
+      itemsWithoutCategory: [],
+      stockDiscrepanciesCount: 0,
+      stockDiscrepancies: [],
+      rowErrors: [
+        {
+          rowNumber: 3,
+          field: 'precioVenta',
+          rawNombre: 'Roto',
+          reason: 'Precio inválido',
+        },
+      ],
+    };
+
+    it('returns MigrationReportDto from getMigrationReport', async () => {
+      service.getMigrationReport.mockResolvedValueOnce(sampleReport);
+      const req = { user: { email: 'owner@cafe.ni' } } as never;
+      const result = await controller.getMigrationReport(
+        sessionToken,
+        req,
+        ' tenant-1 ',
+      );
+      expect(result).toEqual(sampleReport);
+      expect(service.getMigrationReport).toHaveBeenCalledWith(
+        'tenant-1',
+        sessionToken,
+        'owner@cafe.ni',
+      );
+    });
+
+    it('exports MigrationReport in csv, xlsx, and json and rejects invalid format', async () => {
+      service.getMigrationReport.mockResolvedValue(sampleReport);
+      const req = { user: { email: 'owner@cafe.ni' } } as never;
+
+      const csvFile = await controller.exportMigrationReport(
+        sessionToken,
+        'csv',
+        req,
+        'tenant-1',
+      );
+      expect(csvFile.getHeaders().type).toContain('text/csv');
+
+      const xlsxFile = await controller.exportMigrationReport(
+        sessionToken,
+        'xlsx',
+        req,
+        'tenant-1',
+      );
+      expect(xlsxFile.getHeaders().type).toContain(
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+
+      const jsonFile = await controller.exportMigrationReport(
+        sessionToken,
+        'json',
+        req,
+        'tenant-1',
+      );
+      expect(jsonFile.getHeaders().type).toContain('application/json');
+
+      await expect(
+        controller.exportMigrationReport(sessionToken, 'pdf', req, 'tenant-1'),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

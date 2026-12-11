@@ -47,7 +47,11 @@ import {
   AlertCircle,
   AlertTriangle,
 } from "lucide-react";
-import { CANONICAL_PRODUCT_TEMPLATE_CSV } from "../settings/types";
+import {
+  CANONICAL_PRODUCT_TEMPLATE_CSV,
+  type MigrationReport,
+} from "../settings/types";
+import { MigrationReportCard } from "./migration-report-card";
 
 interface CatalogAcquisitionModalProps {
   open: boolean;
@@ -114,6 +118,8 @@ export function CatalogAcquisitionModal({
   // CSV Import quick form
   const uploadBatchMutation = useUploadImportBatch();
   const commitImportMutation = useCommitImport();
+  const [quickMigrationReport, setQuickMigrationReport] =
+    useState<MigrationReport | null>(null);
   const [csvText, setCsvText] = useState("");
   const [importFeedback, setImportFeedback] = useState<string | null>(null);
 
@@ -205,7 +211,7 @@ export function CatalogAcquisitionModal({
     document.body.removeChild(link);
   };
 
-  const handleQuickCsvSubmit = async () => {
+  const handleQuickCsvSubmit = async (dryRun = false) => {
     const lines = csvText.trim().split("\n").filter(Boolean);
     if (lines.length <= 1) return;
 
@@ -215,7 +221,7 @@ export function CatalogAcquisitionModal({
         nombre: parts[0] || "Producto",
         precioVenta: parts[1] || "50",
         uom: parts[2] || "UN",
-        categoria: parts[3] || "General",
+        categoria: parts[3] || undefined,
       };
     });
 
@@ -225,16 +231,28 @@ export function CatalogAcquisitionModal({
         sessionToken: uploadRes.sessionToken,
         mode: "VALID_ONLY",
         duplicateResolution: "REPLACE",
+        dryRun,
       });
+      if (commitRes.migrationReport) {
+        setQuickMigrationReport(commitRes.migrationReport);
+      }
+      if (dryRun) {
+        setImportFeedback(
+          `Simulación completada: ${commitRes.productsCreated} por crear, ${commitRes.productsUpdated} por actualizar.`,
+        );
+        return;
+      }
       setImportFeedback(`¡Importación exitosa! ${commitRes.productsCreated} productos incorporados.`);
       toast({
         variant: "success",
         title: "Importación exitosa",
         description: `${commitRes.productsCreated} productos incorporados correctamente.`,
       });
-      setTimeout(() => {
-        handleClose();
-      }, 1200);
+      if (!commitRes.migrationReport) {
+        setTimeout(() => {
+          handleClose();
+        }, 1200);
+      }
     } catch (err: unknown) {
       const msg = getApiErrorMessage(err, "No se pudo procesar el archivo");
       setImportFeedback(`Error: ${msg}`);
@@ -610,7 +628,11 @@ export function CatalogAcquisitionModal({
               <p className="text-xs font-medium text-primary text-center">{importFeedback}</p>
             )}
 
-            <div className="flex items-center justify-between pt-2 border-t">
+            {quickMigrationReport && (
+              <MigrationReportCard report={quickMigrationReport} compact />
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
               {onNavigateToTab && (
                 <Button
                   type="button"
@@ -625,13 +647,23 @@ export function CatalogAcquisitionModal({
                   Ir al Asistente Avanzado Staging →
                 </Button>
               )}
-              <div className="flex items-center gap-2 ml-auto">
+              <div className="flex flex-wrap items-center gap-2 ml-auto">
                 <Button type="button" variant="outline" size="sm" onClick={() => setMethod("choice")}>
                   Cancelar
                 </Button>
                 <Button
+                  type="button"
+                  variant="secondary"
                   size="sm"
-                  onClick={handleQuickCsvSubmit}
+                  onClick={() => void handleQuickCsvSubmit(true)}
+                  disabled={!csvText.trim() || uploadBatchMutation.isPending || commitImportMutation.isPending}
+                  data-testid="dry-run-quick-csv-btn"
+                >
+                  Simular (prueba)
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => void handleQuickCsvSubmit(false)}
                   disabled={!csvText.trim() || uploadBatchMutation.isPending || commitImportMutation.isPending}
                   data-testid="submit-quick-csv-btn"
                 >
@@ -640,6 +672,11 @@ export function CatalogAcquisitionModal({
                   )}
                   Importar y Habilitar
                 </Button>
+                {quickMigrationReport?.executionType === "committed" && (
+                  <Button type="button" variant="outline" size="sm" onClick={handleClose}>
+                    Listo, continuar
+                  </Button>
+                )}
               </div>
             </div>
           </div>

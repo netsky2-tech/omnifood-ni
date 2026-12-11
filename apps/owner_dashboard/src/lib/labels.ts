@@ -372,3 +372,11 @@ export const rotationStatusLabels: Record<string, string> = {
   ZERO_SALES: "Sin ventas",
   LOW_ROTATION: "Baja rotación",
 };
+
+/**
+ * Migration report execution types (issue #1039).
+ */
+export const migrationExecutionTypeLabels: Record<string, string> = {
+  dry_run: "Simulación (prueba)",
+  committed: "Importación definitiva",
+};

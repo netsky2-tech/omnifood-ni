@@ -35,6 +35,11 @@ import {
   DuplicateResolution,
   ImportPreviewResponse,
   ImportRowDto,
+  MigrationDuplicateItem,
+  MigrationExecutionType,
+  MigrationQualityItem,
+  MigrationReportDto,
+  MigrationRowErrorItem,
   RowErrorDiagnostic,
   UploadBatchDto,
   UploadRawCsvDto,
@@ -688,6 +693,7 @@ export class ImportStagingService {
   async commitImport(
     tenantId: string,
     dto: CommitImportDto,
+    executedBy = 'SYSTEM',
   ): Promise<CommitSummaryResponse> {
     // Fail closed on a blank tenant before any SQL: the same
     // TenantContextRequiredError contract as the other bound onboarding
@@ -697,6 +703,8 @@ export class ImportStagingService {
     const mode: CommitMode = dto.mode || 'VALID_ONLY';
     const duplicateResolution: DuplicateResolution =
       dto.duplicatePolicy || dto.duplicateResolution || 'REPLACE';
+    const isDryRun = dto.dryRun === true;
+    const normalizedActor = executedBy?.trim() || 'SYSTEM';
 
     // ONE tenant-bound transaction: `app.tenant_id` is bound before the first
     // protected read, and the staging/product/session/receipt reads and
@@ -743,6 +751,52 @@ export class ImportStagingService {
         const existingProducts = await manager.find(Product, {
           where: { tenant_id: trimmedTenant },
         });
+
+        if (isDryRun) {
+          const simulatedNames = new Set(
+            existingProducts.map((p) => p.name.trim().toLowerCase()),
+          );
+          for (const row of validRows) {
+            const productName = (row.parsed_nombre || '').trim();
+            const lowerName = productName.toLowerCase();
+            if (simulatedNames.has(lowerName)) {
+              if (duplicateResolution === 'FAIL') {
+                throw new BadRequestException(
+                  `Producto duplicado detectado: '${productName}'`,
+                );
+              }
+              if (duplicateResolution === 'SKIP') {
+                productsSkipped++;
+              } else {
+                productsUpdated++;
+              }
+            } else {
+              simulatedNames.add(lowerName);
+              productsCreated++;
+            }
+          }
+
+          const totalSimulated = productsCreated + productsUpdated;
+          const migrationReport = this.buildMigrationReportFromRows({
+            sessionToken: dto.sessionToken,
+            executionType: 'dry_run',
+            executedBy: normalizedActor,
+            stagedRows,
+            totalImported: totalSimulated,
+          });
+
+          return {
+            sessionToken: dto.sessionToken,
+            mode,
+            productsCreated,
+            productsUpdated,
+            productsSkipped,
+            totalCommitted: totalSimulated,
+            committedAt: new Date(),
+            executionType: 'dry_run' as const,
+            migrationReport,
+          };
+        }
 
         for (const row of validRows) {
           const productName = (row.parsed_nombre || '').trim();
@@ -832,10 +886,19 @@ export class ImportStagingService {
               totalCommitted: productsCreated + productsUpdated,
               idempotencyKey: dto.idempotencyKey || null,
             },
-            executed_by: 'SYSTEM',
+            executed_by: normalizedActor,
           });
           await manager.save(LegacyOnboardingMigrationReceipt, receipt);
         }
+
+        const totalCommitted = productsCreated + productsUpdated;
+        const migrationReport = this.buildMigrationReportFromRows({
+          sessionToken: dto.sessionToken,
+          executionType: 'committed',
+          executedBy: normalizedActor,
+          stagedRows,
+          totalImported: totalCommitted,
+        });
 
         return {
           sessionToken: dto.sessionToken,
@@ -843,23 +906,229 @@ export class ImportStagingService {
           productsCreated,
           productsUpdated,
           productsSkipped,
-          totalCommitted: productsCreated + productsUpdated,
+          totalCommitted,
           committedAt: new Date(),
+          executionType: 'committed' as const,
+          migrationReport,
         };
       },
     );
 
-    if (this.onboardingSessionService) {
-      await this.onboardingSessionService.ensureOnboardingStarted({
-        tenantId: trimmedTenant,
-        source: OnboardingStartSource.PRODUCT_IMPORT,
-      });
-    }
-    if (this.onboardingStateReconciler) {
-      await this.onboardingStateReconciler.reconcile(trimmedTenant);
+    if (!isDryRun) {
+      if (this.onboardingSessionService) {
+        await this.onboardingSessionService.ensureOnboardingStarted({
+          tenantId: trimmedTenant,
+          source: OnboardingStartSource.PRODUCT_IMPORT,
+        });
+      }
+      if (this.onboardingStateReconciler) {
+        await this.onboardingStateReconciler.reconcile(trimmedTenant);
+      }
     }
 
     return result;
+  }
+
+  async getMigrationReport(
+    tenantId: string,
+    sessionToken: string,
+    executedBy = 'SYSTEM',
+  ): Promise<MigrationReportDto> {
+    const trimmedTenant = resolveTenantContextId(tenantId);
+    const normalizedActor = executedBy?.trim() || 'SYSTEM';
+
+    return runInTenantTransaction(
+      this.dataSource,
+      trimmedTenant,
+      async (manager: EntityManager) => {
+        const stagedRows = await manager.find(ImportStaging, {
+          where: {
+            tenant_id: trimmedTenant,
+            token_sesion_importacion: sessionToken,
+          },
+          order: { row_ordinal: 'ASC', created_at: 'ASC' },
+        });
+
+        if (!stagedRows || stagedRows.length === 0) {
+          throw new NotFoundException(
+            `No se encontraron filas en staging para la sesión ${sessionToken}`,
+          );
+        }
+
+        let sessionStatus: ProductImportSessionStatus | null = null;
+        if (this.sessionRepo) {
+          const session = await manager.findOne(ProductImportSession, {
+            where: { tenant_id: trimmedTenant, id: sessionToken },
+          });
+          sessionStatus = session?.status ?? null;
+        }
+
+        const hasCommittedRows = stagedRows.some(
+          (r) => r.estado_fila === ImportStagingStatus.COMMITTED,
+        );
+        const isCommitted =
+          hasCommittedRows ||
+          sessionStatus === ProductImportSessionStatus.COMMITTED ||
+          sessionStatus === ProductImportSessionStatus.PARTIALLY_COMMITTED;
+
+        const executionType: MigrationExecutionType = isCommitted
+          ? 'committed'
+          : 'dry_run';
+        const totalImported = isCommitted
+          ? stagedRows.filter(
+              (r) => r.estado_fila === ImportStagingStatus.COMMITTED,
+            ).length
+          : stagedRows.filter(
+              (r) => r.estado_fila === ImportStagingStatus.VALIDO,
+            ).length;
+
+        return this.buildMigrationReportFromRows({
+          sessionToken,
+          executionType,
+          executedBy: normalizedActor,
+          stagedRows,
+          totalImported,
+        });
+      },
+    );
+  }
+
+  private buildMigrationReportFromRows(params: {
+    sessionToken: string;
+    executionType: MigrationExecutionType;
+    executedBy: string;
+    stagedRows: ImportStaging[];
+    totalImported: number;
+  }): MigrationReportDto {
+    const rowErrors: MigrationRowErrorItem[] = [];
+    const duplicatesDetected: MigrationDuplicateItem[] = [];
+    const itemsWithoutCost: MigrationQualityItem[] = [];
+    const itemsWithoutCategory: MigrationQualityItem[] = [];
+    const stockDiscrepancies: MigrationQualityItem[] = [];
+    const seenBatchNames = new Set<string>();
+    const seenBatchSkus = new Set<string>();
+
+    params.stagedRows.forEach((row, index) => {
+      const rowNumber = row.row_ordinal ?? index + 1;
+      const productName =
+        (row.parsed_nombre || row.raw_nombre || '').trim() ||
+        `Fila ${rowNumber}`;
+      const sku = (row.parsed_sku || row.raw_sku || '').trim() || null;
+
+      if (row.estado_fila === ImportStagingStatus.ERROR) {
+        const reason =
+          row.mensaje_error_detalle?.trim() || 'Error de validación';
+        rowErrors.push({
+          rowNumber,
+          field: this.inferErrorField(reason),
+          rawNombre: row.raw_nombre ?? undefined,
+          rawSku: row.raw_sku ?? undefined,
+          reason,
+        });
+        return;
+      }
+
+      if (row.matched_by && row.target_product_id) {
+        duplicatesDetected.push({
+          rowNumber,
+          productName,
+          sku,
+          matchedBy: row.matched_by === 'SKU' ? 'SKU' : 'NORMALIZED_NAME',
+          targetProductId: row.target_product_id,
+          targetProductName: null,
+          isConflict: Boolean(row.conflict_reason),
+          conflictReason: row.conflict_reason ?? null,
+        });
+      } else {
+        const normName = productName.toLowerCase();
+        const normSku = sku ? sku.toLowerCase() : null;
+        if (
+          seenBatchNames.has(normName) ||
+          (normSku !== null && seenBatchSkus.has(normSku))
+        ) {
+          duplicatesDetected.push({
+            rowNumber,
+            productName,
+            sku,
+            matchedBy: 'BATCH_DUPLICATE',
+            targetProductId: null,
+            targetProductName: null,
+            isConflict: false,
+            conflictReason: 'Duplicado dentro del mismo lote de importación',
+          });
+        }
+        seenBatchNames.add(normName);
+        if (normSku !== null) {
+          seenBatchSkus.add(normSku);
+        }
+      }
+
+      const rawCostStr = row.raw_costo_insumo?.trim() ?? '';
+      const parsedCost = rawCostStr === '' ? NaN : Number(rawCostStr);
+      if (rawCostStr === '' || Number.isNaN(parsedCost) || parsedCost <= 0) {
+        itemsWithoutCost.push({
+          rowNumber,
+          productName,
+          sku,
+          detail:
+            'Sin costo de insumo registrado; completar vía compra/kardex (R-01/R-02)',
+        });
+      }
+
+      const categoryVal = (row.raw_categoria || '').trim();
+      if (!categoryVal) {
+        itemsWithoutCategory.push({
+          rowNumber,
+          productName,
+          sku,
+          detail: 'Sin categoría asignada',
+        });
+      }
+
+      const rawStockStr = row.raw_stock_inicial?.trim() ?? '';
+      if (rawStockStr !== '') {
+        const parsedStock = Number(rawStockStr);
+        if (Number.isNaN(parsedStock) || parsedStock !== 0) {
+          stockDiscrepancies.push({
+            rowNumber,
+            productName,
+            sku,
+            detail: `Stock inicial informado (${rawStockStr}) no aplicado al catálogo; registrar existencia inicial vía Kardex/Conteo (R-01/R-02)`,
+          });
+        }
+      }
+    });
+
+    return {
+      sessionToken: params.sessionToken,
+      executionType: params.executionType,
+      generatedAt: new Date().toISOString(),
+      executedBy: params.executedBy,
+      totalReceived: params.stagedRows.length,
+      totalImported: params.totalImported,
+      totalRejected: rowErrors.length,
+      duplicatesDetectedCount: duplicatesDetected.length,
+      duplicatesDetected,
+      itemsWithoutCostCount: itemsWithoutCost.length,
+      itemsWithoutCost,
+      itemsWithoutCategoryCount: itemsWithoutCategory.length,
+      itemsWithoutCategory,
+      stockDiscrepanciesCount: stockDiscrepancies.length,
+      stockDiscrepancies,
+      rowErrors,
+    };
+  }
+
+  private inferErrorField(reason: string): string {
+    const lower = reason.toLowerCase();
+    if (lower.includes('nombre')) return 'nombre';
+    if (lower.includes('precio')) return 'precioVenta';
+    if (lower.includes('iva')) return 'porcentajeIva';
+    if (lower.includes('uom') || lower.includes('unidad')) return 'uom';
+    if (lower.includes('sku')) return 'sku';
+    if (lower.includes('costo')) return 'costoInsumo';
+    if (lower.includes('stock')) return 'stockInicial';
+    return 'general';
   }
 
   async getFailedRows(

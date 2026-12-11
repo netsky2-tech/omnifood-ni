@@ -483,6 +483,7 @@ export const commitImportSchema = z.object({
       errorMap: () => ({ message: "duplicateResolution debe ser REPLACE, SKIP o FAIL" }),
     })
     .optional(),
+  dryRun: z.boolean().optional(),
 });
 
 export type CommitImportDto = z.infer<typeof commitImportSchema>;
@@ -502,6 +503,54 @@ export interface UploadSummaryResponse {
   errors: RowErrorDiagnostic[];
 }
 
+export type MigrationExecutionType = "dry_run" | "committed";
+export type MigrationReportExportFormat = "csv" | "xlsx" | "json";
+
+export interface MigrationRowErrorItem {
+  rowNumber: number;
+  field: string;
+  rawNombre?: string;
+  rawSku?: string;
+  reason: string;
+}
+
+export interface MigrationDuplicateItem {
+  rowNumber: number;
+  productName: string;
+  sku: string | null;
+  matchedBy: "NORMALIZED_NAME" | "SKU" | "BATCH_DUPLICATE";
+  targetProductId: string | null;
+  targetProductName: string | null;
+  isConflict: boolean;
+  conflictReason: string | null;
+}
+
+export interface MigrationQualityItem {
+  rowNumber: number;
+  productName: string;
+  sku: string | null;
+  detail: string;
+}
+
+export interface MigrationReport {
+  sessionToken: string;
+  executionType: MigrationExecutionType;
+  generatedAt: string;
+  executedBy: string;
+  totalReceived: number;
+  totalImported: number;
+  totalRejected: number;
+  duplicatesDetectedCount: number;
+  duplicatesDetected: MigrationDuplicateItem[];
+  itemsWithoutCostCount: number;
+  itemsWithoutCost: MigrationQualityItem[];
+  itemsWithoutCategoryCount: number;
+  itemsWithoutCategory: MigrationQualityItem[];
+  stockDiscrepanciesCount: number;
+  stockDiscrepancies: MigrationQualityItem[];
+  rowErrors: MigrationRowErrorItem[];
+}
+
 export interface CommitSummaryResponse {
   sessionToken: string;
   mode: CommitMode;
@@ -510,6 +559,8 @@ export interface CommitSummaryResponse {
   productsSkipped: number;
   totalCommitted: number;
   committedAt: string;
+  executionType?: MigrationExecutionType;
+  migrationReport?: MigrationReport;
 }
 
 export interface ImportProgressState {
