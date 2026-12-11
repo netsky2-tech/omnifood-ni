@@ -327,6 +327,23 @@
     .scope-list { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); font-size: var(--text-body-sm); color: var(--web-text-secondary); }
     @media (max-width: 900px) { .scope-grid { grid-template-columns: minmax(0, 1fr); } }
 
+    /* Roles, permisos granulares y acceso por PIN (#1019) */
+    .rbac-block { margin-top: var(--space-8); padding-top: var(--space-6); border-top: 1px solid var(--web-border-hairline); }
+    .rbac-roles { margin-top: var(--space-4); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+    .rbac-role { background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-md); padding: var(--space-4); }
+    .rbac-role strong { display: block; font-family: var(--font-display); font-size: var(--text-body-md); color: var(--web-text-primary); margin-bottom: var(--space-1); }
+    .rbac-role p { margin: 0; font-size: var(--text-body-sm); color: var(--web-text-secondary); }
+    .rbac-media { margin-top: var(--space-6); display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: var(--space-6); align-items: start; }
+    .rbac-media-item { min-width: 0; }
+    .rbac-media-item .capture-frame { margin-top: 0; }
+    @media (max-width: 900px) {
+      .rbac-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .rbac-media { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .rbac-roles { grid-template-columns: minmax(0, 1fr); }
+    }
+
     /* Galería de reportes reales (#1035): 2 columnas sobrias con capturas sin recorte */
     .reports-gallery { margin-top: var(--space-8); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
     .report-entry { background: var(--web-bg-canvas); border: 1px solid var(--web-border-hairline); border-radius: var(--radius-lg); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; transition: transform var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out); }
@@ -590,6 +607,49 @@
                 <li><strong>Respaldos en la nube:</strong> los datos ya sincronizados cuentan con respaldos diarios programados (sin prometer inmutabilidad certificada ni SLA garantizado); las ventas aún pendientes en una terminal sin red permanecen en el dispositivo hasta reconectar.</li>
                 <li><strong>Inmutabilidad fiscal y propiedad:</strong> las facturas DGI no se borran (solo se anulan con motivo auditado y Nota de Crédito); tus datos son tuyos y los libros exportables salen cuando tu contador los pida.</li>
               </ul>
+            </div>
+          </div>
+
+          <div class="rbac-block" id="roles-permisos">
+            <h4 class="scope-title">Roles, permisos granulares y acceso por PIN en caja</h4>
+            <p class="scope-lead">El sistema separa responsabilidades con 4 roles base y permisos granulares configurables por usuario (anulaciones, descuentos manuales, recetas y reportes gerenciales). En la terminal, cada empleado ingresa con su PIN individual para atribuir cada venta y cierre de turno.</p>
+            <div class="rbac-roles">
+              <div class="rbac-role">
+                <strong>Propietario</strong>
+                <p>Acceso completo al panel web, gestión de usuarios, reportes, precios y configuración del negocio.</p>
+              </div>
+              <div class="rbac-role">
+                <strong>Gerente</strong>
+                <p>Supervisión operativa, revisión de auditoría y permisos delegados según la matriz del propietario.</p>
+              </div>
+              <div class="rbac-role">
+                <strong>Cajero</strong>
+                <p>Cobro en terminal, apertura y cierre de turno; anulaciones y descuentos sensibles protegidos por permiso.</p>
+              </div>
+              <div class="rbac-role">
+                <strong>Mesero</strong>
+                <p>Atención de mesas y toma de pedidos en terminal sin acceso a reportes gerenciales ni configuración.</p>
+              </div>
+            </div>
+            <div class="rbac-media">
+              <div class="rbac-media-item">
+                <figure class="capture-frame">
+                  <a class="shot capture-shot" href="media/dsh_17_gestion_usuarios.webp" data-shot="Panel de administración: gestión de usuarios, roles y permisos granulares (datos de demostración)" aria-label="Ampliar captura de gestión de usuarios y roles">
+                    <img src="media/dsh_17_gestion_usuarios.webp" width="1440" height="900" alt="Pantalla de Gestión de Usuarios en el panel web de NHILOS POS con roles Cajero, Gerente y Dueño y acceso a permisos por usuario (datos de demostración)" loading="lazy" decoding="async">
+                    <span class="shot-cta">Ampliar captura de gestión de usuarios y roles</span>
+                  </a>
+                </figure>
+                <p class="demo-tag">Captura real del panel · datos de demostración</p>
+              </div>
+              <div class="rbac-media-item">
+                <figure class="capture-frame capture-frame--phone">
+                  <a class="shot capture-shot" href="media/pos_02_login_pin.webp" data-shot="Terminal POS: acceso individual por PIN de empleado (datos de demostración)" aria-label="Ampliar captura de acceso por PIN en terminal">
+                    <img src="media/pos_02_login_pin.webp" width="800" height="1280" alt="Pantalla de ingreso por PIN individual de cajero en la terminal táctil de NHILOS POS (datos de demostración)" loading="lazy" decoding="async">
+                    <span class="shot-cta">Ampliar captura de acceso por PIN en terminal</span>
+                  </a>
+                </figure>
+                <p class="demo-tag">Captura real de la terminal · datos de demostración</p>
+              </div>
             </div>
           </div>
         </div>
