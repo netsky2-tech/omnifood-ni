@@ -624,3 +624,25 @@ test("G16 (#1019): #roles-permisos lists 4 product roles, granular permissions, 
   assert.ok(rbacBlock.includes("media/dsh_17_gestion_usuarios.webp"), "missing dsh_17_gestion_usuarios.webp");
   assert.ok(rbacBlock.includes("media/pos_02_login_pin.webp"), "missing pos_02_login_pin.webp");
 });
+
+// #1024: operational Q&A (mobile/PC web, catalog sync, ticket PNG logo, variants, unit-only sales)
+test("G17 (#1024): #operacion-cotidiana and #equipo answer mobile/PC web access, catalog sync, ticket PNG logo, variants, and unit-only sales", () => {
+  const eqTxt = txt(vis.split('id="equipo"')[1].split("</div>")[0]);
+  assert.match(eqTxt, /teléfono o computadora/i);
+  assert.match(eqTxt, /terminales táctiles Android/i);
+
+  const opsTxt = txt(vis.split('id="operacion-cotidiana"')[1].split('id="seguridad-datos"')[0]);
+  assert.match(opsTxt, /navegador/i);
+  assert.match(opsTxt, /teléfono o computadora/i);
+  assert.match(opsTxt, /únicamente desde el panel web/i);
+  assert.match(opsTxt, /5 minutos/i);
+  assert.match(opsTxt, /sin detener ni cerrar los turnos abiertos/i);
+  assert.match(opsTxt, /logotipo/i);
+  assert.match(opsTxt, /\bPNG\b/);
+  assert.match(opsTxt, /ticket térmico/i);
+  assert.match(opsTxt, /variantes/i);
+  assert.match(opsTxt, /ajuste de precio/i);
+  assert.match(opsTxt, /modificadores/i);
+  assert.match(opsTxt, /no vende por báscula/i);
+  assert.match(opsTxt, /gramos y mililitros/i);
+});
