@@ -540,3 +540,17 @@ test("G28 (#1014): delimits gross margin over recipe/ingredient costs vs expense
   assert.match(plain, /estado de resultados \(PyL\) completo/i);
   assert.match(plain, /libros de ventas, cierres Z, anulaciones y notas de crédito/i);
 });
+
+// G29 (issue #1027): unit-of-measure conversion (cases -> units/grams) and purchase boundaries
+test("G29 (#1027): #kardex and #marco document UOM purchase conversion and direct-invoice purchase boundaries", () => {
+  const { vis } = loadPage();
+  const kardexTxt = txt((vis.split('id="kardex"')[1] || "").split("</section>")[0] || "");
+  const marcoTxt = txt((vis.split('id="marco"')[1] || "").split("</section>")[0] || "");
+  assert.match(kardexTxt, /Conversión automática de compras/i);
+  assert.match(kardexTxt, /caja de 24/i);
+  assert.match(kardexTxt, /factor de conversión/i);
+  assert.match(kardexTxt, /divide el costo unitario automáticamente/i);
+  assert.match(marcoTxt, /facturas de compra recibidas/i);
+  assert.match(marcoTxt, /sin ciclo de órdenes de compra parciales/i);
+  assert.match(marcoTxt, /prorrateo automático de flete o costos de importación/i);
+});
