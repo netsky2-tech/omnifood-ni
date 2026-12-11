@@ -167,7 +167,7 @@ security_profiles|parent-owned
 shrinkage_details|parent-owned
 
 # ---------------------------------------------------------------------------
-# global — reviewed platform / pre-tenant / infrastructure exceptions. (11)
+# global — reviewed platform / pre-tenant / infrastructure exceptions. (12)
 # ---------------------------------------------------------------------------
 # TypeORM migration ledger; the bootstrap record of the schema itself.
 migrations|global
@@ -192,6 +192,9 @@ plan_capability|global
 # Migration-time capture of the prior RLS state of the credit-note tables,
 # used by AddCreditNoteProvenance to re-apply guards; schema infrastructure.
 credit_note_provenance_rls_baseline|global
+# #1009 (Slice 1): Control-plane operator identities (PLATFORM_ADMIN).
+# Intentionally global (no tenant_id) and isolated from tenant `users`.
+platform_admins|global
 
 # ---------------------------------------------------------------------------
 # debt — explicit temporary tenant isolation debt. (0 — #512 closed!)

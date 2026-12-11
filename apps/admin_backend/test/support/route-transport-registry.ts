@@ -40,7 +40,7 @@ const METHOD_METADATA = 'method';
 const GUARDS_METADATA = '__guards__';
 
 /** Who authorizes the HTTP transmission of a request. */
-export type TransportClass = 'device' | 'human' | 'public';
+export type TransportClass = 'device' | 'human' | 'platform' | 'public';
 
 export interface RouteRecord {
   controller: string;
@@ -83,6 +83,9 @@ export const DEVICE_GUARD = 'SyncTransportGuard';
 
 /** Guards that authenticate a human session (identity JWT). */
 export const HUMAN_AUTH_GUARDS = ['AuthGuard', 'AuthoritativeCurrentUserGuard'];
+
+/** Guards that authenticate a control-plane operator (platform JWT). */
+export const PLATFORM_AUTH_GUARDS = ['PlatformAuthGuard'];
 
 /**
  * Guards that harden a route without being an authentication boundary.
@@ -386,6 +389,17 @@ export function verifyRouteTransportRegistry(
           ),
         );
       }
+      const platformGuards = route.guards.filter((guard) =>
+        PLATFORM_AUTH_GUARDS.includes(guard),
+      );
+      if (platformGuards.length > 0) {
+        findings.push(
+          finding(
+            route,
+            `declared device but carries platform authentication guard(s): ${platformGuards.join(', ')}`,
+          ),
+        );
+      }
     } else if (transport === 'human') {
       if (!route.guards.some((guard) => HUMAN_AUTH_GUARDS.includes(guard))) {
         findings.push(
@@ -400,6 +414,45 @@ export function verifyRouteTransportRegistry(
           finding(
             route,
             `declared human but carries the device transport guard ${DEVICE_GUARD}`,
+          ),
+        );
+      }
+      const platformGuards = route.guards.filter((guard) =>
+        PLATFORM_AUTH_GUARDS.includes(guard),
+      );
+      if (platformGuards.length > 0) {
+        findings.push(
+          finding(
+            route,
+            `declared human but carries platform authentication guard(s): ${platformGuards.join(', ')}`,
+          ),
+        );
+      }
+    } else if (transport === 'platform') {
+      if (!route.guards.some((guard) => PLATFORM_AUTH_GUARDS.includes(guard))) {
+        findings.push(
+          finding(
+            route,
+            'declared platform but carries no platform authentication guard',
+          ),
+        );
+      }
+      if (route.guards.includes(DEVICE_GUARD)) {
+        findings.push(
+          finding(
+            route,
+            `declared platform but carries the device transport guard ${DEVICE_GUARD}`,
+          ),
+        );
+      }
+      const humanGuards = route.guards.filter((guard) =>
+        HUMAN_AUTH_GUARDS.includes(guard),
+      );
+      if (humanGuards.length > 0) {
+        findings.push(
+          finding(
+            route,
+            `declared platform but carries human authentication guard(s): ${humanGuards.join(', ')}`,
           ),
         );
       }
@@ -441,6 +494,7 @@ export function verifyRouteTransportRegistry(
 // The transport registry: every registered controller must appear here.
 // `device` = POS device sync transport (SyncTransportGuard);
 // `human` = human session transport (identity JWT);
+// `platform` = control-plane operator transport (PlatformAuthGuard);
 // `public` = deliberately unauthenticated, listed with a one-line reason.
 // A controller missing from this list fails the registry test, so a new
 // surface cannot be added silently.
@@ -752,6 +806,27 @@ export const TRANSPORT_DECLARATIONS: TransportDeclaration[] = [
         httpMethod: 'POST',
         handlerPath: 'terminals/:terminalId/recovery-code',
         transport: 'human',
+      },
+    ],
+  },
+  // Issue #1009 (Slice 1): Control-plane operator authentication endpoints.
+  {
+    controller: 'PlatformAuthController',
+    transport: 'platform',
+    overrides: [
+      {
+        httpMethod: 'POST',
+        handlerPath: 'login',
+        transport: 'public',
+        reason:
+          'Pre-auth control-plane credential exchange; rate-limited by ThrottlerGuard',
+      },
+      {
+        httpMethod: 'POST',
+        handlerPath: 'refresh',
+        transport: 'public',
+        reason:
+          'Pre-auth control-plane refresh token exchange; rate-limited by ThrottlerGuard',
       },
     ],
   },

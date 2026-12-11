@@ -115,6 +115,8 @@ import { TenantEntitlementOverride } from '../../modules/entitlements/entities/t
 import { TenantEntitlementChangeHistory } from '../../modules/entitlements/entities/tenant-entitlement-change-history.entity';
 import { EntitlementsModule } from '../../modules/entitlements/entitlements.module';
 import { ReleasesModule } from '../../modules/releases/releases.module';
+import { PlatformAdmin } from '../../modules/platform/entities/platform-admin.entity';
+import { PlatformModule } from '../../modules/platform/platform.module';
 export const getRequiredConfigValue = (
   configService: ConfigService,
   key: string,
@@ -240,6 +242,7 @@ export const createTypeOrmOptions = (configService: ConfigService) => ({
     TenantSubscription,
     TenantEntitlementOverride,
     TenantEntitlementChangeHistory,
+    PlatformAdmin,
   ],
   synchronize: false,
 });
@@ -279,6 +282,7 @@ export const createTypeOrmOptions = (configService: ConfigService) => ({
     DeviceSyncModule,
     ReleasesModule,
     EntitlementsModule,
+    PlatformModule,
   ],
   controllers: [AppController],
   providers: [AppService],
