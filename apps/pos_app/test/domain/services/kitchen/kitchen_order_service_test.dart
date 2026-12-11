@@ -320,5 +320,66 @@ void main() {
         expect(customer.tableName, 'Juan Pérez');
       },
     );
+
+    test(
+      'issue #993: autoDispatch=true clears order on markOrderReady and increments getCompletedTodayCount',
+      () async {
+        final orders = await kitchenService.sendDirectSaleToKitchen(
+          invoiceId: 'tick-993-auto',
+          invoiceNumber: '001-001-01-00000010',
+          items: const [
+            CartItem(productId: 'p-burger', productName: 'Hamburguesa Sencilla', quantity: 1, unitPrice: 120, taxRate: 0.15),
+          ],
+          buzzerNumber: '7',
+        );
+        final order = orders.single;
+
+        expect(await kitchenService.getCompletedTodayCount(), 0);
+
+        final served = await kitchenService.completeAndDispatchOrder(order.id);
+        expect(served.status, 'ENTREGADO');
+        expect(served.readyAt, isNotNull);
+        expect(served.servedAt, isNotNull);
+
+        final active = await kitchenService.getActiveOrders();
+        expect(active, isEmpty);
+        expect(await kitchenService.getCompletedTodayCount(), 1);
+      },
+    );
+
+    test(
+      'issue #993: markItemStatus with autoDispatch=true dispatches only when last item is LISTO',
+      () async {
+        final orders = await kitchenService.sendDirectSaleToKitchen(
+          invoiceId: 'tick-993-items',
+          invoiceNumber: '001-001-01-00000011',
+          items: const [
+            CartItem(productId: 'p-burger', productName: 'Hamburguesa Sencilla', quantity: 1, unitPrice: 120, taxRate: 0.15),
+            CartItem(productId: 'p-taco', productName: 'Tacos de Res', quantity: 1, unitPrice: 100, taxRate: 0.15),
+          ],
+          buzzerNumber: '9',
+        );
+        final order = orders.single;
+        expect(order.items.length, 2);
+
+        final afterFirst = await kitchenService.markItemStatus(
+          orderId: order.id,
+          itemId: order.items[0].id,
+          status: 'LISTO',
+          autoDispatch: true,
+        );
+        expect(afterFirst.status, 'PENDIENTE');
+        expect((await kitchenService.getActiveOrders()).length, 1);
+
+        final afterSecond = await kitchenService.markItemStatus(
+          orderId: order.id,
+          itemId: order.items[1].id,
+          status: 'LISTO',
+          autoDispatch: true,
+        );
+        expect(afterSecond.status, 'ENTREGADO');
+        expect(await kitchenService.getActiveOrders(), isEmpty);
+      },
+    );
   });
 }

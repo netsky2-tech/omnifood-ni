@@ -5,6 +5,7 @@ import '../../../data/models/local_config_entity.dart';
 import '../../models/config/supervision_policy.dart';
 import '../../models/config/tenant_config.dart';
 import '../../models/config/tenant_operation_mode.dart';
+import '../../models/kitchen/kds_dispatch_mode.dart';
 
 /// Service responsible for managing tenant operational mode and adaptive POS configuration.
 /// Offline-first persisted in local SQLite [local_configs] table.
@@ -18,6 +19,7 @@ class TenantConfigService {
   static const String buzzerPagerRequiredKey = 'buzzer_pager_required';
   static const String tableServiceEnabledKey = 'table_service_enabled';
   static const String autoPrintKitchenTicketKey = 'auto_print_kitchen_ticket';
+  static const String kdsDispatchModeKey = 'kds_dispatch_mode';
 
   /// SOHO-P3 S1b: owner-configured manual discount caps, projected from the
   /// fiscal snapshot by [FiscalProjectionKeys.maxDiscountAmount] /
@@ -249,6 +251,30 @@ class TenantConfigService {
   Future<bool> isHybrid() async => (await getOperationMode()).isHybrid;
   Future<bool> supportsTables() async => (await getOperationMode()).supportsTables;
   Future<bool> supportsBuzzerPager() async => (await getOperationMode()).supportsBuzzerPager;
+
+  /// Resolves the tenant's KDS dispatch mode from [local_configs], falling
+  /// back to the topology default (`FOODPARK_QSR` -> auto-dispatch on complete,
+  /// `RESTAURANT`/`HYBRID` -> explicit dispatch).
+  Future<KdsDispatchMode> getKdsDispatchMode() async {
+    final entity = await _configDao.getConfigByKey(kdsDispatchModeKey);
+    final explicit = KdsDispatchMode.tryParse(entity?.value);
+    if (explicit != null) {
+      return explicit;
+    }
+    return KdsDispatchMode.defaultForOperationMode(await getOperationMode());
+  }
+
+  /// Persists an explicit KDS dispatch mode override, or clears it (null) to
+  /// revert to the active topology default.
+  Future<void> setKdsDispatchMode(KdsDispatchMode? mode) async {
+    await _configDao.saveConfig(
+      LocalConfigEntity(
+        key: kdsDispatchModeKey,
+        value: mode?.code ?? '',
+        description: 'KDS dispatch mode override (AUTO_DISPATCH | EXPLICIT_DISPATCH)',
+      ),
+    );
+  }
 
   void dispose() {
     _modeStreamController.close();
