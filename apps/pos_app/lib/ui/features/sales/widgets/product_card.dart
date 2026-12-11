@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../design_system/nhilos_tokens.dart';
 import '../../../../domain/models/inventory/product.dart';
+import '../../../../domain/services/inventory/theoretical_availability_calculator.dart';
 import 'product_card_thumbnail.dart';
 import 'product_grid_geometry.dart';
 
@@ -18,6 +19,7 @@ class ProductCard extends StatelessWidget {
     required this.product,
     required this.onTap,
     this.promoLabel,
+    this.availability,
   });
 
   final Product product;
@@ -30,11 +32,24 @@ class ProductCard extends StatelessWidget {
   /// `PROMO`), or null when the product has no active promotion.
   final String? promoLabel;
 
+  /// #517: Optional non-blocking theoretical availability badge.
+  /// Never disables [onTap].
+  final ProductTheoreticalAvailability? availability;
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isPromo = promoLabel != null;
     final price = product.sellPrice.toStringAsFixed(2);
+    final showAvailability =
+        availability != null &&
+        availability!.status != TheoreticalAvailabilityStatus.unknown &&
+        availability!.availablePortions != null;
+    final availabilitySemantic = showAvailability
+        ? (availability!.status == TheoreticalAvailabilityStatus.outOfStock
+            ? ', sin stock teórico'
+            : ', ${availability!.availablePortions} disponibles teóricos')
+        : '';
 
     // One accessible node: TalkBack reads product + price as a single button
     // instead of walking the photo, the name and the price separately (§46).
@@ -43,8 +58,8 @@ class ProductCard extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       label: isPromo
-          ? '${product.name}, C\$ $price, promoción $promoLabel'
-          : '${product.name}, C\$ $price',
+          ? '${product.name}, C\$ $price, promoción $promoLabel$availabilitySemantic'
+          : '${product.name}, C\$ $price$availabilitySemantic',
       child: Card(
         margin: const EdgeInsets.all(ProductGridGeometry.cardMargin),
         elevation: 0,
@@ -130,6 +145,15 @@ class ProductCard extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (showAvailability)
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: _AvailabilityBadge(
+                        productId: product.id,
+                        availability: availability!,
+                      ),
+                    ),
                   if (isPromo)
                     Positioned(
                       top: 6,
@@ -158,6 +182,66 @@ class ProductCard extends StatelessWidget {
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _AvailabilityBadge extends StatelessWidget {
+  const _AvailabilityBadge({
+    required this.productId,
+    required this.availability,
+  });
+
+  final String productId;
+  final ProductTheoreticalAvailability availability;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final portions = availability.availablePortions ?? 0;
+    final isOutOfStock =
+        availability.status == TheoreticalAvailabilityStatus.outOfStock;
+    final isLow = !isOutOfStock && portions <= 3;
+
+    final Color backgroundColor;
+    final Color foregroundColor;
+    final String label;
+
+    if (isOutOfStock) {
+      backgroundColor = colorScheme.errorContainer;
+      foregroundColor = colorScheme.onErrorContainer;
+      label = '0';
+    } else if (isLow) {
+      backgroundColor = Colors.amber.shade100;
+      foregroundColor = Colors.amber.shade900;
+      label = '~$portions';
+    } else {
+      backgroundColor = colorScheme.surfaceContainerHigh.withValues(alpha: 0.92);
+      foregroundColor = colorScheme.onSurfaceVariant;
+      label = '$portions';
+    }
+
+    return Container(
+      key: Key('product_availability_badge_$productId'),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: NhilosRadii.badgeRadius,
+        border: Border.all(
+          color: foregroundColor.withValues(alpha: 0.25),
+          width: 0.8,
+        ),
+      ),
+      child: Text(
+        label,
+        style: NhilosTextStyles.tabular(
+          base: TextStyle(
+            color: foregroundColor,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     );
