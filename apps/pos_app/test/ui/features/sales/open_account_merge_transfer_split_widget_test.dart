@@ -38,10 +38,10 @@ class MockSaleViewModelF9 extends MockSaleViewModel {
   Future<HoldTicket> transferHoldTicket({
     required HoldTicket? ticket,
     String? targetTableId,
-    bool clearTable = false,
+    bool? clearTable = false,
     String? waiterId,
     String? waiterName,
-    bool clearWaiter = false,
+    bool? clearWaiter = false,
   }) =>
       super.noSuchMethod(
         Invocation.method(#transferHoldTicket, null, {
