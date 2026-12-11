@@ -108,7 +108,7 @@ describe('AddTenantSlug1809350000000 (db)', () => {
       const slugs = await readSlugs(dataSource, schema);
       const byId = new Map(slugs.map((row) => [row.id, row.slug]));
       expect(byId.get(tenantA)).toBe('mi-negocio');
-      expect(byId.get(tenantB)).toBe('caf-el-nica');
+      expect(byId.get(tenantB)).toBe('cafe-el-nica');
       expect(byId.get(tenantC)).toBe('q80-food-park-2024');
     });
   }, 30000);

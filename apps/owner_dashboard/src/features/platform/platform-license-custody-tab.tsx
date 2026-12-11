@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2, HardDrive, KeyRound, ShieldAlert } from "lucide-react";
+import { AlertCircle, CheckCircle2, Copy, HardDrive, KeyRound, Link2, ShieldAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,13 +24,16 @@ import {
 import { isApiError } from "@/lib/api";
 import {
   fetchPlatformTenantLicenseHistory,
+  fetchPlatformTenantLinkingCodes,
   fetchPlatformTenantTerminals,
+  generatePlatformLinkingCode,
   updatePlatformTenantLicense,
   upsertPlatformTerminalCustody,
 } from "./platform-api";
 import type {
   HardwareOwnershipMode,
   LicenseStatus,
+  PlatformGeneratedLinkingCode,
   PlatformOfflineLicenseSummary,
 } from "./platform-types";
 
@@ -141,6 +144,14 @@ export function PlatformLicenseCustodyTab({
   const [custodyMessage, setCustodyMessage] = useState<string | null>(null);
   const [custodyError, setCustodyError] = useState<string | null>(null);
 
+  const [linkingExpiryMinutes, setLinkingExpiryMinutes] = useState("15");
+  const [replacesTerminalId, setReplacesTerminalId] = useState("");
+  const [linkingGenerating, setLinkingGenerating] = useState(false);
+  const [linkingError, setLinkingError] = useState<string | null>(null);
+  const [generatedCode, setGeneratedCode] =
+    useState<PlatformGeneratedLinkingCode | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+
   const terminalsQuery = useQuery({
     queryKey: ["platform", "tenant", tenantId, "terminals"],
     queryFn: () => fetchPlatformTenantTerminals(tenantId),
@@ -150,6 +161,46 @@ export function PlatformLicenseCustodyTab({
     queryKey: ["platform", "tenant", tenantId, "license-history"],
     queryFn: () => fetchPlatformTenantLicenseHistory(tenantId),
   });
+
+  const linkingCodesQuery = useQuery({
+    queryKey: ["platform", "tenant", tenantId, "linking-codes"],
+    queryFn: () => fetchPlatformTenantLinkingCodes(tenantId),
+  });
+
+  async function handleGenerateLinkingCode(event: FormEvent) {
+    event.preventDefault();
+    setLinkingError(null);
+    setCopiedCode(false);
+    setLinkingGenerating(true);
+
+    try {
+      const created = await generatePlatformLinkingCode(tenantId, {
+        expiry_minutes: Number(linkingExpiryMinutes) || 15,
+        replaces_terminal_id: replacesTerminalId || undefined,
+      });
+      setGeneratedCode(created);
+      await queryClient.invalidateQueries({
+        queryKey: ["platform", "tenant", tenantId, "linking-codes"],
+      });
+    } catch (err: unknown) {
+      setLinkingError(
+        isApiError(err)
+          ? err.message
+          : "No se pudo generar el código de vinculación.",
+      );
+    } finally {
+      setLinkingGenerating(false);
+    }
+  }
+
+  function handleCopyCode() {
+    if (!generatedCode) return;
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(generatedCode.code).then(() => {
+        setCopiedCode(true);
+      });
+    }
+  }
 
   async function handleLicenseSubmit(event: FormEvent) {
     event.preventDefault();
@@ -254,6 +305,7 @@ export function PlatformLicenseCustodyTab({
 
   const terminals = terminalsQuery.data?.items ?? [];
   const events = historyQuery.data?.items ?? [];
+  const linkingCodes = linkingCodesQuery.data?.items ?? [];
 
   return (
     <div className="space-y-6">
@@ -512,6 +564,154 @@ export function PlatformLicenseCustodyTab({
                       </TableCell>
                       <TableCell className="text-xs text-slate-500">
                         {formatDateTime(term.updated_at)}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-slate-200">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Link2 className="h-4 w-4 text-[#013a57]" />
+            Vinculación de terminales (Código de 6 caracteres)
+          </CardTitle>
+          <CardDescription>
+            Genere un código temporal de un solo uso para vincular una terminal POS sin iniciar sesión como propietario.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {linkingError && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Error al generar código</AlertTitle>
+              <AlertDescription>{linkingError}</AlertDescription>
+            </Alert>
+          )}
+
+          <form
+            onSubmit={(e) => void handleGenerateLinkingCode(e)}
+            className="grid gap-4 sm:grid-cols-3"
+          >
+            <div className="space-y-2">
+              <Label htmlFor="linking-expiry">Vigencia del código</Label>
+              <select
+                id="linking-expiry"
+                className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900"
+                value={linkingExpiryMinutes}
+                onChange={(e) => setLinkingExpiryMinutes(e.target.value)}
+              >
+                <option value="15">15 minutos</option>
+                <option value="60">60 minutos</option>
+                <option value="1440">24 horas</option>
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="linking-replaces">
+                Reemplazar terminal (opcional)
+              </Label>
+              <select
+                id="linking-replaces"
+                className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900"
+                value={replacesTerminalId}
+                onChange={(e) => setReplacesTerminalId(e.target.value)}
+              >
+                <option value="">Nueva terminal</option>
+                {terminals.map((term) => (
+                  <option key={term.terminal_id} value={term.terminal_id}>
+                    {term.terminal_id}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-end">
+              <Button
+                type="submit"
+                className="w-full bg-[#013a57] text-white hover:bg-[#012d44]"
+                disabled={linkingGenerating}
+              >
+                {linkingGenerating
+                  ? "Generando…"
+                  : "Generar código de vinculación"}
+              </Button>
+            </div>
+          </form>
+
+          {generatedCode && (
+            <div className="flex flex-col gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="text-xs font-medium uppercase tracking-wider text-emerald-800">
+                  Código activo para {generatedCode.slug}
+                </div>
+                <div className="mt-1 font-mono text-2xl font-bold tracking-[0.25em] text-emerald-950">
+                  {generatedCode.code}
+                </div>
+                <div className="mt-1 text-xs text-emerald-700">
+                  Expira: {formatDateTime(generatedCode.expires_at)}
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleCopyCode}
+              >
+                <Copy className="mr-1.5 h-3.5 w-3.5" />
+                {copiedCode ? "Copiado" : "Copiar código"}
+              </Button>
+            </div>
+          )}
+
+          <div className="rounded-md border border-slate-200">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Estado</TableHead>
+                  <TableHead>Terminal vinculada</TableHead>
+                  <TableHead>Expira</TableHead>
+                  <TableHead>Reclamado</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {linkingCodes.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={4}
+                      className="text-center text-sm text-slate-500"
+                    >
+                      No hay códigos de vinculación recientes.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  linkingCodes.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            item.status === "ACTIVE"
+                              ? "success"
+                              : item.status === "CLAIMED"
+                                ? "secondary"
+                                : "outline"
+                          }
+                        >
+                          {item.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs">
+                        {item.deviceId ?? "—"}
+                      </TableCell>
+                      <TableCell className="text-xs text-slate-600">
+                        {formatDateTime(item.expiresAt)}
+                      </TableCell>
+                      <TableCell className="text-xs text-slate-600">
+                        {formatDateTime(item.claimedAt)}
                       </TableCell>
                     </TableRow>
                   ))

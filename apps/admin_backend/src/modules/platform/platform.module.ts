@@ -4,6 +4,7 @@ import { CatalogModule } from '../catalog/catalog.module';
 import { EntitlementsModule } from '../entitlements/entitlements.module';
 import { IdentityGuardsModule } from '../identity/guards/identity-guards.module';
 import { LicensingModule } from '../licensing/licensing.module';
+import { OnboardingModule } from '../onboarding/onboarding.module';
 import { PlatformJwtConfigModule } from './config/platform-jwt.config';
 import { PlatformAuthController } from './controllers/platform-auth.controller';
 import { PlatformTenantsController } from './controllers/platform-tenants.controller';
@@ -20,6 +21,7 @@ import { PlatformTenantsService } from './services/platform-tenants.service';
     EntitlementsModule,
     CatalogModule,
     LicensingModule,
+    OnboardingModule,
   ],
   controllers: [PlatformAuthController, PlatformTenantsController],
   providers: [PlatformAuthService, PlatformAuthGuard, PlatformTenantsService],

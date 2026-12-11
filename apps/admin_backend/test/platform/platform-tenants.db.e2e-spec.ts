@@ -357,4 +357,142 @@ describe('Platform Control Plane Tenants API (DB E2E)', () => {
       .set('Authorization', `Bearer ${ownerToken}`)
       .expect(200);
   });
+
+  it('supports diacritic-aware slug availability, explicit collision rejection, status toggle, and platform linking codes (#883)', async () => {
+    const http = app.getHttpServer() as Parameters<typeof request>[0];
+
+    // 1. Live slug availability check transliterates Spanish diacritics
+    const availRes = await request(http)
+      .get('/api/platform/tenants/slug-availability')
+      .query({ slug: 'Casa del Café' })
+      .set('Authorization', `Bearer ${platformToken}`)
+      .expect(200);
+
+    expect(availRes.body).toEqual({
+      slug: 'casa-del-cafe',
+      available: true,
+      conflict_tenant_name: null,
+    });
+
+    // 2. Provision tenant with Spanish diacritics (ñ + accent) -> clean ASCII slug
+    const createRes = await request(http)
+      .post('/api/platform/tenants')
+      .set('Authorization', `Bearer ${platformToken}`)
+      .send({
+        name: 'La Cabaña del Café',
+        owner_name: 'María López',
+        owner_email: 'maria@cabana.ni',
+        owner_password: 'OwnerPassword#2026!',
+        owner_pin: '654321',
+        plan_code: 'OPERACION',
+      })
+      .expect(201);
+
+    const tenantId = createRes.body.tenant.id as string;
+    expect(createRes.body.tenant.slug).toBe('la-cabana-del-cafe');
+
+    // 3. Slug availability now reports unavailable with conflict tenant name
+    const takenRes = await request(http)
+      .get('/api/platform/tenants/slug-availability')
+      .query({ slug: 'la-cabana-del-cafe' })
+      .set('Authorization', `Bearer ${platformToken}`)
+      .expect(200);
+
+    expect(takenRes.body).toEqual({
+      slug: 'la-cabana-del-cafe',
+      available: false,
+      conflict_tenant_name: 'La Cabaña del Café',
+    });
+
+    // 4. Duplicate slug on manual provisioning fails with 409 Conflict (never silent -2)
+    await request(http)
+      .post('/api/platform/tenants')
+      .set('Authorization', `Bearer ${platformToken}`)
+      .send({
+        name: 'Otra Cabaña',
+        slug: 'la-cabana-del-cafe',
+        owner_name: 'Pedro Ruiz',
+        owner_email: 'pedro@otracabana.ni',
+        owner_password: 'OwnerPassword#2026!',
+        owner_pin: '112233',
+        plan_code: 'ESENCIAL',
+      })
+      .expect(409);
+
+    // 5. Invalid slug that normalizes to empty fails with 400 Bad Request
+    await request(http)
+      .post('/api/platform/tenants')
+      .set('Authorization', `Bearer ${platformToken}`)
+      .send({
+        name: 'Negocio Valido',
+        slug: '!!!',
+        owner_name: 'Ana Gómez',
+        owner_email: 'ana@valido.ni',
+        owner_password: 'OwnerPassword#2026!',
+        owner_pin: '445566',
+        plan_code: 'ESENCIAL',
+      })
+      .expect(400);
+
+    // 6. Toggle tenant active/suspended status
+    const suspendRes = await request(http)
+      .patch(`/api/platform/tenants/${tenantId}/status`)
+      .set('Authorization', `Bearer ${platformToken}`)
+      .send({
+        is_active: false,
+        reason: 'Suspensión temporal por falta de pago',
+      })
+      .expect(200);
+
+    expect(suspendRes.body.is_active).toBe(false);
+
+    const detailSuspendedRes = await request(http)
+      .get(`/api/platform/tenants/${tenantId}`)
+      .set('Authorization', `Bearer ${platformToken}`)
+      .expect(200);
+    expect(detailSuspendedRes.body.tenant.is_active).toBe(false);
+
+    const reactivateRes = await request(http)
+      .patch(`/api/platform/tenants/${tenantId}/status`)
+      .set('Authorization', `Bearer ${platformToken}`)
+      .send({
+        is_active: true,
+        reason: 'Pago confirmado por operador',
+      })
+      .expect(200);
+
+    expect(reactivateRes.body.is_active).toBe(true);
+
+    // 7. Generate and list terminal linking codes from Platform Control Plane, then claim via POS pre-auth seam
+    const codeRes = await request(http)
+      .post(`/api/platform/tenants/${tenantId}/linking-codes`)
+      .set('Authorization', `Bearer ${platformToken}`)
+      .send({ expiry_minutes: 30 })
+      .expect(201);
+
+    const linkingCode = codeRes.body.code as string;
+    expect(linkingCode).toMatch(/^[A-Z0-9]{6}$/);
+    expect(codeRes.body.tenant_id).toBe(tenantId);
+    expect(codeRes.body.slug).toBe('la-cabana-del-cafe');
+
+    const listCodesRes = await request(http)
+      .get(`/api/platform/tenants/${tenantId}/linking-codes`)
+      .set('Authorization', `Bearer ${platformToken}`)
+      .expect(200);
+
+    expect(listCodesRes.body.items.length).toBeGreaterThanOrEqual(1);
+    expect(listCodesRes.body.items[0].status).toBe('ACTIVE');
+
+    const claimRes = await request(http)
+      .post('/api/onboarding/activation/link')
+      .send({
+        code: linkingCode,
+        deviceId: 'POS-TERM-CABANA-01',
+      })
+      .expect(200);
+
+    expect(claimRes.body.tenantId).toBe(tenantId);
+    expect(claimRes.body.slug).toBe('la-cabana-del-cafe');
+    expect(claimRes.body.deviceId).toBe('POS-TERM-CABANA-01');
+  });
 });

@@ -11,12 +11,16 @@ import type {
   PlatformCatalog,
   PlatformEntitlementHistoryItem,
   PlatformEntitlementSnapshot,
+  PlatformGeneratedLinkingCode,
   PlatformLicenseEventItem,
+  PlatformLinkingCodeItem,
   PlatformOfflineLicenseSummary,
   PlatformPlanPreview,
+  PlatformSlugAvailability,
   PlatformSubscriptionPreviewResponse,
   PlatformTenantDetail,
   PlatformTenantListResponse,
+  PlatformTenantStatusResponse,
   PlatformTerminalCustodyItem,
   SubscriptionStatus,
   SupportTier,
@@ -375,5 +379,48 @@ export function upsertPlatformTerminalCustody(
       method: "PUT",
       body: JSON.stringify(payload),
     },
+  );
+}
+
+export function checkPlatformSlugAvailability(
+  slug: string,
+): Promise<PlatformSlugAvailability> {
+  const qs = new URLSearchParams({ slug });
+  return platformFetch<PlatformSlugAvailability>(
+    `/platform/tenants/slug-availability?${qs.toString()}`,
+  );
+}
+
+export function updatePlatformTenantStatus(
+  tenantId: string,
+  payload: { is_active: boolean; reason: string },
+): Promise<PlatformTenantStatusResponse> {
+  return platformFetch<PlatformTenantStatusResponse>(
+    `/platform/tenants/${tenantId}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function generatePlatformLinkingCode(
+  tenantId: string,
+  payload: { expiry_minutes?: number; replaces_terminal_id?: string },
+): Promise<PlatformGeneratedLinkingCode> {
+  return platformFetch<PlatformGeneratedLinkingCode>(
+    `/platform/tenants/${tenantId}/linking-codes`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function fetchPlatformTenantLinkingCodes(
+  tenantId: string,
+): Promise<{ items: PlatformLinkingCodeItem[] }> {
+  return platformFetch<{ items: PlatformLinkingCodeItem[] }>(
+    `/platform/tenants/${tenantId}/linking-codes`,
   );
 }

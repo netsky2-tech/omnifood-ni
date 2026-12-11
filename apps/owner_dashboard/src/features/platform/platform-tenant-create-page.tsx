@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { isApiError } from "@/lib/api";
 import {
+  checkPlatformSlugAvailability,
   createPlatformTenant,
   fetchPlatformCatalog,
   previewPlatformPlan,
@@ -33,11 +34,17 @@ import type {
 } from "./platform-types";
 
 function normalizeSlugPreview(value: string): string {
-  return value
-    .trim()
+  const ascii = (value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "")
     .replace(/^-+|-+$/g, "");
+  if (ascii.length <= 50) return ascii;
+  const cut = ascii.slice(0, 50);
+  const lastDash = cut.lastIndexOf("-");
+  return (lastDash > 0 ? cut.slice(0, lastDash) : cut).replace(/-+$/, "");
 }
 
 export function PlatformTenantCreatePage() {
@@ -62,6 +69,10 @@ export function PlatformTenantCreatePage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [slugCheckStatus, setSlugCheckStatus] = useState<
+    "idle" | "checking" | "available" | "taken" | "error"
+  >("idle");
+  const [slugConflictName, setSlugConflictName] = useState<string | null>(null);
 
   const { data: catalog } = useQuery({
     queryKey: ["platform", "catalog"],
@@ -72,6 +83,43 @@ export function PlatformTenantCreatePage() {
     () => normalizeSlugPreview(slug || name),
     [slug, name],
   );
+
+  useEffect(() => {
+    if (!effectiveSlug) {
+      setSlugCheckStatus("idle");
+      setSlugConflictName(null);
+      return;
+    }
+
+    let cancelled = false;
+    setSlugCheckStatus("checking");
+    setSlugConflictName(null);
+
+    const timer = window.setTimeout(() => {
+      void checkPlatformSlugAvailability(effectiveSlug)
+        .then((res) => {
+          if (cancelled) return;
+          if (res.available) {
+            setSlugCheckStatus("available");
+            setSlugConflictName(null);
+          } else {
+            setSlugCheckStatus("taken");
+            setSlugConflictName(res.conflict_tenant_name);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setSlugCheckStatus("error");
+            setSlugConflictName(null);
+          }
+        });
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [effectiveSlug]);
 
   useEffect(() => {
     if (!planCode) {
@@ -128,6 +176,9 @@ export function PlatformTenantCreatePage() {
 
   const canSubmit =
     Boolean(name.trim()) &&
+    Boolean(effectiveSlug) &&
+    slugCheckStatus !== "taken" &&
+    slugCheckStatus !== "checking" &&
     Boolean(ownerName.trim()) &&
     Boolean(ownerEmail.trim()) &&
     ownerPassword.length >= 8 &&
@@ -239,6 +290,23 @@ export function PlatformTenantCreatePage() {
                     {effectiveSlug || "—"}
                   </span>
                 </p>
+                {effectiveSlug && slugCheckStatus === "checking" && (
+                  <p className="text-xs text-slate-500">
+                    Verificando disponibilidad…
+                  </p>
+                )}
+                {effectiveSlug && slugCheckStatus === "available" && (
+                  <p className="text-xs font-medium text-[#005236]">
+                    Disponible · {effectiveSlug}.nhilospos.com
+                  </p>
+                )}
+                {effectiveSlug && slugCheckStatus === "taken" && (
+                  <p className="text-xs font-medium text-red-600">
+                    Ya está en uso
+                    {slugConflictName ? ` por ${slugConflictName}` : ""}. Elija
+                    otro slug.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-2">

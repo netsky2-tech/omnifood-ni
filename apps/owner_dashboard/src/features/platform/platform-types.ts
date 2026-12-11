@@ -297,3 +297,36 @@ export interface PlatformEntitlementHistoryItem {
   reason: string;
   occurred_at: string;
 }
+
+export interface PlatformSlugAvailability {
+  slug: string;
+  available: boolean;
+  conflict_tenant_name: string | null;
+}
+
+export interface PlatformTenantStatusResponse {
+  id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+  updated_at: string;
+  actor: string;
+  reason: string;
+}
+
+export interface PlatformLinkingCodeItem {
+  id: string;
+  status: "ACTIVE" | "CLAIMED" | "EXPIRED" | "REVOKED";
+  deviceId: string | null;
+  replacesTerminalId: string | null;
+  expiresAt: string;
+  claimedAt: string | null;
+  createdAt: string;
+}
+
+export interface PlatformGeneratedLinkingCode {
+  code: string;
+  expires_at: string;
+  tenant_id: string;
+  slug: string;
+}

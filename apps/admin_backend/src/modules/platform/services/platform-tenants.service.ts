@@ -41,11 +41,13 @@ import {
   LicensingService,
 } from '../../licensing/licensing.service';
 import type { HardwareOwnershipMode } from '../../licensing/licensing.types';
+import { DeviceLinkingService } from '../../onboarding/services/device-linking.service';
 import { Tenant } from '../../tenant/entities/tenant.entity';
 import { normalizeTenantSlug } from '../../tenant/tenant-slug';
 import type {
   ChangePlatformSubscriptionDto,
   CreatePlatformTenantDto,
+  GeneratePlatformLinkingCodeDto,
   GrantPlatformOverrideDto,
   ListEntitlementHistoryQueryDto,
   ListPlatformTenantsQueryDto,
@@ -53,6 +55,7 @@ import type {
   PreviewSubscriptionChangeDto,
   RevokePlatformOverrideDto,
   UpdatePlatformLicenseStatusDto,
+  UpdatePlatformTenantStatusDto,
   UpsertPlatformTerminalCustodyDto,
 } from '../dto/platform-tenants.dto';
 import {
@@ -163,6 +166,7 @@ export class PlatformTenantsService {
     private readonly overrides: EntitlementOverridesService,
     private readonly catalogService: CatalogService,
     private readonly licensing: LicensingService,
+    private readonly deviceLinking: DeviceLinkingService,
   ) {}
 
   getCatalog() {
@@ -225,10 +229,21 @@ export class PlatformTenantsService {
 
   async createTenant(dto: CreatePlatformTenantDto, actor: string) {
     const trimmedName = dto.name.trim();
-    const slug = normalizeTenantSlug(dto.slug?.trim() || trimmedName);
-    if (!slug) {
+    let slug: string;
+    try {
+      slug = normalizeTenantSlug(dto.slug?.trim() || trimmedName);
+    } catch {
       throw new BadRequestException(
-        'El slug del comercio no puede estar vacío.',
+        'El slug del comercio no es válido o quedó vacío tras normalizar.',
+      );
+    }
+
+    const existingSlugTenant = await this.dataSource
+      .getRepository(Tenant)
+      .findOne({ where: { slug }, select: ['id', 'name', 'slug'] });
+    if (existingSlugTenant) {
+      throw new ConflictException(
+        `El slug "${slug}" ya está en uso por otro comercio. Elija un subdominio distinto.`,
       );
     }
 
@@ -985,6 +1000,75 @@ export class PlatformTenantsService {
       }
       throw error;
     }
+  }
+
+  async checkSlugAvailability(rawSlug: string) {
+    let slug: string;
+    try {
+      slug = normalizeTenantSlug(rawSlug);
+    } catch {
+      throw new BadRequestException('El slug ingresado no es válido.');
+    }
+
+    const existing = await this.dataSource.getRepository(Tenant).findOne({
+      where: { slug },
+      select: ['id', 'name', 'slug'],
+    });
+
+    return {
+      slug,
+      available: !existing,
+      conflict_tenant_name: existing?.name ?? null,
+    };
+  }
+
+  async updateTenantStatus(
+    tenantId: string,
+    dto: UpdatePlatformTenantStatusDto,
+    actor: string,
+  ) {
+    const tenant = await this.requireTenant(tenantId);
+    tenant.is_active = dto.is_active;
+    const saved = await this.dataSource.getRepository(Tenant).save(tenant);
+
+    return {
+      id: saved.id,
+      name: saved.name,
+      slug: saved.slug,
+      is_active: saved.is_active,
+      updated_at: saved.updated_at.toISOString(),
+      actor,
+      reason: dto.reason.trim(),
+    };
+  }
+
+  async generateTenantLinkingCode(
+    tenantId: string,
+    dto: GeneratePlatformLinkingCodeDto,
+    actor: string,
+  ) {
+    const tenant = await this.requireTenant(tenantId);
+    const result = await this.deviceLinking.generateLinkingCode(
+      tenantId,
+      `platform:${actor}`,
+      {
+        expiryMinutes: dto.expiry_minutes,
+        replacesTerminalId: dto.replaces_terminal_id,
+      },
+    );
+
+    return {
+      code: result.code,
+      expires_at: result.expiresAt.toISOString(),
+      tenant_id: tenant.id,
+      slug: tenant.slug,
+    };
+  }
+
+  async listTenantLinkingCodes(tenantId: string) {
+    await this.requireTenant(tenantId);
+    const items = await this.deviceLinking.listLinkingCodes(tenantId);
+    return { items };
   }
 }
 
