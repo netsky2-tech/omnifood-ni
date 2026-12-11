@@ -496,7 +496,7 @@
               </li>
               <li>
                 <span class="fisc-step-idx">04</span>
-                <span class="fisc-step-body"><strong>Nota de Crédito con folio correlativo propio.</strong> El sistema genera la Nota de Crédito con su propio consecutivo y la deja vinculada a la factura original.</span>
+                <span class="fisc-step-body"><strong>Nota de Crédito total o parcial con folio correlativo propio.</strong> El sistema genera la Nota de Crédito con su propio consecutivo (tanto para anulación total como para devoluciones parciales por línea) y la deja vinculada a la factura original.</span>
               </li>
               <li>
                 <span class="fisc-step-idx">05</span>
@@ -504,7 +504,7 @@
               </li>
               <li>
                 <span class="fisc-step-idx">06</span>
-                <span class="fisc-step-body"><strong>Reversión trazable en inventario.</strong> Si la venta había descontado stock o insumos, el movimiento inverso queda reflejado en el kardex sin borrar el movimiento original.</span>
+                <span class="fisc-step-body"><strong>Reversión trazable en inventario o ajuste financiero.</strong> Según el caso, la Nota de Crédito repone el stock o insumos en el kardex (sin borrar el movimiento original) o registra el ajuste financiero correspondiente.</span>
               </li>
               <li>
                 <span class="fisc-step-idx">07</span>
@@ -513,7 +513,7 @@
             </ol>
             <div class="fisc-callout">
               <h3>Por qué una anulación bien hecha protege tu numeración</h3>
-              <p>La secuencia fiscal sigue sin saltos ni huecos: la factura anulada conserva su número original marcada como anulada, y la Nota de Crédito lleva su propio correlativo. Así el libro cuadra de principio a fin sin parches manuales.</p>
+              <p>La secuencia fiscal sigue sin saltos ni huecos: la factura anulada conserva su número original marcada como anulada, y tanto las anulaciones totales como las devoluciones parciales por línea emiten una Nota de Crédito con su propio correlativo. Así el libro cuadra de principio a fin sin parches manuales.</p>
             </div>
             <!-- enlace interno /facturacion-dgi/como-anular-factura-vet/ pendiente de publicación: el trámite en la VET corresponde al contribuyente y se documentará aparte -->
           </div>
@@ -553,7 +553,7 @@
           <div class="fisc-mech-item">
             <span class="fisc-mech-num">03 · REPORTES</span>
             <p class="fisc-mech-title">Libros de ventas exportables</p>
-            <p>Cuando tu contador pide el cierre del mes o un período anterior, el Libro de Ventas y los Reportes Z se descargan directo desde el panel web en Excel (.xlsx), PDF y CSV con rango de fechas libre, además de auditoría de correlativos filtrable por terminal.</p>
+            <p>Cuando tu contador pide el cierre del mes o un período anterior, el Libro de Ventas y los Reportes Z se descargan directo desde el panel web en Excel (.xlsx), PDF y CSV con rango de fechas libre, desglose por método de pago (efectivo en córdobas o dólares, tarjeta con registro de voucher, transferencia o QR y pagos mixtos) y auditoría de correlativos filtrable por terminal. En caja puedes abrir múltiples turnos al día, sacar una Lectura Parcial (Corte X) sin cerrar el turno y liquidar cada venta completa (hoy sin ventas a crédito ni abonos a saldo pendiente).</p>
           </div>
         </div>
         <div class="fisc-layers reveal">
