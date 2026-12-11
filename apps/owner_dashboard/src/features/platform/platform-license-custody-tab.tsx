@@ -131,7 +131,7 @@ export function PlatformLicenseCustodyTab({
   const [licenseMessage, setLicenseMessage] = useState<string | null>(null);
   const [licenseError, setLicenseError] = useState<string | null>(null);
 
-  const [terminalId, setTerminalId] = useState("");
+  const [terminalCode, setTerminalCode] = useState("");
   const [ownershipMode, setOwnershipMode] = useState<HardwareOwnershipMode>("BYOD");
   const [serialNumber, setSerialNumber] = useState("");
   const [hardwareModel, setHardwareModel] = useState("");
@@ -198,7 +198,7 @@ export function PlatformLicenseCustodyTab({
     setCustodyMessage(null);
     setCustodyError(null);
 
-    if (!terminalId.trim()) {
+    if (!terminalCode.trim()) {
       setCustodyError("Ingrese el identificador de la terminal.");
       return;
     }
@@ -221,7 +221,7 @@ export function PlatformLicenseCustodyTab({
 
     setCustodySaving(true);
     try {
-      await upsertPlatformTerminalCustody(tenantId, terminalId.trim(), {
+      await upsertPlatformTerminalCustody(tenantId, terminalCode.trim(), {
         ownership_mode: ownershipMode,
         reason: custodyReason.trim(),
         serial_number: serialNumber.trim() || null,
@@ -230,7 +230,7 @@ export function PlatformLicenseCustodyTab({
       });
       setCustodyReason("");
       setCustodyMessage(
-        `Custodia actualizada para la terminal ${terminalId.trim()}.`,
+        `Custodia actualizada para la terminal ${terminalCode.trim()}.`,
       );
       await Promise.all([
         queryClient.invalidateQueries({
@@ -394,12 +394,12 @@ export function PlatformLicenseCustodyTab({
 
           <form onSubmit={handleCustodySubmit} className="grid gap-4 md:grid-cols-3">
             <div className="space-y-1.5">
-              <Label htmlFor="custody-terminal-id">ID de terminal</Label>
+              <Label htmlFor="custody-terminal-code">ID de terminal</Label>
               <Input
-                id="custody-terminal-id"
+                id="custody-terminal-code"
                 placeholder="Ej. term-q80-01"
-                value={terminalId}
-                onChange={(e) => setTerminalId(e.target.value)}
+                value={terminalCode}
+                onChange={(e) => setTerminalCode(e.target.value)}
               />
             </div>
 
