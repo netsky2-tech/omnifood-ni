@@ -1,8 +1,40 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate, Outlet } from "react-router-dom";
+import { AuthGate } from "@/app/auth-gate";
 import { AppLayout } from "@/app/layout/app-layout";
 import { ProtectedRoute } from "@/app/protected-route";
 import { SuspenseWrapper } from "@/app/layout/page-loader";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
+
+const PlatformLoginPage = lazyWithRetry(() =>
+  import("@/features/platform/platform-login-page").then((m) => ({
+    default: m.PlatformLoginPage,
+  })),
+);
+const PlatformAuthGate = lazyWithRetry(() =>
+  import("@/features/platform/platform-auth-gate").then((m) => ({
+    default: m.PlatformAuthGate,
+  })),
+);
+const PlatformLayout = lazyWithRetry(() =>
+  import("@/features/platform/platform-layout").then((m) => ({
+    default: m.PlatformLayout,
+  })),
+);
+const PlatformTenantsPage = lazyWithRetry(() =>
+  import("@/features/platform/platform-tenants-page").then((m) => ({
+    default: m.PlatformTenantsPage,
+  })),
+);
+const PlatformTenantCreatePage = lazyWithRetry(() =>
+  import("@/features/platform/platform-tenant-create-page").then((m) => ({
+    default: m.PlatformTenantCreatePage,
+  })),
+);
+const PlatformTenantDetailPage = lazyWithRetry(() =>
+  import("@/features/platform/platform-tenant-detail-page").then((m) => ({
+    default: m.PlatformTenantDetailPage,
+  })),
+);
 
 const LoginPage = lazyWithRetry(() =>
   import("@/features/auth/login-page").then((m) => ({ default: m.LoginPage })),
@@ -72,17 +104,72 @@ import { ROUTE_ROLE_PERMISSIONS } from "@/lib/rbac";
 
 export const router = createBrowserRouter([
   {
-    path: "/login",
+    path: "/platform/login",
     element: (
       <SuspenseWrapper>
-        <LoginPage />
+        <PlatformLoginPage />
       </SuspenseWrapper>
     ),
   },
   {
-    path: "/",
-    element: <AppLayout />,
+    path: "/platform",
+    element: (
+      <SuspenseWrapper>
+        <PlatformAuthGate>
+          <PlatformLayout />
+        </PlatformAuthGate>
+      </SuspenseWrapper>
+    ),
     children: [
+      {
+        index: true,
+        element: <Navigate to="/platform/tenants" replace />,
+      },
+      {
+        path: "tenants",
+        element: (
+          <SuspenseWrapper>
+            <PlatformTenantsPage />
+          </SuspenseWrapper>
+        ),
+      },
+      {
+        path: "tenants/new",
+        element: (
+          <SuspenseWrapper>
+            <PlatformTenantCreatePage />
+          </SuspenseWrapper>
+        ),
+      },
+      {
+        path: "tenants/:tenantId",
+        element: (
+          <SuspenseWrapper>
+            <PlatformTenantDetailPage />
+          </SuspenseWrapper>
+        ),
+      },
+    ],
+  },
+  {
+    element: (
+      <AuthGate>
+        <Outlet />
+      </AuthGate>
+    ),
+    children: [
+      {
+        path: "/login",
+        element: (
+          <SuspenseWrapper>
+            <LoginPage />
+          </SuspenseWrapper>
+        ),
+      },
+      {
+        path: "/",
+        element: <AppLayout />,
+        children: [
       {
         index: true,
         element: (
@@ -283,6 +370,8 @@ export const router = createBrowserRouter([
           </SuspenseWrapper>
         ),
       },
+    ],
+  },
     ],
   },
 ]);
