@@ -18,6 +18,7 @@ import {
   ClipboardCheck,
   Smartphone,
   Settings,
+  Layers,
   QrCode,
   UserCircle,
   ChevronLeft,
@@ -60,6 +61,7 @@ const navItems: NavItem[] = [
   { label: "Dispositivos", path: "/devices", icon: Smartphone, section: "Administración", requiredRoles: ["OWNER", "MANAGER"] },
   { label: "Auditoría", path: "/audit", icon: History, section: "Administración" },
   { label: "Clientes", path: "/customers", icon: UserCircle, section: "Administración" },
+  { label: "Mi plan", path: "/plan", icon: Layers, section: "Administración", requiredRoles: ["OWNER", "MANAGER"] },
   { label: "Configuración", path: "/settings", icon: Settings, section: "Administración" },
 ];
 

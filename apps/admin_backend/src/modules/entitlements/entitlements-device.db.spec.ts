@@ -28,6 +28,7 @@ import { EntitlementOverridesService } from './entitlement-overrides.service';
 import { EntitlementsController } from './entitlements.controller';
 import { EntitlementsDeviceController } from './entitlements-device.controller';
 import { EntitlementsService } from './entitlements.service';
+import { TenantQuotaService } from './tenant-quota.service';
 
 /**
  * Issue #1079 — Zero-mock real-PostgreSQL + real-HTTP E2E test for
@@ -193,6 +194,7 @@ describe('EntitlementsDeviceController real DB + HTTP E2E (issue #1079)', () => 
         { provide: DataSource, useValue: runtimeDataSource },
         EntitlementsService,
         EntitlementOverridesService,
+        TenantQuotaService,
         SyncTransportGuard,
         AuthGuard,
         AuthoritativeCurrentUserGuard,

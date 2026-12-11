@@ -19,6 +19,21 @@ export interface EntitlementsSnapshot {
 
 export const ENTITLEMENTS_ENDPOINT = "/tenant/entitlements";
 export const ENTITLEMENT_OVERRIDES_ENDPOINT = "/tenant/entitlement-overrides";
+export const ENTITLEMENT_QUOTAS_ENDPOINT = "/tenant/entitlements/quotas";
+
+export interface EntitlementQuotasDto {
+  terminals: {
+    used: number;
+    limit: number | null;
+    grace_window_days: number;
+    exceeded: boolean;
+  };
+  owner_accounts: {
+    used: number;
+    limit: number | null;
+    exceeded: boolean;
+  };
+}
 
 export interface EntitlementOverride {
   id: string;
@@ -140,4 +155,8 @@ export function normalizeEntitlementOverrides(payload: unknown): EntitlementOver
 export async function fetchEntitlementOverrides(): Promise<EntitlementOverride[]> {
   const raw = await api.get<unknown>(ENTITLEMENT_OVERRIDES_ENDPOINT);
   return normalizeEntitlementOverrides(raw);
+}
+
+export function fetchEntitlementQuotas(): Promise<EntitlementQuotasDto> {
+  return api.get<EntitlementQuotasDto>(ENTITLEMENT_QUOTAS_ENDPOINT);
 }

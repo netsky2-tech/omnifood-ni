@@ -26,7 +26,26 @@ import {
   type OverrideHistoryRow,
   type OverrideRow,
 } from './entitlement-overrides.service';
+import {
+  LIMIT_OWNER_ACCOUNTS_KEY,
+  LIMIT_TERMINALS_KEY,
+  TenantQuotaService,
+} from './tenant-quota.service';
 import { EntitlementsService } from './entitlements.service';
+
+export interface TenantEntitlementQuotasResponse {
+  terminals: {
+    used: number;
+    limit: number | null;
+    grace_window_days: number;
+    exceeded: boolean;
+  };
+  owner_accounts: {
+    used: number;
+    limit: number | null;
+    exceeded: boolean;
+  };
+}
 
 @Controller('tenant')
 @UseGuards(AuthGuard, AuthoritativeCurrentUserGuard)
@@ -35,6 +54,7 @@ export class EntitlementsController {
   constructor(
     private readonly entitlementsService: EntitlementsService,
     private readonly overridesService: EntitlementOverridesService,
+    private readonly quotaService: TenantQuotaService,
   ) {}
 
   @Get('entitlements')
@@ -42,6 +62,36 @@ export class EntitlementsController {
     @GetTenantId() tenantId: string,
   ): Promise<EntitlementSnapshotDto> {
     return this.entitlementsService.snapshot(tenantId);
+  }
+
+  @Get('entitlements/quotas')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  async getEntitlementQuotas(
+    @GetTenantId() tenantId: string,
+  ): Promise<TenantEntitlementQuotasResponse> {
+    const [snapshot, terminalsUsed, ownersUsed] = await Promise.all([
+      this.entitlementsService.snapshot(tenantId),
+      this.quotaService.countOccupiedTerminalSeats(tenantId),
+      this.quotaService.countActiveOwnerAccounts(tenantId),
+    ]);
+    const terminalsLimit = snapshot.limits[LIMIT_TERMINALS_KEY] ?? null;
+    const ownersLimit = snapshot.limits[LIMIT_OWNER_ACCOUNTS_KEY] ?? null;
+
+    return {
+      terminals: {
+        used: terminalsUsed,
+        limit: terminalsLimit,
+        grace_window_days: 30,
+        exceeded:
+          typeof terminalsLimit === 'number' && terminalsUsed >= terminalsLimit,
+      },
+      owner_accounts: {
+        used: ownersUsed,
+        limit: ownersLimit,
+        exceeded: typeof ownersLimit === 'number' && ownersUsed >= ownersLimit,
+      },
+    };
   }
 
   /**

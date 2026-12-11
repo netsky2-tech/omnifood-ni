@@ -330,5 +330,24 @@ describe('Platform Control Plane Tenants API (DB E2E)', () => {
         reason: 'Self override',
       })
       .expect(403);
+
+    // 8. Tenant read-only "Mi plan" endpoints return 200 for OWNER
+    const tenantSnapshotRes = await request(http)
+      .get('/api/tenant/entitlements')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    expect(tenantSnapshotRes.body.planCode).toBe('PRO');
+
+    const tenantQuotasRes = await request(http)
+      .get('/api/tenant/entitlements/quotas')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    expect(tenantQuotasRes.body.owner_accounts.used).toBe(1);
+    expect(tenantQuotasRes.body.terminals.grace_window_days).toBe(30);
+
+    await request(http)
+      .get('/api/tenant/entitlement-overrides')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
   });
 });

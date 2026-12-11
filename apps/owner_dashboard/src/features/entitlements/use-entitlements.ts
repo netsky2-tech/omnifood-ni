@@ -4,12 +4,14 @@ import {
   ENTITLEMENTS_TTL_MS,
   emptyEntitlements,
   fetchEntitlementOverrides,
+  fetchEntitlementQuotas,
   fetchEntitlements,
   type EntitlementsSnapshot,
 } from "./entitlements-api";
 
 export const ENTITLEMENTS_QUERY_KEY = ["entitlements"] as const;
 export const ENTITLEMENT_OVERRIDES_QUERY_KEY = ["entitlement-overrides"] as const;
+export const ENTITLEMENT_QUOTAS_QUERY_KEY = ["entitlement-quotas"] as const;
 const OVERRIDES_STALE_TIME_MS = 5 * 60 * 1000;
 
 /**
@@ -84,6 +86,27 @@ export function useEntitlementOverrides(enabled: boolean) {
 
   return {
     overrides: query?.data ?? [],
+    isPending: Boolean(query?.isPending),
+    isError: Boolean(query?.isError),
+  };
+}
+
+export function useEntitlementQuotas(enabled: boolean) {
+  const query = useQuery({
+    queryKey: ENTITLEMENT_QUOTAS_QUERY_KEY,
+    queryFn: fetchEntitlementQuotas,
+    enabled,
+    staleTime: OVERRIDES_STALE_TIME_MS,
+    retry: (failureCount, error) => {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        return false;
+      }
+      return failureCount < 2;
+    },
+  });
+
+  return {
+    quotas: query?.data ?? null,
     isPending: Boolean(query?.isPending),
     isError: Boolean(query?.isError),
   };
