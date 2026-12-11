@@ -646,3 +646,19 @@ test("G17 (#1024): #operacion-cotidiana and #equipo answer mobile/PC web access,
   assert.match(opsTxt, /no vende por báscula/i);
   assert.match(opsTxt, /gramos y mililitros/i);
 });
+
+// #1025: mixed payment methods, partial returns, X report / multiple shifts, and no-credit boundary
+test("G18 (#1025): #fronteras-operativas documents mixed payments, partial returns, multiple shifts, Corte X, and no-credit boundary", () => {
+  const scopeTxt = txt(vis.split('id="fronteras-operativas"')[1].split('id="operacion-cotidiana"')[0]);
+  assert.match(scopeTxt, /registro de voucher/i);
+  assert.match(scopeTxt, /transferencia bancaria o QR/i);
+  assert.match(scopeTxt, /pagos combinados/i);
+  assert.match(scopeTxt, /desglose por método de pago/i);
+  assert.match(scopeTxt, /devoluciones parciales por línea/i);
+  assert.match(scopeTxt, /Nota de Crédito autorizada/i);
+  assert.match(scopeTxt, /Múltiples turnos al día/i);
+  assert.match(scopeTxt, /Lectura Parcial \(Corte X\)[\s\S]*sin cerrar el turno/i);
+  assert.match(scopeTxt, /Corte Z/i);
+  assert.match(scopeTxt, /Ventas a crédito \(fiado\)/i);
+  assert.match(scopeTxt, /abonos sobre saldos pendientes/i);
+});

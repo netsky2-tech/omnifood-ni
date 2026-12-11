@@ -555,3 +555,17 @@ test("G28 (#1014): accountant FAQ lists exports and excludes fixed expenses and 
   assert.match(accFaq[1], /notas de crédito/i);
   assert.match(accFaq[1], /gastos fijos, el estado de resultados \(PyL\)/i);
 });
+
+// G29 (#1025): partial credit notes, payment-method breakdown, Corte X, and no-credit boundary
+test("G29 (#1025): #anulacion and #norma document partial returns, mixed payments, Corte X, and no-credit boundary", () => {
+  const { vis } = loadPage();
+  const anulTxt = txt((vis.split('id="anulacion"')[1] || "").split("</section>")[0] || "");
+  const normaTxt = txt((vis.split('id="norma"')[1] || "").split("</section>")[0] || "");
+  assert.match(anulTxt, /devoluciones parciales por línea/i);
+  assert.match(anulTxt, /ajuste financiero/i);
+  assert.match(normaTxt, /desglose por método de pago/i);
+  assert.match(normaTxt, /registro de voucher/i);
+  assert.match(normaTxt, /Corte X/i);
+  assert.match(normaTxt, /múltiples turnos al día/i);
+  assert.match(normaTxt, /sin ventas a crédito ni abonos/i);
+});
