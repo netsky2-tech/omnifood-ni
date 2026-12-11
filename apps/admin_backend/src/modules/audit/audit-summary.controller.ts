@@ -4,9 +4,17 @@ import {
   Post,
   Param,
   Query,
+  StreamableFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import {
+  buildTabularExport,
+  parseTabularExportFormat,
+  toExportStreamableFile,
+} from '../../core/reporting/tabular-export';
+import type { AuditEventDto } from './audit-events.dto';
+import type { AuditLedgerEntryDto } from './audit-logs.dto';
 import { AuthGuard } from '../identity/guards/auth.guard';
 import { AuthoritativeCurrentUserGuard } from '../identity/guards/authoritative-current-user.guard';
 import { RolesGuard } from '../identity/guards/roles.guard';
@@ -20,11 +28,15 @@ import { AuditLogsService } from './audit-logs.service';
 import { SupervisionReviewService } from './supervision-review.service';
 import { AuditExecutiveSummaryDto } from './audit-executive-summary.dto';
 import { AuditEventsResponseDto } from './audit-events.dto';
-import { AuditEventsQueryDto } from './audit-events-query.dto';
+import {
+  AuditEventsQueryDto,
+  ExportAuditEventsQueryDto,
+} from './audit-events-query.dto';
 import {
   AuditIntegrityResponseDto,
   AuditLedgerQueryDto,
   AuditLedgerResponseDto,
+  ExportAuditLedgerQueryDto,
 } from './audit-logs.dto';
 import {
   SupervisionReviewQueryDto,
@@ -99,6 +111,67 @@ export class AuditSummaryController {
     );
   }
 
+  @Get('events/export')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  async exportEvents(
+    @GetTenantId() tenantId: string,
+    @Query() query: ExportAuditEventsQueryDto,
+  ): Promise<StreamableFile> {
+    const parsedFormat = parseTabularExportFormat(query.format);
+    const result = await this.auditEventsService.getEvents(
+      tenantId,
+      query.startDate,
+      query.endDate,
+      query.severity,
+      query.limit ?? 100,
+    );
+    const payload = await buildTabularExport<AuditEventDto>({
+      format: parsedFormat,
+      filenameBase: 'auditoria-eventos',
+      sheetName: 'Auditoría Eventos',
+      columns: [
+        {
+          key: 'occurredAt',
+          header: 'Fecha',
+          width: 24,
+          value: (r) => r.occurredAt,
+        },
+        {
+          key: 'severity',
+          header: 'Severidad',
+          width: 14,
+          value: (r) => r.severity,
+        },
+        {
+          key: 'actor',
+          header: 'Usuario / Actor',
+          width: 28,
+          value: (r) => r.actorEmail ?? r.actorRef ?? null,
+        },
+        {
+          key: 'action',
+          header: 'Acción',
+          width: 28,
+          value: (r) => r.action,
+        },
+        {
+          key: 'targetType',
+          header: 'Entidad',
+          width: 20,
+          value: (r) => r.targetType,
+        },
+        {
+          key: 'targetId',
+          header: 'ID Referencia',
+          width: 26,
+          value: (r) => r.targetId,
+        },
+      ],
+      rows: result.events,
+    });
+    return toExportStreamableFile(payload);
+  }
+
   /**
    * S4a: page-capped projection of the POS forensic audit ledger
    * (audit_logs — the hash-chained store the POS feeds via
@@ -125,6 +198,81 @@ export class AuditSummaryController {
       action: query.action,
       limitInput: query.limit,
     });
+  }
+
+  @Get('ledger/export')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  async exportLedger(
+    @GetTenantId() tenantId: string,
+    @Query() query: ExportAuditLedgerQueryDto,
+  ): Promise<StreamableFile> {
+    const parsedFormat = parseTabularExportFormat(query.format);
+    const result = await this.auditLogsService.getLedger(tenantId, {
+      startDate: query.startDate,
+      endDate: query.endDate,
+      actorUserId: query.actorUserId,
+      targetType: query.targetType,
+      targetId: query.targetId,
+      action: query.action,
+      limitInput: query.limit ?? 100,
+    });
+    const payload = await buildTabularExport<AuditLedgerEntryDto>({
+      format: parsedFormat,
+      filenameBase: 'auditoria-pos-ledger',
+      sheetName: 'Auditoría POS',
+      columns: [
+        {
+          key: 'occurredAt',
+          header: 'Fecha',
+          width: 24,
+          value: (r) => r.occurredAt,
+        },
+        {
+          key: 'severity',
+          header: 'Severidad',
+          width: 14,
+          value: (r) => r.severity,
+        },
+        {
+          key: 'actorEmail',
+          header: 'Usuario POS',
+          width: 28,
+          value: (r) => r.actorEmail ?? r.actorUserId,
+        },
+        {
+          key: 'action',
+          header: 'Acción',
+          width: 28,
+          value: (r) => r.action,
+        },
+        {
+          key: 'targetType',
+          header: 'Entidad',
+          width: 18,
+          value: (r) => r.targetType ?? null,
+        },
+        {
+          key: 'targetId',
+          header: 'ID Referencia',
+          width: 26,
+          value: (r) => r.targetId ?? null,
+        },
+        {
+          key: 'deviceId',
+          header: 'Terminal',
+          width: 20,
+          value: (r) => r.deviceId,
+        },
+        {
+          key: 'sequenceNo',
+          header: 'Secuencia',
+          numFmt: '#,##0',
+          value: (r) => r.sequenceNo,
+        },
+      ],
+      rows: result.entries,
+    });
+    return toExportStreamableFile(payload);
   }
 
   /**

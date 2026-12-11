@@ -714,4 +714,69 @@ describe('AuditSummaryController', () => {
       expect(response.body.id).toBe('alert-123');
     });
   });
+
+  describe('Operational CSV/XLSX exports (#1017)', () => {
+    it('exports audit events as CSV and XLSX with attachment headers', async () => {
+      const jwtService = app.get(JwtService);
+      mockAuditEventsService.getEvents.mockResolvedValueOnce({
+        events: [
+          {
+            id: 'e1',
+            occurredAt: '2026-12-10T10:00:00Z',
+            actorEmail: 'owner@demo.com',
+            actorRef: null,
+            action: 'CREATE',
+            severity: 'INFO',
+            targetType: 'product',
+            targetId: 'p1',
+          },
+        ],
+        generatedAt: '2026-12-10T10:00:00Z',
+      });
+
+      const resCsv = await request(getHttpServer())
+        .get('/operations/audit/events/export?format=csv&severity=INFO')
+        .set('Authorization', `Bearer ${signToken(jwtService, UserRole.OWNER)}`)
+        .expect(200);
+
+      expect(resCsv.headers['content-type']).toContain('text/csv');
+      expect(resCsv.headers['content-disposition']).toContain(
+        'auditoria-eventos.csv',
+      );
+      expect(resCsv.text).toContain('owner@demo.com');
+
+      const resXlsx = await request(getHttpServer())
+        .get('/operations/audit/events/export?format=xlsx')
+        .set('Authorization', `Bearer ${signToken(jwtService, UserRole.OWNER)}`)
+        .expect(200);
+
+      expect(resXlsx.headers['content-type']).toContain(
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      expect(resXlsx.headers['content-disposition']).toContain(
+        'auditoria-eventos.xlsx',
+      );
+    });
+
+    it('exports POS forensic ledger as CSV and rejects invalid format with 400', async () => {
+      const jwtService = app.get(JwtService);
+      await request(getHttpServer())
+        .get('/operations/audit/ledger/export?format=csv&action=SALE_VOIDED')
+        .set(
+          'Authorization',
+          `Bearer ${signToken(jwtService, UserRole.MANAGER)}`,
+        )
+        .expect(200);
+
+      expect(mockAuditLogsService.getLedger).toHaveBeenLastCalledWith(
+        'tenant-1',
+        expect.objectContaining({ action: 'SALE_VOIDED' }),
+      );
+
+      await request(getHttpServer())
+        .get('/operations/audit/ledger/export?format=pdf')
+        .set('Authorization', `Bearer ${signToken(jwtService, UserRole.OWNER)}`)
+        .expect(400);
+    });
+  });
 });

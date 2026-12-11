@@ -86,6 +86,10 @@ import { TemplateRecipeItem } from '../../modules/onboarding/entities/template-r
 import { ImportStaging } from '../../modules/onboarding/entities/import-staging.entity';
 import { OnboardingSession } from '../../modules/onboarding/entities/onboarding-session.entity';
 import { DeviceLinkingCode } from '../../modules/onboarding/entities/device-linking-code.entity';
+import { InstallToken } from '../../modules/onboarding/entities/install-token.entity';
+import { TerminalInstallFingerprint } from '../../modules/onboarding/entities/terminal-install-fingerprint.entity';
+import { TerminalReactivationChallenge } from '../../modules/onboarding/entities/terminal-reactivation-challenge.entity';
+import { TerminalRecoveryCode } from '../../modules/onboarding/entities/terminal-recovery-code.entity';
 import { OnboardingIdempotencyRecord } from '../../modules/onboarding/entities/onboarding-idempotency.entity';
 import { TemplateApplication } from '../../modules/onboarding/entities/template-application.entity';
 import { TemplateSeedLink } from '../../modules/onboarding/entities/template-seed-link.entity';
@@ -105,6 +109,11 @@ import { DeviceSyncCredentialEvent } from '../../modules/identity/entities/devic
 import { ForensicAlert } from '../../modules/inventory/entities/forensic-alert.entity';
 import { DeviceSyncModule } from '../../modules/identity/device-sync.module';
 import { AppRelease } from '../../modules/releases/entities/app-release.entity';
+import { PlanCapability } from '../../modules/entitlements/entities/plan-capability.entity';
+import { TenantSubscription } from '../../modules/entitlements/entities/tenant-subscription.entity';
+import { TenantEntitlementOverride } from '../../modules/entitlements/entities/tenant-entitlement-override.entity';
+import { TenantEntitlementChangeHistory } from '../../modules/entitlements/entities/tenant-entitlement-change-history.entity';
+import { EntitlementsModule } from '../../modules/entitlements/entitlements.module';
 import { ReleasesModule } from '../../modules/releases/releases.module';
 export const getRequiredConfigValue = (
   configService: ConfigService,
@@ -195,6 +204,10 @@ export const createTypeOrmOptions = (configService: ConfigService) => ({
     ImportStaging,
     OnboardingSession,
     DeviceLinkingCode,
+    InstallToken,
+    TerminalInstallFingerprint,
+    TerminalReactivationChallenge,
+    TerminalRecoveryCode,
     OnboardingIdempotencyRecord,
     TemplateApplication,
     TemplateSeedLink,
@@ -221,6 +234,12 @@ export const createTypeOrmOptions = (configService: ConfigService) => ({
     DeviceSyncCredentialEvent,
     ForensicAlert,
     AppRelease,
+    // ENT-01 (#984): the plan catalog is GLOBAL (no tenant_id); the other
+    // three carry tenant_id and are covered by 1810400000000-CreateEntitlementsTables RLS.
+    PlanCapability,
+    TenantSubscription,
+    TenantEntitlementOverride,
+    TenantEntitlementChangeHistory,
   ],
   synchronize: false,
 });
@@ -259,6 +278,7 @@ export const createTypeOrmOptions = (configService: ConfigService) => ({
     FulfillmentModule,
     DeviceSyncModule,
     ReleasesModule,
+    EntitlementsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

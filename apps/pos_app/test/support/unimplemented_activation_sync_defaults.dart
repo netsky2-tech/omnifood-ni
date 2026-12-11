@@ -15,6 +15,13 @@ mixin UnimplementedActivationSyncDefaults on ActivationSyncPort {
     throw UnimplementedError();
   }
 
+  @override
+  Future<ActivationAttemptSnapshot> startNewAttempt({
+    required String candidateTerminalId,
+  }) {
+    throw UnimplementedError();
+  }
+
   // Test-only: a real implementor must override this.
   @override
   Future<DeviceSyncCredentialRecord> provisionDeviceSyncCredential({

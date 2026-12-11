@@ -1,5 +1,6 @@
 import { IsOptional, IsString } from 'class-validator';
 import { FiscalConfigSnapshot } from '../../onboarding/dto/fiscal-config-version.dto';
+import { ProductInventoryPolicy } from '../../inventory/entities/product.entity';
 
 export class InboundSyncQueryDto {
   @IsOptional()
@@ -95,6 +96,7 @@ export interface InboundSyncProductDto {
   category: string | null;
   warehouseId?: string | null;
   productType?: string;
+  inventoryPolicy?: ProductInventoryPolicy;
   mappingVersionId?: string | null;
   insumoId?: string | null;
   createdAt: Date;
@@ -499,6 +501,25 @@ export interface InboundSyncDeltasDto {
   voidedInvoices?: InboundSyncVoidedInvoiceDto[];
   batches?: InboundSyncBatchDto[];
   fiscalConfig?: FiscalConfigSnapshot | null;
+  restaurantAreas?: InboundRestaurantAreaDeltaDto[];
+  restaurantTables?: InboundRestaurantTableDeltaDto[];
+  bcnOfficialExchangeRate?: number | null;
+  bcnOfficialExchangeRateDate?: string | null;
+  highestSequenceNumber?: number | null;
+}
+
+export interface InboundRestaurantAreaDeltaDto {
+  id: string;
+  name: string;
+  displayOrder: number;
+  isActive: boolean;
+}
+
+export interface InboundRestaurantTableDeltaDto {
+  id: string;
+  areaId: string;
+  tableNumber: string;
+  capacity: number;
 }
 
 /**
@@ -564,6 +585,9 @@ export interface InboundSyncResponseDto {
   currentVersion: number;
   deltas: InboundSyncDeltasDto;
   fiscalConfig?: FiscalConfigSnapshot | null;
+  bcnOfficialExchangeRate?: number | null;
+  bcnOfficialExchangeRateDate?: string | null;
+  highestSequenceNumber?: number | null;
   /**
    * Present only when the terminal negotiated OHAC delivery and there is
    * something to answer: an epoch to apply, or an explicit non-delivery

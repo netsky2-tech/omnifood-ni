@@ -57,6 +57,7 @@ Usamos **Aggregates** (ej: Venta + Items), **Value Objects** y **Entities** para
 - **Regla #3**: Las facturas son inmutables. Se anulan, no se borran (`is_canceled`).
 - **Regla #4**: Test-First (TDD). Con la infraestructura lista, los cambios significativos deben venir con sus tests correspondientes.
 - **Regla #5**: **PROHIBIDO EL USO DE `any`**. El tipado debe ser estricto en todo el proyecto. Si un dato es dinámico, usá `unknown` o `Record<string, unknown>`, pero nunca `any`. No seas vago, loco.
+- **Regla #6**: **E2E real sin mocks (obligatorio en toda `feat`)**. Toda feature nueva DEBE incluir pruebas E2E reales sin mocks antes de mergear: en backend (`apps/admin_backend`) un `.db.e2e-spec.ts` con `INestApplication` + `supertest`, esquema por migraciones, rol `NOSUPERUSER NOBYPASSRLS`, `AuthGuard`/`RolesGuard`/`CapabilitiesGuard` reales y aislamiento RLS multi-tenant; en POS (`apps/pos_app`) SQLite real (`Floor`) + HTTP real, y **ejecución/verificación en dispositivo físico real** cuando toque hardware, impresión, conectividad offline, activación o comportamiento nativo. Los unit tests con mocks no sustituyen el E2E real.
 
 ---
 

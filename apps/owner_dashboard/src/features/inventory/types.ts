@@ -121,6 +121,8 @@ export interface InventoryAlert {
   severity: AlertSeverity;
   message: string;
   suggestedReorderQuantity: number;
+  unitCostNio: number | null;
+  estimatedReplenishmentCostNio: number | null;
 }
 
 export interface AlertsSummary {
@@ -128,6 +130,8 @@ export interface AlertsSummary {
   criticalCount: number;
   warningCount: number;
   negativeCount: number;
+  totalEstimatedReplenishmentCostNio: number | null;
+  itemsWithoutCostCount: number;
   generatedAt: string;
   alerts: InventoryAlert[];
 }
@@ -238,4 +242,98 @@ export interface PurchasePreviewResult {
   previousStock: number;
   projectedStock: number;
   requiresBatchTracking: boolean;
+}
+
+export interface CountSessionSummary {
+  id: string;
+  warehouseId: string;
+  warehouseName: string;
+  status: string;
+  notes: string | null;
+  cutoffAt: string;
+  postedAt: string | null;
+  createdAt: string;
+  entryCount: number;
+  lineCount: number;
+  disputedCount: number;
+}
+
+export interface CountSessionFilters {
+  from?: string;
+  to?: string;
+  limit?: number;
+}
+
+export type ShrinkageReasonCode =
+  | "VENCIDO"
+  | "DESECHO_COCINA"
+  | "DETERIORO_BODEGA"
+  | "CORTESIA_DEGUSTACION"
+  | "SIN_MOTIVO";
+
+export interface ShrinkageByReasonItem {
+  reason: ShrinkageReasonCode;
+  eventCount: number;
+  movementCount: number;
+  totalQuantity: number;
+  totalCostNio: number;
+  costPercentage: number;
+}
+
+export interface ShrinkageByInsumoReasonBreakdown {
+  reason: ShrinkageReasonCode;
+  quantity: number;
+  costNio: number;
+}
+
+export interface ShrinkageByInsumoItem {
+  insumoId: string;
+  insumoName: string;
+  consumptionUom: string;
+  eventCount: number;
+  totalQuantity: number;
+  totalCostNio: number;
+  costPercentage: number;
+  primaryReason: ShrinkageReasonCode;
+  reasonBreakdown: ShrinkageByInsumoReasonBreakdown[];
+}
+
+export interface ShrinkageSummaryReport {
+  fromDate: string;
+  toDate: string;
+  totalEventsCount: number;
+  totalMovementsCount: number;
+  totalCostNio: number;
+  byReason: ShrinkageByReasonItem[];
+  byInsumo: ShrinkageByInsumoItem[];
+  generatedAt: string;
+}
+
+export type LotExpirationStatus = "EXPIRED" | "EXPIRING_SOON";
+
+export interface LotExpirationAlertItem {
+  batchId: string;
+  insumoId: string;
+  insumoName: string;
+  consumptionUom: string;
+  batchNumber: string;
+  receivedDate: string;
+  expirationDate: string;
+  daysRemaining: number;
+  status: LotExpirationStatus;
+  remainingStock: number;
+  unitCostNio: number;
+  estimatedValueNio: number;
+}
+
+export interface LotExpirationAlertsReport {
+  asOfDate: string;
+  windowDays: number;
+  totalLotsCount: number;
+  expiredCount: number;
+  expiringSoonCount: number;
+  expiredValueNio: number;
+  expiringSoonValueNio: number;
+  generatedAt: string;
+  lots: LotExpirationAlertItem[];
 }

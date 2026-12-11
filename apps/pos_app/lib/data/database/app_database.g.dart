@@ -182,7 +182,7 @@ class _$AppDatabase extends AppDatabase {
     Callback? callback,
   ]) async {
     final databaseOptions = sqflite.OpenDatabaseOptions(
-      version: 84,
+      version: 86,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
         await callback?.onConfigure?.call(database);
@@ -266,7 +266,7 @@ class _$AppDatabase extends AppDatabase {
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `catalog_values` (`id` TEXT NOT NULL, `catalog_type` TEXT NOT NULL, `code` TEXT NOT NULL, `name` TEXT NOT NULL, `is_active` INTEGER NOT NULL, `sort_order` INTEGER NOT NULL, PRIMARY KEY (`id`))');
         await database.execute(
-            'CREATE TABLE IF NOT EXISTS `invoices` (`id` TEXT NOT NULL, `invoice_number` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `user_id` TEXT NOT NULL, `subtotal` REAL NOT NULL, `total_tax` REAL NOT NULL, `total` REAL NOT NULL, `is_canceled` INTEGER NOT NULL, `void_reason` TEXT, `sync_status` TEXT NOT NULL, `payment_status` TEXT NOT NULL, `customer_id` TEXT, `customer_name` TEXT, `customer_tax_id` TEXT, `global_tax_override` INTEGER NOT NULL, `type` TEXT NOT NULL, `related_invoice_id` TEXT, `origin_invoice_id` TEXT, `refund_reason_policy` TEXT, `refund_reason_code` TEXT, `authorized_by_user_id` TEXT, `authorized_by_role` TEXT, `terminal_id` TEXT, `source_sequence` INTEGER, `idempotency_key` TEXT, `payload_hash` TEXT, `inventory_policy_version` TEXT, `inventory_outcome` TEXT, `inventory_outcome_reason` TEXT, `cloud_inventory_outcome` TEXT, `bcn_official_rate` REAL NOT NULL, `commercial_rate` REAL NOT NULL, `total_usd` REAL NOT NULL, `shift_id` TEXT, `local_issue_date` TEXT, `tip_amount_nio` REAL, `tip_amount_usd` REAL, `tip_percentage` REAL, `tip_eligible_base_nio` REAL, `fiscal_header_snapshot` TEXT, FOREIGN KEY (`shift_id`) REFERENCES `cashier_sessions` (`id`) ON UPDATE NO ACTION ON DELETE NO ACTION, PRIMARY KEY (`id`))');
+            'CREATE TABLE IF NOT EXISTS `invoices` (`id` TEXT NOT NULL, `invoice_number` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `user_id` TEXT NOT NULL, `subtotal` REAL NOT NULL, `total_tax` REAL NOT NULL, `total` REAL NOT NULL, `is_canceled` INTEGER NOT NULL, `void_reason` TEXT, `sync_status` TEXT NOT NULL, `payment_status` TEXT NOT NULL, `payment_condition` TEXT NOT NULL, `customer_id` TEXT, `customer_name` TEXT, `customer_tax_id` TEXT, `global_tax_override` INTEGER NOT NULL, `type` TEXT NOT NULL, `related_invoice_id` TEXT, `origin_invoice_id` TEXT, `refund_reason_policy` TEXT, `refund_reason_code` TEXT, `authorized_by_user_id` TEXT, `authorized_by_role` TEXT, `terminal_id` TEXT, `source_sequence` INTEGER, `idempotency_key` TEXT, `payload_hash` TEXT, `inventory_policy_version` TEXT, `inventory_outcome` TEXT, `inventory_outcome_reason` TEXT, `cloud_inventory_outcome` TEXT, `bcn_official_rate` REAL NOT NULL, `commercial_rate` REAL NOT NULL, `total_usd` REAL NOT NULL, `shift_id` TEXT, `local_issue_date` TEXT, `tip_amount_nio` REAL, `tip_amount_usd` REAL, `tip_percentage` REAL, `tip_eligible_base_nio` REAL, `fiscal_header_snapshot` TEXT, `contingency_manual_series` TEXT, `contingency_manual_number` TEXT, `contingency_manual_issued_at` TEXT, FOREIGN KEY (`shift_id`) REFERENCES `cashier_sessions` (`id`) ON UPDATE NO ACTION ON DELETE NO ACTION, PRIMARY KEY (`id`))');
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `invoice_items` (`id` TEXT NOT NULL, `invoice_id` TEXT NOT NULL, `product_id` TEXT NOT NULL, `product_name` TEXT NOT NULL, `quantity` REAL NOT NULL, `unit_price` REAL NOT NULL, `original_tax_rate` REAL NOT NULL, `applied_tax_rate` REAL NOT NULL, `tax_amount` REAL NOT NULL, `total` REAL NOT NULL, `discount` REAL NOT NULL, `variant_id` TEXT, `notes` TEXT, `recipe_version_id` TEXT, `inventory_snapshot_json` TEXT, `inventory_snapshot_version` TEXT, `origin_invoice_item_id` TEXT, `discount_origin_json` TEXT, FOREIGN KEY (`invoice_id`) REFERENCES `invoices` (`id`) ON UPDATE NO ACTION ON DELETE NO ACTION, PRIMARY KEY (`id`))');
         await database.execute(
@@ -999,6 +999,17 @@ class _$AuditDao extends AuditDao {
                 : (row['has_usuario_autorizador_id'] as int) != 0,
             tenantId: row['tenant_id'] as String?,
             metadataRaw: row['metadata_raw'] as String?));
+  }
+
+  @override
+  Future<List<AuditLogEntity>> findUnsyncedLogsAfterId(
+    int afterId,
+    int limit,
+  ) async {
+    return _queryAdapter.queryList(
+        'SELECT * FROM audit_logs WHERE is_synced = 0 AND id > ?1 ORDER BY id ASC LIMIT ?2',
+        mapper: (Map<String, Object?> row) => AuditLogEntity(id: row['id'] as int?, userId: row['user_id'] as String, action: row['action'] as String, timestamp: row['timestamp'] as String, deviceId: row['device_id'] as String, metadata: row['metadata'] as String?, isSynced: (row['is_synced'] as int) != 0, sequenceNo: row['sequence_no'] as int, prevHash: row['prev_hash'] as String, entryHash: row['entry_hash'] as String, metodoAutorizacion: row['metodo_autorizacion'] as String?, usuarioAutorizadorId: row['usuario_autorizador_id'] as String?, remoteRefUuid: row['remote_ref_uuid'] as String, hashVersion: row['hash_version'] as String?, hasMetodoAutorizacion: row['has_metodo_autorizacion'] == null ? null : (row['has_metodo_autorizacion'] as int) != 0, hasUsuarioAutorizadorId: row['has_usuario_autorizador_id'] == null ? null : (row['has_usuario_autorizador_id'] as int) != 0, tenantId: row['tenant_id'] as String?, metadataRaw: row['metadata_raw'] as String?),
+        arguments: [afterId, limit]);
   }
 
   @override
@@ -2136,6 +2147,84 @@ class _$MovementDao extends MovementDao {
         'SELECT * FROM inventory_movements WHERE type = ?1 ORDER BY timestamp DESC LIMIT ?2',
         mapper: (Map<String, Object?> row) => MovementEntity(id: row['id'] as String, insumoId: row['insumo_id'] as String, type: row['type'] as String, quantity: row['quantity'] as double, previousStock: row['previous_stock'] as double, newStock: row['new_stock'] as double, timestamp: row['timestamp'] as String, reason: row['reason'] as String?, userId: row['user_id'] as String?, unitCostNio: row['unit_cost_nio'] as double?, sourceDocumentType: row['source_document_type'] as String?, sourceDocumentId: row['source_document_id'] as String?, originMovementId: row['origin_movement_id'] as String?, originInvoiceItemId: row['origin_invoice_item_id'] as String?, batch_deductions: row['batch_deductions'] as String?, estadoCosteo: row['estado_costeo'] as int, intentosCount: row['intentos_count'] as int, bloqueoMotivo: row['bloqueo_motivo'] as String?, autorizadoPorUsuarioId: row['autorizado_por_usuario_id'] as String?, fechaAutorizacion: row['fecha_autorizacion'] as String?, deliveryOwner: row['delivery_owner'] as String, deliveryState: row['delivery_state'] as String, saleId: row['sale_id'] as String?, saleCorrelationId: row['sale_correlation_id'] as String?),
         arguments: [type, limit]);
+  }
+
+  @override
+  Future<MovementEntity?> findMovementById(String id) async {
+    return _queryAdapter.query(
+        'SELECT * FROM inventory_movements WHERE id = ?1 LIMIT 1',
+        mapper: (Map<String, Object?> row) => MovementEntity(
+            id: row['id'] as String,
+            insumoId: row['insumo_id'] as String,
+            type: row['type'] as String,
+            quantity: row['quantity'] as double,
+            previousStock: row['previous_stock'] as double,
+            newStock: row['new_stock'] as double,
+            timestamp: row['timestamp'] as String,
+            reason: row['reason'] as String?,
+            userId: row['user_id'] as String?,
+            unitCostNio: row['unit_cost_nio'] as double?,
+            sourceDocumentType: row['source_document_type'] as String?,
+            sourceDocumentId: row['source_document_id'] as String?,
+            originMovementId: row['origin_movement_id'] as String?,
+            originInvoiceItemId: row['origin_invoice_item_id'] as String?,
+            batch_deductions: row['batch_deductions'] as String?,
+            estadoCosteo: row['estado_costeo'] as int,
+            intentosCount: row['intentos_count'] as int,
+            bloqueoMotivo: row['bloqueo_motivo'] as String?,
+            autorizadoPorUsuarioId: row['autorizado_por_usuario_id'] as String?,
+            fechaAutorizacion: row['fecha_autorizacion'] as String?,
+            deliveryOwner: row['delivery_owner'] as String,
+            deliveryState: row['delivery_state'] as String,
+            saleId: row['sale_id'] as String?,
+            saleCorrelationId: row['sale_correlation_id'] as String?),
+        arguments: [id]);
+  }
+
+  @override
+  Future<int?> countMovements() async {
+    return _queryAdapter.query('SELECT COUNT(*) FROM inventory_movements',
+        mapper: (Map<String, Object?> row) => row.values.first as int);
+  }
+
+  @override
+  Future<List<MovementEntity>> findMovementsPage(
+    int limit,
+    int offset,
+  ) async {
+    return _queryAdapter.queryList(
+        'SELECT * FROM inventory_movements ORDER BY timestamp DESC, id DESC LIMIT ?1 OFFSET ?2',
+        mapper: (Map<String, Object?> row) => MovementEntity(id: row['id'] as String, insumoId: row['insumo_id'] as String, type: row['type'] as String, quantity: row['quantity'] as double, previousStock: row['previous_stock'] as double, newStock: row['new_stock'] as double, timestamp: row['timestamp'] as String, reason: row['reason'] as String?, userId: row['user_id'] as String?, unitCostNio: row['unit_cost_nio'] as double?, sourceDocumentType: row['source_document_type'] as String?, sourceDocumentId: row['source_document_id'] as String?, originMovementId: row['origin_movement_id'] as String?, originInvoiceItemId: row['origin_invoice_item_id'] as String?, batch_deductions: row['batch_deductions'] as String?, estadoCosteo: row['estado_costeo'] as int, intentosCount: row['intentos_count'] as int, bloqueoMotivo: row['bloqueo_motivo'] as String?, autorizadoPorUsuarioId: row['autorizado_por_usuario_id'] as String?, fechaAutorizacion: row['fecha_autorizacion'] as String?, deliveryOwner: row['delivery_owner'] as String, deliveryState: row['delivery_state'] as String, saleId: row['sale_id'] as String?, saleCorrelationId: row['sale_correlation_id'] as String?),
+        arguments: [limit, offset]);
+  }
+
+  @override
+  Future<List<MovementEntity>> findMovementsByDateRange(
+    String fromIso,
+    String toIso,
+    int limit,
+    int offset,
+  ) async {
+    return _queryAdapter.queryList(
+        'SELECT * FROM inventory_movements WHERE timestamp >= ?1 AND timestamp <= ?2 ORDER BY timestamp DESC, id DESC LIMIT ?3 OFFSET ?4',
+        mapper: (Map<String, Object?> row) => MovementEntity(id: row['id'] as String, insumoId: row['insumo_id'] as String, type: row['type'] as String, quantity: row['quantity'] as double, previousStock: row['previous_stock'] as double, newStock: row['new_stock'] as double, timestamp: row['timestamp'] as String, reason: row['reason'] as String?, userId: row['user_id'] as String?, unitCostNio: row['unit_cost_nio'] as double?, sourceDocumentType: row['source_document_type'] as String?, sourceDocumentId: row['source_document_id'] as String?, originMovementId: row['origin_movement_id'] as String?, originInvoiceItemId: row['origin_invoice_item_id'] as String?, batch_deductions: row['batch_deductions'] as String?, estadoCosteo: row['estado_costeo'] as int, intentosCount: row['intentos_count'] as int, bloqueoMotivo: row['bloqueo_motivo'] as String?, autorizadoPorUsuarioId: row['autorizado_por_usuario_id'] as String?, fechaAutorizacion: row['fecha_autorizacion'] as String?, deliveryOwner: row['delivery_owner'] as String, deliveryState: row['delivery_state'] as String, saleId: row['sale_id'] as String?, saleCorrelationId: row['sale_correlation_id'] as String?),
+        arguments: [fromIso, toIso, limit, offset]);
+  }
+
+  @override
+  Future<List<MovementEntity>> findUnsyncedGenericOutboxMovementsLimited(
+      int limit) async {
+    return _queryAdapter.queryList(
+        'SELECT inventory_movements.*     FROM inventory_movements     LEFT JOIN inventory_movement_sync_state       ON inventory_movement_sync_state.movement_id = inventory_movements.id     WHERE (inventory_movement_sync_state.sync_status IS NULL         OR inventory_movement_sync_state.sync_status != \'synced\')       AND inventory_movements.delivery_owner = \'GENERIC_INVENTORY\'       AND inventory_movements.delivery_state NOT IN (\'QUARANTINED\', \'CLOUD_ACKNOWLEDGED\')       AND LOWER(inventory_movements.type) NOT IN (\'sale\', \'venta\', \'purchase\', \'purchase_receipt\', \'compra\')       AND (inventory_movements.source_document_type IS NULL         OR inventory_movements.source_document_type NOT IN (\'SALE\', \'SALE_CANCEL\'))       AND (inventory_movements.reason IS NULL         OR (inventory_movements.reason NOT LIKE \'COUNT_SESSION:%\'           AND inventory_movements.reason NOT LIKE \'Anulación Factura:%\'))     ORDER BY CASE WHEN inventory_movement_sync_state.local_sequence IS NULL THEN 1 ELSE 0 END ASC,       inventory_movement_sync_state.local_sequence ASC,       inventory_movements.timestamp ASC,       inventory_movements.id ASC     LIMIT ?1',
+        mapper: (Map<String, Object?> row) => MovementEntity(id: row['id'] as String, insumoId: row['insumo_id'] as String, type: row['type'] as String, quantity: row['quantity'] as double, previousStock: row['previous_stock'] as double, newStock: row['new_stock'] as double, timestamp: row['timestamp'] as String, reason: row['reason'] as String?, userId: row['user_id'] as String?, unitCostNio: row['unit_cost_nio'] as double?, sourceDocumentType: row['source_document_type'] as String?, sourceDocumentId: row['source_document_id'] as String?, originMovementId: row['origin_movement_id'] as String?, originInvoiceItemId: row['origin_invoice_item_id'] as String?, batch_deductions: row['batch_deductions'] as String?, estadoCosteo: row['estado_costeo'] as int, intentosCount: row['intentos_count'] as int, bloqueoMotivo: row['bloqueo_motivo'] as String?, autorizadoPorUsuarioId: row['autorizado_por_usuario_id'] as String?, fechaAutorizacion: row['fecha_autorizacion'] as String?, deliveryOwner: row['delivery_owner'] as String, deliveryState: row['delivery_state'] as String, saleId: row['sale_id'] as String?, saleCorrelationId: row['sale_correlation_id'] as String?),
+        arguments: [limit]);
+  }
+
+  @override
+  Future<int?> countUnsyncedGenericOutboxMovements() async {
+    return _queryAdapter.query(
+        'SELECT COUNT(*)     FROM inventory_movements     LEFT JOIN inventory_movement_sync_state       ON inventory_movement_sync_state.movement_id = inventory_movements.id     WHERE (inventory_movement_sync_state.sync_status IS NULL         OR inventory_movement_sync_state.sync_status != \'synced\')       AND inventory_movements.delivery_owner = \'GENERIC_INVENTORY\'       AND inventory_movements.delivery_state NOT IN (\'QUARANTINED\', \'CLOUD_ACKNOWLEDGED\')       AND LOWER(inventory_movements.type) NOT IN (\'sale\', \'venta\', \'purchase\', \'purchase_receipt\', \'compra\')       AND (inventory_movements.source_document_type IS NULL         OR inventory_movements.source_document_type NOT IN (\'SALE\', \'SALE_CANCEL\'))       AND (inventory_movements.reason IS NULL         OR (inventory_movements.reason NOT LIKE \'COUNT_SESSION:%\'           AND inventory_movements.reason NOT LIKE \'Anulación Factura:%\'))',
+        mapper: (Map<String, Object?> row) => row.values.first as int);
   }
 
   @override
@@ -3291,6 +3380,7 @@ class _$InvoiceDao extends InvoiceDao {
                   'void_reason': item.voidReason,
                   'sync_status': item.syncStatus,
                   'payment_status': item.paymentStatus,
+                  'payment_condition': item.paymentCondition,
                   'customer_id': item.customerId,
                   'customer_name': item.customerName,
                   'customer_tax_id': item.customerTaxId,
@@ -3319,7 +3409,10 @@ class _$InvoiceDao extends InvoiceDao {
                   'tip_amount_usd': item.tipAmountUsd,
                   'tip_percentage': item.tipPercentage,
                   'tip_eligible_base_nio': item.tipEligibleBaseNio,
-                  'fiscal_header_snapshot': item.fiscalHeaderSnapshot
+                  'fiscal_header_snapshot': item.fiscalHeaderSnapshot,
+                  'contingency_manual_series': item.contingencyManualSeries,
+                  'contingency_manual_number': item.contingencyManualNumber,
+                  'contingency_manual_issued_at': item.contingencyManualIssuedAt
                 }),
         _invoiceEntityUpdateAdapter = UpdateAdapter(
             database,
@@ -3337,6 +3430,7 @@ class _$InvoiceDao extends InvoiceDao {
                   'void_reason': item.voidReason,
                   'sync_status': item.syncStatus,
                   'payment_status': item.paymentStatus,
+                  'payment_condition': item.paymentCondition,
                   'customer_id': item.customerId,
                   'customer_name': item.customerName,
                   'customer_tax_id': item.customerTaxId,
@@ -3365,7 +3459,10 @@ class _$InvoiceDao extends InvoiceDao {
                   'tip_amount_usd': item.tipAmountUsd,
                   'tip_percentage': item.tipPercentage,
                   'tip_eligible_base_nio': item.tipEligibleBaseNio,
-                  'fiscal_header_snapshot': item.fiscalHeaderSnapshot
+                  'fiscal_header_snapshot': item.fiscalHeaderSnapshot,
+                  'contingency_manual_series': item.contingencyManualSeries,
+                  'contingency_manual_number': item.contingencyManualNumber,
+                  'contingency_manual_issued_at': item.contingencyManualIssuedAt
                 });
 
   final sqflite.DatabaseExecutor database;
@@ -3393,6 +3490,7 @@ class _$InvoiceDao extends InvoiceDao {
             voidReason: row['void_reason'] as String?,
             syncStatus: row['sync_status'] as String,
             paymentStatus: row['payment_status'] as String,
+            paymentCondition: row['payment_condition'] as String,
             customerId: row['customer_id'] as String?,
             customerName: row['customer_name'] as String?,
             customerTaxId: row['customer_tax_id'] as String?,
@@ -3421,7 +3519,13 @@ class _$InvoiceDao extends InvoiceDao {
             tipAmountNio: row['tip_amount_nio'] as double?,
             tipAmountUsd: row['tip_amount_usd'] as double?,
             tipPercentage: row['tip_percentage'] as double?,
-            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?),
+            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?,
+            contingencyManualSeries:
+                row['contingency_manual_series'] as String?,
+            contingencyManualNumber:
+                row['contingency_manual_number'] as String?,
+            contingencyManualIssuedAt:
+                row['contingency_manual_issued_at'] as String?),
         arguments: [id]);
   }
 
@@ -3441,6 +3545,7 @@ class _$InvoiceDao extends InvoiceDao {
             voidReason: row['void_reason'] as String?,
             syncStatus: row['sync_status'] as String,
             paymentStatus: row['payment_status'] as String,
+            paymentCondition: row['payment_condition'] as String,
             customerId: row['customer_id'] as String?,
             customerName: row['customer_name'] as String?,
             customerTaxId: row['customer_tax_id'] as String?,
@@ -3469,7 +3574,13 @@ class _$InvoiceDao extends InvoiceDao {
             tipAmountNio: row['tip_amount_nio'] as double?,
             tipAmountUsd: row['tip_amount_usd'] as double?,
             tipPercentage: row['tip_percentage'] as double?,
-            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?),
+            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?,
+            contingencyManualSeries:
+                row['contingency_manual_series'] as String?,
+            contingencyManualNumber:
+                row['contingency_manual_number'] as String?,
+            contingencyManualIssuedAt:
+                row['contingency_manual_issued_at'] as String?),
         arguments: [number]);
   }
 
@@ -3489,6 +3600,7 @@ class _$InvoiceDao extends InvoiceDao {
             voidReason: row['void_reason'] as String?,
             syncStatus: row['sync_status'] as String,
             paymentStatus: row['payment_status'] as String,
+            paymentCondition: row['payment_condition'] as String,
             customerId: row['customer_id'] as String?,
             customerName: row['customer_name'] as String?,
             customerTaxId: row['customer_tax_id'] as String?,
@@ -3517,7 +3629,13 @@ class _$InvoiceDao extends InvoiceDao {
             tipAmountNio: row['tip_amount_nio'] as double?,
             tipAmountUsd: row['tip_amount_usd'] as double?,
             tipPercentage: row['tip_percentage'] as double?,
-            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?));
+            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?,
+            contingencyManualSeries:
+                row['contingency_manual_series'] as String?,
+            contingencyManualNumber:
+                row['contingency_manual_number'] as String?,
+            contingencyManualIssuedAt:
+                row['contingency_manual_issued_at'] as String?));
   }
 
   @override
@@ -3536,6 +3654,7 @@ class _$InvoiceDao extends InvoiceDao {
             voidReason: row['void_reason'] as String?,
             syncStatus: row['sync_status'] as String,
             paymentStatus: row['payment_status'] as String,
+            paymentCondition: row['payment_condition'] as String,
             customerId: row['customer_id'] as String?,
             customerName: row['customer_name'] as String?,
             customerTaxId: row['customer_tax_id'] as String?,
@@ -3564,7 +3683,13 @@ class _$InvoiceDao extends InvoiceDao {
             tipAmountNio: row['tip_amount_nio'] as double?,
             tipAmountUsd: row['tip_amount_usd'] as double?,
             tipPercentage: row['tip_percentage'] as double?,
-            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?),
+            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?,
+            contingencyManualSeries:
+                row['contingency_manual_series'] as String?,
+            contingencyManualNumber:
+                row['contingency_manual_number'] as String?,
+            contingencyManualIssuedAt:
+                row['contingency_manual_issued_at'] as String?),
         arguments: [status]);
   }
 
@@ -3587,6 +3712,7 @@ class _$InvoiceDao extends InvoiceDao {
             voidReason: row['void_reason'] as String?,
             syncStatus: row['sync_status'] as String,
             paymentStatus: row['payment_status'] as String,
+            paymentCondition: row['payment_condition'] as String,
             customerId: row['customer_id'] as String?,
             customerName: row['customer_name'] as String?,
             customerTaxId: row['customer_tax_id'] as String?,
@@ -3615,7 +3741,13 @@ class _$InvoiceDao extends InvoiceDao {
             tipAmountNio: row['tip_amount_nio'] as double?,
             tipAmountUsd: row['tip_amount_usd'] as double?,
             tipPercentage: row['tip_percentage'] as double?,
-            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?),
+            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?,
+            contingencyManualSeries:
+                row['contingency_manual_series'] as String?,
+            contingencyManualNumber:
+                row['contingency_manual_number'] as String?,
+            contingencyManualIssuedAt:
+                row['contingency_manual_issued_at'] as String?),
         arguments: [startTime, endTime]);
   }
 
@@ -3635,6 +3767,7 @@ class _$InvoiceDao extends InvoiceDao {
             voidReason: row['void_reason'] as String?,
             syncStatus: row['sync_status'] as String,
             paymentStatus: row['payment_status'] as String,
+            paymentCondition: row['payment_condition'] as String,
             customerId: row['customer_id'] as String?,
             customerName: row['customer_name'] as String?,
             customerTaxId: row['customer_tax_id'] as String?,
@@ -3663,7 +3796,13 @@ class _$InvoiceDao extends InvoiceDao {
             tipAmountNio: row['tip_amount_nio'] as double?,
             tipAmountUsd: row['tip_amount_usd'] as double?,
             tipPercentage: row['tip_percentage'] as double?,
-            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?),
+            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?,
+            contingencyManualSeries:
+                row['contingency_manual_series'] as String?,
+            contingencyManualNumber:
+                row['contingency_manual_number'] as String?,
+            contingencyManualIssuedAt:
+                row['contingency_manual_issued_at'] as String?),
         arguments: [userId]);
   }
 
@@ -3690,6 +3829,7 @@ class _$InvoiceDao extends InvoiceDao {
             voidReason: row['void_reason'] as String?,
             syncStatus: row['sync_status'] as String,
             paymentStatus: row['payment_status'] as String,
+            paymentCondition: row['payment_condition'] as String,
             customerId: row['customer_id'] as String?,
             customerName: row['customer_name'] as String?,
             customerTaxId: row['customer_tax_id'] as String?,
@@ -3718,7 +3858,13 @@ class _$InvoiceDao extends InvoiceDao {
             tipAmountNio: row['tip_amount_nio'] as double?,
             tipAmountUsd: row['tip_amount_usd'] as double?,
             tipPercentage: row['tip_percentage'] as double?,
-            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?));
+            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?,
+            contingencyManualSeries:
+                row['contingency_manual_series'] as String?,
+            contingencyManualNumber:
+                row['contingency_manual_number'] as String?,
+            contingencyManualIssuedAt:
+                row['contingency_manual_issued_at'] as String?));
   }
 
   @override
@@ -3753,6 +3899,7 @@ class _$InvoiceDao extends InvoiceDao {
             voidReason: row['void_reason'] as String?,
             syncStatus: row['sync_status'] as String,
             paymentStatus: row['payment_status'] as String,
+            paymentCondition: row['payment_condition'] as String,
             customerId: row['customer_id'] as String?,
             customerName: row['customer_name'] as String?,
             customerTaxId: row['customer_tax_id'] as String?,
@@ -3781,7 +3928,13 @@ class _$InvoiceDao extends InvoiceDao {
             tipAmountNio: row['tip_amount_nio'] as double?,
             tipAmountUsd: row['tip_amount_usd'] as double?,
             tipPercentage: row['tip_percentage'] as double?,
-            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?),
+            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?,
+            contingencyManualSeries:
+                row['contingency_manual_series'] as String?,
+            contingencyManualNumber:
+                row['contingency_manual_number'] as String?,
+            contingencyManualIssuedAt:
+                row['contingency_manual_issued_at'] as String?),
         arguments: [key]);
   }
 
@@ -4225,6 +4378,7 @@ class _$SalesTransactionDao extends SalesTransactionDao {
                   'void_reason': item.voidReason,
                   'sync_status': item.syncStatus,
                   'payment_status': item.paymentStatus,
+                  'payment_condition': item.paymentCondition,
                   'customer_id': item.customerId,
                   'customer_name': item.customerName,
                   'customer_tax_id': item.customerTaxId,
@@ -4253,7 +4407,10 @@ class _$SalesTransactionDao extends SalesTransactionDao {
                   'tip_amount_usd': item.tipAmountUsd,
                   'tip_percentage': item.tipPercentage,
                   'tip_eligible_base_nio': item.tipEligibleBaseNio,
-                  'fiscal_header_snapshot': item.fiscalHeaderSnapshot
+                  'fiscal_header_snapshot': item.fiscalHeaderSnapshot,
+                  'contingency_manual_series': item.contingencyManualSeries,
+                  'contingency_manual_number': item.contingencyManualNumber,
+                  'contingency_manual_issued_at': item.contingencyManualIssuedAt
                 }),
         _invoiceItemEntityInsertionAdapter = InsertionAdapter(
             database,
@@ -4493,6 +4650,7 @@ class _$SalesTransactionDao extends SalesTransactionDao {
                   'void_reason': item.voidReason,
                   'sync_status': item.syncStatus,
                   'payment_status': item.paymentStatus,
+                  'payment_condition': item.paymentCondition,
                   'customer_id': item.customerId,
                   'customer_name': item.customerName,
                   'customer_tax_id': item.customerTaxId,
@@ -4521,7 +4679,10 @@ class _$SalesTransactionDao extends SalesTransactionDao {
                   'tip_amount_usd': item.tipAmountUsd,
                   'tip_percentage': item.tipPercentage,
                   'tip_eligible_base_nio': item.tipEligibleBaseNio,
-                  'fiscal_header_snapshot': item.fiscalHeaderSnapshot
+                  'fiscal_header_snapshot': item.fiscalHeaderSnapshot,
+                  'contingency_manual_series': item.contingencyManualSeries,
+                  'contingency_manual_number': item.contingencyManualNumber,
+                  'contingency_manual_issued_at': item.contingencyManualIssuedAt
                 }),
         _insumoEntityUpdateAdapter = UpdateAdapter(
             database,
@@ -4616,6 +4777,7 @@ class _$SalesTransactionDao extends SalesTransactionDao {
             voidReason: row['void_reason'] as String?,
             syncStatus: row['sync_status'] as String,
             paymentStatus: row['payment_status'] as String,
+            paymentCondition: row['payment_condition'] as String,
             customerId: row['customer_id'] as String?,
             customerName: row['customer_name'] as String?,
             customerTaxId: row['customer_tax_id'] as String?,
@@ -4644,7 +4806,13 @@ class _$SalesTransactionDao extends SalesTransactionDao {
             tipAmountNio: row['tip_amount_nio'] as double?,
             tipAmountUsd: row['tip_amount_usd'] as double?,
             tipPercentage: row['tip_percentage'] as double?,
-            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?),
+            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?,
+            contingencyManualSeries:
+                row['contingency_manual_series'] as String?,
+            contingencyManualNumber:
+                row['contingency_manual_number'] as String?,
+            contingencyManualIssuedAt:
+                row['contingency_manual_issued_at'] as String?),
         arguments: [id]);
   }
 
@@ -4665,6 +4833,7 @@ class _$SalesTransactionDao extends SalesTransactionDao {
             voidReason: row['void_reason'] as String?,
             syncStatus: row['sync_status'] as String,
             paymentStatus: row['payment_status'] as String,
+            paymentCondition: row['payment_condition'] as String,
             customerId: row['customer_id'] as String?,
             customerName: row['customer_name'] as String?,
             customerTaxId: row['customer_tax_id'] as String?,
@@ -4693,8 +4862,34 @@ class _$SalesTransactionDao extends SalesTransactionDao {
             tipAmountNio: row['tip_amount_nio'] as double?,
             tipAmountUsd: row['tip_amount_usd'] as double?,
             tipPercentage: row['tip_percentage'] as double?,
-            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?),
+            tipEligibleBaseNio: row['tip_eligible_base_nio'] as double?,
+            contingencyManualSeries:
+                row['contingency_manual_series'] as String?,
+            contingencyManualNumber:
+                row['contingency_manual_number'] as String?,
+            contingencyManualIssuedAt:
+                row['contingency_manual_issued_at'] as String?),
         arguments: [relatedId]);
+  }
+
+  @override
+  Future<void> releaseTableForHoldTicket(String holdTicketId) async {
+    await _queryAdapter.queryNoReturn(
+        'UPDATE restaurant_tables SET status = \'DISPONIBLE\', current_ticket_id = NULL, active_guests = NULL, opened_at = NULL WHERE id = (SELECT table_id FROM hold_tickets WHERE id = ?1)',
+        arguments: [holdTicketId]);
+  }
+
+  @override
+  Future<void> deleteHoldTicketItemsByTicketId(String holdTicketId) async {
+    await _queryAdapter.queryNoReturn(
+        'DELETE FROM hold_ticket_items WHERE hold_ticket_id = ?1',
+        arguments: [holdTicketId]);
+  }
+
+  @override
+  Future<void> deleteHoldTicketById(String holdTicketId) async {
+    await _queryAdapter.queryNoReturn('DELETE FROM hold_tickets WHERE id = ?1',
+        arguments: [holdTicketId]);
   }
 
   @override
@@ -4960,6 +5155,49 @@ class _$SalesTransactionDao extends SalesTransactionDao {
   }
 
   @override
+  Future<void> executeSaleWithDgiAndHoldLiquidationTransaction(
+    InvoiceEntity invoice,
+    List<InvoiceItemEntity> items,
+    List<InvoiceItemModifierEntity> modifiers,
+    List<PaymentEntity> payments,
+    List<MovementEntity> movements,
+    AuditLogEntity? auditLog,
+    String nextDgiSequence,
+    String holdTicketId,
+    bool shouldFail,
+  ) async {
+    if (database is sqflite.Transaction) {
+      await super.executeSaleWithDgiAndHoldLiquidationTransaction(
+          invoice,
+          items,
+          modifiers,
+          payments,
+          movements,
+          auditLog,
+          nextDgiSequence,
+          holdTicketId,
+          shouldFail);
+    } else {
+      await (database as sqflite.Database)
+          .transaction<void>((transaction) async {
+        final transactionDatabase = _$AppDatabase(changeListener)
+          ..database = transaction;
+        await transactionDatabase.salesTransactionDao
+            .executeSaleWithDgiAndHoldLiquidationTransaction(
+                invoice,
+                items,
+                modifiers,
+                payments,
+                movements,
+                auditLog,
+                nextDgiSequence,
+                holdTicketId,
+                shouldFail);
+      });
+    }
+  }
+
+  @override
   Future<void> executeFulfillmentSaleTransaction(
     InvoiceEntity invoice,
     List<InvoiceItemEntity> items,
@@ -5000,6 +5238,55 @@ class _$SalesTransactionDao extends SalesTransactionDao {
                 fulfillment,
                 printJobs,
                 outbox,
+                shouldFail);
+      });
+    }
+  }
+
+  @override
+  Future<void> executeFulfillmentSaleWithHoldLiquidationTransaction(
+    InvoiceEntity invoice,
+    List<InvoiceItemEntity> items,
+    List<InvoiceItemModifierEntity> modifiers,
+    List<PaymentEntity> payments,
+    List<MovementEntity> movements,
+    AuditLogEntity? auditLog,
+    FulfillmentRecordEntity fulfillment,
+    List<PrintJobEntity> printJobs,
+    OutboxEventEntity outbox,
+    String holdTicketId,
+    bool shouldFail,
+  ) async {
+    if (database is sqflite.Transaction) {
+      await super.executeFulfillmentSaleWithHoldLiquidationTransaction(
+          invoice,
+          items,
+          modifiers,
+          payments,
+          movements,
+          auditLog,
+          fulfillment,
+          printJobs,
+          outbox,
+          holdTicketId,
+          shouldFail);
+    } else {
+      await (database as sqflite.Database)
+          .transaction<void>((transaction) async {
+        final transactionDatabase = _$AppDatabase(changeListener)
+          ..database = transaction;
+        await transactionDatabase.salesTransactionDao
+            .executeFulfillmentSaleWithHoldLiquidationTransaction(
+                invoice,
+                items,
+                modifiers,
+                payments,
+                movements,
+                auditLog,
+                fulfillment,
+                printJobs,
+                outbox,
+                holdTicketId,
                 shouldFail);
       });
     }

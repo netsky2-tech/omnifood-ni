@@ -46,6 +46,8 @@ class PrinterConfigService {
   /// `local_configs` and are simply ignored on read — no destructive
   /// migration, and nothing resurrects them.
   static const String dgiAuthorizationCodeKey = 'dgi_authorization_code';
+  static const String legalFooterKey = 'legal_footer';
+  static const String taxExemptionReasonKey = 'tax_exemption_reason';
   static const String headerAddressKey = 'printer_header_address';
   static const String headerPhoneKey = 'printer_header_phone';
   static const String logoBase64Key = 'printer_logo_base64';
@@ -168,6 +170,8 @@ class PrinterConfigService {
         driverType = PrinterDriverType.escPosBluetooth;
       } else if (driverEntity.value == 'IPOS_Q80') {
         driverType = PrinterDriverType.iPosQ80;
+      } else if (driverEntity.value == 'NONE') {
+        driverType = PrinterDriverType.none;
       } else {
         driverType = PrinterDriverType.sunmiV2s;
       }
@@ -194,6 +198,12 @@ class PrinterConfigService {
     final taxRegimeEntity = await _configDao.getConfigByKey(taxRegimeKey);
     final authCodeEntity =
         await _configDao.getConfigByKey(dgiAuthorizationCodeKey);
+    final legalFooterEntity =
+        await _configDao.getConfigByKey(legalFooterKey);
+    final trimmedLegalFooter = legalFooterEntity?.value.trim();
+    final taxExemptionReasonEntity =
+        await _configDao.getConfigByKey(taxExemptionReasonKey);
+    final trimmedExemptionReason = taxExemptionReasonEntity?.value.trim();
 
     return PrinterConfig(
       driverType: driverType,
@@ -211,13 +221,20 @@ class PrinterConfigService {
           : bluetoothName,
       codePage: EscPosCodePage.fromConfig(codePageEntity?.value).wireValue,
       copies: copies,
-      headerBusinessName: bizNameEntity?.value ?? 'OMNIFOOD NI',
+      headerBusinessName: bizNameEntity?.value.trim() ?? '',
       headerRuc: rucEntity?.value,
       fiscalRuc: fiscalRucEntity?.value,
       headerAddress: addressEntity?.value,
       headerPhone: phoneEntity?.value,
       taxRegime: taxRegimeEntity?.value,
       dgiAuthorizationCode: authCodeEntity?.value,
+      legalFooter: (trimmedLegalFooter != null && trimmedLegalFooter.isNotEmpty)
+          ? trimmedLegalFooter
+          : null,
+      taxExemptionReason:
+          (trimmedExemptionReason != null && trimmedExemptionReason.isNotEmpty)
+              ? trimmedExemptionReason
+              : null,
       logoBase64: logoBase64Entity?.value,
       logoWidth: logoWidth,
       logoHeight: logoHeight,
@@ -399,7 +416,9 @@ class PrinterConfigService {
     ));
   }
 
-  String _driverCode(PrinterDriverType driverType) {
+  /// Canonical wire value for [PrinterDriverType], matching the `@JsonValue`
+  /// annotations in `printer_config.dart` and the local SQLite config storage.
+  static String driverTypeWireValue(PrinterDriverType driverType) {
     switch (driverType) {
       case PrinterDriverType.mock:
         return 'MOCK';
@@ -411,8 +430,13 @@ class PrinterConfigService {
         return 'SUNMI_V2S';
       case PrinterDriverType.iPosQ80:
         return 'IPOS_Q80';
+      case PrinterDriverType.none:
+        return 'NONE';
     }
   }
+
+  String _driverCode(PrinterDriverType driverType) =>
+      driverTypeWireValue(driverType);
 
   void dispose() {
     _configStreamController.close();

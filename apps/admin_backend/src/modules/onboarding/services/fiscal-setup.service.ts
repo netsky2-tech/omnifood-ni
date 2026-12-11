@@ -15,6 +15,11 @@ import {
   SystemParametersConfigActiveView,
 } from '../../inventory/entities/system-parameters-config.entity';
 import {
+  DGI_INITIAL_SEQUENCE_MIN_MESSAGE,
+  DGI_PREFIX_CHARSET_MESSAGE,
+  DGI_PREFIX_MAX_LENGTH,
+  DGI_PREFIX_PATTERN,
+  DGI_PREFIX_TOO_LONG_MESSAGE,
   FiscalRegime,
   FiscalSetupDto,
   FiscalSetupResponse,
@@ -55,9 +60,13 @@ export const FISCAL_PARAM_KEYS = {
   // means NO CAP — the POS applies no manual-discount limit.
   MAX_DISCOUNT_AMOUNT: 'MAX_DISCOUNT_AMOUNT',
   MAX_DISCOUNT_PERCENT: 'MAX_DISCOUNT_PERCENT',
+  // #1058: tenant DGI fiscal series prefix & initial consecutivo
+  DGI_PREFIX: 'DGI_PREFIX',
+  DGI_INITIAL_SEQUENCE: 'DGI_INITIAL_SEQUENCE',
 } as const;
 
 export const DGI_NICARAGUA_TAX_RATES = {
+  CONTROL_INTERNO: 0.0,
   CUOTA_FIJA: 0.0,
   REGIMEN_GENERAL: 0.15,
 } as const;
@@ -145,15 +154,19 @@ export class FiscalSetupService {
     const regime =
       rawRegime === FiscalRegime.REGIMEN_GENERAL
         ? FiscalRegime.REGIMEN_GENERAL
-        : FiscalRegime.CUOTA_FIJA;
+        : rawRegime === FiscalRegime.CONTROL_INTERNO
+          ? FiscalRegime.CONTROL_INTERNO
+          : FiscalRegime.CUOTA_FIJA;
 
     const rawTaxRate = paramMap.get(FISCAL_PARAM_KEYS.TAX_RATE_IVA);
     const taxRateIva =
-      typeof rawTaxRate === 'number'
-        ? rawTaxRate
-        : regime === FiscalRegime.REGIMEN_GENERAL
-          ? DGI_NICARAGUA_TAX_RATES.REGIMEN_GENERAL
-          : DGI_NICARAGUA_TAX_RATES.CUOTA_FIJA;
+      regime === FiscalRegime.CONTROL_INTERNO
+        ? DGI_NICARAGUA_TAX_RATES.CONTROL_INTERNO
+        : typeof rawTaxRate === 'number'
+          ? rawTaxRate
+          : regime === FiscalRegime.REGIMEN_GENERAL
+            ? DGI_NICARAGUA_TAX_RATES.REGIMEN_GENERAL
+            : DGI_NICARAGUA_TAX_RATES.CUOTA_FIJA;
 
     const rawPricesIncludeTax = paramMap.get(
       FISCAL_PARAM_KEYS.PRICES_INCLUDE_TAX,
@@ -211,6 +224,7 @@ export class FiscalSetupService {
       operationMode,
       checkoutFxMode,
       ...this.dgiAuthorizationFields(paramMap),
+      ...this.dgiSequenceFields(paramMap),
       ...this.discountCapFields(paramMap),
       configVersion,
     };
@@ -272,20 +286,43 @@ export class FiscalSetupService {
     ) {
       throw new BadRequestException(MAX_DISCOUNT_PERCENT_RANGE_MESSAGE);
     }
+    if (dto.dgiPrefix !== undefined && dto.dgiPrefix !== null) {
+      const trimmedPrefix = dto.dgiPrefix.trim();
+      if (trimmedPrefix.length > DGI_PREFIX_MAX_LENGTH) {
+        throw new BadRequestException(DGI_PREFIX_TOO_LONG_MESSAGE);
+      }
+      if (!DGI_PREFIX_PATTERN.test(trimmedPrefix)) {
+        throw new BadRequestException(DGI_PREFIX_CHARSET_MESSAGE);
+      }
+    }
+    if (
+      dto.dgiInitialSequence !== undefined &&
+      dto.dgiInitialSequence !== null &&
+      (!Number.isInteger(dto.dgiInitialSequence) || dto.dgiInitialSequence < 1)
+    ) {
+      throw new BadRequestException(DGI_INITIAL_SEQUENCE_MIN_MESSAGE);
+    }
 
     // Defense-in-depth (FR-1): never silently persist a blank/invalid RUC as
-    // NULL. The ValidationPipe normally rejects it at the HTTP boundary; a
-    // directly-constructed DTO reaching this service must be rejected here
-    // too, before any mutation — the prior tenant RUC stays untouched.
+    // NULL for formal regimes (CUOTA_FIJA / REGIMEN_GENERAL). Under
+    // CONTROL_INTERNO (#1049), RUC is optional (blank/null -> persisted as
+    // null), but a non-empty RUC must still pass isValidRuc.
     const trimmedRuc = dto.ruc?.trim() ?? '';
-    if (!isValidRuc(trimmedRuc)) {
+    const isControlInterno = dto.regime === FiscalRegime.CONTROL_INTERNO;
+    if (isControlInterno) {
+      if (trimmedRuc !== '' && !isValidRuc(trimmedRuc)) {
+        throw new BadRequestException(NICARAGUA_FISCAL_ID_REQUIRED_MESSAGE);
+      }
+    } else if (!isValidRuc(trimmedRuc)) {
       throw new BadRequestException(NICARAGUA_FISCAL_ID_REQUIRED_MESSAGE);
     }
 
     const targetTaxRate =
       dto.regime === FiscalRegime.REGIMEN_GENERAL
         ? DGI_NICARAGUA_TAX_RATES.REGIMEN_GENERAL
-        : DGI_NICARAGUA_TAX_RATES.CUOTA_FIJA;
+        : isControlInterno
+          ? DGI_NICARAGUA_TAX_RATES.CONTROL_INTERNO
+          : DGI_NICARAGUA_TAX_RATES.CUOTA_FIJA;
 
     const configuredAt = new Date();
 
@@ -304,7 +341,7 @@ export class FiscalSetupService {
         }
 
         tenant.name = dto.businessName.trim();
-        tenant.ruc = trimmedRuc;
+        tenant.ruc = trimmedRuc === '' ? null : trimmedRuc;
         // Company identity parity P1: the contact identity fields were
         // declared in the DTO but silently dropped before P1. Same
         // optionality contract as the mode params (D-16 spirit): undefined
@@ -418,6 +455,21 @@ export class FiscalSetupService {
           userId,
         );
 
+        await this.upsertOrClearParameter(
+          manager,
+          trimmedTenantId,
+          FISCAL_PARAM_KEYS.DGI_PREFIX,
+          dto.dgiPrefix,
+          userId,
+        );
+        await this.upsertOrClearNumberParameter(
+          manager,
+          trimmedTenantId,
+          FISCAL_PARAM_KEYS.DGI_INITIAL_SEQUENCE,
+          dto.dgiInitialSequence,
+          userId,
+        );
+
         // 3. Record or Update FiscalConfigVersion
         let configVersion: FiscalConfigVersion | undefined;
         if (this.fiscalConfigVersionService) {
@@ -479,6 +531,7 @@ export class FiscalSetupService {
             postWriteMap.get(FISCAL_PARAM_KEYS.CHECKOUT_FX_MODE),
           ),
           ...this.dgiAuthorizationFields(postWriteMap),
+          ...this.dgiSequenceFields(postWriteMap),
           ...this.discountCapFields(postWriteMap),
           configVersion,
           configuredAt,
@@ -542,6 +595,25 @@ export class FiscalSetupService {
         FISCAL_PARAM_KEYS.DGI_AUTHORIZATION_EXPIRES_AT,
       ),
     };
+  }
+
+  private dgiSequenceFields(paramMap: Map<string, unknown>): {
+    dgiPrefix: string | null;
+    dgiInitialSequence: number | null;
+  } {
+    const rawPrefix = paramMap.get(FISCAL_PARAM_KEYS.DGI_PREFIX);
+    const dgiPrefix =
+      typeof rawPrefix === 'string' && rawPrefix.trim() !== ''
+        ? rawPrefix.trim()
+        : null;
+    const rawInitial = paramMap.get(FISCAL_PARAM_KEYS.DGI_INITIAL_SEQUENCE);
+    const dgiInitialSequence =
+      typeof rawInitial === 'number' &&
+      Number.isInteger(rawInitial) &&
+      rawInitial >= 1
+        ? rawInitial
+        : null;
+    return { dgiPrefix, dgiInitialSequence };
   }
 
   /**

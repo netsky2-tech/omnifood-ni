@@ -70,6 +70,8 @@ const alertsPayload = (overrides: Record<string, unknown> = {}) => ({
   criticalCount: 0,
   warningCount: 0,
   negativeCount: 0,
+  totalEstimatedReplenishmentCostNio: 0,
+  itemsWithoutCostCount: 0,
   generatedAt: GENERATED_AT,
   alerts: [],
   ...overrides,

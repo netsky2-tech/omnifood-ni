@@ -73,6 +73,7 @@ class ActivationSessionViewModel extends ChangeNotifier {
   bool? _preOfflineChecksSucceeded;
   bool? _controlledSaleSucceeded;
   bool? _reconnectSyncSucceeded;
+  bool _isRestarting = false;
 
   /// Whether prepare() resolved an attempt successfully.
   bool get isPrepared => _isPrepared;
@@ -173,6 +174,10 @@ class ActivationSessionViewModel extends ChangeNotifier {
         }
       }
     }
+    if (friendly.isEmpty) {
+      return 'Ocurrió un error durante la activación. '
+          'Revise el resultado en el panel o contacte soporte.';
+    }
     return friendly.join('\n');
   }
 
@@ -212,6 +217,16 @@ class ActivationSessionViewModel extends ChangeNotifier {
   /// Whether the given phase is currently running (per-phase loading flag).
   bool isPhaseLoading(ActivationSessionPhase phase) =>
       _loadingPhases.contains(phase);
+
+  /// True when the active attempt has transitioned to `FAILED` (either on a
+  /// previous run or during the current Phase 3 sync), blocking further retries
+  /// on this attempt and offering recovery/restart (#1056).
+  bool get isAttemptFailed =>
+      _attempt?.localStatus == 'FAILED' ||
+      _reconnectSyncResult?.attemptStatus == 'FAILED';
+
+  /// True while [restartActivationAttempt] is creating a fresh backend attempt.
+  bool get isRestarting => _isRestarting;
 
   /// Resolves the activation attempt using the tenant of the currently
   /// logged-in user. Fails closed with a named blocker when no valid
@@ -388,10 +403,59 @@ class ActivationSessionViewModel extends ChangeNotifier {
       _reconnectSyncResult = result;
       _reconnectSyncSucceeded =
           result.isSuccess && (_controlledSaleSucceeded ?? false);
+      if (result.attemptStatus == 'FAILED') {
+        // Attempt closed on backend/local; lock Phase 3 so the operator sees
+        // the recovery card and starts a fresh attempt instead of retrying a
+        // dead button (#1056).
+        _controlledSaleSucceeded = false;
+      }
       if (!result.isSuccess) {
         _errorMessage = friendlyError(result.errors);
       }
     });
+  }
+
+  /// Resets phase progress and creates a fresh backend activation attempt so
+  /// the operator can retry from Phase 1 after a `FAILED` attempt (#1056).
+  Future<void> restartActivationAttempt() async {
+    if (_isRestarting) return;
+    _isRestarting = true;
+    _isPrepared = false;
+    _attempt = null;
+    _blockerCode = null;
+    _blockerMessage = null;
+    _errorMessage = null;
+    _preOfflineChecksResult = null;
+    _controlledSaleResult = null;
+    _reconnectSyncResult = null;
+    _preOfflineChecksSucceeded = null;
+    _controlledSaleSucceeded = null;
+    _reconnectSyncSucceeded = null;
+    notifyListeners();
+
+    try {
+      final user = await _authRepository.getCurrentUser();
+      final tenantId = user?.tenantId?.trim() ?? '';
+      if (user == null || tenantId.isEmpty) {
+        _blockerCode = 'SESSION_USER_UNRESOLVED';
+        _blockerMessage =
+            'No hay una sesión de usuario válida con tenant asignado. Inicie sesión e intente nuevamente.';
+        return;
+      }
+
+      final result = await _sessionService.startNewAttempt(tenantId: tenantId);
+      _isPrepared = result.isSuccess && result.attempt != null;
+      _attempt = result.attempt;
+      _blockerCode = result.blockerCode;
+      _blockerMessage = result.blockerMessage;
+    } catch (error) {
+      _blockerCode = 'RESTART_ATTEMPT_FAILED';
+      _blockerMessage =
+          'No se pudo iniciar un nuevo intento de activación: $error';
+    } finally {
+      _isRestarting = false;
+      notifyListeners();
+    }
   }
 
   /// Cleans up (voids) the verification sale through the session service.

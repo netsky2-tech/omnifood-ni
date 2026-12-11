@@ -34,6 +34,14 @@ import {
   createIdentityJwtTestConfigProvider,
   signIdentityJwtAccessToken,
 } from '../support/identity-jwt-test.fixture';
+import {
+  closeEntitlementsFixture,
+  ENTITLEMENTS_TEST_DATA_SOURCE,
+  entitlementsServiceProvider,
+  openEntitlementsFixture,
+  seedActiveSubscription,
+  type EntitlementsFixture,
+} from '../support/entitlements-fixture';
 
 const validRecipeVersionPayload = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -128,6 +136,7 @@ interface PersistedRecipeDocument {
 
 describe('Recipe version ingestion route (integration)', () => {
   let app: INestApplication<App>;
+  let entitlementsFixture: EntitlementsFixture;
   let jwtService: JwtService;
   const persistedDocuments = new Map<string, PersistedRecipeDocument>();
   const fxRateResolverService = {
@@ -179,6 +188,24 @@ describe('Recipe version ingestion route (integration)', () => {
   };
 
   beforeAll(async () => {
+    // ENT-03 (issue #984): POST /inventory/recipes/versions is a PREMIUM
+    // route (@RequireCapability('inventory.cooking')) resolved by the REAL
+    // CapabilitiesGuard, so every device tenant that reaches it must really
+    // resolve as entitled (PRO) against the fixture's contract tables. The
+    // suite carries no business data of its own, so the resolver reads the
+    // fixture: the real `EntitlementsService` reaches the dedicated
+    // `ENTITLEMENTS_TEST_DATA_SOURCE` token instead of binding the fixture's
+    // real connection to the generic `DataSource` token (same dedicated-token
+    // pattern as every other entitlements-backed e2e suite).
+    entitlementsFixture = await openEntitlementsFixture();
+    for (const tenantId of ['tenant-A', 'tenant-XYZ', 'tenant-idempotent']) {
+      await seedActiveSubscription(
+        entitlementsFixture.dataSource,
+        tenantId,
+        'PRO',
+      );
+    }
+
     const moduleFixture: TestingModule = await Test.createTestingModule({
       controllers: [InventoryMovementController],
       providers: [
@@ -237,6 +264,11 @@ describe('Recipe version ingestion route (integration)', () => {
         JwtService,
         createIdentityJwtTestConfigProvider(),
         createIdentityJwtConfigProvider(),
+        {
+          provide: ENTITLEMENTS_TEST_DATA_SOURCE,
+          useValue: entitlementsFixture.dataSource,
+        },
+        entitlementsServiceProvider(),
       ],
     })
       // Device transport routes (movements/sync, shrinkage, recipes/versions)
@@ -269,6 +301,7 @@ describe('Recipe version ingestion route (integration)', () => {
 
   afterAll(async () => {
     await app.close();
+    await closeEntitlementsFixture(entitlementsFixture);
   });
 
   const signToken = (

@@ -11,6 +11,9 @@ import {
   createSupplier,
   updateSupplier,
   createManualPurchase,
+  fetchCountSessions,
+  fetchShrinkageSummary,
+  fetchLotExpirations,
 } from "./inventory-api";
 import type {
   KardexFilters,
@@ -19,6 +22,7 @@ import type {
   CreateSupplierInput,
   UpdateSupplierInput,
   ManualPurchaseInput,
+  CountSessionFilters,
 } from "./types";
 
 export function useValuation() {
@@ -131,5 +135,33 @@ export function useCreateManualPurchase() {
         queryKey: ["inventory", tenantId, "purchases"],
       });
     },
+  });
+}
+
+export function useCountSessions(filters: CountSessionFilters = {}) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: ["inventory", tenantId, "countSessions", filters],
+    queryFn: ({ signal }) => fetchCountSessions(filters, { signal }),
+    staleTime: 2 * 60 * 1000,
+  });
+}
+
+export function useShrinkageSummary(from?: string, to?: string) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: ["inventory", tenantId, "shrinkage-summary", from, to],
+    queryFn: ({ signal }) => fetchShrinkageSummary(from, to, { signal }),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useLotExpirations(windowDays = 15, enabled = true) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: ["inventory", tenantId, "lot-expirations", windowDays],
+    queryFn: ({ signal }) => fetchLotExpirations(windowDays, { signal }),
+    enabled,
+    staleTime: 2 * 60 * 1000,
   });
 }

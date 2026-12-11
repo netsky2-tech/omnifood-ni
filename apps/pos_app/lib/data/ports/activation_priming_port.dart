@@ -45,6 +45,13 @@ class TerminalPrimingPayload {
   /// terminals seed their fiscal sequence above this value to prevent collisions.
   final int highestSequenceNumber;
 
+  /// Restaurant topology deltas when the tenant operates in RESTAURANT/HYBRID.
+  final List<Map<String, dynamic>>? restaurantAreas;
+  final List<Map<String, dynamic>>? restaurantTables;
+
+  /// Official BCN FX rate hydrated from backend `inventory_bcn_fx_rates`.
+  final double? bcnOfficialExchangeRate;
+
   const TerminalPrimingPayload({
     required this.status,
     required this.serverTime,
@@ -53,6 +60,9 @@ class TerminalPrimingPayload {
     required this.catalogValues,
     required this.fiscalEnvelope,
     this.highestSequenceNumber = 0,
+    this.restaurantAreas,
+    this.restaurantTables,
+    this.bcnOfficialExchangeRate,
   });
 
   /// Strict parse: a malformed or partial payload is a named failure, never a
@@ -167,6 +177,36 @@ class TerminalPrimingPayload {
     final highestSequenceNumber =
         rawHighestSeq is num ? rawHighestSeq.toInt() : 0;
 
+    List<Map<String, dynamic>>? restaurantAreas;
+    final rawAreas = rawDeltas['restaurantAreas'];
+    if (rawAreas is List) {
+      restaurantAreas = rawAreas
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(growable: false);
+    }
+
+    List<Map<String, dynamic>>? restaurantTables;
+    final rawTables = rawDeltas['restaurantTables'];
+    if (rawTables is List) {
+      restaurantTables = rawTables
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(growable: false);
+    }
+
+    final rawBcnRate =
+        rawDeltas['bcnOfficialExchangeRate'] ?? data['bcnOfficialExchangeRate'];
+    double? bcnOfficialExchangeRate;
+    if (rawBcnRate is num && rawBcnRate.isFinite && rawBcnRate > 0) {
+      bcnOfficialExchangeRate = rawBcnRate.toDouble();
+    } else if (rawBcnRate is String) {
+      final parsed = double.tryParse(rawBcnRate.trim());
+      if (parsed != null && parsed.isFinite && parsed > 0) {
+        bcnOfficialExchangeRate = parsed;
+      }
+    }
+
     return TerminalPrimingPayload(
       status: status,
       serverTime: serverTime,
@@ -175,6 +215,9 @@ class TerminalPrimingPayload {
       catalogValues: catalogValues,
       fiscalEnvelope: fiscalEnvelope,
       highestSequenceNumber: highestSequenceNumber,
+      restaurantAreas: restaurantAreas,
+      restaurantTables: restaurantTables,
+      bcnOfficialExchangeRate: bcnOfficialExchangeRate,
     );
   }
 }

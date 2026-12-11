@@ -34,3 +34,9 @@ export class AuditEventsQueryDto {
   @Max(100)
   limit?: number;
 }
+
+export class ExportAuditEventsQueryDto extends AuditEventsQueryDto {
+  @IsOptional()
+  @IsString()
+  format?: string;
+}

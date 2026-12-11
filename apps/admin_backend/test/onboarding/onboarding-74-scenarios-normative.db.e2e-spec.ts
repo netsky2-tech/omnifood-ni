@@ -17,6 +17,9 @@ import {
   UserRole,
 } from '../../src/modules/identity/entities/user.entity';
 import { SecurityProfile } from '../../src/modules/identity/entities/security-profile.entity';
+import { DeviceSyncCredential } from '../../src/modules/identity/entities/device-sync-credential.entity';
+import { TerminalReactivationChallenge } from '../../src/modules/onboarding/entities/terminal-reactivation-challenge.entity';
+import { TerminalRecoveryCode } from '../../src/modules/onboarding/entities/terminal-recovery-code.entity';
 import {
   SystemParametersConfig,
   SystemParametersConfigActiveView,
@@ -84,6 +87,13 @@ import { IndustryTemplateController } from '../../src/modules/onboarding/control
 import { ImportStagingController } from '../../src/modules/onboarding/controllers/import-staging.controller';
 import { OnboardingCatalogController } from '../../src/modules/onboarding/controllers/onboarding-catalog.controller';
 import { ActivationController } from '../../src/modules/onboarding/controllers/activation.controller';
+// ENT-03b (issue #984): ActivationController's device-credential routes
+// consult the terminal seat quota through the real TenantQuotaService
+// (backed by the real EntitlementsService), both resolved against this
+// suite's own real DataSource — the same object graph OnboardingModule
+// provides.
+import { EntitlementsService } from '../../src/modules/entitlements/entitlements.service';
+import { TenantQuotaService } from '../../src/modules/entitlements/tenant-quota.service';
 import { OnboardingTelemetryController } from '../../src/modules/onboarding/controllers/onboarding-telemetry.controller';
 
 import { OnboardingSessionService } from '../../src/modules/onboarding/services/onboarding-session.service';
@@ -239,6 +249,12 @@ async function with74ScenariosIsolatedSchema(
         ActivationAttempt,
         ActivationCheckResult,
         ActivationFollowUp,
+        // Slice 566: the activation path resolves these through
+        // manager.getRepository(...) — the entities must be registered for
+        // TypeORM to resolve their metadata.
+        DeviceSyncCredential,
+        TerminalReactivationChallenge,
+        TerminalRecoveryCode,
         OnboardingTelemetryEvent,
         ChangeLog,
         CatalogValue,
@@ -480,6 +496,8 @@ async function with74ScenariosIsolatedSchema(
         },
         { provide: DataSource, useValue: dataSource },
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
+        EntitlementsService,
+        TenantQuotaService,
         {
           provide: 'TenantRepository',
           useValue: dataSource.getRepository(Tenant),

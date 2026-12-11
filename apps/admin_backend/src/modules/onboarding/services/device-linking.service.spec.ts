@@ -308,9 +308,46 @@ describe('DeviceLinkingService.claimCode', () => {
       linkedAt: expect.any(Date),
     });
     expect(query).toHaveBeenCalledWith(SET_CONFIG_TEST_BIND, ['on']);
+  });
+
+  it('registers canonical device in tenant topology when TenantTopologyRevisionService is provided (#1007)', async () => {
+    const codeHash = await CODE_HASH_PROMISE;
+    const { manager, query } = buildManager([
+      { match: SET_CONFIG, result: [] },
+      {
+        match: SELECT_CANDIDATES,
+        result: [{ id: 'code-1', code_hash: codeHash, tenant_id: 'tenant-1' }],
+      },
+      { match: CLAIM_UPDATE, result: [{ tenant_id: 'tenant-1' }] },
+      { match: SELECT_SLUG, result: [{ slug: 'comideria-demo' }] },
+      { match: /app\.tenant_id/, result: [] },
+    ]);
+    const topologyService = {
+      ensureDeviceRegistered: jest
+        .fn()
+        .mockResolvedValue({ registered: true, revision: 2 }),
+    } as unknown as import('../../fulfillment/services/tenant-topology-revision.service').TenantTopologyRevisionService;
+
+    const service = new DeviceLinkingService(
+      buildDataSource(manager),
+      topologyService,
+    );
+
+    const result = await service.claimCode(CODE, 'ANDROID-POS-01');
+
+    expect(result.deviceId).toBe('ANDROID-POS-01');
+    expect(query).toHaveBeenCalledWith(
+      "SELECT set_config('app.tenant_id', $1, true)",
+      ['tenant-1'],
+    );
+    expect(topologyService.ensureDeviceRegistered).toHaveBeenCalledWith(
+      manager,
+      'tenant-1',
+      'ANDROID-POS-01',
+    );
     expect(query).toHaveBeenCalledWith(CLAIM_LINKING_CODE_SQL, [
       'code-1',
-      'POS-01',
+      'ANDROID-POS-01',
     ]);
     expect(query).toHaveBeenCalledWith(
       expect.stringContaining('SELECT slug FROM tenants'),
@@ -436,6 +473,7 @@ describe('DeviceLinkingService.listLinkingCodes', () => {
     codeHash: '$2b$10$secret-hash',
     status: DeviceLinkingCodeStatus.ACTIVE,
     deviceId: null,
+    replacesTerminalId: null,
     createdByUserId: 'user-9',
     expiresAt: new Date('2026-01-01T00:15:00Z'),
     claimedAt: null,

@@ -1060,7 +1060,7 @@ void main() {
         expect(ticket, contains('REGIMEN: GENERAL'));
         expect(ticket, contains('SUBTOTAL:'));
         expect(ticket, contains('VENTA EXENTA (IVA 0%):'));
-        expect(ticket, contains('VENTA EXENTA DE IVA'));
+        expect(ticket, isNot(contains('POLITICA TEMPORAL')));
         expect(ticket, contains('TOTAL CORDOBAS:'));
       },
     );
@@ -2046,6 +2046,326 @@ void main() {
             );
           }
         });
+      }
+    });
+  });
+
+  group('DT 09-2007 compliance (#539 S1 & S4)', () {
+    test(
+      'S1 QUINTO: fiscalAuthorizationLines right-aligns every line even when wrapped on 58mm paper',
+      () {
+        final f58 = ReceiptLayoutFormatter.format58mm();
+        final f80 = ReceiptLayoutFormatter.format80mm();
+
+        // Short code fits on one line (32 cols)
+        final shortLines = f58.fiscalAuthorizationLines('AUT-123');
+        expect(shortLines, hasLength(1));
+        expect(shortLines.single.length, 32);
+        expect(shortLines.single.endsWith('Autorización DGI: AUT-123'), isTrue);
+
+        // Long CAFD exceeds 32 cols on 58mm: every wrapped line MUST stay right-aligned
+        final longLines58 = f58.fiscalAuthorizationLines('DGI-AUT-2026-00012345');
+        expect(longLines58.length, greaterThanOrEqualTo(2));
+        for (final line in longLines58) {
+          expect(
+            line.length,
+            32,
+            reason: 'Every wrapped 58mm auth line must be padded to 32 cols right-aligned: "$line"',
+          );
+          expect(
+            line.startsWith(' '),
+            isTrue,
+            reason: 'Wrapped 58mm auth line must be right-aligned (leading spaces), got: "$line"',
+          );
+        }
+        expect(longLines58.last.trim(), 'DGI-AUT-2026-00012345');
+
+        // Triangulation: 80mm (40 cols) with a code that fits on one line
+        final fits80 = f80.fiscalAuthorizationLines('DGI-AUT-2026-00012345');
+        expect(fits80, hasLength(1));
+        expect(fits80.single.length, 40);
+        expect(fits80.single.endsWith('DGI-AUT-2026-00012345'), isTrue);
+
+        // Blank/null still renders nothing (never fabricates placeholder)
+        expect(f58.fiscalAuthorizationLines(null), isEmpty);
+        expect(f58.fiscalAuthorizationLines('   '), isEmpty);
+      },
+    );
+
+    test(
+      'S4 1.7/1.8: always prints Condicion: Contado or Credito even when payments are present',
+      () {
+        final f58 = ReceiptLayoutFormatter.format58mm();
+        final baseInvoice = Invoice(
+          id: 'inv-cond-1',
+          number: '001-001-01-00000100',
+          createdAt: DateTime(2026, 11, 27, 10, 30),
+          userId: 'user-1',
+          subtotal: 100.0,
+          totalTax: 0.0,
+          total: 100.0,
+          paymentCondition: 'CONTADO',
+        );
+        final cashPayment = Payment(
+          id: 'pay-1',
+          invoiceId: 'inv-cond-1',
+          method: PaymentMethod.cash,
+          amount: 100.0,
+          currency: 'NIO',
+        );
+
+        final contadoDoc = ReceiptDocument.fromInvoice(
+          baseInvoice,
+          items: const [],
+          payments: [cashPayment],
+          taxRegime: TaxRegime.cuotaFija,
+        );
+        final contadoText = f58.formatReceiptDocumentText(contadoDoc);
+        final contadoEscPos = String.fromCharCodes(
+          f58.formatReceiptDocumentEscPos(contadoDoc),
+        );
+        expect(contadoText, contains('Condicion:'));
+        expect(contadoText, contains('Contado'));
+        expect(contadoEscPos, contains('Condicion:'));
+        expect(contadoEscPos, contains('Contado'));
+
+        // Triangulation: CREDITO invoice prints Condicion: Credito
+        final creditInvoice = baseInvoice.copyWith(paymentCondition: 'CREDITO');
+        final creditDoc = ReceiptDocument.fromInvoice(
+          creditInvoice,
+          items: const [],
+          payments: const [],
+          taxRegime: TaxRegime.regimenGeneral,
+        );
+        final creditText = f58.formatReceiptDocumentText(creditDoc);
+        final creditEscPos = String.fromCharCodes(
+          f58.formatReceiptDocumentEscPos(creditDoc),
+        );
+        expect(creditText, contains('Condicion:'));
+        expect(creditText, contains('Credito'));
+        expect(creditEscPos, contains('Condicion:'));
+        expect(creditEscPos, contains('Credito'));
+      },
+    );
+
+    test(
+      'S3 3.3.b: renders contingency cross-reference note and ORIGINAL / COPIA banners within maxCols on 58mm and 80mm',
+      () {
+        final f58 = ReceiptLayoutFormatter.format58mm();
+        final f80 = ReceiptLayoutFormatter.format80mm();
+
+        final contingencyInvoice = Invoice(
+          id: 'inv-cont-1',
+          number: '001-001-01-00000150',
+          createdAt: DateTime(2026, 11, 28, 9, 15),
+          userId: 'user-1',
+          subtotal: 250.0,
+          totalTax: 37.5,
+          total: 287.5,
+          contingencyManualSeries: 'MAN-001',
+          contingencyManualNumber: '000042',
+          contingencyManualIssuedAt: '2026-11-27',
+        );
+
+        for (final copyLabel in [
+          'ORIGINAL',
+          'COPIA - ADJUNTAR COPIA MANUAL',
+        ]) {
+          final doc = ReceiptDocument.fromInvoice(
+            contingencyInvoice,
+            items: const [],
+            payments: const [],
+            taxRegime: TaxRegime.regimenGeneral,
+            copyLabel: copyLabel,
+          );
+          expect(doc.hasContingencyReference, isTrue);
+
+          for (final formatter in [f58, f80]) {
+            final text = formatter.formatReceiptDocumentText(doc);
+            final escPos = String.fromCharCodes(
+              formatter.formatReceiptDocumentEscPos(doc),
+            );
+
+            for (final rendered in [text, escPos]) {
+              final normalized = rendered.replaceAll(RegExp(r'\s+'), ' ');
+              expect(rendered, contains('INGRESO POR CONTINGENCIA'));
+              expect(rendered, contains('Ref. Factura Manual:'));
+              expect(rendered, contains('MAN-001-000042'));
+              expect(rendered, contains('Fecha Manual:'));
+              expect(rendered, contains('2026-11-27'));
+              expect(
+                normalized,
+                contains(
+                  copyLabel == 'ORIGINAL'
+                      ? '*** ORIGINAL ***'
+                      : '*** COPIA - ADJUNTAR COPIA MANUAL ***',
+                ),
+              );
+            }
+
+            for (final line in text.split('\n')) {
+              expect(
+                line.length,
+                lessThanOrEqualTo(formatter.maxCols),
+                reason:
+                    'Line exceeds ${formatter.maxCols} cols for $copyLabel: "$line"',
+              );
+            }
+          }
+        }
+
+        // Non-contingency receipt omits contingency note and copy banner
+        final regularInvoice = contingencyInvoice.copyWith(
+          contingencyManualSeries: null,
+          contingencyManualNumber: null,
+          contingencyManualIssuedAt: null,
+        );
+        final regularDoc = ReceiptDocument.fromInvoice(
+          regularInvoice,
+          items: const [],
+          payments: const [],
+          taxRegime: TaxRegime.regimenGeneral,
+        );
+        expect(regularDoc.hasContingencyReference, isFalse);
+        final regularText = f58.formatReceiptDocumentText(regularDoc);
+        expect(regularText, isNot(contains('INGRESO POR CONTINGENCIA')));
+        expect(regularText, isNot(contains('Ref. Factura Manual:')));
+        expect(regularText, isNot(contains('*** ORIGINAL ***')));
+      },
+    );
+  });
+
+  group('TaxRegime.controlInterno — Legally Safe Non-Fiscal Ticket (58mm & 80mm)', () {
+    for (final width in [58, 80]) {
+      test('${width}mm ticket prints NOTA DE VENTA + non-fiscal footer and omits all fiscal/DGI literals', () {
+        final formatter = ReceiptLayoutFormatter.fromPaperWidth(width);
+        final invoice = Invoice(
+          id: 'inv-ci-1',
+          number: 'NV-00000001',
+          createdAt: DateTime(2026, 12, 1, 10, 30),
+          userId: 'u1',
+          subtotal: 110.00,
+          totalTax: 0.00,
+          total: 110.00,
+          commercialRate: 36.50,
+          bcnOfficialRate: 36.6241,
+          totalUsd: 3.01,
+        );
+        final items = [
+          const InvoiceItem(
+            id: 'ii-1',
+            invoiceId: 'inv-ci-1',
+            productId: 'p1',
+            productName: 'Gaseosa 1L',
+            quantity: 2,
+            unitPrice: 45.00,
+            originalTaxRate: 0.15,
+            appliedTaxRate: 0.0,
+            taxAmount: 0.0,
+            total: 90.00,
+          ),
+          const InvoiceItem(
+            id: 'ii-2',
+            invoiceId: 'inv-ci-1',
+            productId: 'p2',
+            productName: 'Arroz 1lb',
+            quantity: 1,
+            unitPrice: 20.00,
+            originalTaxRate: 0.0,
+            appliedTaxRate: 0.0,
+            taxAmount: 0.0,
+            total: 20.00,
+          ),
+        ];
+        final payments = [
+          const Payment(
+            id: 'pay-1',
+            invoiceId: 'inv-ci-1',
+            method: PaymentMethod.cash,
+            currency: 'NIO',
+            amount: 110.00,
+          ),
+        ];
+
+        // Even if someone passes a RUC or fiscalAuthorizationNumber into fromInvoice,
+        // CONTROL_INTERNO must NEVER print them on the ticket.
+        final doc = ReceiptDocument.fromInvoice(
+          invoice,
+          items: items,
+          payments: payments,
+          businessName: 'Pulpería La Esquina',
+          ruc: 'J0310000000001',
+          address: 'Del árbol 2c al norte',
+          phone: '8888-9999',
+          cashierName: 'Ana',
+          taxRegime: TaxRegime.controlInterno,
+          fiscalAuthorizationNumber: 'DGI-FAKE-123',
+        );
+
+        final text = formatter.formatReceiptDocumentText(doc);
+        final escPosBytes = formatter.formatReceiptDocumentEscPos(doc);
+        final escPosAscii = String.fromCharCodes(
+          escPosBytes.where((b) => b == 10 || (b >= 32 && b <= 126)),
+        );
+
+        for (final rendered in [text, escPosAscii]) {
+          // Mandatory positive assertions
+          expect(rendered, contains('Pulper'));
+          expect(rendered, contains('NOTA DE VENTA'));
+          expect(rendered, contains('No. NV-00000001'));
+          expect(rendered, contains('DOCUMENTO NO FISCAL'));
+          expect(rendered, contains('NO VALIDO COMO FACTURA'));
+          expect(rendered, contains('SOLO CONTROL INTERNO'));
+          expect(rendered, contains('SUBTOTAL:'));
+          expect(rendered, contains('TOTAL CORDOBAS:'));
+
+          // Mandatory negative assertions (must NEVER appear)
+          expect(rendered, isNot(contains('FACTURA DE VENTA')));
+          expect(rendered, isNot(contains('COMPROBANTE DE VENTA')));
+          expect(rendered, isNot(contains('CONTRIBUYENTE')));
+          expect(rendered, isNot(contains('REGIMEN:')));
+          expect(rendered, isNot(contains('RUC:')));
+          expect(rendered, isNot(contains('IVA')));
+          expect(rendered, isNot(contains('VENTA EXENTA')));
+          expect(rendered, isNot(contains('Autorización DGI')));
+          expect(rendered, isNot(contains('Autorizacion DGI')));
+          expect(rendered, isNot(contains('DGI-FAKE-123')));
+        }
+      });
+    }
+
+    test('preserves NOTA DE CREDITO title under CONTROL_INTERNO while keeping non-fiscal footer (text & ESC/POS)', () {
+      final formatter = ReceiptLayoutFormatter.format58mm();
+      final creditNote = Invoice(
+        id: 'cn-ci-1',
+        number: 'NV-00000002',
+        createdAt: DateTime(2026, 12, 1, 11, 0),
+        userId: 'u1',
+        subtotal: 50.00,
+        totalTax: 0.00,
+        total: 50.00,
+        type: InvoiceType.creditNote,
+      );
+      final doc = ReceiptDocument.fromInvoice(
+        creditNote,
+        items: const [],
+        payments: const [],
+        businessName: 'Pulpería La Esquina',
+        taxRegime: TaxRegime.controlInterno,
+      );
+
+      final text = formatter.formatReceiptDocumentText(doc);
+      final escPosBytes = formatter.formatReceiptDocumentEscPos(doc);
+      final escPosAscii = String.fromCharCodes(
+        escPosBytes.where((b) => b == 10 || (b >= 32 && b <= 126)),
+      );
+
+      for (final rendered in [text, escPosAscii]) {
+        expect(rendered, contains('NOTA DE CREDITO'));
+        expect(rendered, isNot(contains('NOTA DE VENTA')));
+        expect(rendered, contains('DOCUMENTO NO FISCAL'));
+        expect(rendered, contains('NO VALIDO COMO FACTURA'));
+        expect(rendered, contains('SOLO CONTROL INTERNO'));
       }
     });
   });

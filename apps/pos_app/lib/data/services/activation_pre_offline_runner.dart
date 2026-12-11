@@ -182,26 +182,57 @@ class ActivationPreOfflineRunner {
     // 4. PRINTER_AVAILABLE
     // Resolve dynamically from persisted config so a profile configured
     // after app startup is honored without requiring a restart.
+    // Issue #961: always capture the configured driverType from
+    // PrinterConfigService (never from the injected test port type) so the
+    // backend can distinguish a real hardware driver from the simulator.
+    PrinterConfig? printerAvailableConfig;
+    try {
+      printerAvailableConfig = await _printerConfigService.getPrinterConfig();
+    } catch (_) {
+      printerAvailableConfig = null;
+    }
     final effectivePrinter = _injectedPrinterPort ??
-        PrinterResolver.resolve(await _printerConfigService.getPrinterConfig());
+        PrinterResolver.resolve(
+          printerAvailableConfig ??
+              await _printerConfigService.getPrinterConfig(),
+        );
     final printerStatus = await effectivePrinter.checkStatus();
     final printerIsReady = printerStatus == PrinterStatus.ready;
+    final printerAvailableDriverType = printerAvailableConfig?.driverType;
+    final isExplicitNoPrinterMode =
+        printerAvailableDriverType == PrinterDriverType.none;
+    final printerAvailableDetails = <String, Object?>{
+      'printerStatus': printerStatus.name,
+      'isReady': printerIsReady,
+    };
+    if (printerAvailableDriverType != null) {
+      printerAvailableDetails['driverType'] =
+          PrinterConfigService.driverTypeWireValue(printerAvailableDriverType);
+      printerAvailableDetails['simulated'] =
+          printerAvailableDriverType == PrinterDriverType.mock;
+      if (isExplicitNoPrinterMode) {
+        printerAvailableDetails['noPrinterMode'] = true;
+      }
+    }
     final check4 = ActivationCheckResultLocalEntity(
       id: const Uuid().v4(),
       tenantId: trimmedTenantId,
       activationAttemptId: trimmedAttemptId,
       checkCode: 'PRINTER_AVAILABLE',
-      status: printerIsReady ? 'PASS' : 'FAIL',
-      evidenceType: 'HARDWARE_PRINTER_STATUS',
-      evidenceRef: printerStatus.name,
+      status: printerIsReady
+          ? 'PASS'
+          : (isExplicitNoPrinterMode ? 'WARNING' : 'FAIL'),
+      evidenceType: isExplicitNoPrinterMode
+          ? 'BYOD_NO_PRINTER_EXPLICIT'
+          : 'HARDWARE_PRINTER_STATUS',
+      evidenceRef: isExplicitNoPrinterMode
+          ? 'NO_PRINTER_CONFIGURED'
+          : printerStatus.name,
       recordedAt: now,
-      detailsSanitizedJson: jsonEncode({
-        'printerStatus': printerStatus.name,
-        'isReady': printerIsReady,
-      }),
+      detailsSanitizedJson: jsonEncode(printerAvailableDetails),
     );
     checks['PRINTER_AVAILABLE'] = check4;
-    if (!printerIsReady) {
+    if (!printerIsReady && !isExplicitNoPrinterMode) {
       blockers.add('PRINTER_AVAILABLE_FAILED: La impresora no está lista (estado: ${printerStatus.name})');
     }
 
@@ -215,7 +246,9 @@ class ActivationPreOfflineRunner {
     bool rucPresent = false;
     String? rucHash;
     bool printerProfileConfigured = false;
-    if (printerIsReady) {
+    PrinterDriverType? testPrintDriverType = printerAvailableDriverType;
+    bool isTestPrintNoPrinterWarning = false;
+    if (printerIsReady || isExplicitNoPrinterMode) {
       bool profileConfigured = false;
       PrinterConfig? effectiveConfig;
       try {
@@ -226,6 +259,9 @@ class ActivationPreOfflineRunner {
         }
       } catch (_) {
         effectiveConfig = null;
+      }
+      if (effectiveConfig != null) {
+        testPrintDriverType = effectiveConfig.driverType;
       }
       printerProfileConfigured = profileConfigured;
       final effectiveRucRaw = effectiveConfig?.fiscalRuc?.trim();
@@ -266,24 +302,30 @@ class ActivationPreOfflineRunner {
         rucHash = sha256
             .convert(utf8.encode(NicaraguaFiscalValidator.clean(effectiveRuc)))
             .toString();
-        // Issue #957: the test page is NOT a fiscal document. It never takes
-        // a DGI number, never prints the regime header, the issuer RUC, the
-        // authorization code or any amount, and it leads with an explicit
-        // "NO ES FACTURA" banner. The RUC gate above still runs: it proves the
-        // fiscal configuration is complete before activation, which is a
-        // separate concern from what the paper shows.
-        testPrintResult = await (await _resolvePrinter()).printReceiptDocument(
-          ReceiptDocument.nonFiscalTestPage(
-            businessName: effectiveConfig.headerBusinessName,
-            legalName: effectiveConfig.headerLegalName,
-            address: effectiveConfig.headerAddress,
-            phone: effectiveConfig.headerPhone,
-            cashierName: params.authorizedUserId.trim(),
-            date: DateTime.parse(now),
-            taxRegime: effectiveRegime,
-          ),
-          paperWidthMm: effectiveConfig.paperWidthMm,
-        );
+        if (testPrintDriverType == PrinterDriverType.none) {
+          // #1080: explicit BYOD no-printer mode — fiscal config is verified
+          // above, and the physical print step is explicitly skipped as WARNING.
+          isTestPrintNoPrinterWarning = true;
+        } else {
+          // Issue #957: the test page is NOT a fiscal document. It never takes
+          // a DGI number, never prints the regime header, the issuer RUC, the
+          // authorization code or any amount, and it leads with an explicit
+          // "NO ES FACTURA" banner. The RUC gate above still runs: it proves the
+          // fiscal configuration is complete before activation, which is a
+          // separate concern from what the paper shows.
+          testPrintResult = await (await _resolvePrinter()).printReceiptDocument(
+            ReceiptDocument.nonFiscalTestPage(
+              businessName: effectiveConfig.headerBusinessName,
+              legalName: effectiveConfig.headerLegalName,
+              address: effectiveConfig.headerAddress,
+              phone: effectiveConfig.headerPhone,
+              cashierName: params.authorizedUserId.trim(),
+              date: DateTime.parse(now),
+              taxRegime: effectiveRegime,
+            ),
+            paperWidthMm: effectiveConfig.paperWidthMm,
+          );
+        }
       }
     }
     final testPrintPass = testPrintResult?.isSuccess ?? false;
@@ -299,8 +341,18 @@ class ActivationPreOfflineRunner {
       'taxRegime': effectiveTaxRegimeCode,
       'rucPresent': rucPresent,
       'printerProfileConfigured': printerProfileConfigured,
-      if (!testPrintPass) 'failure': testPrintFailure,
+      if (!testPrintPass && !isTestPrintNoPrinterWarning)
+        'failure': testPrintFailure,
     };
+    if (testPrintDriverType != null) {
+      testPrintEvidence['driverType'] =
+          PrinterConfigService.driverTypeWireValue(testPrintDriverType);
+      testPrintEvidence['simulated'] =
+          testPrintDriverType == PrinterDriverType.mock;
+      if (isTestPrintNoPrinterWarning) {
+        testPrintEvidence['noPrinterMode'] = true;
+      }
+    }
     final rucHashValue = rucHash;
     if (rucHashValue != null) {
       testPrintEvidence['rucHash'] = rucHashValue;
@@ -316,14 +368,22 @@ class ActivationPreOfflineRunner {
       tenantId: trimmedTenantId,
       activationAttemptId: trimmedAttemptId,
       checkCode: testPrintCheckCode,
-      status: testPrintPass ? 'PASS' : 'FAIL',
-      evidenceType: 'RECEIPT_FEED_CORROBORATION',
-      evidenceRef: testPrintPass ? 'PRINT_COMMAND_ACCEPTED' : 'PRINT_TEST_FAILED',
+      status: testPrintPass
+          ? 'PASS'
+          : (isTestPrintNoPrinterWarning ? 'WARNING' : 'FAIL'),
+      evidenceType: isTestPrintNoPrinterWarning
+          ? 'BYOD_NO_PRINTER_EXPLICIT'
+          : 'RECEIPT_FEED_CORROBORATION',
+      evidenceRef: testPrintPass
+          ? 'PRINT_COMMAND_ACCEPTED'
+          : (isTestPrintNoPrinterWarning
+              ? 'NO_PRINTER_CONFIGURED'
+              : 'PRINT_TEST_FAILED'),
       recordedAt: now,
       detailsSanitizedJson: jsonEncode(testPrintEvidence),
     );
     checks[testPrintCheckCode] = check5;
-    if (!testPrintPass) {
+    if (!testPrintPass && !isTestPrintNoPrinterWarning) {
       blockers.add('${testPrintCheckCode}_FAILED: $testPrintFailure');
     }
 

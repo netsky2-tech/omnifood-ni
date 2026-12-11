@@ -1,4 +1,6 @@
 import { api, type ApiClientMethodOptions } from "@/lib/api";
+import { downloadBinaryFile } from "@/lib/download";
+import type { Insumo } from "@/features/recipes/types";
 import type {
   ValuationReport,
   CogsReport,
@@ -14,6 +16,10 @@ import type {
   UpdateSupplierInput,
   PurchasePreviewResult,
   PlatformUomEntry,
+  CountSessionSummary,
+  CountSessionFilters,
+  ShrinkageSummaryReport,
+  LotExpirationAlertsReport,
 } from "./types";
 import {
   normalizeInventoryCoverage,
@@ -68,6 +74,27 @@ export function fetchKardex(filters: KardexFilters = {}, opts?: ApiClientMethodO
 
 export function fetchAlerts(opts?: ApiClientMethodOptions) {
   return opts ? api.get<AlertsSummary>("/inventory/reports/alerts", opts) : api.get<AlertsSummary>("/inventory/reports/alerts");
+}
+
+export function fetchShrinkageSummary(
+  from?: string,
+  to?: string,
+  opts?: ApiClientMethodOptions,
+) {
+  const url = `/inventory/reports/shrinkage-summary${toQueryParams({ from, to })}`;
+  return opts
+    ? api.get<ShrinkageSummaryReport>(url, opts)
+    : api.get<ShrinkageSummaryReport>(url);
+}
+
+export function fetchLotExpirations(
+  windowDays?: number,
+  opts?: ApiClientMethodOptions,
+) {
+  const url = `/inventory/reports/lot-expirations${toQueryParams({ windowDays })}`;
+  return opts
+    ? api.get<LotExpirationAlertsReport>(url, opts)
+    : api.get<LotExpirationAlertsReport>(url);
 }
 
 /**
@@ -127,10 +154,99 @@ export function fetchPurchasePreview(input: ManualPurchaseInput) {
   return api.post<PurchasePreviewResult>("/inventory/purchase", input);
 }
 
+export function fetchResaleInsumos(opts?: ApiClientMethodOptions) {
+  return api.get<Insumo[]>("/insumos?catalogKind=PRODUCT_RESALE", opts);
+}
+
 /** Manual purchase registration — human route, reuses backend recordPurchase. */
 export function createManualPurchase(input: ManualPurchaseInput) {
   return api.post<{ purchaseDocument: PurchaseDocumentItem }>(
     "/inventory/purchases/manual",
     input,
+  );
+}
+
+export function fetchCountSessions(
+  filters: CountSessionFilters = {},
+  opts?: ApiClientMethodOptions,
+): Promise<CountSessionSummary[]> {
+  const query = toQueryParams({
+    from: filters.from,
+    to: filters.to,
+    limit: filters.limit,
+  });
+  const url = `/inventory/reports/count-sessions${query}`;
+  return opts
+    ? api.get<CountSessionSummary[]>(url, opts)
+    : api.get<CountSessionSummary[]>(url);
+}
+
+export async function downloadCountSessionPrintablePdf(
+  sessionId: string,
+): Promise<void> {
+  const sanitized =
+    sessionId
+      .replace(/[^A-Za-z0-9._-]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "sesion";
+  await downloadBinaryFile(
+    `/inventory/reports/count-sessions/${encodeURIComponent(sessionId)}/printable-list`,
+    `conteo-fisico-${sanitized}.pdf`,
+  );
+}
+
+export async function downloadValuationExport(
+  format: "csv" | "xlsx",
+): Promise<void> {
+  await downloadBinaryFile(
+    `/inventory/reports/valuation/export?format=${format}`,
+    `valoracion-inventario.${format}`,
+  );
+}
+
+export async function downloadKardexExport(
+  filters: KardexFilters = {},
+  format: "csv" | "xlsx",
+): Promise<void> {
+  const query = toQueryParams({
+    from: filters.from,
+    to: filters.to,
+    insumoId: filters.insumoId,
+    type: filters.type,
+    warehouseId: filters.warehouseId,
+    format,
+  });
+  await downloadBinaryFile(
+    `/inventory/reports/kardex/export${query}`,
+    `kardex-movimientos.${format}`,
+  );
+}
+
+export async function downloadPurchasesExport(
+  filters: PurchaseFilters = {},
+  format: "csv" | "xlsx",
+): Promise<void> {
+  const query = toQueryParams({
+    startDate: filters.startDate,
+    endDate: filters.endDate,
+    supplierId: filters.supplierId,
+    insumoId: filters.insumoId,
+    limit: filters.limit,
+    format,
+  });
+  await downloadBinaryFile(
+    `/inventory/purchases/export${query}`,
+    `historial-compras.${format}`,
+  );
+}
+
+export async function downloadDishMarginsExport(
+  from: string | undefined,
+  to: string | undefined,
+  format: "csv" | "xlsx",
+): Promise<void> {
+  const query = toQueryParams({ from, to, format });
+  await downloadBinaryFile(
+    `/inventory/reports/dish-margins/export${query}`,
+    `margen-por-plato.${format}`,
   );
 }

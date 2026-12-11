@@ -294,3 +294,150 @@ export interface StartActivationDto {
   idempotencyKey?: string;
   posBuild?: string;
 }
+
+/**
+ * Request body for POST /onboarding/install-tokens (issue #958).
+ */
+export interface CreateInstallTokenDto {
+  label?: string;
+  revokePrevious?: boolean;
+}
+
+/**
+ * Response of POST /onboarding/install-tokens (issue #958).
+ * Plaintext `token` is returned exactly once on creation and never persisted.
+ */
+export interface CreateInstallTokenResponse {
+  id: string;
+  token: string;
+  tokenPrefix: string;
+  label: string | null;
+  createdAt: string;
+}
+
+/**
+ * Safe projection returned by GET /onboarding/install-tokens (issue #958).
+ */
+export interface InstallTokenListItem {
+  id: string;
+  tokenPrefix: string;
+  label: string | null;
+  createdAt: string;
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+  useCount: number;
+  active: boolean;
+}
+
+/**
+ * Terminal reactivation challenge status vocabulary, matching
+ * `ReactivationChallengeStatus` in
+ * apps/admin_backend/src/modules/onboarding/entities/terminal-reactivation-challenge.entity.ts
+ * (issue #566).
+ */
+export const ReactivationChallengeStatus = {
+  PENDING: "PENDING",
+  APPROVED: "APPROVED",
+  COMPLETED: "COMPLETED",
+  EXPIRED: "EXPIRED",
+  CANCELLED: "CANCELLED",
+} as const;
+
+export type ReactivationChallengeStatus =
+  (typeof ReactivationChallengeStatus)[keyof typeof ReactivationChallengeStatus];
+
+/**
+ * Reason for terminal reactivation (issue #566).
+ */
+export const ReactivationReason = {
+  REINSTALL: "reinstall",
+  REPLACED: "replaced",
+} as const;
+
+export type ReactivationReason =
+  (typeof ReactivationReason)[keyof typeof ReactivationReason];
+
+/**
+ * Approval method for a reactivation challenge (issue #566).
+ */
+export const ReactivationApprovalMethod = {
+  DASHBOARD: "DASHBOARD",
+  RECOVERY_CODE: "RECOVERY_CODE",
+} as const;
+
+export type ReactivationApprovalMethod =
+  (typeof ReactivationApprovalMethod)[keyof typeof ReactivationApprovalMethod];
+
+export type ReactivationInitiationMode = "challenge" | "factory_reset";
+
+/**
+ * Active reactivation challenge item returned by
+ * GET /onboarding/activation/reactivation-challenges (issue #566).
+ */
+export interface ReactivationChallenge {
+  id: string;
+  terminalId: string;
+  terminalLabel: string;
+  status: ReactivationChallengeStatus;
+  reason: ReactivationReason;
+  approvalMethod: ReactivationApprovalMethod | null;
+  latestCredentialVersion: number | null;
+  expiresAt: string;
+  createdAt: string;
+}
+
+/**
+ * Full challenge entity returned by approve/cancel/initiate-challenge endpoints.
+ */
+export interface ReactivationChallengeRecord {
+  id: string;
+  tenantId: string;
+  terminalId: string;
+  status: ReactivationChallengeStatus;
+  reason: ReactivationReason;
+  approvalMethod: ReactivationApprovalMethod | null;
+  approvedByUserId: string | null;
+  approvedAt: string | null;
+  completedAt: string | null;
+  previousCredentialId: string | null;
+  previousCredentialVersion: number | null;
+  newCredentialId: string | null;
+  newCredentialVersion: number | null;
+  expiresAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Request body for POST /onboarding/activation/terminals/:terminalId/reactivate (issue #566).
+ */
+export interface InitiateTerminalReactivationDto {
+  reason: ReactivationReason;
+  mode?: ReactivationInitiationMode;
+}
+
+/**
+ * Response union for POST /onboarding/activation/terminals/:terminalId/reactivate (issue #566).
+ */
+export type InitiateTerminalReactivationResponse =
+  | {
+      mode: "factory_reset";
+      terminalId: string;
+      linkingCode: string;
+      expiresAt: string;
+    }
+  | {
+      mode: "challenge";
+      terminalId: string;
+      challenge: ReactivationChallengeRecord;
+    };
+
+/**
+ * Response of POST /onboarding/activation/terminals/:terminalId/recovery-code (issue #566).
+ * Plaintext 6-digit recovery code is returned once and never stored in plaintext.
+ */
+export interface RecoveryCodeResponse {
+  terminalId: string;
+  recoveryCode: string;
+  issuedAt: string;
+}

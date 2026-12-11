@@ -400,7 +400,7 @@ describe('FiscalSetup (Integration & E2E)', () => {
 
     const body = response.body as BadRequestResponseBody;
     expect(body.message).toContain(
-      'regime must be either CUOTA_FIJA or REGIMEN_GENERAL',
+      'regime must be CONTROL_INTERNO, CUOTA_FIJA or REGIMEN_GENERAL',
     );
   });
 
@@ -470,6 +470,8 @@ describe('FiscalSetup (Integration & E2E)', () => {
       dgiAuthorizationCode: null,
       dgiAuthorizationIssuedAt: null,
       dgiAuthorizationExpiresAt: null,
+      dgiPrefix: null,
+      dgiInitialSequence: null,
       // SOHO P3 (D-A): the builder always spreads discountCapFields (after
       // the DGI fields, before configVersion), so an unconfigured tenant
       // carries explicit nulls — exact-shape assertion stays exact.

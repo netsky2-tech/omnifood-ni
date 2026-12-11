@@ -97,6 +97,8 @@ class EscPosPrinterAdapter implements PrinterPort {
     bool isReprint = false,
     DateTime? reprintAt,
     String? originDocumentReference,
+    String? footerMessage,
+    String? taxExemptionReason,
   }) async {
     final document = ReceiptDocument.fromInvoice(
       invoice,
@@ -119,6 +121,8 @@ class EscPosPrinterAdapter implements PrinterPort {
       reprintAt: reprintAt,
       originDocumentReference: originDocumentReference,
       loyaltyFeedback: loyaltyFeedback,
+      footerMessage: footerMessage,
+      taxExemptionReason: taxExemptionReason,
     );
 
     return printReceiptDocument(document, paperWidthMm: paperWidthMm);

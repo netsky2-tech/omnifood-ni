@@ -8,6 +8,7 @@ import { formatLocalDate } from "@/lib/utils";
 import { toFiniteNumber } from "@/lib/numeric";
 import { localize, alertSeverityLabels } from "@/lib/labels";
 import { FreshnessBadge } from "@/components/freshness-badge";
+import { ExportButtons } from "@/components/export-buttons";
 import { DateRangePicker, type DateRangeValue } from "@/components/date-range-picker";
 import { StatCard } from "@/components/ui/stat-card";
 import { LoadingState } from "@/components/ui/loading-state";
@@ -18,10 +19,23 @@ import {
   useKardex,
   useAlerts,
 } from "./use-inventory-reports";
+import {
+  downloadKardexExport,
+  downloadValuationExport,
+} from "./inventory-api";
 import { InsumosTab } from "./insumos-tab";
 import { InventoryDivergencePanel } from "./divergence-panel";
 import { SuppliersTab } from "./suppliers-tab";
 import { PurchasesTab } from "./purchases-tab";
+import { CountSessionsTab } from "./count-sessions-tab";
+import { ShrinkageTab } from "./shrinkage-tab";
+import { LotExpirationsSection } from "./lot-expirations-section";
+import { useEntitlements } from "@/features/entitlements/use-entitlements";
+import { PremiumLocked } from "@/features/entitlements/premium-locked";
+import {
+  canAccessPremiumSurface,
+  surfacePremiumCapability,
+} from "@/lib/rbac";
 import type { MovementType, AlertSeverity, KardexFilters } from "./types";
 
 type TabId =
@@ -30,8 +44,10 @@ type TabId =
   | "suppliers"
   | "purchases"
   | "cogs"
+  | "shrinkage"
   | "kardex"
   | "alerts"
+  | "counts"
   | "conciliacion";
 
 const TABS: { id: TabId; label: string }[] = [
@@ -40,8 +56,10 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "purchases", label: "Compras" },
   { id: "suppliers", label: "Proveedores" },
   { id: "cogs", label: "COGS / Margen" },
+  { id: "shrinkage", label: "Mermas" },
   { id: "kardex", label: "Kardex" },
   { id: "alerts", label: "Alertas" },
+  { id: "counts", label: "Conteos" },
   // FD-01: what did not add up between a sale and the inventory that backed
   // it, and which insumo caused it.
   { id: "conciliacion", label: "Conciliación" },
@@ -87,6 +105,12 @@ function ValuationTab() {
 
   return (
     <div className="space-y-6">
+      <div className="flex justify-end">
+        <ExportButtons
+          labelPrefix="Exportar valoración"
+          onExport={(format) => downloadValuationExport(format)}
+        />
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard label="Valoración Total" value={formatCurrency(data.totalValuationNio)} />
         <StatCard label="Total Ítems" value={formatNumber(data.totalItemsCount)} />
@@ -192,6 +216,9 @@ function CogsTab({ startDate, endDate }: { startDate?: string; endDate?: string 
                   Cant. Mermas
                 </th>
                 <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
+                  Costo Mermas
+                </th>
+                <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
                   Costo Total
                 </th>
                 <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
@@ -207,6 +234,15 @@ function CogsTab({ startDate, endDate }: { startDate?: string; endDate?: string 
                   <td className="px-4 py-3 text-right tabular-nums text-foreground">{formatNumber(item.salesQuantity)}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-foreground">{formatCurrency(item.salesCostNio)}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-foreground">{formatNumber(item.shrinkageQuantity)}</td>
+                  <td
+                    className={`px-4 py-3 text-right tabular-nums ${
+                      item.shrinkageCostNio > 0
+                        ? "font-medium text-amber-700"
+                        : "text-foreground"
+                    }`}
+                  >
+                    {formatCurrency(item.shrinkageCostNio)}
+                  </td>
                   <td className="px-4 py-3 text-right tabular-nums font-semibold text-foreground">
                     {formatCurrency(item.totalCostNio)}
                   </td>
@@ -396,6 +432,10 @@ function KardexTab({ startDate, endDate }: { startDate?: string; endDate?: strin
             <option value={25}>25</option>
             <option value={50}>50</option>
           </select>
+          <ExportButtons
+            labelPrefix="Exportar kardex"
+            onExport={(format) => downloadKardexExport(activeFilters, format)}
+          />
         </div>
       </div>
 
@@ -580,7 +620,15 @@ function KardexTab({ startDate, endDate }: { startDate?: string; endDate?: strin
     </div>
   );
 }
-function AlertsTab({ initialSeverity }: { initialSeverity?: string }) {
+function AlertsTab({
+  initialSeverity,
+  lotExpirationsLocked,
+  onNavigateToShrinkage,
+}: {
+  initialSeverity?: string;
+  lotExpirationsLocked: boolean;
+  onNavigateToShrinkage: () => void;
+}) {
   const [selectedSeverity, setSelectedSeverity] = useState<string | undefined>(initialSeverity);
   const { data, isLoading } = useAlerts();
 
@@ -591,14 +639,48 @@ function AlertsTab({ initialSeverity }: { initialSeverity?: string }) {
     ? data.alerts.filter((a) => a.severity.toUpperCase() === selectedSeverity.toUpperCase())
     : data.alerts;
 
+  const replenishmentSubtitle =
+    data.itemsWithoutCostCount > 0
+      ? `${data.itemsWithoutCostCount} sin CPP registrado`
+      : data.totalAlertsCount > 0
+        ? "Según último CPP registrado"
+        : "Sin reposición pendiente";
+
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard label="Total Alertas" value={String(data.totalAlertsCount)} />
         <StatCard label="Críticas" value={String(data.criticalCount)} accent={data.criticalCount > 0} />
         <StatCard label="Advertencias" value={String(data.warningCount)} />
         <StatCard label="Stock Negativo" value={String(data.negativeCount)} accent={data.negativeCount > 0} />
+        <StatCard
+          label="Reposición Estimada"
+          value={
+            data.totalEstimatedReplenishmentCostNio != null
+              ? formatCurrency(data.totalEstimatedReplenishmentCostNio)
+              : "N/D"
+          }
+          subtitle={replenishmentSubtitle}
+          accent={data.itemsWithoutCostCount > 0}
+        />
       </div>
+
+      {data.itemsWithoutCostCount > 0 ? (
+        <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <p>
+            <strong>Estimación parcial:</strong>{" "}
+            {data.itemsWithoutCostCount} insumo(s) en alerta no tienen CPP registrado (mostrados como{" "}
+            <strong>N/D</strong>). El monto total refleja únicamente los insumos con último CPP registrado y no
+            constituye una orden de compra ni cotización de proveedor.
+          </p>
+        </div>
+      ) : data.totalAlertsCount > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          Estimación basada en el último Costo Promedio Ponderado (CPP) registrado. No constituye una orden de compra
+          ni cotización de proveedor.
+        </p>
+      ) : null}
 
       {selectedSeverity && (
         <div className="flex items-center justify-between rounded-md border border-border bg-muted/50 px-3 py-2 text-xs">
@@ -641,6 +723,12 @@ function AlertsTab({ initialSeverity }: { initialSeverity?: string }) {
                   <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
                     Reorden Sugerida
                   </th>
+                  <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
+                    CPP Vigente
+                  </th>
+                  <th className="px-4 py-3 text-right font-semibold uppercase text-xs text-muted-foreground">
+                    Costo Est. Reposición
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -664,6 +752,26 @@ function AlertsTab({ initialSeverity }: { initialSeverity?: string }) {
                     <td className="px-4 py-3 text-right tabular-nums font-semibold text-foreground">
                       {formatNumber(alert.suggestedReorderQuantity)}
                     </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {alert.unitCostNio != null ? (
+                        <span className="text-foreground">{formatCurrency(alert.unitCostNio)}</span>
+                      ) : (
+                        <span className="text-muted-foreground" title="Sin CPP registrado">
+                          N/D
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {alert.estimatedReplenishmentCostNio != null ? (
+                        <span className="font-semibold text-foreground">
+                          {formatCurrency(alert.estimatedReplenishmentCostNio)}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground" title="Sin CPP registrado">
+                          N/D
+                        </span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -673,15 +781,41 @@ function AlertsTab({ initialSeverity }: { initialSeverity?: string }) {
       )}
 
       <FreshnessBadge generatedAt={data.generatedAt} />
+
+      <LotExpirationsSection
+        locked={lotExpirationsLocked}
+        onNavigateToShrinkage={onNavigateToShrinkage}
+      />
     </div>
   );
 }
 
 export function InventoryPage() {
   const [searchParams, setSearchParams] = useSafeSearchParams();
+  // ENT-05b: premium surfaces inside this core page. The purchases and
+  // suppliers tabs require the Retail pack; while the snapshot is in flight
+  // nothing is locked, and a failed snapshot fails closed (no-premium).
+  // Valuation is the `reports.margins` surface: an owner without it sees the
+  // upgrade state instead of a 403 raised by the report itself.
+  const { capabilities, isPending: entitlementsPending } = useEntitlements();
+  const valuationLocked =
+    !entitlementsPending &&
+    !canAccessPremiumSurface(capabilities, "inventory.valuation");
+  const purchasesLocked =
+    !entitlementsPending &&
+    !canAccessPremiumSurface(capabilities, "inventory.purchases");
+  const suppliersLocked =
+    !entitlementsPending &&
+    !canAccessPremiumSurface(capabilities, "inventory.suppliers");
+  const countsLocked =
+    !entitlementsPending &&
+    !canAccessPremiumSurface(capabilities, "inventory.counts");
+  const shrinkageLocked =
+    !entitlementsPending &&
+    !canAccessPremiumSurface(capabilities, "inventory.shrinkage");
   const tabParam = searchParams.get("tab") as TabId | null;
   const initialTab: TabId =
-    tabParam && ["valuation", "insumos", "purchases", "cogs", "kardex", "alerts"].includes(tabParam)
+    tabParam && TABS.some((t) => t.id === tabParam)
       ? tabParam
       : "valuation";
   const [activeTab, setActiveTab] = useState<TabId>(initialTab);
@@ -795,19 +929,65 @@ export function InventoryPage() {
         aria-labelledby={`tab-${activeTab}`}
         tabIndex={0}
       >
-        {activeTab === "valuation" && <ValuationTab />}
+        {activeTab === "valuation" &&
+          (valuationLocked ? (
+            <PremiumLocked
+              capability={surfacePremiumCapability("inventory.valuation")}
+              featureName="Valoración de inventario"
+            />
+          ) : (
+            <ValuationTab />
+          ))}
         {activeTab === "insumos" && <InsumosTab />}
-        {activeTab === "suppliers" && <SuppliersTab />}
-        {activeTab === "purchases" && (
-          <PurchasesTab startDate={range.startDate} endDate={range.endDate} />
-        )}
+        {activeTab === "suppliers" &&
+          (suppliersLocked ? (
+            <PremiumLocked
+              capability={surfacePremiumCapability("inventory.suppliers")}
+              featureName="Proveedores"
+            />
+          ) : (
+            <SuppliersTab />
+          ))}
+        {activeTab === "purchases" &&
+          (purchasesLocked ? (
+            <PremiumLocked
+              capability={surfacePremiumCapability("inventory.purchases")}
+              featureName="Compras"
+            />
+          ) : (
+            <PurchasesTab startDate={range.startDate} endDate={range.endDate} />
+          ))}
         {activeTab === "cogs" && (
           <CogsTab startDate={range.startDate} endDate={range.endDate} />
         )}
+        {activeTab === "shrinkage" &&
+          (shrinkageLocked ? (
+            <PremiumLocked
+              capability={surfacePremiumCapability("inventory.shrinkage")}
+              featureName="Análisis de mermas"
+            />
+          ) : (
+            <ShrinkageTab startDate={range.startDate} endDate={range.endDate} />
+          ))}
         {activeTab === "kardex" && (
           <KardexTab startDate={range.startDate} endDate={range.endDate} />
         )}
-        {activeTab === "alerts" && <AlertsTab initialSeverity={severityFilter} />}
+        {activeTab === "alerts" && (
+          <AlertsTab
+            initialSeverity={severityFilter}
+            lotExpirationsLocked={shrinkageLocked}
+            onNavigateToShrinkage={() => handleTabChange("shrinkage")}
+          />
+        )}
+        {activeTab === "counts" &&
+          (countsLocked ? (
+            <PremiumLocked
+              capability={surfacePremiumCapability("inventory.counts")}
+              featureName="Conteos físicos (R-05)"
+            />
+          ) : (
+            <CountSessionsTab startDate={range.startDate} endDate={range.endDate} />
+          ))}
         {activeTab === "conciliacion" && <InventoryDivergencePanel />}
       </div>
     </div>

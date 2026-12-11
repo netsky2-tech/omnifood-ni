@@ -38,18 +38,19 @@
 #
 # The three declared command sets, and why each group is declared as it is:
 #
-#   direct:SIUD (52) — ordinary business tables whose lifecycle reads, inserts,
+#   direct:SIUD (60) — ordinary business tables whose lifecycle reads, inserts,
 #                   updates AND deletes rows; their write paths mutate and
 #                   remove state as part of normal operation.
-#   direct:SI    (10) — append-only ledgers (sync credential events, human-auth
+#   direct:SI    (14) — append-only ledgers (sync credential events, human-auth
 #                   epochs/snapshots/recovery events/terminal ack history/
 #                   verification events, remediation receipts, topology
 #                   revisions, kardex_correction and sys_parametros_config
-#                   after slice 10 split their FOR ALL policies): rows are
+#                   after slice 10 split their FOR ALL policies, plus the
+#                   ENT-01 (#984) change-history audit trail): rows are
 #                   written once and never mutated, and the immutability
 #                   triggers plus the missing UPDATE/DELETE policies both
 #                   enforce that.
-#   direct:SIU   (7)  — queue/state tables that mutate rows in place but never
+#   direct:SIU   (8)  — queue/state tables that mutate rows in place but never
 #                   delete them (recovery tokens, rollout cohorts, tenant
 #                   publication state, terminal ack floor, inventory_sync_outbox,
 #                   kardex_recalculate_queue after slice 10 split its FOR ALL
@@ -64,7 +65,7 @@
 
 # ---------------------------------------------------------------------------
 # direct — tenant_id + ENABLE + FORCE + a declared per-command policy set
-# (71 entries: 52 direct:SIUD + 11 direct:SI + 8 direct:SIU; entry ORDER is
+# (81 entries: 60 direct:SIUD + 14 direct:SI + 7 direct:SIU; entry ORDER is
 # unchanged from the pre-slice-10 manifest for pre-existing entries)
 # ---------------------------------------------------------------------------
 batch_outflow_traces|direct:SI
@@ -135,11 +136,21 @@ product_import_sessions|direct:SIUD
 legacy_import_integrity_reports|direct:SIUD
 promotions|direct:SIUD
 tenant_capability_event|direct:SIUD
+# ENT-01 (#984): plan/override change audit trail — append-only, no U/D policy.
+tenant_entitlement_change_history|direct:SI
+# ENT-01 (#984): the tenant's commercial contract and its audited exceptions.
+tenant_entitlement_override|direct:SIUD
+tenant_subscription|direct:SIUD
 tenant_fulfillment_records|direct:SIUD
 tenant_topology_revisions|direct:SI
 tenant_brand_assets|direct:SIU
 warehouses|direct:SIUD
 uom_conversions|direct:SIUD
+# Onboarding Install Kit (#958) & Terminal Reactivation (#566): tenant_id + ENABLE/FORCE RLS + SIUD policies.
+install_tokens|direct:SIUD
+terminal_install_fingerprints|direct:SIUD
+terminal_reactivation_challenges|direct:SIUD
+terminal_recovery_codes|direct:SIUD
 
 # ---------------------------------------------------------------------------
 # parent-owned — no tenant_id; isolation through a tenant-bearing parent FK.
@@ -156,7 +167,7 @@ security_profiles|parent-owned
 shrinkage_details|parent-owned
 
 # ---------------------------------------------------------------------------
-# global — reviewed platform / pre-tenant / infrastructure exceptions. (9)
+# global — reviewed platform / pre-tenant / infrastructure exceptions. (11)
 # ---------------------------------------------------------------------------
 # TypeORM migration ledger; the bootstrap record of the schema itself.
 migrations|global
@@ -173,35 +184,25 @@ template_products|global
 template_recipe_items|global
 # Banco Central de Nicaragua reference exchange rates: platform reference data.
 inventory_bcn_fx_rates|global
+# ENT-01 (#984): the GLOBAL plan → capability catalog, frozen in
+# docs/plans/entitlements/catalogo_capacidades_v1.md §4 and seeded from the
+# code registry by 1810400000000-CreateEntitlementsTables. No tenant_id: every
+# tenant reads the same catalog, read-only, like uom_catalog.
+plan_capability|global
 # Migration-time capture of the prior RLS state of the credit-note tables,
 # used by AddCreditNoteProvenance to re-apply guards; schema infrastructure.
 credit_note_provenance_rls_baseline|global
 
 # ---------------------------------------------------------------------------
-# debt — explicit temporary tenant isolation debt. Each entry must be
-# promoted to direct (or reclassified with a reviewed reason) by its domain
-# slice in T2/T3; a fully protected debt entry fails as stale. (3)
+# debt — explicit temporary tenant isolation debt. (0 — #512 closed!)
+# All 3 final debt tables were promoted:
+# - audit_integrity_alerts|direct:SIU (1811200000000 + per-tenant nightly scan)
+# - audit_logs|direct:SI (1811200000000 + AuditController/nightly bindings, append-only)
+# - cashier_sessions|direct:SIUD (1811300000000 + CashierSession entity & backfill)
 # ---------------------------------------------------------------------------
-# audit_integrity_alerts stays in debt (issue #512 T3 slice 7, founder
-# decision): its single writer is the pooled multi-tenant nightly integrity
-# cron, which iterates every tenant's rows on one unbound connection. Its
-# writes become bindable only when the cron gains per-tenant iteration (one
-# tenant-bound transaction per tenant); promoting it before that would
-# deny-all the nightly scan.
-audit_integrity_alerts|debt
-# audit_logs stays in debt (issue #512 T3 slice 7, founder decision): the
-# table is append-only behind an immutability trigger, the POS bulk pushLogs
-# contract depends on its current write shape, and 3 of its 5 write sites
-# still run unbound. It becomes direct only when its write surface is bound
-# to the tenant transaction as a unit.
-audit_logs|debt
-# cashier_sessions stays in debt (issue #512 T3 slice 5, founder decision):
-# it has no TypeORM entity, and the schema-build gate fails any built-schema
-# base table whose tenant_id is uuid while no entity declares it — adding
-# tenant_id uuid there would create exactly the state the gate forbids. It
-# becomes direct only when the POS cash-session sync receiver and its entity
-# actually land.
-cashier_sessions|debt
+audit_integrity_alerts|direct:SIU
+audit_logs|direct:SI
+cashier_sessions|direct:SIUD
 # users is direct (issue #556 stage 12d): the identity isolation boundary is
 # fully armed. ENABLE + FORCE RLS and the four per-command policies
 # (users_tenant_{select,insert,update,delete}) landed with migration

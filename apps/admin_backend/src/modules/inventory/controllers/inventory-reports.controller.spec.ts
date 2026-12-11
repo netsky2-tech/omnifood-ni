@@ -12,6 +12,7 @@ import { MovementType } from '../entities/inventory-movement.entity';
 
 import { AuthGuard } from '../../identity/guards/auth.guard';
 import { RolesGuard } from '../../identity/guards/roles.guard';
+import { CapabilitiesGuard } from '../../entitlements/guards/capabilities.guard';
 
 describe('InventoryReportsController', () => {
   let controller: InventoryReportsController;
@@ -26,9 +27,12 @@ describe('InventoryReportsController', () => {
       getCogsReport: jest.fn(),
       getKardexReport: jest.fn(),
       getAlertsSummaryReport: jest.fn(),
+      getShrinkageSummaryReport: jest.fn(),
+      getLotExpirationAlertsReport: jest.fn(),
     } as unknown as jest.Mocked<InventoryReportsService>;
 
     const printableService = {
+      listCountSessions: jest.fn(),
       buildPrintableCountList: jest.fn(),
     } as unknown as jest.Mocked<CountSessionPrintableService>;
 
@@ -82,6 +86,9 @@ describe('InventoryReportsController', () => {
       .useValue({ canActivate: () => true })
       .overrideGuard(RolesGuard)
       .useValue({ canActivate: () => true })
+      // ENT-03: guard behavior has its own spec in src/modules/entitlements.
+      .overrideGuard(CapabilitiesGuard)
+      .useValue({ canActivate: () => true })
       .compile();
 
     controller = module.get<InventoryReportsController>(
@@ -109,6 +116,51 @@ describe('InventoryReportsController', () => {
 
     expect(service.getValuationReport).toHaveBeenCalledWith('tenant-1');
     expect(result).toBe(mockReport);
+  });
+
+  describe('GET count-sessions (issue #1016)', () => {
+    const getPrintableService = (): jest.Mocked<CountSessionPrintableService> =>
+      (
+        controller as unknown as {
+          countSessionPrintableService: jest.Mocked<CountSessionPrintableService>;
+        }
+      ).countSessionPrintableService;
+
+    it('delegates listCountSessions with tenantId and parsed filters', async () => {
+      const expected = [
+        {
+          id: 'CS-001',
+          warehouseId: 'wh-1',
+          warehouseName: 'Bodega Central',
+          status: 'POSTED',
+          notes: null,
+          cutoffAt: '2026-10-14T15:00:00.000Z',
+          postedAt: '2026-10-14T16:00:00.000Z',
+          createdAt: '2026-10-14T15:05:00.000Z',
+          entryCount: 12,
+          lineCount: 10,
+          disputedCount: 1,
+        },
+      ];
+      getPrintableService().listCountSessions.mockResolvedValue(expected);
+
+      const result = await controller.listCountSessions(
+        'tenant-1',
+        '2026-10-01',
+        '2026-10-31',
+        '50',
+      );
+
+      expect(getPrintableService().listCountSessions).toHaveBeenCalledWith(
+        'tenant-1',
+        {
+          from: '2026-10-01',
+          to: '2026-10-31',
+          limit: 50,
+        },
+      );
+      expect(result).toBe(expected);
+    });
   });
 
   describe('GET count-sessions/:sessionId/printable-list (R19 T3)', () => {
@@ -224,6 +276,8 @@ describe('InventoryReportsController', () => {
       criticalCount: 1,
       warningCount: 1,
       negativeCount: 0,
+      totalEstimatedReplenishmentCostNio: 1500,
+      itemsWithoutCostCount: 0,
       generatedAt: '2026-08-24T10:00:00Z',
       alerts: [],
     };
@@ -233,6 +287,63 @@ describe('InventoryReportsController', () => {
 
     expect(service.getAlertsSummaryReport).toHaveBeenCalledWith('tenant-1');
     expect(result).toBe(mockAlerts);
+  });
+
+  it('delegates shrinkage summary report retrieval to InventoryReportsService with tenant context and date filters', async () => {
+    const mockShrinkageSummary = {
+      fromDate: '2026-10-01T06:00:00.000Z',
+      toDate: '2026-11-01T05:59:59.999Z',
+      totalEventsCount: 2,
+      totalMovementsCount: 2,
+      totalCostNio: 350,
+      byReason: [],
+      byInsumo: [],
+      generatedAt: '2026-10-31T12:00:00Z',
+    };
+    service.getShrinkageSummaryReport.mockResolvedValue(mockShrinkageSummary);
+
+    const result = await controller.getShrinkageSummaryReport(
+      'tenant-1',
+      '2026-10-01',
+      '2026-10-31',
+    );
+
+    expect(service.getShrinkageSummaryReport).toHaveBeenCalledWith(
+      'tenant-1',
+      '2026-10-01',
+      '2026-10-31',
+    );
+    expect(result).toBe(mockShrinkageSummary);
+  });
+
+  it('delegates lot expiration alerts report retrieval with parsed windowDays and asOfDate', async () => {
+    const mockReport = {
+      asOfDate: '2026-12-10',
+      windowDays: 30,
+      totalLotsCount: 1,
+      expiredCount: 1,
+      expiringSoonCount: 0,
+      expiredValueNio: 200,
+      expiringSoonValueNio: 0,
+      generatedAt: '2026-12-10T12:00:00Z',
+      lots: [],
+    };
+    service.getLotExpirationAlertsReport.mockResolvedValue(mockReport);
+
+    const result = await controller.getLotExpirationAlertsReport(
+      'tenant-1',
+      '30',
+      '2026-12-10',
+    );
+
+    expect(service.getLotExpirationAlertsReport).toHaveBeenCalledWith(
+      'tenant-1',
+      {
+        windowDays: 30,
+        asOfDate: '2026-12-10',
+      },
+    );
+    expect(result).toBe(mockReport);
   });
 
   it('delegates the market-price upsert to InventoryValuationService (R12)', async () => {
@@ -327,5 +438,120 @@ describe('InventoryReportsController', () => {
       theoreticalCostService.getProductTheoreticalCost,
     ).toHaveBeenCalledWith('tenant-1', 'prod-1');
     expect(result).toBe(margin);
+  });
+
+  describe('Operational CSV/XLSX exports (#1017)', () => {
+    it('exports valuation report as CSV and XLSX StreamableFile', async () => {
+      service.getValuationReport.mockResolvedValue({
+        totalValuationNio: 1200,
+        totalItemsCount: 1,
+        itemsWithStockCount: 1,
+        itemsLowStockCount: 0,
+        itemsNegativeStockCount: 0,
+        generatedAt: '2026-12-10T10:00:00Z',
+        items: [
+          {
+            id: 'i1',
+            name: 'Café Grano',
+            consumptionUom: 'kg',
+            stock: 10,
+            averageCostNio: 120,
+            totalValuationNio: 1200,
+            isLowStock: false,
+            isNegativeStock: false,
+            isPerishable: true,
+          },
+        ],
+      });
+
+      const csvFile = await controller.exportValuationReport('tenant-1', 'csv');
+      expect(csvFile).toBeInstanceOf(StreamableFile);
+      expect(csvFile.options.type).toBe('text/csv; charset=utf-8');
+      expect(csvFile.options.disposition).toBe(
+        'attachment; filename="valoracion-inventario.csv"',
+      );
+
+      const xlsxFile = await controller.exportValuationReport(
+        'tenant-1',
+        'xlsx',
+      );
+      expect(xlsxFile).toBeInstanceOf(StreamableFile);
+      expect(xlsxFile.options.type).toBe(
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      expect(xlsxFile.options.disposition).toBe(
+        'attachment; filename="valoracion-inventario.xlsx"',
+      );
+    });
+
+    it('exports kardex report respecting filters', async () => {
+      service.getKardexReport.mockResolvedValue({
+        totalCount: 1,
+        filters: {},
+        generatedAt: '2026-12-10T10:00:00Z',
+        movements: [
+          {
+            id: 'm1',
+            insumoId: 'i1',
+            insumoName: 'Café Grano',
+            consumptionUom: 'kg',
+            type: MovementType.PURCHASE,
+            quantity: 5,
+            stockBefore: 5,
+            stockAfter: 10,
+            unitCostNio: 120,
+            totalCostNio: 600,
+            createdAt: '2026-12-10T10:00:00Z',
+          },
+        ],
+      });
+
+      const file = await controller.exportKardexReport(
+        'tenant-1',
+        '2026-12-01',
+        '2026-12-10',
+        'i1',
+        MovementType.PURCHASE,
+        undefined,
+        'csv',
+      );
+
+      expect(service.getKardexReport).toHaveBeenCalledWith('tenant-1', {
+        from: '2026-12-01',
+        to: '2026-12-10',
+        insumoId: 'i1',
+        type: MovementType.PURCHASE,
+        warehouseId: undefined,
+        limit: 1000,
+        offset: 0,
+      });
+      expect(file).toBeInstanceOf(StreamableFile);
+      expect(file.options.disposition).toBe(
+        'attachment; filename="kardex-movimientos.csv"',
+      );
+    });
+
+    it('exports dish margins respecting date range', async () => {
+      theoreticalCostService.listDishMargins.mockResolvedValue({
+        dishes: [],
+        skipped: [],
+      } as never);
+
+      const file = await controller.exportDishMargins(
+        'tenant-1',
+        '2026-12-01',
+        '2026-12-10',
+        'xlsx',
+      );
+
+      expect(theoreticalCostService.listDishMargins).toHaveBeenCalledWith(
+        'tenant-1',
+        { from: '2026-12-01', to: '2026-12-10' },
+      );
+      expect(file).toBeInstanceOf(StreamableFile);
+      expect(file.options.disposition).toBe(
+        'attachment; filename="margen-por-plato.xlsx"',
+      );
+    });
   });
 });

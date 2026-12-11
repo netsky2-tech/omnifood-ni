@@ -1,4 +1,5 @@
 import { MovementType } from '../entities/inventory-movement.entity';
+import { MermaReason } from '../merma-taxonomy';
 
 export interface InventoryValuationItemDto {
   id: string;
@@ -128,6 +129,8 @@ export interface InventoryAlertItemDto {
   severity: InventoryAlertSeverity;
   message: string;
   suggestedReorderQuantity: number;
+  unitCostNio: number | null;
+  estimatedReplenishmentCostNio: number | null;
 }
 
 export interface InventoryAlertsSummaryDto {
@@ -135,6 +138,77 @@ export interface InventoryAlertsSummaryDto {
   criticalCount: number;
   warningCount: number;
   negativeCount: number;
+  totalEstimatedReplenishmentCostNio: number | null;
+  itemsWithoutCostCount: number;
   generatedAt: string;
   alerts: InventoryAlertItemDto[];
+}
+
+export type ShrinkageReasonCode = MermaReason | 'SIN_MOTIVO';
+
+export interface ShrinkageByReasonItemDto {
+  reason: ShrinkageReasonCode;
+  eventCount: number;
+  movementCount: number;
+  totalQuantity: number;
+  totalCostNio: number;
+  costPercentage: number;
+}
+
+export interface ShrinkageByInsumoReasonBreakdownDto {
+  reason: ShrinkageReasonCode;
+  quantity: number;
+  costNio: number;
+}
+
+export interface ShrinkageByInsumoItemDto {
+  insumoId: string;
+  insumoName: string;
+  consumptionUom: string;
+  eventCount: number;
+  totalQuantity: number;
+  totalCostNio: number;
+  costPercentage: number;
+  primaryReason: ShrinkageReasonCode;
+  reasonBreakdown: ShrinkageByInsumoReasonBreakdownDto[];
+}
+
+export interface ShrinkageSummaryReportDto {
+  fromDate: string;
+  toDate: string;
+  totalEventsCount: number;
+  totalMovementsCount: number;
+  totalCostNio: number;
+  byReason: ShrinkageByReasonItemDto[];
+  byInsumo: ShrinkageByInsumoItemDto[];
+  generatedAt: string;
+}
+
+export type LotExpirationStatus = 'EXPIRED' | 'EXPIRING_SOON';
+
+export interface LotExpirationAlertItemDto {
+  batchId: string;
+  insumoId: string;
+  insumoName: string;
+  consumptionUom: string;
+  batchNumber: string;
+  receivedDate: string;
+  expirationDate: string;
+  daysRemaining: number;
+  status: LotExpirationStatus;
+  remainingStock: number;
+  unitCostNio: number;
+  estimatedValueNio: number;
+}
+
+export interface LotExpirationAlertsReportDto {
+  asOfDate: string;
+  windowDays: number;
+  totalLotsCount: number;
+  expiredCount: number;
+  expiringSoonCount: number;
+  expiredValueNio: number;
+  expiringSoonValueNio: number;
+  generatedAt: string;
+  lots: LotExpirationAlertItemDto[];
 }

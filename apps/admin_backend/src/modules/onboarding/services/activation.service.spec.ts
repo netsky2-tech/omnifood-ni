@@ -25,6 +25,15 @@ import { ActivationFollowUp } from '../entities/activation-follow-up.entity';
 import { DevicePrincipal, SupportOverrideAction } from '../dto/activation.dto';
 import { ActivationFollowUpStatus } from '../entities/activation-follow-up.entity';
 import { Invoice } from '../../sales/entities/invoice.entity';
+import {
+  DeviceSyncCredential,
+  DeviceSyncCredentialStatus,
+} from '../../identity/entities/device-sync-credential.entity';
+import {
+  ReactivationChallengeStatus,
+  TerminalReactivationChallenge,
+} from '../entities/terminal-reactivation-challenge.entity';
+import { TerminalRecoveryCode } from '../entities/terminal-recovery-code.entity';
 
 describe('ActivationService — ONB1.7A StartActivation', () => {
   let service: ActivationService;
@@ -726,6 +735,169 @@ describe('ActivationService — ONB1.7A StartActivation', () => {
         expect(result.status).toBe(ActivationAttemptStatus.PASS);
       });
 
+      describe('Issue #961 — reject mock printer evidence at finalization', () => {
+        const buildV2ChecksWithPrinterDetails = (
+          overrides: Partial<
+            Record<ActivationCheckCode, Record<string, unknown>>
+          >,
+        ) =>
+          buildV2Checks(8).map((chk) => {
+            const override = overrides[chk.checkCode];
+            return override ? { ...chk, detailsSanitizedJson: override } : chk;
+          });
+
+        it.each(['MOCK', 'mock', '  Mock  '])(
+          'rejects finalizeActivation when NON_FISCAL_TEST_PRINT has driverType=%s',
+          async (driverType) => {
+            const session = buildSession();
+            attemptRepo.findOne.mockResolvedValueOnce(buildV2Attempt());
+            sessionRepo.findOne.mockResolvedValueOnce(session);
+            checkRepo.find.mockResolvedValueOnce(
+              buildV2ChecksWithPrinterDetails({
+                [ActivationCheckCode.NON_FISCAL_TEST_PRINT]: {
+                  driverType,
+                  simulated: true,
+                },
+              }),
+            );
+            mockWatermark(7);
+
+            const result = await service.finalizeActivation(
+              tenantId,
+              attemptId,
+              userId,
+            );
+
+            expect(result.status).toBe(ActivationAttemptStatus.FAIL);
+            expect(result.failureCode).toBe(
+              'ACTIVATION_MOCK_PRINTER_EVIDENCE_NOT_ALLOWED',
+            );
+            expect(session.lifecycleState).not.toBe(
+              OnboardingLifecycleState.ACTIVATED,
+            );
+          },
+        );
+
+        it('rejects finalizeActivation when NON_FISCAL_TEST_PRINT has simulated=true even without driverType', async () => {
+          attemptRepo.findOne.mockResolvedValueOnce(buildV2Attempt());
+          sessionRepo.findOne.mockResolvedValueOnce(buildSession());
+          checkRepo.find.mockResolvedValueOnce(
+            buildV2ChecksWithPrinterDetails({
+              [ActivationCheckCode.NON_FISCAL_TEST_PRINT]: {
+                simulated: true,
+              },
+            }),
+          );
+          mockWatermark(7);
+
+          const result = await service.finalizeActivation(
+            tenantId,
+            attemptId,
+            userId,
+          );
+
+          expect(result.status).toBe(ActivationAttemptStatus.FAIL);
+          expect(result.failureCode).toBe(
+            'ACTIVATION_MOCK_PRINTER_EVIDENCE_NOT_ALLOWED',
+          );
+        });
+
+        it('rejects finalizeActivation when PRINTER_AVAILABLE has driverType=MOCK', async () => {
+          attemptRepo.findOne.mockResolvedValueOnce(buildV2Attempt());
+          sessionRepo.findOne.mockResolvedValueOnce(buildSession());
+          checkRepo.find.mockResolvedValueOnce(
+            buildV2ChecksWithPrinterDetails({
+              [ActivationCheckCode.PRINTER_AVAILABLE]: {
+                driverType: 'MOCK',
+                simulated: true,
+              },
+            }),
+          );
+          mockWatermark(7);
+
+          const result = await service.finalizeActivation(
+            tenantId,
+            attemptId,
+            userId,
+          );
+
+          expect(result.status).toBe(ActivationAttemptStatus.FAIL);
+          expect(result.failureCode).toBe(
+            'ACTIVATION_MOCK_PRINTER_EVIDENCE_NOT_ALLOWED',
+          );
+        });
+
+        it('rejects finalizeActivation when V1 TEST_PRINT has driverType=MOCK', async () => {
+          const attempt = {
+            id: attemptId,
+            tenantId,
+            onboardingSessionId: 'sess-1',
+            contractVersion: 1,
+            verificationTicketId: 'verification-invoice-1',
+            status: ActivationAttemptStatus.IN_PROGRESS,
+            completedAt: null,
+            warningsCount: 0,
+          };
+          const v1ChecksWithMockPrint = allChecksPass.map((chk) =>
+            chk.checkCode === ActivationCheckCode.TEST_PRINT
+              ? {
+                  ...chk,
+                  detailsSanitizedJson: { driverType: 'MOCK', simulated: true },
+                }
+              : chk,
+          );
+
+          attemptRepo.findOne.mockResolvedValueOnce(attempt);
+          sessionRepo.findOne.mockResolvedValueOnce(buildSession());
+          checkRepo.find.mockResolvedValueOnce(v1ChecksWithMockPrint);
+
+          const result = await service.finalizeActivation(
+            tenantId,
+            attemptId,
+            userId,
+          );
+
+          expect(result.status).toBe(ActivationAttemptStatus.FAIL);
+          expect(result.failureCode).toBe(
+            'ACTIVATION_MOCK_PRINTER_EVIDENCE_NOT_ALLOWED',
+          );
+        });
+
+        it.each(['IPOS_Q80', 'SUNMI_V2S'])(
+          'accepts finalizeActivation when NON_FISCAL_TEST_PRINT and PRINTER_AVAILABLE use real driver %s',
+          async (driverType) => {
+            const session = buildSession();
+            attemptRepo.findOne.mockResolvedValueOnce(buildV2Attempt());
+            sessionRepo.findOne.mockResolvedValueOnce(session);
+            checkRepo.find.mockResolvedValueOnce(
+              buildV2ChecksWithPrinterDetails({
+                [ActivationCheckCode.PRINTER_AVAILABLE]: {
+                  driverType,
+                  simulated: false,
+                },
+                [ActivationCheckCode.NON_FISCAL_TEST_PRINT]: {
+                  driverType,
+                  simulated: false,
+                },
+              }),
+            );
+            mockWatermark(7);
+
+            const result = await service.finalizeActivation(
+              tenantId,
+              attemptId,
+              userId,
+            );
+
+            expect(result.status).toBe(ActivationAttemptStatus.PASS);
+            expect(result.failureCode).toBeUndefined();
+            expect(session.lifecycleState).toBe(
+              OnboardingLifecycleState.ACTIVATED,
+            );
+          },
+        );
+      });
+
       it('syncVerificationSale rejects a V2 attempt before touching the invoice pipeline', async () => {
         attemptRepo.findOne.mockResolvedValueOnce(buildV2Attempt());
 
@@ -817,6 +989,172 @@ describe('ActivationService — ONB1.7A StartActivation', () => {
         }),
       );
       expect(followUpRepo.save).toHaveBeenCalled();
+    });
+
+    it('finalizes V2 attempt with PASS_WITH_WARNING and BYOD_NO_PRINTER_CONFIGURED when printer checks declare NONE + noPrinterMode (#1080)', async () => {
+      const noPrinterDetails = {
+        driverType: 'NONE',
+        noPrinterMode: true,
+        simulated: false,
+      };
+      const v2Checks = [
+        ActivationCheckCode.TERMINAL_LINKED,
+        ActivationCheckCode.REQUIRED_CONFIG_LOCAL,
+        ActivationCheckCode.AUTHORIZED_USER_LOCAL,
+        ActivationCheckCode.PRINTER_AVAILABLE,
+        ActivationCheckCode.NON_FISCAL_TEST_PRINT,
+        ActivationCheckCode.SQLITE_DURABILITY,
+        ActivationCheckCode.VERIFICATION_SEQUENCE_DRY_RUN,
+        ActivationCheckCode.OUTBOX_DURABLE,
+        ActivationCheckCode.POST_RECONNECT_SYNC,
+      ].map((code) => ({
+        id: `chk-${code}`,
+        tenantId,
+        activationAttemptId: attemptId,
+        checkCode: code,
+        required: true,
+        status:
+          code === ActivationCheckCode.PRINTER_AVAILABLE ||
+          code === ActivationCheckCode.NON_FISCAL_TEST_PRINT
+            ? ActivationCheckStatus.WARNING
+            : ActivationCheckStatus.PASS,
+        evidenceRef:
+          code === ActivationCheckCode.PRINTER_AVAILABLE ||
+          code === ActivationCheckCode.NON_FISCAL_TEST_PRINT
+            ? 'NO_PRINTER_CONFIGURED'
+            : `ref-${code}`,
+        detailsSanitizedJson:
+          code === ActivationCheckCode.PRINTER_AVAILABLE ||
+          code === ActivationCheckCode.NON_FISCAL_TEST_PRINT
+            ? noPrinterDetails
+            : code === ActivationCheckCode.VERIFICATION_SEQUENCE_DRY_RUN
+              ? { proposedSequence: 1 }
+              : null,
+      }));
+
+      const attempt = {
+        id: attemptId,
+        tenantId,
+        onboardingSessionId: 'sess-1',
+        contractVersion: 2,
+        verificationTicketId: null,
+        status: ActivationAttemptStatus.IN_PROGRESS,
+        completedAt: null,
+        warningsCount: 0,
+      };
+      const session = {
+        id: 'sess-1',
+        tenantId,
+        lifecycleState: OnboardingLifecycleState.ACTIVATION_IN_PROGRESS,
+        activatedAt: null,
+      };
+
+      attemptRepo.findOne.mockResolvedValueOnce(attempt);
+      sessionRepo.findOne.mockResolvedValueOnce(session);
+      checkRepo.find.mockResolvedValueOnce(v2Checks);
+
+      const result = await service.finalizeActivation(
+        tenantId,
+        attemptId,
+        userId,
+      );
+
+      expect(result.status).toBe(ActivationAttemptStatus.PASS_WITH_WARNING);
+      expect(result.warningsCount).toBe(2);
+      expect(session.lifecycleState).toBe(OnboardingLifecycleState.ACTIVATED);
+      expect(followUpRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId,
+          activationAttemptId: attemptId,
+          warningCode: 'BYOD_NO_PRINTER_CONFIGURED',
+          closureEvidenceRef: 'NO_PRINTER_CONFIGURED',
+          status: 'OPEN',
+        }),
+      );
+    });
+
+    it('rejects WARNING on PRINTER_AVAILABLE when driverType=NONE omits noPrinterMode=true (#1080)', async () => {
+      const checksMissingOptIn = allChecksPass.map((c) =>
+        c.checkCode === ActivationCheckCode.PRINTER_AVAILABLE
+          ? {
+              ...c,
+              status: ActivationCheckStatus.WARNING,
+              detailsSanitizedJson: { driverType: 'NONE', simulated: false },
+            }
+          : c,
+      );
+      const attempt = {
+        id: attemptId,
+        tenantId,
+        onboardingSessionId: 'sess-1',
+        verificationTicketId: 'verification-invoice-1',
+        status: ActivationAttemptStatus.IN_PROGRESS,
+        completedAt: null,
+        warningsCount: 0,
+      };
+      const session = {
+        id: 'sess-1',
+        tenantId,
+        lifecycleState: OnboardingLifecycleState.ACTIVATION_IN_PROGRESS,
+        activatedAt: null,
+      };
+
+      attemptRepo.findOne.mockResolvedValueOnce(attempt);
+      sessionRepo.findOne.mockResolvedValueOnce(session);
+      checkRepo.find.mockResolvedValueOnce(checksMissingOptIn);
+
+      const result = await service.finalizeActivation(
+        tenantId,
+        attemptId,
+        userId,
+      );
+
+      expect(result.status).toBe(ActivationAttemptStatus.FAIL);
+      expect(result.failureCode).toBe('INVALID_WARNING_PRINTER_AVAILABLE');
+    });
+
+    it('still rejects MOCK/simulated printer evidence even when noPrinterMode=true (#961 + #1080)', async () => {
+      const checksMockDisguised = allChecksPass.map((c) =>
+        c.checkCode === ActivationCheckCode.PRINTER_AVAILABLE
+          ? {
+              ...c,
+              status: ActivationCheckStatus.WARNING,
+              detailsSanitizedJson: {
+                driverType: 'NONE',
+                noPrinterMode: true,
+                simulated: true,
+              },
+            }
+          : c,
+      );
+      const attempt = {
+        id: attemptId,
+        tenantId,
+        onboardingSessionId: 'sess-1',
+        verificationTicketId: 'verification-invoice-1',
+        status: ActivationAttemptStatus.IN_PROGRESS,
+        completedAt: null,
+        warningsCount: 0,
+      };
+      const session = {
+        id: 'sess-1',
+        tenantId,
+        lifecycleState: OnboardingLifecycleState.ACTIVATION_IN_PROGRESS,
+        activatedAt: null,
+      };
+
+      attemptRepo.findOne.mockResolvedValueOnce(attempt);
+      sessionRepo.findOne.mockResolvedValueOnce(session);
+      checkRepo.find.mockResolvedValueOnce(checksMockDisguised);
+
+      const result = await service.finalizeActivation(
+        tenantId,
+        attemptId,
+        userId,
+      );
+
+      expect(result.status).toBe(ActivationAttemptStatus.FAIL);
+      expect(result.failureCode).toBe('INVALID_WARNING_PRINTER_AVAILABLE');
     });
 
     it('finalizes attempt with FAIL and reverts session to SALE_READY when a required check fails', async () => {
@@ -1847,5 +2185,278 @@ describe('ActivationService — claimFirstSuccessfulSale stamps posBuild write-o
 
     const savedAttempt = attemptRepo.save.mock.calls[0][0];
     expect(savedAttempt.posBuild).toBe('2.14.3+918');
+  });
+});
+
+describe('ActivationService — Issue #566 lifecycle protection & recovery code', () => {
+  const tenantId = '11111111-1111-4111-8111-111111111111';
+  const userId = '22222222-2222-4222-8222-222222222222';
+  const terminalId = 'pos-term-active-01';
+  const challengeId = '66666666-6666-4666-8666-666666666666';
+
+  const setup = () => {
+    const attemptRepo = {
+      findOne: jest.fn(),
+      find: jest.fn(),
+      create: jest.fn((dto: Record<string, unknown>) => ({
+        ...dto,
+        id: 'attempt-566-1',
+      })),
+      save: jest.fn((entity: Record<string, unknown>) =>
+        Promise.resolve({ ...entity, id: entity.id || 'attempt-566-1' }),
+      ),
+    };
+    const checkRepo = {
+      findOne: jest.fn(),
+      find: jest.fn().mockResolvedValue([]),
+      create: jest.fn((dto: Record<string, unknown>) => dto),
+      save: jest.fn((entity: Record<string, unknown>) =>
+        Promise.resolve(entity),
+      ),
+    };
+    const followUpRepo = {
+      findOne: jest.fn(),
+      find: jest.fn(),
+      create: jest.fn((dto: Record<string, unknown>) => dto),
+      save: jest.fn((entity: Record<string, unknown>) =>
+        Promise.resolve(entity),
+      ),
+    };
+    const sessionRepo = {
+      findOne: jest.fn(),
+      save: jest.fn((entity: Record<string, unknown>) =>
+        Promise.resolve(entity),
+      ),
+    };
+    const invoiceRepo = {
+      findOne: jest.fn(),
+    };
+    const credRepo = {
+      find: jest.fn().mockResolvedValue([]),
+    };
+    const challengeRepo = {
+      findOne: jest.fn().mockResolvedValue(null),
+    };
+    const recoveryRepo = {
+      find: jest.fn().mockResolvedValue([]),
+      create: jest.fn((dto: Record<string, unknown>) => ({
+        id: 'rc-566-1',
+        ...dto,
+      })),
+      save: jest.fn((entity: Record<string, unknown>) =>
+        Promise.resolve(entity),
+      ),
+    };
+
+    const manager = {
+      query: jest.fn().mockResolvedValue([]),
+      getRepository: (entityClass: unknown) => {
+        if (entityClass === ActivationAttempt) return attemptRepo;
+        if (entityClass === OnboardingSession) return sessionRepo;
+        if (entityClass === ActivationCheckResult) return checkRepo;
+        if (entityClass === ActivationFollowUp) return followUpRepo;
+        if (entityClass === Invoice) return invoiceRepo;
+        if (entityClass === DeviceSyncCredential) return credRepo;
+        if (entityClass === TerminalReactivationChallenge) return challengeRepo;
+        if (entityClass === TerminalRecoveryCode) return recoveryRepo;
+        return null;
+      },
+    };
+
+    const dataSource = {
+      transaction: jest.fn(
+        async <T>(cb: (em: unknown) => Promise<T>): Promise<T> => cb(manager),
+      ),
+    };
+
+    const fiscalConfigVersionService = {
+      getLatestRevision: jest.fn().mockResolvedValue({
+        revision: 2,
+        fingerprint: 'fiscal-fp-2',
+      }),
+    };
+    const onboardingCatalogService = {
+      getVerificationProductCandidate: jest.fn().mockResolvedValue({
+        verificationProductId: 'prod-1',
+        verificationProductRevision: 1,
+        verificationProductFingerprint: 'prod-fp-1',
+      }),
+    };
+    const readinessEvaluator = {
+      evaluate: jest.fn().mockResolvedValue({ saleReady: true }),
+    };
+    const changeLogService = { log: jest.fn().mockResolvedValue(undefined) };
+
+    const service = new ActivationService(
+      attemptRepo as never,
+      checkRepo as never,
+      followUpRepo as never,
+      sessionRepo as never,
+      fiscalConfigVersionService as never,
+      onboardingCatalogService as never,
+      readinessEvaluator as never,
+      dataSource as never,
+      changeLogService as never,
+    );
+
+    return {
+      service,
+      attemptRepo,
+      checkRepo,
+      sessionRepo,
+      credRepo,
+      challengeRepo,
+      recoveryRepo,
+      DeviceSyncCredentialStatus,
+      ReactivationChallengeStatus,
+    };
+  };
+
+  it('rejects startActivation for an already-ACTIVE terminal without an approved reactivationChallengeId', async () => {
+    const ctx = setup();
+    ctx.sessionRepo.findOne.mockResolvedValue({
+      id: 'session-1',
+      tenantId,
+      lifecycleState: OnboardingLifecycleState.ACTIVATED,
+    });
+    ctx.attemptRepo.findOne.mockResolvedValue(null);
+    ctx.credRepo.find.mockResolvedValue([
+      {
+        id: 'cred-1',
+        tenantId,
+        status: ctx.DeviceSyncCredentialStatus.ACTIVE,
+        activationAttempt: { trustedTerminalId: terminalId },
+      },
+    ]);
+
+    try {
+      await ctx.service.startActivation(
+        tenantId,
+        { candidateTerminalId: terminalId },
+        userId,
+      );
+      fail('Expected ConflictException');
+    } catch (err) {
+      expect(err).toBeInstanceOf(ConflictException);
+      const body = (err as ConflictException).getResponse() as {
+        code?: string;
+      };
+      expect(body.code).toBe('TERMINAL_ALREADY_ACTIVE_USE_REACTIVATION');
+    }
+  });
+
+  it('allows startActivation with an APPROVED non-expired reactivationChallengeId and never rolls back ACTIVATED session', async () => {
+    const ctx = setup();
+    const session = {
+      id: 'session-1',
+      tenantId,
+      lifecycleState: OnboardingLifecycleState.ACTIVATED,
+      optimisticVersion: 3,
+    };
+    ctx.sessionRepo.findOne.mockResolvedValue(session);
+    ctx.attemptRepo.findOne.mockResolvedValue(null);
+    ctx.credRepo.find.mockResolvedValue([
+      {
+        id: 'cred-1',
+        tenantId,
+        status: ctx.DeviceSyncCredentialStatus.ACTIVE,
+        activationAttempt: { trustedTerminalId: terminalId },
+      },
+    ]);
+    ctx.challengeRepo.findOne.mockResolvedValue({
+      id: challengeId,
+      tenantId,
+      terminalId,
+      status: ctx.ReactivationChallengeStatus.APPROVED,
+      expiresAt: new Date(Date.now() + 600_000),
+    });
+
+    const attempt = await ctx.service.startActivation(
+      tenantId,
+      {
+        candidateTerminalId: terminalId,
+        reactivationChallengeId: challengeId,
+      },
+      userId,
+    );
+
+    expect(attempt.candidateTerminalId).toBe(terminalId);
+    // Session must remain ACTIVATED (never rolled back to ACTIVATION_IN_PROGRESS or SALE_READY)
+    expect(session.lifecycleState).toBe(OnboardingLifecycleState.ACTIVATED);
+  });
+
+  it('issues a one-time 6-digit recoveryCode on finalizeActivation PASS and persists its bcrypt hash', async () => {
+    const ctx = setup();
+    ctx.attemptRepo.findOne.mockResolvedValue({
+      id: 'attempt-566-1',
+      tenantId,
+      candidateTerminalId: terminalId,
+      trustedTerminalId: terminalId,
+      status: ActivationAttemptStatus.IN_PROGRESS,
+      contractVersion: 2,
+      warningsCount: 0,
+    });
+    ctx.sessionRepo.findOne.mockResolvedValue({
+      id: 'session-1',
+      tenantId,
+      lifecycleState: OnboardingLifecycleState.ACTIVATION_IN_PROGRESS,
+      optimisticVersion: 1,
+    });
+    ctx.checkRepo.find.mockResolvedValue([
+      {
+        checkCode: ActivationCheckCode.TERMINAL_LINKED,
+        status: ActivationCheckStatus.PASS,
+      },
+      {
+        checkCode: ActivationCheckCode.REQUIRED_CONFIG_LOCAL,
+        status: ActivationCheckStatus.PASS,
+      },
+      {
+        checkCode: ActivationCheckCode.AUTHORIZED_USER_LOCAL,
+        status: ActivationCheckStatus.PASS,
+      },
+      {
+        checkCode: ActivationCheckCode.PRINTER_AVAILABLE,
+        status: ActivationCheckStatus.PASS,
+      },
+      {
+        checkCode: ActivationCheckCode.NON_FISCAL_TEST_PRINT,
+        status: ActivationCheckStatus.PASS,
+      },
+      {
+        checkCode: ActivationCheckCode.SQLITE_DURABILITY,
+        status: ActivationCheckStatus.PASS,
+      },
+      {
+        checkCode: ActivationCheckCode.VERIFICATION_SEQUENCE_DRY_RUN,
+        status: ActivationCheckStatus.PASS,
+        detailsSanitizedJson: { proposedSequence: 1 },
+      },
+      {
+        checkCode: ActivationCheckCode.OUTBOX_DURABLE,
+        status: ActivationCheckStatus.PASS,
+      },
+      {
+        checkCode: ActivationCheckCode.POST_RECONNECT_SYNC,
+        status: ActivationCheckStatus.PASS,
+      },
+    ]);
+
+    const finalized = await ctx.service.finalizeActivation(
+      tenantId,
+      'attempt-566-1',
+      userId,
+    );
+
+    expect(finalized.status).toBe(ActivationAttemptStatus.PASS);
+    expect(finalized.recoveryCode).toMatch(/^\d{6}$/);
+    expect(ctx.recoveryRepo.save).toHaveBeenCalledTimes(1);
+    const savedRecord = ctx.recoveryRepo.save.mock.calls[0][0] as {
+      codeHash: string;
+      terminalId: string;
+    };
+    expect(savedRecord.terminalId).toBe(terminalId);
+    expect(savedRecord.codeHash).not.toBe(finalized.recoveryCode);
+    expect(savedRecord.codeHash).toMatch(/^\$2[aby]\$10\$/);
   });
 });

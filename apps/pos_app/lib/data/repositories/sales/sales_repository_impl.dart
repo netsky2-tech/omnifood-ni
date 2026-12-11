@@ -37,8 +37,14 @@ import 'package:pos_app/data/models/fulfillment/fulfillment_persistence_entities
 import 'package:pos_app/data/mappers/audit_mapper.dart';
 import 'package:pos_app/domain/models/user.dart';
 import 'package:pos_app/domain/models/fulfillment/fulfillment_checkout_context.dart';
+import 'package:pos_app/domain/models/sync/quarantined_sync_document.dart';
 
-class SalesRepositoryImpl implements SalesRepository {
+class SalesRepositoryImpl
+    implements
+        SalesRepository,
+        SalesQuarantineRepository,
+        AtomicHoldTicketSaleRepository {
+  static const String _quarantineReasonsConfigKey = 'sync_quarantine_reasons';
   @override
   Future<void> acknowledgeSaleSync({
     required String invoiceId,
@@ -92,6 +98,7 @@ class SalesRepositoryImpl implements SalesRepository {
         effectiveOutcome,
       );
     }
+    await _clearQuarantineReasons([invoiceId]);
   }
 
   @override
@@ -160,12 +167,99 @@ class SalesRepositoryImpl implements SalesRepository {
     required List<InvoiceItem> items,
     required List<Payment> payments,
     FulfillmentCheckoutContext? fulfillmentContext,
+  }) {
+    return _saveSaleInternal(
+      invoice: invoice,
+      items: items,
+      payments: payments,
+      fulfillmentContext: fulfillmentContext,
+    );
+  }
+
+  @override
+  Future<void> saveSaleLiquidatingHoldTicket({
+    required Invoice invoice,
+    required List<InvoiceItem> items,
+    required List<Payment> payments,
+    required String holdTicketId,
+    FulfillmentCheckoutContext? fulfillmentContext,
+  }) {
+    return _saveSaleInternal(
+      invoice: invoice,
+      items: items,
+      payments: payments,
+      fulfillmentContext: fulfillmentContext,
+      holdTicketId: holdTicketId,
+    );
+  }
+
+  Future<void> _saveSaleInternal({
+    required Invoice invoice,
+    required List<InvoiceItem> items,
+    required List<Payment> payments,
+    FulfillmentCheckoutContext? fulfillmentContext,
+    String? holdTicketId,
   }) async {
     if (fulfillmentContext != null) {
       await _validateFulfillmentContext(fulfillmentContext);
     }
 
+    // #539 S3 (DT 09-2007 3.3.a): validate contingency manual back-entry
+    // completeness, date format, and anti-collision BEFORE allocating a DGI
+    // sequence number or persisting.
+    final hasAnyContingency =
+        invoice.contingencyManualSeries != null ||
+        invoice.contingencyManualNumber != null ||
+        invoice.contingencyManualIssuedAt != null;
+    final String? normalizedContingencySeries;
+    final String? normalizedContingencyNumber;
+    final String? normalizedContingencyIssuedAt;
+    if (hasAnyContingency) {
+      final rawSeries = invoice.contingencyManualSeries?.trim() ?? '';
+      final rawNumber = invoice.contingencyManualNumber?.trim() ?? '';
+      final rawIssuedAt = invoice.contingencyManualIssuedAt?.trim() ?? '';
+      if (rawSeries.isEmpty || rawNumber.isEmpty || rawIssuedAt.isEmpty) {
+        throw ArgumentError(
+          'Para registrar una factura de contingencia debe ingresar la serie manual, el número manual y la fecha de emisión manual (YYYY-MM-DD).',
+        );
+      }
+      if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawIssuedAt) ||
+          DateTime.tryParse(rawIssuedAt) == null) {
+        throw ArgumentError(
+          'La fecha de emisión manual de contingencia debe tener el formato YYYY-MM-DD.',
+        );
+      }
+      final dgiPrefixConfig =
+          await database.localConfigDao.getConfigByKey('dgi_prefix');
+      final dgiPrefix = dgiPrefixConfig?.value.trim() ?? '';
+      if (dgiPrefix.isNotEmpty &&
+          rawSeries.toUpperCase() == dgiPrefix.toUpperCase()) {
+        throw ArgumentError(
+          'La serie manual de contingencia ($rawSeries) no puede ser igual al prefijo computarizado DGI ($dgiPrefix).',
+        );
+      }
+      normalizedContingencySeries = rawSeries;
+      normalizedContingencyNumber = rawNumber;
+      normalizedContingencyIssuedAt = rawIssuedAt;
+    } else {
+      normalizedContingencySeries = null;
+      normalizedContingencyNumber = null;
+      normalizedContingencyIssuedAt = null;
+    }
+
     final finalNumber = await numberingService.getNextNumber();
+    if (hasAnyContingency) {
+      final normalizedFinalNumber = finalNumber.trim().toUpperCase();
+      final normalizedManualCombined =
+          '${normalizedContingencySeries!}-${normalizedContingencyNumber!}'
+              .toUpperCase();
+      if (normalizedContingencyNumber.toUpperCase() == normalizedFinalNumber ||
+          normalizedManualCombined == normalizedFinalNumber) {
+        throw ArgumentError(
+          'La numeración manual de contingencia ($normalizedManualCombined) no puede coincidir con la factura computarizada ($finalNumber).',
+        );
+      }
+    }
     final nextDgiSequence = _nextDgiSequence(finalNumber);
     final existingInvoice = await invoiceDao.getInvoiceById(invoice.id);
     final terminalId =
@@ -183,6 +277,9 @@ class SalesRepositoryImpl implements SalesRepository {
       sourceSequence: sourceSequence,
       idempotencyKey:
           invoice.idempotencyKey ?? 'sale:$terminalId:${invoice.id}',
+      contingencyManualSeries: normalizedContingencySeries,
+      contingencyManualNumber: normalizedContingencyNumber,
+      contingencyManualIssuedAt: normalizedContingencyIssuedAt,
     );
 
     // Frozen SALE_TIME_V1 lines are already bound to immutable sale-time facts.
@@ -247,31 +344,63 @@ class SalesRepositoryImpl implements SalesRepository {
         : await _legacyMovements(resolvedItems, updatedInvoice);
 
     try {
+      final hasHoldTicket =
+          holdTicketId != null && holdTicketId.trim().isNotEmpty;
       if (fulfillmentContext != null) {
         onFulfillmentCheckoutContextReady?.call(fulfillmentContext);
-        await transactionDao.executeFulfillmentSaleTransaction(
-          invoiceEntity,
-          itemEntities,
-          modifierEntities,
-          paymentEntities,
-          movementEntities,
-          null,
-          _fulfillment(updatedInvoice, fulfillmentContext, resolvedItems),
-          _printJobs(updatedInvoice, fulfillmentContext, resolvedItems),
-          _outbox(updatedInvoice, fulfillmentContext),
-          false,
-        );
+        if (hasHoldTicket) {
+          await transactionDao.executeFulfillmentSaleWithHoldLiquidationTransaction(
+            invoiceEntity,
+            itemEntities,
+            modifierEntities,
+            paymentEntities,
+            movementEntities,
+            null,
+            _fulfillment(updatedInvoice, fulfillmentContext, resolvedItems),
+            _printJobs(updatedInvoice, fulfillmentContext, resolvedItems),
+            _outbox(updatedInvoice, fulfillmentContext),
+            holdTicketId,
+            false,
+          );
+        } else {
+          await transactionDao.executeFulfillmentSaleTransaction(
+            invoiceEntity,
+            itemEntities,
+            modifierEntities,
+            paymentEntities,
+            movementEntities,
+            null,
+            _fulfillment(updatedInvoice, fulfillmentContext, resolvedItems),
+            _printJobs(updatedInvoice, fulfillmentContext, resolvedItems),
+            _outbox(updatedInvoice, fulfillmentContext),
+            false,
+          );
+        }
       } else {
-        await transactionDao.executeSaleWithDgiTransaction(
-          invoiceEntity,
-          itemEntities,
-          modifierEntities,
-          paymentEntities,
-          movementEntities,
-          null, // Audit log is written separately
-          nextDgiSequence,
-          false,
-        );
+        if (hasHoldTicket) {
+          await transactionDao.executeSaleWithDgiAndHoldLiquidationTransaction(
+            invoiceEntity,
+            itemEntities,
+            modifierEntities,
+            paymentEntities,
+            movementEntities,
+            null, // Audit log is written separately
+            nextDgiSequence,
+            holdTicketId,
+            false,
+          );
+        } else {
+          await transactionDao.executeSaleWithDgiTransaction(
+            invoiceEntity,
+            itemEntities,
+            modifierEntities,
+            paymentEntities,
+            movementEntities,
+            null, // Audit log is written separately
+            nextDgiSequence,
+            false,
+          );
+        }
       }
 
       await auditRepository.log(
@@ -611,6 +740,132 @@ class SalesRepositoryImpl implements SalesRepository {
   Future<void> markAsSynced(List<String> invoiceIds) async {
     if (invoiceIds.isEmpty) return;
     await invoiceDao.updateSyncStatusForIds(invoiceIds, 'synced');
+    await _clearQuarantineReasons(invoiceIds);
+  }
+
+  @override
+  Future<void> markAsQuarantined(
+    String invoiceId, {
+    String? reason,
+    String? code,
+    DateTime? quarantinedAt,
+  }) async {
+    await invoiceDao.updateSyncStatusForIds([invoiceId], 'quarantined');
+    final reasons = await _readQuarantineReasons();
+    reasons[invoiceId] = <String, dynamic>{
+      'reason': (reason != null && reason.trim().isNotEmpty)
+          ? reason.trim()
+          : 'Rechazado permanentemente por el servidor',
+      if (code != null && code.trim().isNotEmpty) 'code': code.trim(),
+      'quarantinedAt':
+          (quarantinedAt ?? DateTime.now().toUtc()).toIso8601String(),
+    };
+    await _writeQuarantineReasons(reasons);
+  }
+
+  @override
+  Future<void> retryQuarantinedDocument(String invoiceId) async {
+    final entity = await invoiceDao.getInvoiceById(invoiceId);
+    if (entity == null) return;
+    if (entity.syncStatus == 'quarantined') {
+      await invoiceDao.updateSyncStatusForIds([invoiceId], 'pending');
+    }
+    await _clearQuarantineReasons([invoiceId]);
+  }
+
+  @override
+  Future<int> getQuarantinedCount() async {
+    final entities = await invoiceDao.getInvoicesBySyncStatus('quarantined');
+    return entities.length;
+  }
+
+  @override
+  Future<List<QuarantinedSyncDocument>> getQuarantinedDocuments() async {
+    final entities = await invoiceDao.getInvoicesBySyncStatus('quarantined');
+    if (entities.isEmpty) return const [];
+    final reasons = await _readQuarantineReasons();
+    final docs = entities
+        .map((entity) {
+          final meta = reasons[entity.id];
+          final rawReason = meta?['reason'];
+          final rawCode = meta?['code'];
+          final rawAt = meta?['quarantinedAt'];
+          final parsedAt = rawAt is String ? DateTime.tryParse(rawAt) : null;
+          return QuarantinedSyncDocument(
+            invoiceId: entity.id,
+            invoiceNumber: entity.number,
+            documentType:
+                entity.type == 'creditNote' ? 'CREDIT_NOTE' : 'SALE',
+            total: entity.total,
+            reason: (rawReason is String && rawReason.trim().isNotEmpty)
+                ? rawReason
+                : 'Rechazado permanentemente por el servidor',
+            code: (rawCode is String && rawCode.trim().isNotEmpty)
+                ? rawCode
+                : null,
+            quarantinedAt:
+                parsedAt ??
+                DateTime.fromMillisecondsSinceEpoch(
+                  entity.createdAt,
+                  isUtc: true,
+                ),
+          );
+        })
+        .toList(growable: false);
+    return docs;
+  }
+
+  Future<Map<String, Map<String, dynamic>>> _readQuarantineReasons() async {
+    final config = await database.localConfigDao.getConfigByKey(
+      _quarantineReasonsConfigKey,
+    );
+    final raw = config?.value.trim() ?? '';
+    if (raw.isEmpty) return <String, Map<String, dynamic>>{};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return <String, Map<String, dynamic>>{};
+      final result = <String, Map<String, dynamic>>{};
+      for (final entry in decoded.entries) {
+        if (entry.key is String && entry.value is Map) {
+          result[entry.key as String] = Map<String, dynamic>.from(
+            entry.value as Map,
+          );
+        }
+      }
+      return result;
+    } catch (_) {
+      return <String, Map<String, dynamic>>{};
+    }
+  }
+
+  Future<void> _writeQuarantineReasons(
+    Map<String, Map<String, dynamic>> reasons,
+  ) async {
+    if (reasons.isEmpty) {
+      await database.localConfigDao.deleteConfig(_quarantineReasonsConfigKey);
+      return;
+    }
+    await database.localConfigDao.saveConfig(
+      LocalConfigEntity(
+        key: _quarantineReasonsConfigKey,
+        value: jsonEncode(reasons),
+        description: 'Durable quarantine reasons for sync-rejected documents',
+      ),
+    );
+  }
+
+  Future<void> _clearQuarantineReasons(Iterable<String> invoiceIds) async {
+    final reasons = await _readQuarantineReasons();
+    if (reasons.isEmpty) return;
+    var changed = false;
+    for (final id in invoiceIds) {
+      if (reasons.remove(id) != null) {
+        changed = true;
+      }
+    }
+    if (changed) {
+      await _writeQuarantineReasons(reasons);
+    }
   }
 
   /// #548: the single copy point for invoice rewrites. Carries EVERY column
@@ -641,6 +896,7 @@ class SalesRepositoryImpl implements SalesRepository {
       voidReason: voidReason ?? entity.voidReason,
       syncStatus: syncStatus ?? entity.syncStatus,
       paymentStatus: entity.paymentStatus,
+      paymentCondition: entity.paymentCondition,
       type: entity.type,
       customerId: entity.customerId,
       customerName: entity.customerName,
@@ -673,6 +929,9 @@ class SalesRepositoryImpl implements SalesRepository {
       tipAmountUsd: entity.tipAmountUsd,
       tipPercentage: entity.tipPercentage,
       tipEligibleBaseNio: entity.tipEligibleBaseNio,
+      contingencyManualSeries: entity.contingencyManualSeries,
+      contingencyManualNumber: entity.contingencyManualNumber,
+      contingencyManualIssuedAt: entity.contingencyManualIssuedAt,
     );
   }
 

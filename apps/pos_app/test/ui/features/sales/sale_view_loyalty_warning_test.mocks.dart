@@ -22,6 +22,8 @@ import 'package:pos_app/domain/models/sales/cashier_session.dart' as _i20;
 import 'package:pos_app/domain/models/sales/hold_ticket.dart' as _i17;
 import 'package:pos_app/domain/models/sales/payment.dart' as _i21;
 import 'package:pos_app/domain/models/sales/promotion.dart' as _i16;
+import 'package:pos_app/domain/models/sync/quarantined_sync_document.dart'
+    as _i28;
 import 'package:pos_app/domain/models/user.dart' as _i25;
 import 'package:pos_app/domain/repositories/audit_repository.dart' as _i9;
 import 'package:pos_app/domain/repositories/auth_repository.dart' as _i24;
@@ -126,9 +128,31 @@ class _FakeTerminalLinking_6 extends _i1.SmartFake
         );
 }
 
-class _FakeAuditSyncOutcome_7 extends _i1.SmartFake
+class _FakeDeviceReactivationLookupResult_7 extends _i1.SmartFake
+    implements _i8.DeviceReactivationLookupResult {
+  _FakeDeviceReactivationLookupResult_7(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
+class _FakeCompletedReactivationResult_8 extends _i1.SmartFake
+    implements _i8.CompletedReactivationResult {
+  _FakeCompletedReactivationResult_8(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
+class _FakeAuditSyncOutcome_9 extends _i1.SmartFake
     implements _i9.AuditSyncOutcome {
-  _FakeAuditSyncOutcome_7(
+  _FakeAuditSyncOutcome_9(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -137,8 +161,8 @@ class _FakeAuditSyncOutcome_7 extends _i1.SmartFake
         );
 }
 
-class _FakeDuration_8 extends _i1.SmartFake implements Duration {
-  _FakeDuration_8(
+class _FakeDuration_10 extends _i1.SmartFake implements Duration {
+  _FakeDuration_10(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -147,9 +171,9 @@ class _FakeDuration_8 extends _i1.SmartFake implements Duration {
         );
 }
 
-class _FakeSyncRunOutcome_9 extends _i1.SmartFake
+class _FakeSyncRunOutcome_11 extends _i1.SmartFake
     implements _i10.SyncRunOutcome {
-  _FakeSyncRunOutcome_9(
+  _FakeSyncRunOutcome_11(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -228,6 +252,13 @@ class MockSaleViewModel extends _i1.Mock implements _i11.SaleViewModel {
   @override
   bool get supportsBuzzerPager => (super.noSuchMethod(
         Invocation.getter(#supportsBuzzerPager),
+        returnValue: false,
+        returnValueForMissingStub: false,
+      ) as bool);
+
+  @override
+  bool get hasContingencyManualReference => (super.noSuchMethod(
+        Invocation.getter(#hasContingencyManualReference),
         returnValue: false,
         returnValueForMissingStub: false,
       ) as bool);
@@ -636,6 +667,34 @@ class MockSaleViewModel extends _i1.Mock implements _i11.SaleViewModel {
         Invocation.method(
           #setBuzzerNumber,
           [number],
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  void setContingencyManualReference({
+    required String? series,
+    required String? number,
+    required String? issuedAt,
+  }) =>
+      super.noSuchMethod(
+        Invocation.method(
+          #setContingencyManualReference,
+          [],
+          {
+            #series: series,
+            #number: number,
+            #issuedAt: issuedAt,
+          },
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  void clearContingencyManualReference() => super.noSuchMethod(
+        Invocation.method(
+          #clearContingencyManualReference,
+          [],
         ),
         returnValueForMissingStub: null,
       );
@@ -1395,8 +1454,9 @@ class MockAuthRepository extends _i1.Mock implements _i24.AuthRepository {
   @override
   _i18.Future<_i8.TerminalLinking> claimLinkingCode(
     String? code,
-    String? deviceId,
-  ) =>
+    String? deviceId, {
+    String? hardwareFingerprint,
+  }) =>
       (super.noSuchMethod(
         Invocation.method(
           #claimLinkingCode,
@@ -1404,6 +1464,7 @@ class MockAuthRepository extends _i1.Mock implements _i24.AuthRepository {
             code,
             deviceId,
           ],
+          {#hardwareFingerprint: hardwareFingerprint},
         ),
         returnValue:
             _i18.Future<_i8.TerminalLinking>.value(_FakeTerminalLinking_6(
@@ -1414,6 +1475,7 @@ class MockAuthRepository extends _i1.Mock implements _i24.AuthRepository {
               code,
               deviceId,
             ],
+            {#hardwareFingerprint: hardwareFingerprint},
           ),
         )),
         returnValueForMissingStub:
@@ -1425,9 +1487,104 @@ class MockAuthRepository extends _i1.Mock implements _i24.AuthRepository {
               code,
               deviceId,
             ],
+            {#hardwareFingerprint: hardwareFingerprint},
           ),
         )),
       ) as _i18.Future<_i8.TerminalLinking>);
+
+  @override
+  _i18.Future<_i8.DeviceReactivationLookupResult> lookupReactivationDevice(
+          String? hardwareFingerprint) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #lookupReactivationDevice,
+          [hardwareFingerprint],
+        ),
+        returnValue: _i18.Future<_i8.DeviceReactivationLookupResult>.value(
+            _FakeDeviceReactivationLookupResult_7(
+          this,
+          Invocation.method(
+            #lookupReactivationDevice,
+            [hardwareFingerprint],
+          ),
+        )),
+        returnValueForMissingStub:
+            _i18.Future<_i8.DeviceReactivationLookupResult>.value(
+                _FakeDeviceReactivationLookupResult_7(
+          this,
+          Invocation.method(
+            #lookupReactivationDevice,
+            [hardwareFingerprint],
+          ),
+        )),
+      ) as _i18.Future<_i8.DeviceReactivationLookupResult>);
+
+  @override
+  _i18.Future<_i8.CompletedReactivationResult> completeReactivation({
+    required String? challengeId,
+    required String? hardwareFingerprint,
+    String? recoveryCode,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #completeReactivation,
+          [],
+          {
+            #challengeId: challengeId,
+            #hardwareFingerprint: hardwareFingerprint,
+            #recoveryCode: recoveryCode,
+          },
+        ),
+        returnValue: _i18.Future<_i8.CompletedReactivationResult>.value(
+            _FakeCompletedReactivationResult_8(
+          this,
+          Invocation.method(
+            #completeReactivation,
+            [],
+            {
+              #challengeId: challengeId,
+              #hardwareFingerprint: hardwareFingerprint,
+              #recoveryCode: recoveryCode,
+            },
+          ),
+        )),
+        returnValueForMissingStub:
+            _i18.Future<_i8.CompletedReactivationResult>.value(
+                _FakeCompletedReactivationResult_8(
+          this,
+          Invocation.method(
+            #completeReactivation,
+            [],
+            {
+              #challengeId: challengeId,
+              #hardwareFingerprint: hardwareFingerprint,
+              #recoveryCode: recoveryCode,
+            },
+          ),
+        )),
+      ) as _i18.Future<_i8.CompletedReactivationResult>);
+
+  @override
+  _i18.Future<void> confirmReactivationCredential({
+    required String? challengeId,
+    required String? credentialId,
+    required int? version,
+    required String? renewalSecret,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #confirmReactivationCredential,
+          [],
+          {
+            #challengeId: challengeId,
+            #credentialId: credentialId,
+            #version: version,
+            #renewalSecret: renewalSecret,
+          },
+        ),
+        returnValue: _i18.Future<void>.value(),
+        returnValueForMissingStub: _i18.Future<void>.value(),
+      ) as _i18.Future<void>);
 
   @override
   _i18.Future<void> syncStaff() => (super.noSuchMethod(
@@ -1647,7 +1804,7 @@ class MockAuditRepository extends _i1.Mock implements _i9.AuditRepository {
           [],
         ),
         returnValue:
-            _i18.Future<_i9.AuditSyncOutcome>.value(_FakeAuditSyncOutcome_7(
+            _i18.Future<_i9.AuditSyncOutcome>.value(_FakeAuditSyncOutcome_9(
           this,
           Invocation.method(
             #syncLogs,
@@ -1655,7 +1812,7 @@ class MockAuditRepository extends _i1.Mock implements _i9.AuditRepository {
           ),
         )),
         returnValueForMissingStub:
-            _i18.Future<_i9.AuditSyncOutcome>.value(_FakeAuditSyncOutcome_7(
+            _i18.Future<_i9.AuditSyncOutcome>.value(_FakeAuditSyncOutcome_9(
           this,
           Invocation.method(
             #syncLogs,
@@ -1765,6 +1922,27 @@ class MockSyncService extends _i1.Mock implements _i10.SyncService {
       ) as bool);
 
   @override
+  Set<String> get planBlockedCapabilities => (super.noSuchMethod(
+        Invocation.getter(#planBlockedCapabilities),
+        returnValue: <String>{},
+        returnValueForMissingStub: <String>{},
+      ) as Set<String>);
+
+  @override
+  Set<String> get planBlockedDomains => (super.noSuchMethod(
+        Invocation.getter(#planBlockedDomains),
+        returnValue: <String>{},
+        returnValueForMissingStub: <String>{},
+      ) as Set<String>);
+
+  @override
+  bool get isPlanBlocked => (super.noSuchMethod(
+        Invocation.getter(#isPlanBlocked),
+        returnValue: false,
+        returnValueForMissingStub: false,
+      ) as bool);
+
+  @override
   void start() => super.noSuchMethod(
         Invocation.method(
           #start,
@@ -1797,14 +1975,14 @@ class MockSyncService extends _i1.Mock implements _i10.SyncService {
           #getNextBackoffDelay,
           [],
         ),
-        returnValue: _FakeDuration_8(
+        returnValue: _FakeDuration_10(
           this,
           Invocation.method(
             #getNextBackoffDelay,
             [],
           ),
         ),
-        returnValueForMissingStub: _FakeDuration_8(
+        returnValueForMissingStub: _FakeDuration_10(
           this,
           Invocation.method(
             #getNextBackoffDelay,
@@ -1832,6 +2010,41 @@ class MockSyncService extends _i1.Mock implements _i10.SyncService {
         returnValue: _i18.Future<int>.value(0),
         returnValueForMissingStub: _i18.Future<int>.value(0),
       ) as _i18.Future<int>);
+
+  @override
+  _i18.Future<int> getQuarantinedCount() => (super.noSuchMethod(
+        Invocation.method(
+          #getQuarantinedCount,
+          [],
+        ),
+        returnValue: _i18.Future<int>.value(0),
+        returnValueForMissingStub: _i18.Future<int>.value(0),
+      ) as _i18.Future<int>);
+
+  @override
+  _i18.Future<List<_i28.QuarantinedSyncDocument>> getQuarantinedDocuments() =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getQuarantinedDocuments,
+          [],
+        ),
+        returnValue: _i18.Future<List<_i28.QuarantinedSyncDocument>>.value(
+            <_i28.QuarantinedSyncDocument>[]),
+        returnValueForMissingStub:
+            _i18.Future<List<_i28.QuarantinedSyncDocument>>.value(
+                <_i28.QuarantinedSyncDocument>[]),
+      ) as _i18.Future<List<_i28.QuarantinedSyncDocument>>);
+
+  @override
+  _i18.Future<void> retryQuarantinedDocument(String? invoiceId) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #retryQuarantinedDocument,
+          [invoiceId],
+        ),
+        returnValue: _i18.Future<void>.value(),
+        returnValueForMissingStub: _i18.Future<void>.value(),
+      ) as _i18.Future<void>);
 
   @override
   _i18.Future<Duration?> getOldestPendingItemAge() => (super.noSuchMethod(
@@ -1872,7 +2085,7 @@ class MockSyncService extends _i1.Mock implements _i10.SyncService {
           [],
         ),
         returnValue:
-            _i18.Future<_i10.SyncRunOutcome>.value(_FakeSyncRunOutcome_9(
+            _i18.Future<_i10.SyncRunOutcome>.value(_FakeSyncRunOutcome_11(
           this,
           Invocation.method(
             #triggerManualSync,
@@ -1880,7 +2093,7 @@ class MockSyncService extends _i1.Mock implements _i10.SyncService {
           ),
         )),
         returnValueForMissingStub:
-            _i18.Future<_i10.SyncRunOutcome>.value(_FakeSyncRunOutcome_9(
+            _i18.Future<_i10.SyncRunOutcome>.value(_FakeSyncRunOutcome_11(
           this,
           Invocation.method(
             #triggerManualSync,

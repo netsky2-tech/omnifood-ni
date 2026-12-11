@@ -18,6 +18,44 @@ Rediseño de la home de nhilospos.com como nuevo artboard independiente (no dest
 - **T1** (S1-S8): Construir `05-home-geo.html` completo con todas las secciones del copy v1.3, JSON-LD integrado y validación JS/JSON propia.
 - **T2** (S7-S8): Verificación del padre: screenshots 1440/1024/390 con Chrome headless + validación JSON-LD + node --check de scripts → veredicto por S#.
 
+### T10 — El turno, con la pantalla real de cada paso
+
+`#como-funciona` es hoy un muro de texto: cuatro pasos numerados y cero evidencia. Existen cuatro capturas reales sin usar que mapean **1:1** a los cuatro pasos, y ese mapeo no se inventa: cada captura prueba lo que el paso afirma.
+
+| Paso | Captura | Lo que la captura prueba |
+|---|---|---|
+| 01 El pedido entra | `media/pos_04_carrito_barra.webp` | Catálogo con `Total: C$ 75.00` y `1 producto agregado` |
+| 02 Queda registrado | `media/pos_10_historial_ventas.webp` | Historial con `Facturas: 2` y `Anuladas: 0` |
+| 03 El cobro cierra | `media/pos_07_cobro_efectivo_vuelto.webp` | Cobro con `C$ 500.00` recibido y `Vuelto: C$ 275.00` |
+| 04 El cuadre queda | `media/pos_16_cierre_turno_corte_z.webp` | Arqueo ciego y `Cerrar Turno (Corte Z)` |
+
+**Specs.**
+
+- S1. Cada paso lleva su captura, dentro de un marco, con `alt` que describa lo que se ve y la etiqueta `Captura real de la terminal · datos de demostración`.
+- S2. La captura no se recorta para encajar: se muestra completa, con `width`/`height` reales leídos del archivo.
+- S3. Cero copy nuevo. Los cuatro textos de paso quedan como están, y el `CLAIM GUARD (#993/#983)` del paso 02 se conserva intacto.
+- S4. El patrón no repite el libro de rutas del hub: aquí los cuatro pasos son horizontales y numerados, no filas con texto a un lado y medio al otro.
+- S5. Tokens de `assets/site.css` solamente, y todo `var(--*)` que se nombre tiene que existir en ese archivo.
+- S6. A 390 los cuatro pasos se apilan sin desborde horizontal (`overflowX` = 0).
+
+**Fuera de alcance, ya decidido:** `#que-es` sigue sin material (darle capturas lo volvería la banda del hub). Y el hero no se anima todavía: el único clip de terminal en mano disponible (`pos_on_hand.mp4`) es footage sintético —fondo verde que aparece, notch de iPhone, la mano cambia de forma entre frames— y está prohibido por regla. El hero en movimiento necesita una grabación real nueva, no un clip generado.
+
+### T10b — El turno en el teléfono: carril, no pared
+
+T10 dio al home la evidencia del turno, pero a 390 `#como-funciona` pasó de **925 a 3737 px**. Cuatro marcos de teléfono apilados, cada uno con su número, su título, su párrafo y su etiqueta: el mismo patrón cuatro veces seguidas. Eso no es densidad, es repetición.
+
+**El problema no son las capturas, es la repetición.** Y no se resuelve achicándolas: a 150 px de ancho ya no se lee `Facturas: 2` ni `Vuelto: C$ 275.00`, y entonces la captura deja de probar lo que el paso afirma. Se pierde el único motivo por el que están ahí.
+
+**Specs.**
+
+- S7. En escritorio (`min-width: 768px`) nada cambia: los cuatro pasos siguen en una fila horizontal.
+- S8. En móvil los cuatro pasos pasan a un **carril horizontal con scroll-snap**, una tarjeta por paso a `~78vw`, de modo que la siguiente asome como invitación a deslizar. La sección no puede pasar de **~1400 px** de alto.
+- S9. El carril funciona **sin JavaScript**: `overflow-x: auto` + `scroll-snap-type`. Si el JS del sitio no carga, se desliza igual.
+- S10. El carril desliza por dentro; la página **no** gana desborde horizontal (`overflowX` = 0).
+- S11. Cada captura sigue legible a `~78vw`: no se recorta, no se rota, no se aplana.
+
+**Aceptación:** altura de `#como-funciona` a 390 antes (3737) y después (≤1400), `overflowX` 0, las cuatro capturas presentes y legibles, y una guardia que fije el carril móvil (que la regla exista y que el escritorio siga en fila).
+
 ## Log
 
 - **L1**: "Bien, con eso ya hecho nos tocaría el rediseño de la home actual. Ya tenemos un system design, skills y demás. Pero quiero recalcar la inspiración de https://impeccable.style/ y https://www.tasteskill.dev/ Hay partes de esas paginas como en taste 'How it works', 'Before and after' y 'Questions' que son visualmente atractivas y pueden ser utiles para algunas secciones de nuestor copy. Esto ultimo es de taste, pero impeccable tambien tiene lo suyo. La idea tampoco es copiar fielmente pero si tomarlo de inspiración y hacer algo único para nuestro tipo de página. La idea del hero en impeccable me gusta para nuestro sitio también, donde a un lado iría el H! y al otro lado un montaje de un dispositivo con la UI de nuestra app." (ref imagen PayOne) "algo como este ejemplo. Espero haberme explicado bien y que captes la idea. No queremos una pagina generica o de plantilla, necesitamos algo único, atractivo y de alto nivel como lo exige nhilos."
@@ -54,3 +92,21 @@ Rediseño de la home de nhilospos.com como nuevo artboard independiente (no dest
   - Descartados: reels de `Pictures/nhilos/Clips/` (9:16 con copy de marca incrustado) y `pos_offline_narrative_loop.mp4` (scroll sin cambio de estado).
   - Brief de captura creado: `docs/nhilos/web/nhilos_web_media_capture_brief_v1.0.md` (formatos, secuencias, criterios de aceptación, puntos de integración).
   - Commit: fdd140fd. Suite 15/15 PASS.
+
+**L8 — T10, T10b y la corrección de bandas.** `#como-funciona` ganó las cuatro capturas (T10, 480 → 1142 px en escritorio), el carril móvil (T10b, 3843 → 1174 px a 390) y tres trampas de ancho medidas. El error de spec fue mio: escribí "escritorio desde 768, cuatro en fila" sin hacer la cuenta. A 800 px cada captura queda en 158 px y no se lee `Facturas: 2`; a 1024, 222. La fila de cuatro solo desde 1280 (~286 px), entre 768 y 1279 dos columnas. Probado rojo: la guardia falla si la fila de cuatro vuelve a 768. Y las cuatro etiquetas se alinearon por abajo porque los marcos tienen dos proporciones distintas; los techos quedan a otra altura porque las capturas no se recortan.
+
+### T11 — Antes y después empareja por tema
+
+Las dos listas se leían como paralelas pero solo la primera fila lo era. Los pares verdaderos, verificados contra las secciones del propio home: inventario↔kardex, descuadres-sin-saber-por-qué↔cada-evento-con-fecha-hora-usuario (no sabías por qué porque nada quedaba atribuido), miedo-a-la-DGI↔correlativo-auditado, equipo-que-se-traba↔el-cobro-corre-en-tu-terminal.
+
+Una sola frase nueva en todo el intercambio —"El cobro corre en tu terminal, sin esperar a la nube."— y es una afirmación ya vendida por la sección offline. La fila que salió (cuadre exacto en dos monedas) no se perdió: vive en "Cobra en córdobas y dólares sin descuadres", su sección propia, con captura.
+
+Guardia: las cuatro filas emparejan por tema, y falla si alguien reordena sin reemparejar.
+
+**Aceptación cumplida:** 21/21 y 29/29, cero copy nuevo inventado, el paralelismo fila por fila fijado por prueba.
+
+**L9 — evidencia de la fila 02 elegida por lo que la pantalla muestra, no por lo que dice el nombre del archivo.** La fila DGI del libro de rutas del hub llevó `dsh_06_fiscal.webp`, no `dsh_03_historial_comprobantes.webp`: el archivo con nombre suggestivo muestra el resumen de Ventas, sin comprobantes ni consecutivo — la misma clase de defecto de rótulo falso que la corrección §5 ya sustituyó una vez. Descubierto antes de editar (lectura real de la imagen), decisión del padre: opción 1. La guardia del hub fija la fila 02 POR CONTENIDO (archivo + alt con "auditoría de secuencia"), para que un cambio de vuelta a un asset cuyo nombre parece correcto pero cuya pantalla no prueba la afirmación falle ruidosamente.
+
+### T6 — Experimento 3D del flujo compra → plato → kardex: DESCARTADO (fundador, 2026-11-19)
+
+Los criterios de muerte se escribieron antes de construir el experimento; la decisión se evalúa contra ellos. El estado real del sitio los mata: las tres páginas publicadas muestran el flujo con material real —el clip offline con la venta procesándose, el BOM con el costo recalculándose, cuatro capturas del turno probando cada paso—, cargan liviano (3.2 MB de media en total) y no necesitan GPU. El 3D aportaba una sola cosa que el video no puede (que el visitante mueva el flujo) a cambio de peso, riesgo de compatibilidad y una capa más de mantenimiento. **Decisión del fundador: descartado; no se reintroduce sin que una página nueva lo pida con un caso de uso que el material real no cubra.**

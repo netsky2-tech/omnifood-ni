@@ -193,6 +193,8 @@ describe('FiscalConfigVersionService (Unit & Triangulation)', () => {
         dgiAuthorizationCode: null,
         dgiAuthorizationIssuedAt: null,
         dgiAuthorizationExpiresAt: null,
+        dgiPrefix: null,
+        dgiInitialSequence: null,
         // SOHO P3 (D-A): unconfigured discount caps read as null — they ride
         // the fingerprinted payload as null, same school as D-4.
         maxDiscountAmount: null,
@@ -216,6 +218,39 @@ describe('FiscalConfigVersionService (Unit & Triangulation)', () => {
       await expect(
         service.getEffectiveFiscalPayload('non-existent'),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('preserves CONTROL_INTERNO regime and 0.0 taxRate in effective payload and snapshot (#1049, S1)', async () => {
+      const controlInternoParams: SystemParametersConfig[] = [
+        {
+          id: '1',
+          tenant_id: tenantId,
+          tenant: mockTenant,
+          paramKey: 'FISCAL_REGIME',
+          paramValue: FiscalRegime.CONTROL_INTERNO,
+          version: 1,
+          effectiveFrom: new Date(),
+          effectiveTo: null,
+          isActive: true,
+          createdBy: 'user-1',
+          createdAt: new Date(),
+        },
+      ];
+      sysParamRepo.find.mockResolvedValue(controlInternoParams);
+      tenantRepo.findOne.mockResolvedValue({
+        ...mockTenant,
+        ruc: null,
+      });
+      revisionRepo.findOne.mockResolvedValue(null);
+
+      const payload = await service.getEffectiveFiscalPayload(tenantId);
+      expect(payload.fiscalRegime).toBe(FiscalRegime.CONTROL_INTERNO);
+      expect(payload.taxRate).toBe(0);
+      expect(payload.ruc).toBeNull();
+
+      const snapshot = await service.getFiscalConfigSnapshot(tenantId);
+      expect(snapshot.fiscalRegime).toBe(FiscalRegime.CONTROL_INTERNO);
+      expect(snapshot.taxRate).toBe(0);
     });
   });
 
@@ -658,6 +693,8 @@ describe('FiscalConfigVersionService (Unit & Triangulation)', () => {
         dgiAuthorizationCode: null,
         dgiAuthorizationIssuedAt: null,
         dgiAuthorizationExpiresAt: null,
+        dgiPrefix: null,
+        dgiInitialSequence: null,
         maxDiscountAmount: null,
         maxDiscountPercent: null,
         supervisionPolicy: null,
@@ -786,6 +823,41 @@ describe('FiscalConfigVersionService (Unit & Triangulation)', () => {
       );
       expect(dataSource.transaction).not.toHaveBeenCalled();
       expect(mockManager.query).not.toHaveBeenCalled();
+    });
+
+    it('includes dgiPrefix and dgiInitialSequence in EffectiveFiscalPayload, FiscalConfigSnapshot, and JCS fingerprint (#1058)', async () => {
+      const basePayload: EffectiveFiscalPayload = {
+        tenantId,
+        businessName: 'Café Managua',
+        ruc: 'J0310000000001',
+        phone: null,
+        address: null,
+        email: null,
+        logoSha256: null,
+        fiscalRegime: FiscalRegime.CUOTA_FIJA,
+        taxRate: 0.0,
+        pricesIncludeTax: true,
+        commercialFxSpread: 36.5,
+        operationMode: null,
+        checkoutFxMode: null,
+        dgiAuthorizationCode: null,
+        dgiAuthorizationIssuedAt: null,
+        dgiAuthorizationExpiresAt: null,
+        dgiPrefix: null,
+        dgiInitialSequence: null,
+        maxDiscountAmount: null,
+        maxDiscountPercent: null,
+        supervisionPolicy: null,
+      };
+      const withSeries: EffectiveFiscalPayload = {
+        ...basePayload,
+        dgiPrefix: 'A-',
+        dgiInitialSequence: 25,
+      };
+
+      expect(service.computeCanonicalFingerprint(withSeries)).not.toBe(
+        service.computeCanonicalFingerprint(basePayload),
+      );
     });
   });
 });

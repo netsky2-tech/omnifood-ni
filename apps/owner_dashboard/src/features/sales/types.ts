@@ -70,6 +70,12 @@ export interface CashierPerformanceItem {
   invoiceCount: number;
   totalSales: number;
   ticketAverage: number;
+  voidCount: number;
+  voidAmountNio: number;
+  shiftCount: number;
+  shiftsWithDiscrepancyCount: number;
+  cashDiscrepancyNetNio: number;
+  cashDiscrepancyAbsNio: number;
 }
 
 export interface CashierPerformanceReport {

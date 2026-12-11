@@ -227,6 +227,8 @@ class TerminalIdentityViewModel extends ChangeNotifier {
         return 'Bluetooth ESC/POS';
       case PrinterDriverType.iPosQ80:
         return 'Q80 / iPos';
+      case PrinterDriverType.none:
+        return 'Sin impresora (BYOD)';
     }
   }
 

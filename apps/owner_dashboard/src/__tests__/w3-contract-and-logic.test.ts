@@ -11,6 +11,8 @@ import type {
   MovementType,
   AlertSeverity,
   KardexFilters,
+  ShrinkageSummaryReport,
+  LotExpirationAlertsReport,
 } from "@/features/inventory/types";
 
 // ─── Contract Test: Frontend types must match backend DTOs ─────────────────
@@ -235,6 +237,8 @@ describe("W3 — Contract: frontend types match backend DTOs", () => {
       criticalCount: 1,
       warningCount: 1,
       negativeCount: 0,
+      totalEstimatedReplenishmentCostNio: 1200,
+      itemsWithoutCostCount: 0,
       generatedAt: "2026-01-01T00:00:00Z",
       alerts: [],
     };
@@ -251,6 +255,8 @@ describe("W3 — Contract: frontend types match backend DTOs", () => {
       severity: "CRITICAL",
       message: "Stock bajo",
       suggestedReorderQuantity: 50,
+      unitCostNio: 180,
+      estimatedReplenishmentCostNio: 9000,
       isPerishable: false,
     };
     const backend: BackendInventoryAlertItemDto = frontend;
@@ -575,5 +581,91 @@ describe("W3 — KardexFilters shape matches backend query", () => {
     const filters: KardexFilters = {};
     expect(filters.from).toBeUndefined();
     expect(filters.type).toBeUndefined();
+  });
+});
+
+// ─── Shrinkage Summary Contract (#1022) ─────────────────────────────────────
+
+describe("W3 — ShrinkageSummaryReport contract matches backend DTO", () => {
+  it("accepts canonical byReason and byInsumo structures", () => {
+    const report: ShrinkageSummaryReport = {
+      fromDate: "2026-10-01T06:00:00.000Z",
+      toDate: "2026-11-01T05:59:59.999Z",
+      totalEventsCount: 2,
+      totalMovementsCount: 3,
+      totalCostNio: 500,
+      generatedAt: "2026-10-31T18:00:00.000Z",
+      byReason: [
+        {
+          reason: "VENCIDO",
+          eventCount: 1,
+          movementCount: 1,
+          totalQuantity: 2,
+          totalCostNio: 300,
+          costPercentage: 60,
+        },
+        {
+          reason: "DESECHO_COCINA",
+          eventCount: 1,
+          movementCount: 2,
+          totalQuantity: 4,
+          totalCostNio: 200,
+          costPercentage: 40,
+        },
+      ],
+      byInsumo: [
+        {
+          insumoId: "ins-1",
+          insumoName: "Queso",
+          consumptionUom: "kg",
+          eventCount: 1,
+          totalQuantity: 2,
+          totalCostNio: 300,
+          costPercentage: 60,
+          primaryReason: "VENCIDO",
+          reasonBreakdown: [{ reason: "VENCIDO", quantity: 2, costNio: 300 }],
+        },
+      ],
+    };
+
+    expect(report.totalCostNio).toBe(500);
+    expect(report.byReason[0]?.reason).toBe("VENCIDO");
+    expect(report.byInsumo[0]?.primaryReason).toBe("VENCIDO");
+  });
+});
+
+// ─── Lot Expiration Alerts Contract (#1026) ─────────────────────────────────
+
+describe("W3 — LotExpirationAlertsReport contract matches backend DTO", () => {
+  it("accepts EXPIRED and EXPIRING_SOON lot items", () => {
+    const report: LotExpirationAlertsReport = {
+      asOfDate: "2026-12-10",
+      windowDays: 15,
+      totalLotsCount: 1,
+      expiredCount: 1,
+      expiringSoonCount: 0,
+      expiredValueNio: 200,
+      expiringSoonValueNio: 0,
+      generatedAt: "2026-12-10T12:00:00.000Z",
+      lots: [
+        {
+          batchId: "b1",
+          insumoId: "i1",
+          insumoName: "Leche",
+          consumptionUom: "lt",
+          batchNumber: "LOT-001",
+          receivedDate: "2026-11-01",
+          expirationDate: "2026-12-06",
+          daysRemaining: -4,
+          status: "EXPIRED",
+          remainingStock: 4,
+          unitCostNio: 50,
+          estimatedValueNio: 200,
+        },
+      ],
+    };
+
+    expect(report.expiredCount).toBe(1);
+    expect(report.lots[0]?.status).toBe("EXPIRED");
   });
 });

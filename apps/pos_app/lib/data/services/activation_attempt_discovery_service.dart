@@ -185,6 +185,44 @@ class ActivationAttemptDiscoveryService {
       );
     }
 
+    return _validateAndPersistSnapshot(snapshot, trimmedTenantId);
+  }
+
+  /// Starts a fresh backend activation attempt for this terminal (e.g. after a
+  /// prior attempt closed as `FAILED` — #1056) and persists it locally.
+  Future<ActivationAttemptDiscoveryResult> startNewAttempt({
+    required String tenantId,
+  }) async {
+    final trimmedTenantId = tenantId.trim();
+    final resolvedTerminalId =
+        (await _terminalIdentity.resolveDeviceId()).trim();
+    final ActivationAttemptSnapshot snapshot;
+    try {
+      snapshot = await _syncPort.startNewAttempt(
+        candidateTerminalId: resolvedTerminalId,
+      );
+    } on DioException catch (e) {
+      return ActivationAttemptDiscoveryResult(
+        isSuccess: false,
+        blockerCode: ActivationAttemptDiscoveryBlockers.activeAttemptFetchFailed,
+        blockerMessage:
+            'Could not start a new activation attempt on the backend: $e',
+      );
+    } on ActivationAttemptPayloadException catch (e) {
+      return ActivationAttemptDiscoveryResult(
+        isSuccess: false,
+        blockerCode:
+            ActivationAttemptDiscoveryBlockers.activeAttemptPayloadInvalid,
+        blockerMessage: 'New activation attempt payload is unusable: $e',
+      );
+    }
+    return _validateAndPersistSnapshot(snapshot, trimmedTenantId);
+  }
+
+  Future<ActivationAttemptDiscoveryResult> _validateAndPersistSnapshot(
+    ActivationAttemptSnapshot snapshot,
+    String trimmedTenantId,
+  ) async {
     // 3. Fail closed on a tenant mismatch: the snapshot must belong to the
     // tenant discovery was asked about.
     if (snapshot.tenantId.trim() != trimmedTenantId) {

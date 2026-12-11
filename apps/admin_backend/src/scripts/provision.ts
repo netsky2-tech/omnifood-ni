@@ -8,15 +8,34 @@ import { SecurityProfile } from '../modules/identity/entities/security-profile.e
 import { runInTenantTransaction } from '../core/database/tenant-transaction';
 import { normalizeTenantSlug } from '../modules/tenant/tenant-slug';
 import { CatalogService } from '../modules/catalog/catalog.service';
+import { TenantSubscriptionService } from '../modules/entitlements/tenant-subscription.service';
 import * as bcrypt from 'bcrypt';
 import * as readline from 'readline';
 import { assertSeedOutcome } from './provision-seed-guard';
+import {
+  ProvisionArgsError,
+  parseProvisionPlanArgs,
+  type ProvisionPlanArgs,
+} from './provision-plan-args';
 
 /**
  * MASS PROVISIONING SCRIPT
  *
  * This script allows for the manual creation of a new Tenant and its initial Owner.
  * Useful for onboarding new clients massively or for initial setup.
+ *
+ * ENT-08 of issue #984 / issue #997: a provisioned tenant is operable in ONE
+ * command and can NEVER be created without an explicit plan. `--plan=<code>`
+ * is required (no silent default), validated BEFORE any database connection
+ * or prompt, and the audited subscription is written through
+ * `TenantSubscriptionService.changePlanInTransaction` inside the SAME
+ * transaction that creates the tenant and owner — so a failed subscription
+ * rolls back the tenant too. Flags: --plan=<code> (required),
+ * --support-tier=<tier>, --add-ons=a,b.
+ *
+ * ENT-08 (ODD S19): an invalid plan or add-on is rejected BEFORE any
+ * database connection, prompt or write — exit 1 with a stable code and
+ * nothing half-created.
  */
 
 const rl = readline.createInterface({
@@ -29,6 +48,25 @@ const ask = (query: string): Promise<string> =>
 
 async function provision() {
   console.log('--- OmniFood NI: Mass Provisioning Tool ---');
+
+  // ENT-08 (ODD S19): parse and validate the plan flags FIRST — before the
+  // Nest context, the prompts or any write. An invalid value exits 1 with a
+  // stable code and the database is never touched, so no half-created
+  // tenant can exist.
+  let planArgs: ProvisionPlanArgs;
+  try {
+    planArgs = parseProvisionPlanArgs(process.argv.slice(2));
+  } catch (error) {
+    if (error instanceof ProvisionArgsError) {
+      console.error(`❌ ${error.message}`);
+    } else {
+      console.error('❌ Error al leer los argumentos:', error);
+    }
+    process.exit(1);
+  }
+  console.log(
+    `Plan solicitado: ${planArgs.planCode} (soporte ${planArgs.supportTier}, add-ons: ${planArgs.addOns.join(', ') || 'ninguno'})`,
+  );
 
   const app = await NestFactory.createApplicationContext(AppModule);
   const dataSource = app.get(DataSource);
@@ -45,6 +83,10 @@ async function provision() {
     // The tenant id must be known before the transaction opens: the wrapper
     // binds the transaction-local RLS context from it. `tenants` is a public
     // (non-RLS) table, so inserting it inside the bound callback is fine.
+    // Issue #997: tenant, owner and audited subscription share ONE transaction
+    // so a rejected or failing subscription rolls back the whole alta and
+    // never leaves a tenant without a contract.
+    const subscriptions = app.get(TenantSubscriptionService);
     const tenantId = randomUUID();
     await runInTenantTransaction(dataSource, tenantId, async (manager) => {
       // 1. Create Tenant
@@ -76,11 +118,28 @@ async function provision() {
       profile.is_totp_enabled = false;
       await manager.save(profile);
       console.log(`✅ Usuario OWNER creado: ${savedUser.id}`);
+
+      // 3. Create Audited Subscription atomically in the same transaction
+      const subscription = await subscriptions.changePlanInTransaction(
+        manager,
+        {
+          tenantId,
+          planCode: planArgs.planCode,
+          supportTier: planArgs.supportTier,
+          addOns: planArgs.addOns,
+          startsAt: new Date(),
+          actor: ownerEmail,
+          reason: `Alta inicial del tenant por npm run provision (issue #997): plan ${planArgs.planCode} con add-ons [${planArgs.addOns.join(', ')}]`,
+        },
+      );
+      console.log(
+        `✅ Suscripción creada: plan ${subscription.planCode} (${subscription.subscriptionId})`,
+      );
     });
 
     // Issue #903: a provisioned tenant must be born OPERATIONAL — seed the
     // default master catalogs (UOM, inventory/sales categories and types)
-    // right after the owner exists, inside the tenant context. Idempotent:
+    // right after the tenant, owner and subscription commit. Idempotent:
     // seedDefaults skips codes that already exist and never clobbers tenant
     // edits. Without this, a blank tenant cannot create its first insumo
     // (no UOM in the catalog) and the only seed entry point is a hidden

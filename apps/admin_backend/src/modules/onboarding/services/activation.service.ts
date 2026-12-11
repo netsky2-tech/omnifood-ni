@@ -60,8 +60,22 @@ import {
 import { DeviceSyncCredentialResponseDto } from '../dto/device-sync-credential-response.dto';
 import { ConfirmDeviceSyncCredentialDto } from '../dto/confirm-device-sync-credential.dto';
 import { DeviceSyncCredentialService } from '../../identity/services/device-sync-credential.service';
+import {
+  DeviceSyncCredential,
+  DeviceSyncCredentialStatus,
+} from '../../identity/entities/device-sync-credential.entity';
+import {
+  ReactivationChallengeStatus,
+  TerminalReactivationChallenge,
+} from '../entities/terminal-reactivation-challenge.entity';
+import { TerminalRecoveryCode } from '../entities/terminal-recovery-code.entity';
+import { issueRecoveryCodeInTransaction } from '../utils/terminal-recovery-code';
 import { TenantTopologyRevisionService } from '../../fulfillment/services/tenant-topology-revision.service';
 import { readHighestInvoiceSequence } from './fiscal-sequence-watermark';
+
+export type FinalizeActivationResult = ActivationAttempt & {
+  recoveryCode?: string;
+};
 
 export const V1_REQUIRED_ACTIVATION_CHECKS: readonly ActivationCheckCode[] = [
   ActivationCheckCode.TERMINAL_LINKED,
@@ -390,6 +404,64 @@ export class ActivationService {
           );
         }
 
+        // Issue #566 lifecycle protection: reject duplicate activation of an
+        // already-active terminal unless backed by an APPROVED reactivation
+        // challenge for (tenantId, candidateTerminalId).
+        const credRepo = manager.getRepository(DeviceSyncCredential);
+        if (credRepo && typeof credRepo.find === 'function') {
+          const activeCredentials = await credRepo.find({
+            where: {
+              tenantId: trimmedTenant,
+              status: DeviceSyncCredentialStatus.ACTIVE,
+            },
+            relations: ['activationAttempt'],
+          });
+          const hasActiveTerminalCredential = activeCredentials.some(
+            (cred) =>
+              cred.activationAttempt?.trustedTerminalId?.trim() ===
+              trimmedTerminalId,
+          );
+
+          if (hasActiveTerminalCredential) {
+            const challengeId = dto.reactivationChallengeId?.trim();
+            let hasApprovedChallenge = false;
+
+            if (challengeId) {
+              const challengeRepo = manager.getRepository(
+                TerminalReactivationChallenge,
+              );
+              if (
+                challengeRepo &&
+                typeof challengeRepo.findOne === 'function'
+              ) {
+                const challenge = await challengeRepo.findOne({
+                  where: {
+                    id: challengeId,
+                    tenantId: trimmedTenant,
+                    terminalId: trimmedTerminalId,
+                    status: ReactivationChallengeStatus.APPROVED,
+                  },
+                });
+                if (
+                  challenge &&
+                  challenge.expiresAt &&
+                  challenge.expiresAt.getTime() > Date.now()
+                ) {
+                  hasApprovedChallenge = true;
+                }
+              }
+            }
+
+            if (!hasApprovedChallenge) {
+              throw new ConflictException({
+                code: 'TERMINAL_ALREADY_ACTIVE_USE_REACTIVATION',
+                message:
+                  'Esta terminal ya tiene una credencial activa. Usa el flujo de reactivación para rotar la credencial sin crear una terminal nueva.',
+              });
+            }
+          }
+        }
+
         // Pinning: fiscal config snapshot revision & fingerprint
         let fiscalRevision =
           await this.fiscalConfigVersionService.getLatestRevision(
@@ -448,9 +520,12 @@ export class ActivationService {
 
         const savedAttempt = await aRepo.save(attempt);
 
-        // Actualizar sesión a ACTIVATION_IN_PROGRESS
-        session.lifecycleState =
-          OnboardingLifecycleState.ACTIVATION_IN_PROGRESS;
+        // Update session to ACTIVATION_IN_PROGRESS only when not already
+        // ACTIVATED (issue #566: never rollback ACTIVATED lifecycleState).
+        if (session.lifecycleState !== OnboardingLifecycleState.ACTIVATED) {
+          session.lifecycleState =
+            OnboardingLifecycleState.ACTIVATION_IN_PROGRESS;
+        }
         session.currentActivationAttemptId = savedAttempt.id;
         session.activationStartedAt = session.activationStartedAt ?? now;
         session.lastActivityAt = now;
@@ -555,17 +630,19 @@ export class ActivationService {
         }
 
         // 5. Normative check status constraint: Only whitelisted checks may be
-        // WARNING. Issue #561 (R1): SALE_RECEIPT_PATH joins POST_RECONNECT_SYNC
-        // as the only WARNING-tolerant checks — SALE_RECEIPT_PATH WARNING with
-        // evidence ref RECEIPT_SKIPPED_BY_USER_CONFIG means the owner disabled
-        // auto-print and the device skipped the receipt by user config.
-        if (
-          dto.status === ActivationCheckStatus.WARNING &&
-          dto.checkCode !== ActivationCheckCode.POST_RECONNECT_SYNC &&
-          dto.checkCode !== ActivationCheckCode.SALE_RECEIPT_PATH
-        ) {
+        // WARNING. Issue #561 (R1): SALE_RECEIPT_PATH joins POST_RECONNECT_SYNC.
+        // Issue #1080: explicit BYOD no-printer checks (`driverType === 'NONE' &&
+        // noPrinterMode === true && simulated !== true`) may also be WARNING.
+        const isAllowedWarning =
+          dto.checkCode === ActivationCheckCode.POST_RECONNECT_SYNC ||
+          dto.checkCode === ActivationCheckCode.SALE_RECEIPT_PATH ||
+          this.isExplicitByodNoPrinterWarningPayload(
+            dto.checkCode,
+            dto.detailsSanitizedJson,
+          );
+        if (dto.status === ActivationCheckStatus.WARNING && !isAllowedWarning) {
           throw new BadRequestException(
-            `INVALID_CHECK_STATUS: Only POST_RECONNECT_SYNC and SALE_RECEIPT_PATH may have WARNING status. Check '${dto.checkCode}' accepts only PASS | FAIL`,
+            `INVALID_CHECK_STATUS: Only POST_RECONNECT_SYNC, SALE_RECEIPT_PATH, or explicit BYOD no-printer checks may have WARNING status. Check '${dto.checkCode}' accepts only PASS | FAIL`,
           );
         }
 
@@ -675,7 +752,7 @@ export class ActivationService {
     tenantId: string,
     attemptId: string,
     actorUserId: string,
-  ): Promise<ActivationAttempt> {
+  ): Promise<FinalizeActivationResult> {
     const trimmedTenant = tenantId?.trim();
     if (!trimmedTenant) {
       throw new BadRequestException('tenantId is required');
@@ -708,6 +785,7 @@ export class ActivationService {
           return {
             savedAttempt: attempt,
             followUpCreated: null,
+            recoveryCode: undefined,
             isReplay: true,
           };
         }
@@ -758,7 +836,7 @@ export class ActivationService {
         // Evaluate normative truth table against catalog
         let hasMissingChecks = false;
         let firstFailedCode: string | null = null;
-        let warningCheck: ActivationCheckResult | null = null;
+        const warningChecks: ActivationCheckResult[] = [];
 
         for (const requiredCode of requiredChecks) {
           const check = checkMap.get(requiredCode);
@@ -772,14 +850,17 @@ export class ActivationService {
               firstFailedCode = `CHECK_FAILED_${check.checkCode}`;
             }
           } else if (check.status === ActivationCheckStatus.WARNING) {
-            // Issue #561 (R1): explicit whitelist — ONLY these two checks
-            // tolerate WARNING at finalization. Any other check WARNING keeps
-            // failing the attempt (INVALID_WARNING_*). No generic bypass.
+            // Issue #561 (R1) + Issue #1080 (BYOD no-printer): explicit whitelist —
+            // ONLY POST_RECONNECT_SYNC, SALE_RECEIPT_PATH, or an explicit BYOD
+            // no-printer check (`driverType === 'NONE' && noPrinterMode === true &&
+            // simulated !== true`) tolerate WARNING at finalization. Any other
+            // check WARNING keeps failing the attempt (INVALID_WARNING_*).
             if (
               check.checkCode === ActivationCheckCode.POST_RECONNECT_SYNC ||
-              check.checkCode === ActivationCheckCode.SALE_RECEIPT_PATH
+              check.checkCode === ActivationCheckCode.SALE_RECEIPT_PATH ||
+              this.isExplicitByodNoPrinterWarning(check)
             ) {
-              warningCheck = check;
+              warningChecks.push(check);
             } else {
               if (!firstFailedCode) {
                 firstFailedCode = `INVALID_WARNING_${check.checkCode}`;
@@ -804,6 +885,11 @@ export class ActivationService {
           checkMap.has(ActivationCheckCode.VERIFICATION_SEQUENCE_DRY_RUN);
         const contractMismatch =
           contractV2 && hasLegacyOnlyEvidence && !hasAnyV2Evidence;
+
+        // Issue #961: reject finalizing an activation attempt when any printer
+        // check reports the mock/simulator driver or simulated print evidence.
+        const mockPrinterFailureCode =
+          this.evaluateMockPrinterEvidence(checkMap);
 
         // V2 fiscal-safety gate: the dry-run proposal is re-verified against
         // the LIVE cloud watermark at finalization time, so an attempt cannot
@@ -832,19 +918,32 @@ export class ActivationService {
         } else if (firstFailedCode) {
           attempt.status = ActivationAttemptStatus.FAIL;
           attempt.failureCode = firstFailedCode;
+        } else if (mockPrinterFailureCode) {
+          attempt.status = ActivationAttemptStatus.FAIL;
+          attempt.failureCode = mockPrinterFailureCode;
         } else if (dryRunFailureCode) {
           attempt.status = ActivationAttemptStatus.FAIL;
           attempt.failureCode = dryRunFailureCode;
-        } else if (warningCheck) {
-          // PASS_WITH_WARNING: all local required checks = PASS and the only
+        } else if (warningChecks.length > 0) {
+          // PASS_WITH_WARNING: all non-warning required checks = PASS and every
           // WARNING is on a whitelisted check (POST_RECONNECT_SYNC transient
-          // sync, or SALE_RECEIPT_PATH skipped by user auto-print config).
+          // sync, SALE_RECEIPT_PATH skipped by user auto-print config, or
+          // explicit BYOD no-printer mode #1080).
           attempt.status = ActivationAttemptStatus.PASS_WITH_WARNING;
-          attempt.warningsCount = 1;
+          attempt.warningsCount = warningChecks.length;
 
-          const warningCode =
-            warningCheck.checkCode === ActivationCheckCode.POST_RECONNECT_SYNC
-              ? 'POST_RECONNECT_SYNC_TRANSIENT'
+          const reconnectWarning = warningChecks.find(
+            (chk) => chk.checkCode === ActivationCheckCode.POST_RECONNECT_SYNC,
+          );
+          const byodNoPrinterWarning = warningChecks.find((chk) =>
+            this.isExplicitByodNoPrinterWarning(chk),
+          );
+          const primaryWarning =
+            reconnectWarning ?? byodNoPrinterWarning ?? warningChecks[0];
+          const warningCode = reconnectWarning
+            ? 'POST_RECONNECT_SYNC_TRANSIENT'
+            : byodNoPrinterWarning
+              ? 'BYOD_NO_PRINTER_CONFIGURED'
               : 'SALE_RECEIPT_PATH_SKIPPED_BY_USER_CONFIG';
 
           // Persist ActivationFollowUp
@@ -855,7 +954,7 @@ export class ActivationService {
             status: ActivationFollowUpStatus.OPEN,
             openedAt: now,
             openedBy: actorUserId || 'SYSTEM_FINALIZER',
-            closureEvidenceRef: warningCheck.evidenceRef || null,
+            closureEvidenceRef: primaryWarning.evidenceRef || null,
           });
           followUpCreated = await fRepo.save(followUp);
         } else {
@@ -867,14 +966,34 @@ export class ActivationService {
         const savedAttempt = await aRepo.save(attempt);
 
         // Lifecycle update on OnboardingSession
+        let recoveryCode: string | undefined;
         if (
           attempt.status === ActivationAttemptStatus.PASS ||
           attempt.status === ActivationAttemptStatus.PASS_WITH_WARNING
         ) {
           session.lifecycleState = OnboardingLifecycleState.ACTIVATED;
           session.activatedAt = session.activatedAt ?? attempt.completedAt;
-        } else {
-          // FAIL: liberate active attempt and revert lifecycle based on live readiness
+
+          // Issue #566: issue a one-time 6-digit recovery code for this terminal
+          const trustedTerminalId = savedAttempt.trustedTerminalId?.trim();
+          const recoveryRepo = manager.getRepository(TerminalRecoveryCode);
+          if (
+            trustedTerminalId &&
+            recoveryRepo &&
+            typeof recoveryRepo.find === 'function'
+          ) {
+            const issued = await issueRecoveryCodeInTransaction(manager, {
+              tenantId: trimmedTenant,
+              terminalId: trustedTerminalId,
+              activationAttemptId: savedAttempt.id,
+            });
+            recoveryCode = issued.recoveryCode;
+          }
+        } else if (
+          session.lifecycleState !== OnboardingLifecycleState.ACTIVATED
+        ) {
+          // FAIL: liberate active attempt and revert lifecycle based on live
+          // readiness. Never rollback an already ACTIVATED session (#566).
           const readiness =
             await this.readinessEvaluator.evaluate(trimmedTenant);
           if (readiness.saleReady) {
@@ -889,7 +1008,7 @@ export class ActivationService {
         session.optimisticVersion = (session.optimisticVersion ?? 1) + 1;
         await sRepo.save(session);
 
-        return { savedAttempt, followUpCreated, isReplay: false };
+        return { savedAttempt, followUpCreated, recoveryCode, isReplay: false };
       },
     );
 
@@ -927,6 +1046,11 @@ export class ActivationService {
       }
     }
 
+    if (result.recoveryCode) {
+      return Object.assign(result.savedAttempt, {
+        recoveryCode: result.recoveryCode,
+      });
+    }
     return result.savedAttempt;
   }
 
@@ -941,6 +1065,90 @@ export class ActivationService {
    *
    * Returns a failure code, or null when the proposal is safe.
    */
+  /**
+   * Issue #1080: explicit BYOD no-printer opt-in. Only printer checks that
+   * explicitly declare `driverType === 'NONE'`, `noPrinterMode === true`, and
+   * `simulated !== true` may finalize as `PASS_WITH_WARNING`.
+   */
+  private isExplicitByodNoPrinterWarning(
+    check: ActivationCheckResult,
+  ): boolean {
+    return this.isExplicitByodNoPrinterWarningPayload(
+      check.checkCode,
+      check.detailsSanitizedJson,
+    );
+  }
+
+  private isExplicitByodNoPrinterWarningPayload(
+    checkCode: ActivationCheckCode,
+    details: Record<string, unknown> | null | undefined,
+  ): boolean {
+    if (
+      checkCode !== ActivationCheckCode.PRINTER_AVAILABLE &&
+      checkCode !== ActivationCheckCode.TEST_PRINT &&
+      checkCode !== ActivationCheckCode.NON_FISCAL_TEST_PRINT
+    ) {
+      return false;
+    }
+
+    if (!details || typeof details !== 'object' || Array.isArray(details)) {
+      return false;
+    }
+
+    if (details['noPrinterMode'] !== true || details['simulated'] === true) {
+      return false;
+    }
+
+    const rawDriverType = details['driverType'];
+    return (
+      typeof rawDriverType === 'string' &&
+      rawDriverType.trim().toUpperCase() === 'NONE'
+    );
+  }
+
+  /**
+   * Issue #961: reject finalizing an activation attempt when any printer check
+   * (`NON_FISCAL_TEST_PRINT`, `TEST_PRINT`, or `PRINTER_AVAILABLE`) reports
+   * the mock/simulator driver (`driverType` matching `'mock'` case-insensitively
+   * after trim) or `simulated === true`.
+   *
+   * Backwards compatible: evidence that omits `driverType` or reports a real
+   * hardware driver (`IPOS_Q80`, `SUNMI_V2S`, `ESCPOS_NETWORK`) returns null.
+   */
+  private evaluateMockPrinterEvidence(
+    checkMap: Map<ActivationCheckCode, ActivationCheckResult>,
+  ): string | null {
+    const printerCheckCodes: readonly ActivationCheckCode[] = [
+      ActivationCheckCode.NON_FISCAL_TEST_PRINT,
+      ActivationCheckCode.TEST_PRINT,
+      ActivationCheckCode.PRINTER_AVAILABLE,
+    ];
+
+    for (const code of printerCheckCodes) {
+      const check = checkMap.get(code);
+      if (!check) continue;
+
+      const details = check.detailsSanitizedJson;
+      if (!details || typeof details !== 'object' || Array.isArray(details)) {
+        continue;
+      }
+
+      if (details['simulated'] === true) {
+        return 'ACTIVATION_MOCK_PRINTER_EVIDENCE_NOT_ALLOWED';
+      }
+
+      const rawDriverType = details['driverType'];
+      if (
+        typeof rawDriverType === 'string' &&
+        rawDriverType.trim().toLowerCase() === 'mock'
+      ) {
+        return 'ACTIVATION_MOCK_PRINTER_EVIDENCE_NOT_ALLOWED';
+      }
+    }
+
+    return null;
+  }
+
   private async evaluateVerificationSequenceDryRun(
     manager: EntityManager,
     tenantId: string,

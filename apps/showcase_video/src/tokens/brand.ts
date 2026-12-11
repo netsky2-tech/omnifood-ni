@@ -109,4 +109,144 @@ export const COMPOSITION_PRESETS = {
     fps: VIDEO_FPS,
     durationInFrames: 1110, // 37.0 segundos (885 + 225 = 1110 frames) con locución natural (-2%)
   },
+  semana4Carrusel: {
+    id: 'Semana4Carrusel',
+    width: 1080,
+    height: 1350,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // 1 frame por lámina (portada + 3 fugas); exporta con remotion still
+  },
+  semana4CarruselVertical: {
+    id: 'Semana4CarruselVertical',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // variante TikTok Photo Mode 9:16; pie sobre la UI inferior (~300px)
+  },
+  semana4PosScreenAsset: {
+    id: 'Semana4PosScreen',
+    width: 1600,
+    height: 2560,
+    fps: VIDEO_FPS,
+    durationInFrames: 1, // asset estático: pantalla Q80 800x1280 @2x para composite
+  },
+  semana4Ticket80mmAsset: {
+    id: 'Semana4Ticket80mm',
+    width: 945,
+    height: 1256,
+    fps: VIDEO_FPS,
+    durationInFrames: 1, // asset estático: ticket 80mm a 300 dpi imprimible/compusable
+  },
+  semana4OverlaysAsset: {
+    id: 'Semana4Overlays',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // overlays PNG alpha (f0..f3): 3 textos + cierre de marca
+  },
+  semana4HeroSalesScreenAsset: {
+    id: 'Semana4HeroSalesScreen',
+    width: 1600,
+    height: 2560,
+    fps: VIDEO_FPS,
+    durationInFrames: 1, // web hero: pantalla de ventas real (SaleView) para montaje en dispositivo
+  },
+  semana4Pieza2DigitalAsset: {
+    id: 'Semana4Pieza2Digital',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 540, // 18s @ 30fps: cinco tiempos de argumento (tipo a todo lo ancho, la multiplicación en ámbar, pantalla real con la tasa, resolución ámbar→esmeralda, cierre de marca); locución regenerada desde f0 (15.86s, sin loop); el cierre y el chip CTA salen en f522..f534 para que el frame final loopee al arranque (f539 == f0); sin ticket ni claims falsos
+  },
+  viernes20CafeteriaCodigo: {
+    id: 'Viernes20CafeteriaCodigoReel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 750, // 25.0s @ 30fps: hook G4 Macro-Zoom f1 (1.75x) + aritmética condicional T2 + UI real Handheld SKU 104 + cobro C$ 200 -> Vuelto C$ 100 + resolución esmeralda + cierre/loop f749==f0
+  },
+  semana5CarruselDgi: {
+    id: 'Semana5CarruselDgi',
+    width: 1080,
+    height: 1350,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // Martes 24/11 · D14 DGI DT 09-2007 (4 láminas 4:5 IG/FB); exporta con remotion still
+  },
+  semana5CarruselDgiVertical: {
+    id: 'Semana5CarruselDgiVertical',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // Martes 24/11 · D14 DGI DT 09-2007 (4 láminas 9:16 TikTok Photo Mode)
+  },
+  semana5TelefonoD12: {
+    id: 'Semana5TelefonoD12',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 520, // Jueves 26/11 (Plan B Digital) · D12 · G1 · T2+T4+T5 breve+T2 · 17.33s @ 30fps
+  },
+  semana5RoiD8: {
+    id: 'Semana5RoiD8',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 500, // Sábado 28/11 · D8 · G3 · T2+T3 (Opción B sin precio fijo) · 16.67s @ 30fps
+  },
+  martes02Vuelto200Reel: {
+    id: 'Martes02Vuelto200Reel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 561, // Martes 02/12 · D2 · T2→T5→T4→Otro · El vuelto de C$200 en diciembre (18.70s @ 30fps)
+  },
+  jueves03CarruselCierre: {
+    id: 'Jueves03CarruselCierre',
+    width: 1080,
+    height: 1350,
+    fps: VIDEO_FPS,
+    durationInFrames: 3, // Jueves 03/12 · Los 5 números del cierre de diciembre (3 láminas 4:5 IG/FB)
+  },
+  jueves03CarruselCierreVertical: {
+    id: 'Jueves03CarruselCierreVertical',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 3, // Jueves 03/12 · Los 5 números del cierre de diciembre (3 láminas 9:16 TikTok Photo Mode)
+  },
+  sabado05ModoAvionReel: {
+    id: 'Sabado05ModoAvionReel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 550, // Sábado 05/12 · D3 · T1→T5→T2 · Modo avión (150+250+90+60 = 550f @ 30fps)
+  },
+  martes08CelularIpadReel: {
+    id: 'Martes08CelularIpadReel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 744, // Martes 08/12 · D13 · G5 · T2→T1→T4 · Cobrás en tu celular (24.80s @ 30fps)
+  },
+  jueves10CarruselCierreAnio: {
+    id: 'Jueves10CarruselCierreAnio',
+    width: 1080,
+    height: 1350,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // Pieza 2 S7 · 4 láminas 4:5 IG/FB
+  },
+  jueves10CarruselCierreAnioVertical: {
+    id: 'Jueves10CarruselCierreAnioVertical',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // Pieza 2 S7 · 4 láminas 9:16 TikTok Modo Foto
+  },
+  sabado12CuadernoAPosReel: {
+    id: 'Sabado12CuadernoAPosReel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 981, // Pieza 3 S7 · D11 · G1 · T1→T2→Cierre · Cuaderno a POS (32.70s @ 30fps)
+  },
 } as const;

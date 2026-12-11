@@ -8,7 +8,10 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { ProductType } from '../entities/product.entity';
+import {
+  ProductInventoryPolicy,
+  ProductType,
+} from '../entities/product.entity';
 
 export class UpdateProductDto {
   @IsOptional()
@@ -30,6 +33,14 @@ export class UpdateProductDto {
   @IsOptional()
   @IsEnum(ProductType)
   product_type?: ProductType;
+
+  @IsOptional()
+  @IsEnum(ProductInventoryPolicy)
+  inventory_policy?: ProductInventoryPolicy;
+
+  @IsOptional()
+  @IsEnum(ProductInventoryPolicy)
+  inventoryPolicy?: ProductInventoryPolicy;
 
   @IsOptional()
   @IsString()

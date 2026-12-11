@@ -30,6 +30,14 @@ import {
   createIdentityJwtConfigProvider,
   createIdentityJwtTestConfigProvider,
 } from '../support/identity-jwt-test.fixture';
+import {
+  closeEntitlementsFixture,
+  ENTITLEMENTS_TEST_DATA_SOURCE,
+  entitlementsServiceProvider,
+  openEntitlementsFixture,
+  seedActiveSubscription,
+  type EntitlementsFixture,
+} from '../support/entitlements-fixture';
 
 const TEST_TENANT_ID = 'tenant-production-close';
 
@@ -148,9 +156,26 @@ const validProductionClosePayload = {
 
 describe('Production close route (integration)', () => {
   let app: INestApplication<App>;
+  let entitlementsFixture: EntitlementsFixture;
   const replayProductionClose = jest.fn();
 
   beforeAll(async () => {
+    // ENT-03 (issue #984): POST /inventory/production-orders/close is a
+    // PREMIUM route (@RequireCapability('inventory.cooking')) resolved by
+    // the REAL CapabilitiesGuard, so the device tenant must really resolve
+    // as entitled (PRO) against the fixture's real contract tables. The
+    // suite carries no business data of its own, so the resolver reads the
+    // fixture: the real `EntitlementsService` reaches the dedicated
+    // `ENTITLEMENTS_TEST_DATA_SOURCE` token instead of binding the fixture's
+    // real connection to the generic `DataSource` token (same dedicated-token
+    // pattern as every other entitlements-backed e2e suite).
+    entitlementsFixture = await openEntitlementsFixture();
+    await seedActiveSubscription(
+      entitlementsFixture.dataSource,
+      TEST_TENANT_ID,
+      'PRO',
+    );
+
     const moduleFixture: TestingModule = await Test.createTestingModule({
       controllers: [InventoryMovementController],
       providers: [
@@ -189,6 +214,11 @@ describe('Production close route (integration)', () => {
         JwtService,
         createIdentityJwtTestConfigProvider(),
         createIdentityJwtConfigProvider(),
+        {
+          provide: ENTITLEMENTS_TEST_DATA_SOURCE,
+          useValue: entitlementsFixture.dataSource,
+        },
+        entitlementsServiceProvider(),
       ],
     })
       // Device transport routes (movements/sync, shrinkage,
@@ -230,6 +260,7 @@ describe('Production close route (integration)', () => {
 
   afterAll(async () => {
     await app?.close();
+    await closeEntitlementsFixture(entitlementsFixture);
   });
 
   it('passes the device-principal tenant-scoped production close document to the replay service', async () => {

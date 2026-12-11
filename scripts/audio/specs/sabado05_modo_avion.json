@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "fps": 30,
+  "video": "apps/showcase_video/out/sabado05_modo_avion_raw.mp4",
+  "output": "apps/showcase_video/out/sabado05_modo_avion_final.mp4",
+  "loudness": {
+    "target_lufs": -14,
+    "true_peak_db": -1,
+    "lra": 6
+  },
+  "music_bed": {
+    "path": "assets/sfx/music/112bpm-catchy-reverb-synth-loop-wav-1b9408c7.mp3",
+    "gain_db": -14,
+    "loop": true
+  },
+  "sfx_cues": [
+    {
+      "cue_id": "hook-whoosh",
+      "frame": 4,
+      "kind": "whoosh",
+      "source": {
+        "type": "file",
+        "path": "assets/sfx/whoosh/deep-whoosh-1-eab8a6e2.mp3"
+      },
+      "gain_db": -22,
+      "length_s": 0.6
+    },
+    {
+      "cue_id": "airplane-click",
+      "frame": 82,
+      "kind": "click",
+      "source": {
+        "type": "synth",
+        "preset": "keystroke"
+      },
+      "gain_db": -24
+    },
+    {
+      "cue_id": "to-sale-whoosh",
+      "frame": 148,
+      "kind": "whoosh",
+      "source": {
+        "type": "file",
+        "path": "assets/sfx/whoosh/deep-whoosh-1-eab8a6e2.mp3"
+      },
+      "gain_db": -24,
+      "length_s": 0.5
+    },
+    {
+      "cue_id": "add-item-1",
+      "frame": 190,
+      "kind": "tap",
+      "source": {
+        "type": "synth",
+        "preset": "keystroke"
+      },
+      "gain_db": -26
+    },
+    {
+      "cue_id": "add-item-2",
+      "frame": 260,
+      "kind": "tap",
+      "source": {
+        "type": "synth",
+        "preset": "keystroke"
+      },
+      "gain_db": -26
+    },
+    {
+      "cue_id": "vuelto-chime",
+      "frame": 315,
+      "kind": "success",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 880,
+        "duration_s": 0.4
+      },
+      "gain_db": -18
+    },
+    {
+      "cue_id": "to-resumen-whoosh",
+      "frame": 398,
+      "kind": "whoosh",
+      "source": {
+        "type": "file",
+        "path": "assets/sfx/whoosh/deep-whoosh-1-eab8a6e2.mp3"
+      },
+      "gain_db": -24,
+      "length_s": 0.5
+    },
+    {
+      "cue_id": "to-cta-whoosh",
+      "frame": 488,
+      "kind": "whoosh",
+      "source": {
+        "type": "file",
+        "path": "assets/sfx/whoosh/deep-whoosh-1-eab8a6e2.mp3"
+      },
+      "gain_db": -22,
+      "length_s": 0.5
+    },
+    {
+      "cue_id": "end-chime",
+      "frame": 496,
+      "kind": "success",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 660,
+        "duration_s": 0.3
+      },
+      "gain_db": -20
+    }
+  ],
+  "license_manifest": "assets/sfx/licenses.json"
+}

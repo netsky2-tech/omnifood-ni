@@ -4,6 +4,9 @@ import {
   DGI_AUTHORIZATION_CODE_CHARSET_MESSAGE,
   DGI_AUTHORIZATION_CODE_TOO_LONG_MESSAGE,
   DGI_AUTHORIZATION_DATE_RANGE_MESSAGE,
+  DGI_INITIAL_SEQUENCE_MIN_MESSAGE,
+  DGI_PREFIX_CHARSET_MESSAGE,
+  DGI_PREFIX_TOO_LONG_MESSAGE,
   FiscalRegime,
   FiscalSetupDto,
   TenantOperationMode,
@@ -75,6 +78,65 @@ describe('FiscalSetupDto (ValidationPipe boundary)', () => {
       : [response.message];
     expect(messages).toContain(
       'El RUC del emisor es obligatorio: RUC jurídico (J + 13 dígitos) o cédula válida',
+    );
+  });
+
+  describe('CONTROL_INTERNO regime (issue #1049, S1)', () => {
+    it.each([
+      ['omitted', undefined],
+      ['null', null],
+      ['empty string', ''],
+      ['whitespace only', '   '],
+    ])('accepts CONTROL_INTERNO when RUC is %s', async (_label, ruc) => {
+      const body: Record<string, unknown> = {
+        ...validBody(),
+        regime: FiscalRegime.CONTROL_INTERNO,
+      };
+      if (ruc === undefined) {
+        delete body.ruc;
+      } else {
+        body.ruc = ruc;
+      }
+
+      const dto = await transformBody(body);
+      expect(dto.regime).toBe(FiscalRegime.CONTROL_INTERNO);
+    });
+
+    it('accepts CONTROL_INTERNO when a valid RUC is provided', async () => {
+      const dto = await transformBody({
+        ...validBody(),
+        regime: FiscalRegime.CONTROL_INTERNO,
+        ruc: '  001-150885-1004J  ',
+      });
+      expect(dto.regime).toBe(FiscalRegime.CONTROL_INTERNO);
+      expect(dto.ruc).toBe('001-150885-1004J');
+    });
+
+    it.each([
+      ['non-RUC prefix (CF)', 'CF-12345'],
+      ['wrong letter (K)', 'K0310000055555'],
+      ['J-RUC too short (12 digits)', 'J031000005555'],
+    ])(
+      'rejects CONTROL_INTERNO when a non-empty invalid RUC is provided (%s)',
+      async (_label, ruc) => {
+        await expect(
+          transformBody({
+            ...validBody(),
+            regime: FiscalRegime.CONTROL_INTERNO,
+            ruc,
+          }),
+        ).rejects.toThrow(BadRequestException);
+      },
+    );
+
+    it.each([FiscalRegime.CUOTA_FIJA, FiscalRegime.REGIMEN_GENERAL])(
+      'still rejects %s when RUC is omitted',
+      async (regime) => {
+        const body: Record<string, unknown> = { ...validBody(), regime };
+        delete body.ruc;
+
+        await expect(transformBody(body)).rejects.toThrow(BadRequestException);
+      },
     );
   });
 
@@ -488,6 +550,68 @@ describe('FiscalSetupDto (ValidationPipe boundary)', () => {
       });
       expect(dto.dgiAuthorizationIssuedAt).toBeNull();
       expect(dto.dgiAuthorizationExpiresAt).toBeNull();
+    });
+  });
+
+  describe('dgiPrefix & dgiInitialSequence (#1058)', () => {
+    it('accepts valid dgiPrefix and dgiInitialSequence', async () => {
+      const dto = await transformBody({
+        ...validBody(),
+        dgiPrefix: ' 001-001-01- ',
+        dgiInitialSequence: 25,
+      });
+      expect(dto.dgiPrefix).toBe('001-001-01-');
+      expect(dto.dgiInitialSequence).toBe(25);
+    });
+
+    it('accepts empty string / null clear sentinels for dgiPrefix and dgiInitialSequence', async () => {
+      const dto = await transformBody({
+        ...validBody(),
+        dgiPrefix: '',
+        dgiInitialSequence: '',
+      });
+      expect(dto.dgiPrefix).toBe('');
+      expect(dto.dgiInitialSequence).toBeNull();
+    });
+
+    it('rejects dgiPrefix exceeding 30 characters or invalid charset', async () => {
+      const tooLong: BadRequestException = await transformBody({
+        ...validBody(),
+        dgiPrefix: 'A'.repeat(31),
+      }).catch((e) => e);
+      expect(tooLong).toBeInstanceOf(BadRequestException);
+      expect(
+        (tooLong.getResponse() as { message: string[] }).message,
+      ).toContain(DGI_PREFIX_TOO_LONG_MESSAGE);
+
+      const badChars: BadRequestException = await transformBody({
+        ...validBody(),
+        dgiPrefix: 'A_1!',
+      }).catch((e) => e);
+      expect(badChars).toBeInstanceOf(BadRequestException);
+      expect(
+        (badChars.getResponse() as { message: string[] }).message,
+      ).toContain(DGI_PREFIX_CHARSET_MESSAGE);
+    });
+
+    it('rejects dgiInitialSequence < 1 or non-integer', async () => {
+      const zeroErr: BadRequestException = await transformBody({
+        ...validBody(),
+        dgiInitialSequence: 0,
+      }).catch((e) => e);
+      expect(zeroErr).toBeInstanceOf(BadRequestException);
+      expect(
+        (zeroErr.getResponse() as { message: string[] }).message,
+      ).toContain(DGI_INITIAL_SEQUENCE_MIN_MESSAGE);
+
+      const floatErr: BadRequestException = await transformBody({
+        ...validBody(),
+        dgiInitialSequence: 1.5,
+      }).catch((e) => e);
+      expect(floatErr).toBeInstanceOf(BadRequestException);
+      expect(
+        (floatErr.getResponse() as { message: string[] }).message,
+      ).toContain(DGI_INITIAL_SEQUENCE_MIN_MESSAGE);
     });
   });
 });

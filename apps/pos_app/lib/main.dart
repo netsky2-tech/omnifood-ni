@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:sqflite/sqflite.dart' as sqflite;
+import 'package:pos_app/data/models/local_config_entity.dart';
+import 'package:pos_app/data/services/backup/terminal_backup_service.dart';
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 import 'package:pos_app/domain/services/alerts/alert_service.dart';
@@ -55,10 +59,12 @@ import 'domain/repositories/auth_repository.dart';
 import 'data/repositories/audit_repository_impl.dart';
 import 'domain/repositories/audit_repository.dart';
 import 'data/services/fiscal_projection_repair_service.dart';
+import 'data/services/hardware_fingerprint_service.dart';
 import 'data/services/local_auth_service.dart';
 import 'data/services/network_connectivity_service.dart';
 import 'data/services/sync_service.dart';
 import 'data/services/terminal_identity_service.dart';
+import 'domain/services/entitlements/entitlement_snapshot_service.dart';
 import 'core/di/ota_providers.dart';
 import 'domain/services/update/ota_discovery_service.dart';
 import 'domain/services/update/ota_update_coordinator.dart';
@@ -230,12 +236,32 @@ void main() async {
   const String buildTimeApiUrl = String.fromEnvironment('API_URL');
   const String provisionedDeviceId = String.fromEnvironment('DEVICE_ID');
 
+  // #526 B3/B6: Apply any validated pending terminal backup restore atomically
+  // BEFORE Floor opens `app_database.db` (zero stale sqflite handles).
+  final dbDirectory = await sqflite.getDatabasesPath();
+  final appliedRestore = await TerminalBackupService.applyPendingRestoreIfPresent(
+    databasePath: '$dbDirectory/app_database.db',
+  );
+
   // Initialize Database
   final database = await $FloorAppDatabase
       .databaseBuilder('app_database.db')
       .addMigrations(allMigrations)
       .addCallback(inventoryMovementAppendOnlyCallback)
       .build();
+
+  if (appliedRestore != null) {
+    await database.localConfigDao.saveConfig(
+      LocalConfigEntity(
+        key: 'last_database_restore_json',
+        value: jsonEncode({
+          'restoredAtIso': appliedRestore.restoredAtIso,
+          'manifest': appliedRestore.manifest.toJson(),
+          'auditChainReport': appliedRestore.auditChainReport,
+        }),
+      ),
+    );
+  }
 
   // Populate seed test data if not present
   await DatabaseSeeder.seedAll(database);
@@ -265,6 +291,7 @@ void main() async {
   final terminalIdentityService = TerminalIdentityService(
     database.localConfigDao,
   );
+  final hardwareFingerprintService = HardwareFingerprintService();
   final deviceId = await terminalIdentityService
       .resolveDeviceId(buildTimeDeviceId: provisionedDeviceId);
   final dioClients = PosDioClients(baseUrl: baseUrl);
@@ -313,6 +340,21 @@ void main() async {
       coordinator: deviceSyncCoordinator,
       clientDio: syncDio,
     ),
+  );
+  // ENT-04 / Issue #1079: offline entitlement snapshot cache (catalog §6).
+  // Same storage precedent as the capability cache above: a JSON payload under
+  // `local_configs` keyed `entitlements:<tenantId>`, no Floor entity. Rides
+  // the dedicated DEVICE client (`syncDio` + `DeviceSyncAuthInterceptor`) so
+  // an activated terminal never depends on a human cloud session or triggers
+  // false session-expired alerts when `owner_dashboard` rotates human tokens.
+  final entitlementSnapshotService = EntitlementSnapshotService(
+    configDao: database.localConfigDao,
+    dio: syncDio,
+    resolveTenantId: () async =>
+        (await database.localConfigDao.getConfigByKey(
+          TenantConfigService.tenantIdKey,
+        ))
+            ?.value,
   );
 
   // Activation Sync Adapter & Bootstrap Coordinator (Derived one-shot provisioning for OWNER)
@@ -382,6 +424,24 @@ void main() async {
     capabilityCache: capabilityCache,
     forensicAlertDao: database.forensicAlertDao,
   );
+
+  // #526 B6/AC-10: Non-silent forensic audit event when a backup was restored.
+  if (appliedRestore != null) {
+    try {
+      await auditRepository.log(
+        'DATABASE_RESTORED',
+        metadata: jsonEncode({
+          'restoredAtIso': appliedRestore.restoredAtIso,
+          'invoiceCount': appliedRestore.manifest.invoiceCount,
+          'dgiCurrentNumber': appliedRestore.manifest.dgiCurrentNumber,
+          'auditChainReport': appliedRestore.auditChainReport,
+        }),
+      );
+    } catch (_) {
+      // Non-fatal: `last_database_restore_json` already persists the restore
+      // notice if no user session is active yet at cold start.
+    }
+  }
 
   final inventoryRepository = InventoryRepositoryImpl(
     insumoDao: database.insumoDao,
@@ -529,6 +589,9 @@ void main() async {
     // same acting-operator identity the cash path uses
     // (AuthRepository.getCurrentUser). Optional callback, sync-time call.
     resolveActingUserId: () async => (await authRepository.getCurrentUser())?.id,
+    // ENT-04 (catalog §6.3): plan refusals are recorded here and released
+    // when the snapshot changes; the UI (ENT-05) watches the same service.
+    entitlements: entitlementSnapshotService,
   );
   activeSyncService = syncService;
 
@@ -539,8 +602,14 @@ void main() async {
   final storedTenantSlug = await tenantConfigService.getTenantSlug();
   final initialRoute = resolveStartupRoute(storedTenantSlug);
   final isTerminalLinked = initialRoute == '/';
+  RetentionMaintenance? retentionMaintenance;
   if (isTerminalLinked) {
     connectivityService.start();
+    // ENT-04: load the last stored snapshot (local SQLite, cheap, awaited)
+    // and fire-and-forget the backend refresh so the first frame never waits
+    // on the network. Both calls swallow their own failures by contract.
+    await entitlementSnapshotService.load();
+    unawaited(entitlementSnapshotService.refresh());
     syncService.start();
 
     // #528 R1+R2: the retention/lifecycle trigger. The purge existed inside
@@ -558,14 +627,15 @@ void main() async {
         printerPort: PrinterResolver.resolve(retentionPrinterConfig),
         auditRepository: auditRepository,
       );
-      final retentionMaintenance = RetentionMaintenance(
+      final retentionInstance = RetentionMaintenance(
         database: database,
         durablePrintService: durablePrintService,
       );
-      unawaited(retentionMaintenance.runOnce(now: DateTime.now()));
+      retentionMaintenance = retentionInstance;
+      unawaited(retentionInstance.runOnce(now: DateTime.now()));
       Timer.periodic(
         const Duration(hours: 24),
-        (_) => unawaited(retentionMaintenance.runOnce(now: DateTime.now())),
+        (_) => unawaited(retentionInstance.runOnce(now: DateTime.now())),
       );
     } catch (e) {
       developer.log(
@@ -623,6 +693,9 @@ void main() async {
           create: (_) => LoginViewModel(
             authRepository,
             resolveTenantSlug: () => tenantConfigService.getTenantSlug(),
+            onOnlineLoginSuccess: () async {
+              await activationPrimingService.primeIfNeededAfterLogin();
+            },
           ),
         ),
         ChangeNotifierProvider(
@@ -632,6 +705,9 @@ void main() async {
             persistTenantSlug: (slug) => tenantConfigService.persistTenantSlug(slug),
             persistTenantId: (tenantId) =>
                 tenantConfigService.persistTenantId(tenantId),
+            hardwareFingerprintService: hardwareFingerprintService,
+            terminalIdentityService: terminalIdentityService,
+            deviceSyncCredentialStore: deviceSyncStore,
           ),
         ),
         ChangeNotifierProvider(
@@ -832,6 +908,14 @@ void main() async {
         Provider<SalesRepositoryImpl>.value(value: salesRepository),
         Provider<DgiNumberingService>.value(value: numberingService),
         Provider<SyncService>.value(value: syncService),
+        Provider<RetentionMaintenance?>.value(value: retentionMaintenance),
+        // ENT-05: the plan snapshot the BohRouteGuard reads to decide the
+        // premium-locked state. `load()` already ran at startup (before
+        // runApp, awaited when linked; failures degrade to `empty()`), so
+        // the first frame already knows the plan without blocking the UI.
+        Provider<EntitlementSnapshotService>.value(
+          value: entitlementSnapshotService,
+        ),
         Provider<DeviceSyncBootstrapCoordinator>.value(
           value: deviceSyncBootstrapCoordinator,
         ),
@@ -851,6 +935,107 @@ void main() async {
   );
 }
 
+ThemeData buildNhilosPosTheme() {
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: const ColorScheme(
+      brightness: Brightness.light,
+      primary: NhilosColors.brandPrimary, // Deep Teal (#1E3A40)
+      onPrimary: Colors.white,
+      primaryContainer: NhilosColors.brandNavy, // Navy (#0F292E)
+      onPrimaryContainer: Colors.white,
+      secondary: NhilosColors.textSecondary, // Slate 500 (#64748B)
+      onSecondary: Colors.white,
+      tertiary: NhilosColors.brandNavy,
+      onTertiary: Colors.white,
+      error: NhilosColors.danger, // Red 600 (#DC2626)
+      onError: Colors.white,
+      errorContainer: NhilosColors.dangerLight,
+      onErrorContainer: NhilosColors.danger,
+      surface: NhilosColors.surface, // Pure White
+      onSurface: NhilosColors.textPrimary, // Slate 900 (#0F172A)
+      surfaceContainerHighest: NhilosColors.neutralGray, // Slate 100 (#F1F5F9)
+      onSurfaceVariant: NhilosColors.textSecondary, // Slate 500
+      outline: NhilosColors.borderStrong, // Slate 300 (#CBD5E1)
+      outlineVariant: NhilosColors.border, // Slate 200 (#E2E8F0)
+    ),
+    scaffoldBackgroundColor: NhilosColors.background, // Slate 50 (#F8FAFC)
+    fontFamily: 'Inter',
+    textTheme: const TextTheme(
+      headlineLarge: TextStyle(
+        fontSize: 32,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.64, // -0.02em
+        height: 1.25, // 40px
+        color: NhilosColors.textPrimary,
+      ),
+      headlineMedium: TextStyle(
+        fontSize: 24,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.24, // -0.01em
+        height: 1.33, // 32px
+        color: NhilosColors.textPrimary,
+      ),
+      bodyLarge: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w400,
+        height: 1.55, // 28px
+        color: NhilosColors.textPrimary,
+      ),
+      bodyMedium: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w400,
+        height: 1.5, // 24px
+        color: NhilosColors.textPrimary,
+      ),
+      labelLarge: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        height: 1.42, // 20px
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        elevation: 0,
+        backgroundColor: NhilosColors.brandPrimary,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, 48),
+        shape: const RoundedRectangleBorder(
+          borderRadius: NhilosRadii.buttonRadius,
+        ),
+      ),
+    ),
+    inputDecorationTheme: const InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(
+        borderRadius: NhilosRadii.buttonRadius,
+        borderSide: BorderSide(color: NhilosColors.border, width: 1),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: NhilosRadii.buttonRadius,
+        borderSide: BorderSide(color: NhilosColors.border, width: 1),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: NhilosRadii.buttonRadius,
+        borderSide: BorderSide(color: NhilosColors.brandPrimary, width: 1.5),
+      ),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 12,
+      ),
+    ),
+    cardTheme: const CardThemeData(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: NhilosRadii.cardRadius,
+        side: BorderSide(color: NhilosColors.border, width: 1),
+      ),
+      color: Colors.white,
+    ),
+  );
+}
+
 class MyApp extends StatelessWidget {
   final AlertService alertService;
   final String initialRoute;
@@ -864,104 +1049,7 @@ class MyApp extends StatelessWidget {
         scaffoldMessengerKey: rootScaffoldMessengerKey,
         title: 'NHILOS POS',
         navigatorObservers: [appRouteObserver],
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: const ColorScheme(
-            brightness: Brightness.light,
-            primary: NhilosColors.brandPrimary, // Deep Teal (#1E3A40)
-            onPrimary: Colors.white,
-            primaryContainer: NhilosColors.brandNavy, // Navy (#0F292E)
-            onPrimaryContainer: Colors.white,
-            secondary: NhilosColors.textSecondary, // Slate 500 (#64748B)
-            onSecondary: Colors.white,
-            tertiary: NhilosColors.brandNavy,
-            onTertiary: Colors.white,
-            error: NhilosColors.danger, // Red 600 (#DC2626)
-            onError: Colors.white,
-            errorContainer: NhilosColors.dangerLight,
-            onErrorContainer: NhilosColors.danger,
-            surface: NhilosColors.surface, // Pure White
-            onSurface: NhilosColors.textPrimary, // Slate 900 (#0F172A)
-            surfaceContainerHighest: NhilosColors.neutralGray, // Slate 100 (#F1F5F9)
-            onSurfaceVariant: NhilosColors.textSecondary, // Slate 500
-            outline: NhilosColors.borderStrong, // Slate 300 (#CBD5E1)
-            outlineVariant: NhilosColors.border, // Slate 200 (#E2E8F0)
-          ),
-          scaffoldBackgroundColor: NhilosColors.background, // Slate 50 (#F8FAFC)
-          fontFamily: 'Inter',
-          textTheme: const TextTheme(
-            headlineLarge: TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.64, // -0.02em
-              height: 1.25, // 40px
-              color: NhilosColors.textPrimary,
-            ),
-            headlineMedium: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.24, // -0.01em
-              height: 1.33, // 32px
-              color: NhilosColors.textPrimary,
-            ),
-            bodyLarge: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w400,
-              height: 1.55, // 28px
-              color: NhilosColors.textPrimary,
-            ),
-            bodyMedium: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w400,
-              height: 1.5, // 24px
-              color: NhilosColors.textPrimary,
-            ),
-            labelLarge: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              height: 1.42, // 20px
-            ),
-          ),
-          elevatedButtonTheme: ElevatedButtonThemeData(
-            style: ElevatedButton.styleFrom(
-              elevation: 0,
-              backgroundColor: NhilosColors.brandPrimary,
-              foregroundColor: Colors.white,
-              minimumSize: const Size.fromHeight(48),
-              shape: const RoundedRectangleBorder(
-                borderRadius: NhilosRadii.buttonRadius,
-              ),
-            ),
-          ),
-          inputDecorationTheme: const InputDecorationTheme(
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(
-              borderRadius: NhilosRadii.buttonRadius,
-              borderSide: BorderSide(color: NhilosColors.border, width: 1),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: NhilosRadii.buttonRadius,
-              borderSide: BorderSide(color: NhilosColors.border, width: 1),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: NhilosRadii.buttonRadius,
-              borderSide: BorderSide(color: NhilosColors.brandPrimary, width: 1.5),
-            ),
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 12,
-            ),
-          ),
-          cardTheme: const CardThemeData(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: NhilosRadii.cardRadius,
-              side: BorderSide(color: NhilosColors.border, width: 1),
-            ),
-            color: Colors.white,
-          ),
-        ),
+        theme: buildNhilosPosTheme(),
         initialRoute: initialRoute,
         onGenerateInitialRoutes: (String initialRouteName) {
           // Single-route initial stack: Flutter's default would root the
@@ -996,6 +1084,9 @@ class MyApp extends StatelessWidget {
           '/inventory/suppliers': (context) => const BohRouteGuard(
             permission: BohPermission.shell,
             featureLabel: 'Proveedores',
+            // ENT-05: premium (catalog §3 — suppliers CRUD is deferred but
+            // the directory belongs to the retail pack).
+            capability: 'inventory.retail',
             child: SupplierView(),
           ),
           '/inventory/warehouses': (context) => const BohRouteGuard(
@@ -1006,51 +1097,61 @@ class MyApp extends StatelessWidget {
           '/inventory/purchases': (context) => const BohRouteGuard(
             permission: BohPermission.purchasesView,
             featureLabel: 'Compras',
+            capability: 'inventory.retail',
             child: PurchaseView(),
           ),
           '/inventory/shrinkage': (context) => const BohRouteGuard(
             permission: BohPermission.shrinkageView,
             featureLabel: 'Mermas',
+            capability: 'inventory.retail',
             child: ShrinkageView(),
           ),
           '/inventory/alerts': (context) => const BohRouteGuard(
             permission: BohPermission.alertsView,
             featureLabel: 'Alertas',
+            capability: 'inventory.retail',
             child: ForensicAlertView(),
           ),
           '/inventory/alerts/stock': (context) => const BohRouteGuard(
             permission: BohPermission.alertsView,
             featureLabel: 'Alertas de Stock',
+            capability: 'inventory.retail',
             child: StockAlertsView(),
           ),
           '/inventory/counts': (context) => const BohRouteGuard(
             permission: BohPermission.countsView,
             featureLabel: 'Conteos y ajustes',
+            capability: 'inventory.retail',
             child: PhysicalCountView(),
           ),
           '/inventory/kardex': (context) => const BohRouteGuard(
             permission: BohPermission.kardexView,
             featureLabel: 'Kardex',
+            capability: 'inventory.retail',
             child: KardexView(),
           ),
           '/inventory/production': (context) => const BohRouteGuard(
             permission: BohPermission.productionView,
             featureLabel: 'Producción',
+            capability: 'inventory.cooking',
             child: ProductionOrderView(),
           ),
           '/inventory/recipes': (context) => const BohRouteGuard(
             permission: BohPermission.recipesView,
             featureLabel: 'Recetas',
+            capability: 'inventory.cooking',
             child: RecipeView(),
           ),
           '/inventory/reports/valuation': (context) => const BohRouteGuard(
             permission: BohPermission.valuationView,
             featureLabel: 'Existencias & Valorización',
+            capability: 'reports.margins',
             child: InventoryValuationView(),
           ),
           '/inventory/reports/cogs': (context) => const BohRouteGuard(
             permission: BohPermission.cogsView,
             featureLabel: 'Costo de Ventas (COGS)',
+            capability: 'reports.margins',
             child: CogsReportView(),
           ),
           '/sales/tables': (context) => const TableLayoutView(),

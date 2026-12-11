@@ -3,20 +3,21 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { shouldRetryQuery, computeRetryDelay } from "@/lib/query-retry";
 
+export function createAppQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        retry: shouldRetryQuery,
+        retryDelay: computeRetryDelay,
+        refetchOnWindowFocus: true,
+      },
+    },
+  });
+}
+
 export function Providers({ children }: { children: ReactNode }) {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 30_000,
-            retry: shouldRetryQuery,
-            retryDelay: computeRetryDelay,
-            refetchOnWindowFocus: false,
-          },
-        },
-      }),
-  );
+  const [queryClient] = useState(() => createAppQueryClient());
 
   return (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>

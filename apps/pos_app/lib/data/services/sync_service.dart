@@ -10,6 +10,7 @@ import '../../domain/security/ohac_integrity_classifier.dart';
 import '../../domain/security/ohac_observability.dart';
 import '../../domain/security/ohac_outbox_registry.dart';
 import '../../domain/repositories/sales/sales_repository.dart';
+import '../../domain/models/sync/quarantined_sync_document.dart';
 import '../../domain/models/inventory/inventory_movement.dart';
 import '../../domain/repositories/inventory/inventory_repository.dart';
 import '../../domain/models/inventory/purchase.dart';
@@ -19,7 +20,10 @@ import '../../domain/models/inventory/production_order_document.dart';
 import '../../domain/security/cloud_auth_unavailable_exception.dart';
 import '../../domain/security/device_sync_exceptions.dart';
 import '../../domain/services/inventory/authority_hydration_status.dart';
+import '../../domain/services/entitlements/entitlement_snapshot_service.dart';
+import '../../domain/services/sync/sync_failure_classification.dart';
 import '../database/app_database.dart';
+import '../mappers/inventory_mapper.dart';
 import '../models/inventory/product_entity.dart';
 import '../models/catalog/catalog_value_entity.dart';
 import '../models/inventory/authority_projection_entities.dart';
@@ -44,6 +48,8 @@ import '../models/sales/cashier_session_entity.dart';
 import '../models/sales/cash_movement_entity.dart';
 import '../models/sales/payment_entity.dart';
 import '../models/sales/invoice_entity.dart';
+import 'restaurant_topology_hydration.dart';
+import 'sales/dgi_numbering_service_impl.dart';
 import 'fiscal_inbox_handler.dart';
 import 'authority_delta_adapter.dart';
 import '../../core/utils/numeric_utils.dart';
@@ -138,6 +144,8 @@ class InboundSyncResult {
   /// promotions, so any delivered row (new or re-delivered) must trigger a
   /// promotion re-evaluation in the running checkout.
   final int promotionsCount;
+  final int restaurantAreasCount;
+  final int restaurantTablesCount;
   final int? appliedFiscalRevision;
   final String? appliedFiscalFingerprint;
 
@@ -165,6 +173,8 @@ class InboundSyncResult {
     this.creditNotesCount = 0,
     this.voidedInvoicesCount = 0,
     this.promotionsCount = 0,
+    this.restaurantAreasCount = 0,
+    this.restaurantTablesCount = 0,
     this.appliedFiscalRevision,
     this.appliedFiscalFingerprint,
     this.authorityInsumosCount = 0,
@@ -288,6 +298,46 @@ class SyncService {
   /// diagnostics; never part of [lastSyncError].
   String? get lastAuditOutcome => _lastAuditOutcome;
 
+  /// ENT-04 (catalog §6.3): the entitlement snapshot cache, when wired. When
+  /// null (legacy constructors / tests) every plan-refusal behaviour stays
+  /// inert and sync behaves exactly as before.
+  final EntitlementSnapshotService? _entitlements;
+
+  /// Capability or limit keys the current plan does not include, learned from
+  /// the last plan refusal (403 `CAPABILITY_REQUIRED` body or 409
+  /// `QUOTA_EXCEEDED` `limitKey`). The UI (ENT-05) reads this to show the
+  /// upgrade message; it is never a sales gate (catalog §7).
+  final Set<String> _planBlockedCapabilities = <String>{};
+
+  /// Domains that received a plan refusal: they stop being retried in the
+  /// automatic cycle until the entitlement snapshot changes (§6.3 point 2),
+  /// and are cleared when a changed snapshot arrives (§6.3 point 3).
+  final Set<String> _planBlockedDomains = <String>{};
+
+  /// The backend's own refusal code from the last plan refusal
+  /// (`CAPABILITY_REQUIRED` / `QUOTA_EXCEEDED`), for diagnostics and UI copy.
+  String? _planBlockedReason;
+
+  /// The snapshot instance observed when the last plan refusal was recorded.
+  /// A different (non-identical) snapshot after a refresh means the plan was
+  /// regularised: the held domains are released (§6.3 point 3). The snapshot
+  /// service guarantees a new instance only when the content changed.
+  Object? _blockedAtSnapshot;
+
+  /// Capability/limit keys the current plan refuses, for the ENT-05 upgrade
+  /// surface. Empty when nothing is plan-blocked.
+  Set<String> get planBlockedCapabilities =>
+      Set.unmodifiable(_planBlockedCapabilities);
+
+  /// Domains currently held by a plan refusal.
+  Set<String> get planBlockedDomains => Set.unmodifiable(_planBlockedDomains);
+
+  /// The refusal code of the last plan refusal, or null.
+  String? get planBlockedReason => _planBlockedReason;
+
+  /// True when the last pass left at least one domain plan-blocked.
+  bool get isPlanBlocked => _planBlockedDomains.isNotEmpty;
+
   SyncService(
     this._auditRepository,
     this._salesRepository,
@@ -300,6 +350,7 @@ class SyncService {
     OhacOutboxRegistry? ohacOutboxRegistry,
     void Function(OhacObservabilityFact fact)? ohacFactObserver,
     Future<String?> Function()? resolveActingUserId,
+    EntitlementSnapshotService? entitlements,
   }) : _role = role,
        _database = database,
        _connectivityService = connectivityService,
@@ -308,7 +359,8 @@ class SyncService {
            (database != null ? FiscalInboxHandler(database) : null),
        _ohacOutboxRegistry = ohacOutboxRegistry ?? OhacOutboxRegistry(),
        _ohacFactObserver = ohacFactObserver,
-       _resolveActingUserId = resolveActingUserId;
+       _resolveActingUserId = resolveActingUserId,
+       _entitlements = entitlements;
 
   /// Test/production seam for OHAC observability facts (design §12): when
   /// null, facts go to `developer.log` via [logOhacFact].
@@ -433,16 +485,8 @@ class SyncService {
   Future<int> getPendingOutboxCount() async {
     int count = 0;
     try {
-      // DSI-6 (openspec/changes/device-sync-credit-note-authorization):
-      // credit notes are deliberately HELD OUT of outbound device batches
-      // until DSI-6 re-enables their transport, so they are not actionable
-      // pending work. Counting them would keep the sync badge permanently
-      // above zero during the hold; exclude them here, mirroring the
-      // outbound filter in _syncSales (documentType != 'CREDIT_NOTE').
       final sales = await _salesRepository.getUnsyncedAggregates();
-      count += sales
-          .where((aggregate) => aggregate['documentType'] != 'CREDIT_NOTE')
-          .length;
+      count += sales.length;
     } catch (e, st) {
       _logOutboxCountFailure('sales', e, st);
     }
@@ -478,15 +522,21 @@ class SyncService {
     }
 
     try {
-      final movements = await _inventoryRepository.getUnsyncedMovements();
-      // Count only what the outbound inventory batch would actually send, so
-      // the badge and the sender cannot disagree about what is still pending.
-      // The raw DAO result is insufficient: sale-sync movements are delivered
-      // by the sale aggregate pipeline and have no row in the legacy
-      // `inventory_movement_sync_state` table, so the DAO's
-      // `sync_status IS NULL` branch matched already-delivered work and kept
-      // the badge above zero (live-device false positive).
-      count += movements.where(_isGenericInventoryOutboxMovement).length;
+      final repo = _inventoryRepository;
+      if (repo is BoundedMovementRepository) {
+        final bounded = repo as BoundedMovementRepository;
+        count += await bounded.countUnsyncedGenericOutboxMovements();
+      } else {
+        final movements = await repo.getUnsyncedMovements();
+        // Count only what the outbound inventory batch would actually send, so
+        // the badge and the sender cannot disagree about what is still pending.
+        // The raw DAO result is insufficient: sale-sync movements are delivered
+        // by the sale aggregate pipeline and have no row in the legacy
+        // `inventory_movement_sync_state` table, so the DAO's
+        // `sync_status IS NULL` branch matched already-delivered work and kept
+        // the badge above zero (live-device false positive).
+        count += movements.where(_isGenericInventoryOutboxMovement).length;
+      }
     } catch (e, st) {
       _logOutboxCountFailure('movements', e, st);
     }
@@ -571,6 +621,29 @@ class SyncService {
     }
 
     return count;
+  }
+
+  Future<int> getQuarantinedCount() async {
+    try {
+      return await _salesRepository.getQuarantinedCount();
+    } catch (e, st) {
+      _logOutboxCountFailure('quarantined sales', e, st);
+      return 0;
+    }
+  }
+
+  Future<List<QuarantinedSyncDocument>> getQuarantinedDocuments() async {
+    try {
+      return await _salesRepository.getQuarantinedDocuments();
+    } catch (e, st) {
+      _logOutboxCountFailure('quarantined documents', e, st);
+      return const [];
+    }
+  }
+
+  Future<void> retryQuarantinedDocument(String invoiceId) async {
+    await _salesRepository.retryQuarantinedDocument(invoiceId);
+    await _runDomain('sales', _syncSalesDocuments);
   }
 
   /// R-16: age of the oldest unconfirmed pending item in the locally
@@ -767,6 +840,31 @@ class SyncService {
     // D-18: audit degradation is recomputed from scratch on every pass.
     _auditStreamDegraded = false;
     _lastAuditOutcome = null;
+    // ENT-04 (catalog §9): refresh the entitlement snapshot on every sync
+    // pass. This is the mechanism that re-opens a plan-blocked domain once
+    // the plan is regularised: a changed snapshot emits on `onChanged`, the
+    // constructor listener clears the plan-block state, and the queue drains
+    // without intervention (§6.3 point 3). `refresh()` never throws.
+    try {
+      await _entitlements?.refresh();
+    } catch (e) {
+      developer.log(
+        '[SYNC_ENTITLEMENTS] snapshot refresh threw unexpectedly; ignoring.',
+        name: 'SyncService',
+        error: e,
+      );
+    }
+    // ENT-04 (§6.3 point 3): a refresh that produced a DIFFERENT snapshot
+    // means the plan was regularised — release every plan-blocked domain so
+    // this pass retries it and the queue drains without intervention. The
+    // snapshot service only swaps its instance when the content changed, so
+    // an unchanged plan never unblocks (and never floods the server).
+    final currentSnapshot = _entitlements?.snapshot;
+    if (_planBlockedDomains.isNotEmpty &&
+        currentSnapshot != null &&
+        !identical(currentSnapshot, _blockedAtSnapshot)) {
+      _clearPlanBlocked();
+    }
     _updateStatus(CloudSyncStatus.syncing);
     developer.log('[SYNC_MANUAL] triggered=true', name: 'SyncService');
 
@@ -969,6 +1067,15 @@ class SyncService {
           _lastSyncError = domainErrorSummary.isEmpty
               ? authMessage
               : '$authMessage; $domainErrorSummary';
+        } else if (_planBlockedDomains.isNotEmpty) {
+          // ENT-04 (§6.3): a plan refusal is not an auth failure and must not
+          // read as a dead session. The queued records stay pending; the
+          // owner sees the upgrade message through planBlockedCapabilities.
+          final planMessage =
+              'PLAN_BLOCKED: El plan actual no incluye la capacidad o cuota requerida; las operaciones quedan pendientes hasta regularizar el plan';
+          _lastSyncError = domainErrorSummary.isEmpty
+              ? planMessage
+              : '$planMessage; $domainErrorSummary';
         } else {
           _lastSyncError = domainErrorSummary;
         }
@@ -1036,10 +1143,66 @@ class SyncService {
     return '${e.response?.statusCode}: ${e.message ?? 'rejected by the cloud'}';
   }
 
+  /// ENT-04 (§6.3): clears every plan-refusal mark. Called when a changed
+  /// entitlement snapshot arrives so the held domains retry and drain.
+  void _clearPlanBlocked() {
+    if (_planBlockedDomains.isEmpty && _planBlockedCapabilities.isEmpty) return;
+    developer.log(
+      '[SYNC_PLAN] snapshot changed — releasing plan-blocked domains: '
+      '${_planBlockedDomains.join(", ")}',
+      name: 'SyncService',
+    );
+    _planBlockedDomains.clear();
+    _planBlockedCapabilities.clear();
+    _planBlockedReason = null;
+  }
+
+  /// Records a plan refusal from the backend's own words (catalog §6.3):
+  /// every record stays pending, the domain stops being retried until the
+  /// snapshot changes, and NOTHING is dropped — discarding would destroy
+  /// client work and inventory evidence.
+  void _recordPlanBlocked(String domain, DioException dioErr) {
+    final data = dioErr.response?.data;
+    final body = data is Map ? data : null;
+    final code = body?['code'];
+    _planBlockedReason = code is String && code.trim().isNotEmpty
+        ? code.trim()
+        : 'PLAN_BLOCKED';
+    final missing = body?['missingCapabilities'];
+    if (missing is List) {
+      _planBlockedCapabilities.addAll(missing.whereType<String>());
+    }
+    // 409 QUOTA_EXCEEDED carries the limit key instead of capability keys.
+    final limitKey = body?['limitKey'];
+    if (limitKey is String && limitKey.trim().isNotEmpty) {
+      _planBlockedCapabilities.add(limitKey.trim());
+    }
+    _planBlockedDomains.add(domain);
+    _blockedAtSnapshot = _entitlements?.snapshot;
+    developer.log(
+      '[SYNC_PLAN] domain=$domain plan-blocked code=$_planBlockedReason '
+      'capabilities=$_planBlockedCapabilities — records stay pending, '
+      'domain retries stop until the snapshot changes',
+      name: 'SyncService',
+    );
+  }
+
   Future<bool> _runDomain(
     String domain,
     Future<void> Function() operation,
   ) async {
+    // ENT-04 (§6.3 point 2): a domain that received a plan refusal stops
+    // being retried in the automatic cycle so the server is not flooded. The
+    // records keep their pending state; the domain is released when the
+    // entitlement snapshot changes (_clearPlanBlocked).
+    if (_planBlockedDomains.contains(domain)) {
+      developer.log(
+        '[SYNC_PLAN] domain=$domain skipped: plan-blocked until the '
+        'entitlement snapshot changes',
+        name: 'SyncService',
+      );
+      return false;
+    }
     // Auth failures are domain-scoped (issue #473): they set the pass-wide
     // _authBlocked observability flags but must not suppress independent
     // later domains in the same pass.
@@ -1049,7 +1212,7 @@ class SyncService {
     } on DioException catch (dioErr, stackTrace) {
       // ignore: avoid_print
       print('[SyncDomainError] DioException in domain $domain: ${dioErr.message} status=${dioErr.response?.statusCode} data=${dioErr.response?.data}');
-      final statusCode = dioErr.response?.statusCode;
+      final classification = classifySyncFailure(dioErr);
       if (dioErr.error is DeviceSyncRevokedException ||
           (dioErr.response?.data is Map &&
               (dioErr.response?.data['code'] == 'DEVICE_REVOKED' ||
@@ -1060,13 +1223,18 @@ class SyncService {
           '[SYNC_AUTH] credential_revoked=true — device sync credential revoked',
           name: 'SyncService',
         );
-      } else if (statusCode == 401 ||
-          statusCode == 403 ||
+      } else if (classification.planBlocked) {
+        // ENT-04 (§6.3, product-owner decision): a plan refusal must NOT
+        // look like a dead session. The records stay pending, nothing is
+        // dropped, the domain stops retrying, and the missing capability is
+        // recorded for the ENT-05 upgrade surface.
+        _recordPlanBlocked(domain, dioErr);
+      } else if (classification.authBlocked ||
           dioErr.error is DeviceSyncUnavailableException) {
         _authBlocked = true;
         _syncBlockedReason = 'AUTH_BLOCKED';
         developer.log(
-          '[SYNC_AUTH] credential_blocked=true — device sync auth unavailable or blocked (HTTP $statusCode)',
+          '[SYNC_AUTH] credential_blocked=true — device sync auth unavailable or blocked (HTTP ${dioErr.response?.statusCode})',
           name: 'SyncService',
         );
       } else {
@@ -1128,121 +1296,55 @@ class SyncService {
           final keyB = (b['idempotencyKey'] as String?) ?? '';
           return keyA.compareTo(keyB);
         });
-      // DSI-6 (openspec/changes/device-sync-credit-note-authorization):
-      // while device-batch CREDIT_NOTE authorization auditing is
-      // unimplemented, the backend fails closed — SyncCreditNoteAuthGuard
-      // 403s the ENTIRE envelope containing any CREDIT_NOTE record
-      // (sync-credit-note-auth.guard.ts:38-73), which stalls unrelated
-      // sales and trips the misleading AUTH_BLOCKED flag (see
-      // AP_KNOWN_LIMITATIONS.md L3). Local credit notes are therefore HELD
-      // OUT of outbound device batches — same exclusion pattern as
-      // _isCreditNoteRestockMovement in the inventory outbox — and remain
-      // pending locally until DSI-6 re-enables their transport. Nothing in
-      // the backend guard is weakened.
-      final deviceSafeRecords = records
+      final regularRecords = records
           .where((record) => record['documentType'] != 'CREDIT_NOTE')
-          .toList(growable: false);
-      final sentRecords = deviceSafeRecords
           .take(_batchEnvelopeLimit)
           .toList(growable: false);
-      if (sentRecords.isEmpty) {
-        // Everything pending was held back (DSI-6 hold): never post an
-        // empty envelope.
-        return;
+      final creditNoteRecords = records
+          .where((record) => record['documentType'] == 'CREDIT_NOTE')
+          .take(_batchEnvelopeLimit)
+          .toList(growable: false);
+
+      if (regularRecords.isNotEmpty) {
+        await _postSalesBatchEnvelope(
+          regularRecords,
+          quarantineOnNonRetryable: false,
+        );
       }
-      developer.log(
-        'Sales sync: posting ${sentRecords.length} records to /v1/sync/batch',
-        name: 'SyncService',
-      );
-      final response = await _dio.post(
-        '/v1/sync/batch',
-        data: {'records': sentRecords},
-        options: Options(
-          headers: {HttpHeaders.contentTypeHeader: 'application/json'},
-        ),
-      );
-      developer.log(
-        'Sales sync: response status=${response.statusCode}',
-        name: 'SyncService',
-      );
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        final resultsByKey = _parseSyncResults(response.data);
-        final legacyAcceptedIds = <String>[];
 
-        for (final record in sentRecords) {
-          final invoiceId = record['invoiceId'] as String?;
-          final idempotencyKey = record['idempotencyKey'] as String?;
-          if (invoiceId == null || idempotencyKey == null) continue;
-
-          final result = resultsByKey[idempotencyKey];
-          if (result != null && result.shouldMarkSalesSynced(record)) {
-            // FD-01: the cloud APPLIED the sale and DECLARED the difference
-            // that the inventory could not back. This is NOT a failure and it
-            // does not hold the sale: it is a difference to reconcile in the
-            // backoffice. It is logged so the trail says so out loud.
-            if (result.inventoryOutcome == 'APPLIED_WITH_DIVERGENCE') {
-              developer.log(
-                '[SYNC_SALES_DIVERGENCE] sale $invoiceId was applied with an '
-                'inventory difference to reconcile (${result.message ?? 'sin detalle'})',
-                name: 'SyncService',
-              );
-            }
-            if (result.acknowledgedMovementCorrelationIds != null ||
-                result.inventoryOutcome != null) {
-              try {
-                await _salesRepository.acknowledgeSaleSync(
-                  invoiceId: invoiceId,
-                  outcome: result.inventoryOutcome,
-                  acknowledgedCorrelationIds:
-                      result.acknowledgedMovementCorrelationIds ??
-                      const <String>[],
-                );
-              } catch (e, st) {
-                developer.log(
-                  'Sales sync integrity failure for $invoiceId: $e',
-                  name: 'SyncService',
-                  error: e,
-                  stackTrace: st,
-                );
-              }
-            } else {
-              legacyAcceptedIds.add(invoiceId);
-            }
-          } else if (result != null) {
-            // Issue #506: a per-record result that is neither accepted nor
-            // retried must not stay silent. Do NOT change acceptance
-            // semantics here: the record intentionally stays pending.
-            final rejection = SalesRecordRejection(
-              invoiceId: invoiceId,
-              idempotencyKey: idempotencyKey,
-              status: result.status,
-              code: result.code,
-              message: result.message,
-              retryable: result.retryable,
-            );
-            developer.log(
-              '[SYNC_SALES_REJECTED] per-record rejection (record stays '
-              'pending): invoiceId=$invoiceId status=${result.status} '
-              'code=${result.code ?? '<none>'} '
-              'retryable=${result.retryable ?? '<absent>'} '
-              'message=${result.message ?? ''}',
-              name: 'SyncService',
-            );
-            _salesRejectionController.add(rejection);
-          }
-        }
-
-        if (legacyAcceptedIds.isNotEmpty) {
-          await _salesRepository.markAsSynced(legacyAcceptedIds);
-        } else if (resultsByKey.isEmpty) {
-          final acceptedInvoiceIds = _acceptedSalesInvoiceIds(
-            sentRecords,
-            response.data,
+      Object? firstTransientError;
+      StackTrace? firstTransientStackTrace;
+      for (final creditNoteRecord in creditNoteRecords) {
+        try {
+          await _postSalesBatchEnvelope(
+            [creditNoteRecord],
+            quarantineOnNonRetryable: true,
           );
-          if (acceptedInvoiceIds.isNotEmpty) {
-            await _salesRepository.markAsSynced(acceptedInvoiceIds);
+        } on DioException catch (dioErr, stackTrace) {
+          if (_isFatalDeviceAuthOrPlanError(dioErr)) {
+            rethrow;
           }
+          final statusCode = dioErr.response?.statusCode;
+          if (statusCode == 403 ||
+              statusCode == 400 ||
+              statusCode == 409 ||
+              statusCode == 422) {
+            await _quarantineRejectedCreditNoteRecord(
+              creditNoteRecord,
+              dioErr,
+            );
+            continue;
+          }
+          // Transient error (408/429/5xx/network): keep 'pending' for retry.
+          firstTransientError ??= dioErr;
+          firstTransientStackTrace ??= stackTrace;
         }
+      }
+      if (firstTransientError != null) {
+        Error.throwWithStackTrace(
+          firstTransientError,
+          firstTransientStackTrace!,
+        );
       }
     } catch (e, st) {
       developer.log(
@@ -1252,6 +1354,197 @@ class SyncService {
         stackTrace: st,
       );
       rethrow;
+    }
+  }
+
+  bool _isFatalDeviceAuthOrPlanError(DioException dioErr) {
+    if (dioErr.error is DeviceSyncRevokedException ||
+        dioErr.error is DeviceSyncUnavailableException) {
+      return true;
+    }
+    final statusCode = dioErr.response?.statusCode;
+    if (statusCode == 401) return true;
+    final data = dioErr.response?.data;
+    if (data is Map &&
+        (data['code'] == 'DEVICE_REVOKED' ||
+            data['error'] == 'DEVICE_REVOKED')) {
+      return true;
+    }
+    return classifySyncFailure(dioErr).planBlocked;
+  }
+
+  ({String? code, String message}) _extractRejectionDetails(
+    DioException dioErr,
+  ) {
+    final data = dioErr.response?.data;
+    Object? body = data;
+    if (data is String) {
+      try {
+        body = jsonDecode(data);
+      } catch (_) {
+        body = null;
+      }
+    }
+    String? code;
+    String? message;
+    if (body is Map) {
+      final rawCode = body['code'];
+      if (rawCode is String && rawCode.trim().isNotEmpty) {
+        code = rawCode.trim();
+      }
+      final rawMsg = body['message'] ?? body['error'];
+      if (rawMsg is String && rawMsg.trim().isNotEmpty) {
+        message = rawMsg.trim();
+      } else if (rawMsg is List && rawMsg.isNotEmpty) {
+        message = rawMsg.map((e) => e.toString()).join('; ');
+      }
+    }
+    return (
+      code: code,
+      message:
+          message ??
+          dioErr.message ??
+          'Rechazado por el servidor (HTTP ${dioErr.response?.statusCode ?? 'desconocido'})',
+    );
+  }
+
+  Future<void> _quarantineRejectedCreditNoteRecord(
+    Map<String, Object?> record,
+    DioException dioErr,
+  ) async {
+    final invoiceId = record['invoiceId'] as String?;
+    final idempotencyKey = record['idempotencyKey'] as String?;
+    final details = _extractRejectionDetails(dioErr);
+    developer.log(
+      '[SYNC_CREDIT_NOTE_QUARANTINED] invoiceId=$invoiceId '
+      'status=${dioErr.response?.statusCode} '
+      'code=${details.code ?? '<none>'} message=${details.message}',
+      name: 'SyncService',
+    );
+    if (invoiceId != null) {
+      await _salesRepository.markAsQuarantined(
+        invoiceId,
+        reason: details.message,
+        code: details.code,
+        quarantinedAt: DateTime.now().toUtc(),
+      );
+    }
+    if (invoiceId != null && idempotencyKey != null) {
+      _salesRejectionController.add(
+        SalesRecordRejection(
+          invoiceId: invoiceId,
+          idempotencyKey: idempotencyKey,
+          status: 'REJECTED',
+          retryable: false,
+          code: details.code,
+          message: details.message,
+        ),
+      );
+    }
+  }
+
+  Future<void> _postSalesBatchEnvelope(
+    List<Map<String, Object?>> sentRecords, {
+    required bool quarantineOnNonRetryable,
+  }) async {
+    developer.log(
+      'Sales sync: posting ${sentRecords.length} records to /v1/sync/batch',
+      name: 'SyncService',
+    );
+    final response = await _dio.post(
+      '/v1/sync/batch',
+      data: {'records': sentRecords},
+      options: Options(
+        headers: {HttpHeaders.contentTypeHeader: 'application/json'},
+      ),
+    );
+    developer.log(
+      'Sales sync: response status=${response.statusCode}',
+      name: 'SyncService',
+    );
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final resultsByKey = _parseSyncResults(response.data);
+      final legacyAcceptedIds = <String>[];
+
+      for (final record in sentRecords) {
+        final invoiceId = record['invoiceId'] as String?;
+        final idempotencyKey = record['idempotencyKey'] as String?;
+        if (invoiceId == null || idempotencyKey == null) continue;
+
+        final result = resultsByKey[idempotencyKey];
+        if (result != null && result.shouldMarkSalesSynced(record)) {
+          // FD-01: the cloud APPLIED the sale and DECLARED the difference
+          // that the inventory could not back. This is NOT a failure and it
+          // does not hold the sale: it is a difference to reconcile in the
+          // backoffice. It is logged so the trail says so out loud.
+          if (result.inventoryOutcome == 'APPLIED_WITH_DIVERGENCE') {
+            developer.log(
+              '[SYNC_SALES_DIVERGENCE] sale $invoiceId was applied with an '
+              'inventory difference to reconcile (${result.message ?? 'sin detalle'})',
+              name: 'SyncService',
+            );
+          }
+          if (result.acknowledgedMovementCorrelationIds != null ||
+              result.inventoryOutcome != null) {
+            try {
+              await _salesRepository.acknowledgeSaleSync(
+                invoiceId: invoiceId,
+                outcome: result.inventoryOutcome,
+                acknowledgedCorrelationIds:
+                    result.acknowledgedMovementCorrelationIds ??
+                    const <String>[],
+              );
+            } catch (e, st) {
+              developer.log(
+                'Sales sync integrity failure for $invoiceId: $e',
+                name: 'SyncService',
+                error: e,
+                stackTrace: st,
+              );
+            }
+          } else {
+            legacyAcceptedIds.add(invoiceId);
+          }
+        } else if (result != null) {
+          if (quarantineOnNonRetryable && result.retryable == false) {
+            await _salesRepository.markAsQuarantined(
+              invoiceId,
+              reason: result.message ?? result.code ?? result.status,
+              code: result.code,
+              quarantinedAt: DateTime.now().toUtc(),
+            );
+          }
+          final rejection = SalesRecordRejection(
+            invoiceId: invoiceId,
+            idempotencyKey: idempotencyKey,
+            status: result.status,
+            code: result.code,
+            message: result.message,
+            retryable: result.retryable,
+          );
+          developer.log(
+            '[SYNC_SALES_REJECTED] per-record rejection: '
+            'invoiceId=$invoiceId status=${result.status} '
+            'code=${result.code ?? '<none>'} '
+            'retryable=${result.retryable ?? '<absent>'} '
+            'message=${result.message ?? ''}',
+            name: 'SyncService',
+          );
+          _salesRejectionController.add(rejection);
+        }
+      }
+
+      if (legacyAcceptedIds.isNotEmpty) {
+        await _salesRepository.markAsSynced(legacyAcceptedIds);
+      } else if (resultsByKey.isEmpty) {
+        final acceptedInvoiceIds = _acceptedSalesInvoiceIds(
+          sentRecords,
+          response.data,
+        );
+        if (acceptedInvoiceIds.isNotEmpty) {
+          await _salesRepository.markAsSynced(acceptedInvoiceIds);
+        }
+      }
     }
   }
 
@@ -2071,7 +2364,11 @@ class SyncService {
         'Inventory outbox: fetching unsynced movements...',
         name: 'SyncService',
       );
-      final allUnsynced = await _inventoryRepository.getUnsyncedMovements();
+      final repo = _inventoryRepository;
+      final allUnsynced = repo is BoundedMovementRepository
+          ? await (repo as BoundedMovementRepository)
+              .getUnsyncedGenericOutboxMovementsLimited(_batchEnvelopeLimit)
+          : await repo.getUnsyncedMovements();
       developer.log(
         'Inventory outbox: found ${allUnsynced.length} total unsynced movements',
         name: 'SyncService',
@@ -2193,6 +2490,16 @@ class SyncService {
           'Failed to sync purchase ${purchase.id}: ${e.message}',
           name: 'SyncService',
         );
+        // ENT-04 (catalog §6.3): the decision ORDER is the rule and lives in
+        // `purchaseRejectionAction`. A plan refusal (403 CAPABILITY_REQUIRED /
+        // 409 QUOTA_EXCEEDED) NEVER drops the purchase — discarding would
+        // destroy client work and inventory evidence. The row stays pending;
+        // rethrowing lets _runDomain record the plan block and stop retrying
+        // the domain until the entitlement snapshot changes.
+        if (purchaseRejectionAction(e) ==
+            PurchaseRejectionAction.rethrowForPlanBlock) {
+          rethrow;
+        }
         if (_isPermanentRejection(e)) {
           // The cloud refused this purchase for a reason retrying cannot fix
           // (a malformed id, a duplicate invoice, a validation failure).
@@ -3995,7 +4302,11 @@ class SyncService {
               tenantId: map['tenantId'] as String? ?? existing?.tenantId,
               taxRate: asDouble(map['taxRate']) ?? 0.0,
               isTaxExempt: map['isTaxExempt'] as bool? ?? false,
-              inventoryPolicy: map['inventoryPolicy'] as String? ?? existing?.inventoryPolicy,
+              inventoryPolicy:
+                  InventoryMapper.normalizeInventoryPolicyStorage(
+                    map['inventoryPolicy'] as String?,
+                  ) ??
+                  existing?.inventoryPolicy,
               directStockInsumoId: map['directStockInsumoId'] as String? ?? existing?.directStockInsumoId,
               imageUrl: map['imageUrl'] as String? ?? existing?.imageUrl,
             ),
@@ -5265,6 +5576,96 @@ class SyncService {
           }
         }
 
+        // 5e. Restaurant areas & tables topology hydration (#1007).
+        var restaurantAreasCount = 0;
+        var restaurantTablesCount = 0;
+        final rawRestaurantAreas = rawDeltas['restaurantAreas'];
+        if (rawRestaurantAreas is List && _database != null) {
+          final rawRestaurantTables = rawDeltas['restaurantTables'];
+          final areasList = rawRestaurantAreas
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList(growable: false);
+          final tablesList = rawRestaurantTables is List
+              ? rawRestaurantTables
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList(growable: false)
+              : const <Map<String, dynamic>>[];
+          final topoResult = await RestaurantTopologyHydration.apply(
+            _database!,
+            areas: areasList,
+            tables: tablesList,
+          );
+          restaurantAreasCount = topoResult.areasApplied;
+          restaurantTablesCount = topoResult.tablesApplied;
+        }
+
+        // 5f. BCN official exchange rate & fiscal sequence seed (#1007).
+        if (_database != null) {
+          final rawBcnRate =
+              rawDeltas['bcnOfficialExchangeRate'] ??
+              data['bcnOfficialExchangeRate'];
+          final bcnRate = asDouble(rawBcnRate);
+          if (bcnRate != null && bcnRate.isFinite && bcnRate > 0) {
+            await _database!.localConfigDao.saveConfig(
+              LocalConfigEntity(
+                key: 'bcn_official_exchange_rate',
+                value: bcnRate.toString(),
+                description:
+                    'Projected BCN official exchange rate from inbound sync',
+              ),
+            );
+          }
+
+          final rawHighestSeq =
+              rawDeltas['highestSequenceNumber'] ??
+              data['highestSequenceNumber'];
+          final highestSeq = asInt(rawHighestSeq);
+          if (highestSeq != null && highestSeq >= 0) {
+            if (highestSeq > 0) {
+              await _database!.localConfigDao.saveConfig(
+                LocalConfigEntity(
+                  key: 'dgi_cloud_highest_sequence',
+                  value: highestSeq.toString(),
+                  description:
+                      'Highest invoice sequence already issued in cloud for this tenant.',
+                ),
+              );
+            }
+            final currentSeqRow = await _database!.localConfigDao
+                .getConfigByKey('dgi_current_number');
+            final isCursorAbsentOrBlank =
+                currentSeqRow == null || currentSeqRow.value.trim().isEmpty;
+            if (isCursorAbsentOrBlank) {
+              final existingPrefixRow = await _database!.localConfigDao
+                  .getConfigByKey('dgi_prefix');
+              final existingPrefix = existingPrefixRow?.value.trim() ?? '';
+              final rawFiscal =
+                  rawDeltas['fiscalConfig'] ?? data['fiscalConfig'];
+              final fiscalMap = rawFiscal is Map
+                  ? Map<String, dynamic>.from(rawFiscal)
+                  : const <String, dynamic>{};
+              final cloudPrefix =
+                  fiscalMap['dgiPrefix']?.toString().trim() ?? '';
+              final resolvedPrefix =
+                  existingPrefix.isNotEmpty ? existingPrefix : cloudPrefix;
+              final cloudInitialSeq = asInt(fiscalMap['dgiInitialSequence']);
+              final minFromCloud = highestSeq + 1;
+              final nextStart =
+                  (cloudInitialSeq != null && cloudInitialSeq > minFromCloud)
+                      ? cloudInitialSeq
+                      : minFromCloud;
+              await DgiNumberingServiceImpl(
+                _database!.localConfigDao,
+              ).initializeRange(
+                prefix: resolvedPrefix,
+                start: nextStart,
+              );
+            }
+          }
+        }
+
         // Update local sync watermark version
         final currentVersion = data['currentVersion'];
         if (currentVersion != null) {
@@ -5293,6 +5694,8 @@ class SyncService {
           productsCount: productEntities.length,
           catalogValuesCount: catalogEntities.length,
           promotionsCount: promotionEntities.length,
+          restaurantAreasCount: restaurantAreasCount,
+          restaurantTablesCount: restaurantTablesCount,
           insumosCount: insumoEntities.length,
           recipesCount: recipeEntities.length,
           usersCount: userEntities.length,

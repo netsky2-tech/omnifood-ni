@@ -2500,6 +2500,7 @@ void main() {
       'void_reason': 'seed-void-reason',
       'sync_status': 'synced',
       'payment_status': 'paid',
+      'payment_condition': 'CREDITO',
       'customer_id': 'cust-777',
       'customer_name': 'Cliente Preservado',
       'customer_tax_id': 'J0310000001234',
@@ -2531,6 +2532,9 @@ void main() {
       'tip_amount_usd': 0.42,
       'tip_percentage': 10.0,
       'tip_eligible_base_nio': 100.5,
+      'contingency_manual_series': 'MAN-001',
+      'contingency_manual_number': '000042',
+      'contingency_manual_issued_at': '2026-09-22',
     };
 
     late AppDatabase preservationDatabase;
@@ -3223,6 +3227,328 @@ void main() {
 
       expect(withModifiers.payloadHash, isNotNull);
       expect(withModifiers.payloadHash, withoutModifiers.payloadHash);
+    });
+  });
+
+  group('#539 S3: contingency manual invoice back-entry & anti-collision', () {
+    late AppDatabase realDb;
+    late SalesRepositoryImpl realRepo;
+
+    setUpAll(() {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    });
+
+    setUp(() async {
+      realDb = await $FloorAppDatabase.inMemoryDatabaseBuilder().build();
+      await realDb.localConfigDao.saveConfig(
+        LocalConfigEntity(key: 'dgi_prefix', value: '001-001-01'),
+      );
+      await realDb.localConfigDao.saveConfig(
+        LocalConfigEntity(key: 'dgi_current_number', value: '500'),
+      );
+      await realDb.localConfigDao.saveConfig(
+        LocalConfigEntity(key: 'dgi_end_number', value: '1000'),
+      );
+      when(
+        mockNumberingService.getNextNumber(),
+      ).thenAnswer((_) async => '001-001-01-00000501');
+      when(
+        mockInventoryRepository.getProductById(any),
+      ).thenAnswer((_) async => null);
+      when(
+        mockProcessInventoryUseCase.execute(any),
+      ).thenAnswer((_) async => []);
+      when(
+        mockAuditRepository.log(any, metadata: anyNamed('metadata')),
+      ).thenAnswer((_) async {});
+
+      realRepo = SalesRepositoryImpl(
+        database: realDb,
+        invoiceDao: realDb.invoiceDao,
+        itemDao: realDb.invoiceItemDao,
+        paymentDao: realDb.paymentDao,
+        transactionDao: realDb.salesTransactionDao,
+        numberingService: mockNumberingService,
+        movementEngine: mockMovementEngine,
+        auditRepository: mockAuditRepository,
+        processInventoryUseCase: mockProcessInventoryUseCase,
+        reverseInventoryUseCase: mockReverseInventoryUseCase,
+        inventoryRepository: mockInventoryRepository,
+      );
+    });
+
+    tearDown(() async {
+      await realDb.close();
+    });
+
+    Invoice buildContInvoice(
+      String id, {
+      String? series,
+      String? number,
+      String? issuedAt,
+    }) =>
+        Invoice(
+          id: id,
+          number: 'PENDING',
+          createdAt: DateTime.utc(2026, 11, 28, 12),
+          userId: 'cashier-1',
+          subtotal: 100.0,
+          totalTax: 15.0,
+          total: 115.0,
+          terminalId: 'term-1',
+          contingencyManualSeries: series,
+          contingencyManualNumber: number,
+          contingencyManualIssuedAt: issuedAt,
+        );
+
+    test('persists all 3 contingency fields and reads them back via getInvoiceById',
+        () async {
+      final inv = buildContInvoice(
+        'cont-ok-1',
+        series: 'MAN-001',
+        number: '000042',
+        issuedAt: '2026-11-27',
+      );
+      await realRepo.saveSale(
+        invoice: inv,
+        items: const [],
+        payments: [
+          Payment(
+            id: 'pay-cont-1',
+            invoiceId: 'cont-ok-1',
+            method: PaymentMethod.cash,
+            amount: 115.0,
+            currency: 'NIO',
+          ),
+        ],
+      );
+
+      final loaded = await realRepo.getInvoiceById('cont-ok-1');
+      expect(loaded, isNotNull);
+      expect(loaded!.contingencyManualSeries, 'MAN-001');
+      expect(loaded.contingencyManualNumber, '000042');
+      expect(loaded.contingencyManualIssuedAt, '2026-11-27');
+    });
+
+    test('rejects partial/incomplete contingency fields or invalid date format',
+        () async {
+      await expectLater(
+        () => realRepo.saveSale(
+          invoice: buildContInvoice(
+            'cont-partial-1',
+            series: 'MAN-001',
+            number: null,
+            issuedAt: '2026-11-27',
+          ),
+          items: const [],
+          payments: const [],
+        ),
+        throwsArgumentError,
+      );
+
+      await expectLater(
+        () => realRepo.saveSale(
+          invoice: buildContInvoice(
+            'cont-bad-date-1',
+            series: 'MAN-001',
+            number: '000042',
+            issuedAt: '27/11/2026',
+          ),
+          items: const [],
+          payments: const [],
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('3.3.a anti-collision: rejects manual series matching dgi_prefix (case-insensitive)',
+        () async {
+      await expectLater(
+        () => realRepo.saveSale(
+          invoice: buildContInvoice(
+            'cont-col-series',
+            series: ' 001-001-01 ',
+            number: '000042',
+            issuedAt: '2026-11-27',
+          ),
+          items: const [],
+          payments: const [],
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('3.3.a anti-collision: rejects manual number/series-number matching computerized invoice number',
+        () async {
+      await expectLater(
+        () => realRepo.saveSale(
+          invoice: buildContInvoice(
+            'cont-col-num',
+            series: 'MAN-001',
+            number: '001-001-01-00000501',
+            issuedAt: '2026-11-27',
+          ),
+          items: const [],
+          payments: const [],
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('toSyncJson omits contingency keys when null/blank (hash-safe) and emits them when populated',
+        () {
+      final base = buildContInvoice('sync-1');
+      final nonContJson = SalesMapper.toSyncJson(base, const [], const []);
+      expect(nonContJson.containsKey('contingencyManualSeries'), isFalse);
+      expect(nonContJson.containsKey('contingencyManualNumber'), isFalse);
+      expect(nonContJson.containsKey('contingencyManualIssuedAt'), isFalse);
+
+      final blankCont = buildContInvoice(
+        'sync-2',
+        series: '  ',
+        number: '',
+        issuedAt: '  ',
+      );
+      final blankJson = SalesMapper.toSyncJson(blankCont, const [], const []);
+      expect(blankJson.containsKey('contingencyManualSeries'), isFalse);
+      expect(blankJson.containsKey('contingencyManualNumber'), isFalse);
+      expect(blankJson.containsKey('contingencyManualIssuedAt'), isFalse);
+
+      final withCont = buildContInvoice(
+        'sync-3',
+        series: 'MAN-001',
+        number: '000042',
+        issuedAt: '2026-11-27',
+      );
+      final contJson = SalesMapper.toSyncJson(withCont, const [], const []);
+      expect(contJson['contingencyManualSeries'], 'MAN-001');
+      expect(contJson['contingencyManualNumber'], '000042');
+      expect(contJson['contingencyManualIssuedAt'], '2026-11-27');
+    });
+  });
+
+  group('#522 S2: durable quarantine state & retry in SalesRepositoryImpl', () {
+    late AppDatabase db;
+    late SalesRepositoryImpl realRepo;
+
+    setUpAll(() {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    });
+
+    setUp(() async {
+      db = await $FloorAppDatabase.inMemoryDatabaseBuilder().build();
+      realRepo = SalesRepositoryImpl(
+        database: db,
+        invoiceDao: db.invoiceDao,
+        itemDao: db.invoiceItemDao,
+        paymentDao: db.paymentDao,
+        transactionDao: db.salesTransactionDao,
+        numberingService: MockDgiNumberingService(),
+        movementEngine: MockMovementEngine(),
+        auditRepository: MockAuditRepository(),
+        processInventoryUseCase: MockProcessSaleInventoryUseCase(),
+        reverseInventoryUseCase: MockReverseSaleInventoryUseCase(),
+        inventoryRepository: MockInventoryRepository(),
+      );
+    });
+
+    tearDown(() async {
+      await db.close();
+    });
+
+    test(
+      'markAsQuarantined persists status and metadata; getQuarantinedCount/Documents return it; retryQuarantinedDocument resets to pending with same idempotencyKey and clears metadata',
+      () async {
+        final now = DateTime.utc(2026, 7, 13, 12, 0, 0);
+        await db.invoiceDao.insertInvoice(
+          InvoiceEntity(
+            id: 'cn-q-1',
+            number: 'NC-001',
+            createdAt: now.millisecondsSinceEpoch,
+            userId: 'cashier-1',
+            subtotal: -100,
+            totalTax: -15,
+            total: -115,
+            syncStatus: 'pending',
+            paymentStatus: 'paid',
+            type: 'creditNote',
+            terminalId: 'term-1',
+            sourceSequence: 42,
+            idempotencyKey: 'credit-note:term-1:cn-q-1',
+          ),
+        );
+
+        await realRepo.markAsQuarantined(
+          'cn-q-1',
+          reason: 'Supervisor inactivo',
+          code: 'SUPERVISOR_INACTIVE',
+          quarantinedAt: now,
+        );
+
+        final afterQuarantine = await db.invoiceDao.getInvoiceById('cn-q-1');
+        expect(afterQuarantine?.syncStatus, 'quarantined');
+        expect(await realRepo.getQuarantinedCount(), 1);
+        expect(await realRepo.getUnsyncedAggregates(), isEmpty);
+
+        final docs = await realRepo.getQuarantinedDocuments();
+        expect(docs, hasLength(1));
+        expect(docs.single.invoiceId, 'cn-q-1');
+        expect(docs.single.invoiceNumber, 'NC-001');
+        expect(docs.single.documentType, 'CREDIT_NOTE');
+        expect(docs.single.total, -115);
+        expect(docs.single.reason, 'Supervisor inactivo');
+        expect(docs.single.code, 'SUPERVISOR_INACTIVE');
+        expect(docs.single.quarantinedAt, now);
+
+        await realRepo.retryQuarantinedDocument('cn-q-1');
+
+        final afterRetry = await db.invoiceDao.getInvoiceById('cn-q-1');
+        expect(afterRetry?.syncStatus, 'pending');
+        expect(afterRetry?.idempotencyKey, 'credit-note:term-1:cn-q-1');
+        expect(afterRetry?.sourceSequence, 42);
+        expect(await realRepo.getQuarantinedCount(), 0);
+        expect(await realRepo.getQuarantinedDocuments(), isEmpty);
+        expect(await realRepo.getUnsyncedAggregates(), hasLength(1));
+      },
+    );
+
+    test('markAsSynced clears any prior quarantine metadata', () async {
+      final now = DateTime.utc(2026, 7, 13, 12, 0, 0);
+      await db.invoiceDao.insertInvoice(
+        InvoiceEntity(
+          id: 'cn-q-2',
+          number: 'NC-002',
+          createdAt: now.millisecondsSinceEpoch,
+          userId: 'cashier-1',
+          subtotal: -50,
+          totalTax: -7.5,
+          total: -57.5,
+          syncStatus: 'pending',
+          paymentStatus: 'paid',
+          type: 'creditNote',
+          terminalId: 'term-1',
+          sourceSequence: 43,
+          idempotencyKey: 'credit-note:term-1:cn-q-2',
+        ),
+      );
+
+      await realRepo.markAsQuarantined(
+        'cn-q-2',
+        reason: 'Error temporal',
+        code: 'ERR',
+        quarantinedAt: now,
+      );
+      expect(await realRepo.getQuarantinedCount(), 1);
+
+      await realRepo.markAsSynced(['cn-q-2']);
+      expect(await realRepo.getQuarantinedCount(), 0);
+      expect(await realRepo.getQuarantinedDocuments(), isEmpty);
+      expect(
+        await db.localConfigDao.getConfigByKey('sync_quarantine_reasons'),
+        isNull,
+      );
     });
   });
 }

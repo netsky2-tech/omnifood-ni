@@ -117,10 +117,93 @@ class KardexViewModel extends ChangeNotifier {
     }).toList(growable: false);
   }
 
+  static const int defaultPageSize = 200;
+
+  bool _hasMore = false;
   bool get isLoading => _isLoading;
+  bool get hasMore => _hasMore;
   String get searchQuery => _searchQuery;
   KardexTypeFilter get typeFilter => _typeFilter;
   String? get errorMessage => _errorMessage;
+
+  Future<void> loadMore() async {
+    final repo = _repository;
+    if (!_hasMore || _isLoading || repo is! BoundedMovementRepository) return;
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final nextPage = await (repo as BoundedMovementRepository).getMovementsPage(
+        limit: defaultPageSize,
+        offset: _entries.length,
+      );
+      _hasMore = nextPage.length >= defaultPageSize;
+      await _populateEntries(nextPage, append: true);
+    } catch (error) {
+      _errorMessage = 'No se pudo cargar más historial Kardex local: $error';
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _populateEntries(
+    List<InventoryMovement> movements, {
+    required bool append,
+  }) async {
+    final insumoIds = movements
+        .map((movement) => movement.insumoId)
+        .where((id) => id.trim().isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    final insumos = insumoIds.isEmpty
+        ? const <Insumo>[]
+        : await _repository.getInsumosByIds(insumoIds);
+
+    if (append) {
+      final byId = <String, Insumo>{
+        for (final insumo in _availableInsumos) insumo.id: insumo,
+        for (final insumo in insumos) insumo.id: insumo,
+      };
+      _availableInsumos = byId.values.toList(growable: false);
+    } else {
+      _availableInsumos = insumos;
+    }
+
+    final insumoNames = <String, String>{
+      for (final insumo in _availableInsumos) insumo.id: insumo.name,
+    };
+    final purchases = await _repository.getPurchaseHistory();
+    final purchaseById = <String, Purchase>{
+      for (final purchase in purchases) purchase.id: purchase,
+    };
+    final alerts = await _repository.getForensicAlerts();
+    final alertCountByMovementId = _buildAlertCountByMovement(alerts);
+
+    final nextEntries = movements
+        .map(
+          (movement) => _toEntry(
+            movement,
+            insumoNames,
+            purchaseById,
+            alertCountByMovementId,
+          ),
+        )
+        .toList(growable: false);
+
+    if (!append) {
+      nextEntries.sort(
+        (left, right) => right.timestamp.compareTo(left.timestamp),
+      );
+      _entries
+        ..clear()
+        ..addAll(nextEntries);
+    } else {
+      _entries.addAll(nextEntries);
+      _entries.sort(
+        (left, right) => right.timestamp.compareTo(left.timestamp),
+      );
+    }
+  }
 
   Future<void> loadInitialData() async {
     _isLoading = true;
@@ -128,43 +211,16 @@ class KardexViewModel extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final movements = await _repository.getAllMovements();
-      final insumoIds = movements
-          .map((movement) => movement.insumoId)
-          .where((id) => id.trim().isNotEmpty)
-          .toSet()
-          .toList(growable: false);
-      final insumos = insumoIds.isEmpty
-          ? const <Insumo>[]
-          : await _repository.getInsumosByIds(insumoIds);
-
-      _availableInsumos = insumos;
-
-      final insumoNames = <String, String>{
-        for (final insumo in insumos) insumo.id: insumo.name,
-      };
-      final purchases = await _repository.getPurchaseHistory();
-      final purchaseById = <String, Purchase>{
-        for (final purchase in purchases) purchase.id: purchase,
-      };
-      final alerts = await _repository.getForensicAlerts();
-      final alertCountByMovementId = _buildAlertCountByMovement(alerts);
-
-      final nextEntries = movements
-          .map(
-            (movement) => _toEntry(
-              movement,
-              insumoNames,
-              purchaseById,
-              alertCountByMovementId,
-            ),
-          )
-          .toList(growable: false)
-        ..sort((left, right) => right.timestamp.compareTo(left.timestamp));
-
-      _entries
-        ..clear()
-        ..addAll(nextEntries);
+      final repo = _repository;
+      final movements = repo is BoundedMovementRepository
+          ? await (repo as BoundedMovementRepository).getMovementsPage(
+              limit: defaultPageSize,
+              offset: 0,
+            )
+          : await repo.getAllMovements();
+      _hasMore = repo is BoundedMovementRepository &&
+          movements.length >= defaultPageSize;
+      await _populateEntries(movements, append: false);
     } catch (error) {
       _errorMessage = 'No se pudo cargar el historial Kardex local: $error';
     } finally {

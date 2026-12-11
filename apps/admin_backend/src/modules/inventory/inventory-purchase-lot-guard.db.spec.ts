@@ -189,7 +189,12 @@ async function seedBatch(
 async function readStockAndBatchSum(
   dataSource: DataSource,
   seeded: Seeded,
-): Promise<{ stock: number; batchSum: number; purchaseDocs: number; batches: number }> {
+): Promise<{
+  stock: number;
+  batchSum: number;
+  purchaseDocs: number;
+  batches: number;
+}> {
   const stockRows = await dataSource.query(
     `SELECT stock FROM insumos WHERE id = $1`,
     [seeded.insumoId],
@@ -232,17 +237,20 @@ describe('purchase lot guard (#938) — real PostgreSQL', () => {
   it(
     'demands a lot for a NON-perishable insumo that already has a batch',
     async () => {
-      await withIsolatedSchema('lot_guard_preview', async ({ dataSource, service }) => {
-        const seeded = await seedTenant(dataSource, { isPerishable: false });
-        await seedBatch(dataSource, seeded, 5);
+      await withIsolatedSchema(
+        'lot_guard_preview',
+        async ({ dataSource, service }) => {
+          const seeded = await seedTenant(dataSource, { isPerishable: false });
+          await seedBatch(dataSource, seeded, 5);
 
-        const preview = await service.previewPurchase({
-          ...recordInput(seeded, 'PREVIEW-1'),
-          id: randomUUID(),
-        });
+          const preview = await service.previewPurchase({
+            ...recordInput(seeded, 'PREVIEW-1'),
+            id: randomUUID(),
+          });
 
-        expect(preview.requiresBatchTracking).toBe(true);
-      });
+          expect(preview.requiresBatchTracking).toBe(true);
+        },
+      );
     },
     TEST_TIMEOUT_MS,
   );
@@ -254,17 +262,20 @@ describe('purchase lot guard (#938) — real PostgreSQL', () => {
       // is still proof the insumo is tracked by lot, and `drawBatchOutflow`
       // keeps reading it. Counting only `remaining_stock > 0` would reopen the
       // exact divergence #938 describes.
-      await withIsolatedSchema('lot_guard_consumed', async ({ dataSource, service }) => {
-        const seeded = await seedTenant(dataSource, { isPerishable: false });
-        await seedBatch(dataSource, seeded, 0);
+      await withIsolatedSchema(
+        'lot_guard_consumed',
+        async ({ dataSource, service }) => {
+          const seeded = await seedTenant(dataSource, { isPerishable: false });
+          await seedBatch(dataSource, seeded, 0);
 
-        const preview = await service.previewPurchase({
-          ...recordInput(seeded, 'PREVIEW-CONSUMED'),
-          id: randomUUID(),
-        });
+          const preview = await service.previewPurchase({
+            ...recordInput(seeded, 'PREVIEW-CONSUMED'),
+            id: randomUUID(),
+          });
 
-        expect(preview.requiresBatchTracking).toBe(true);
-      });
+          expect(preview.requiresBatchTracking).toBe(true);
+        },
+      );
     },
     TEST_TIMEOUT_MS,
   );
@@ -272,24 +283,27 @@ describe('purchase lot guard (#938) — real PostgreSQL', () => {
   it(
     'refuses the purchase without a lot and leaves stock, lots and kardex untouched',
     async () => {
-      await withIsolatedSchema('lot_guard_refuse', async ({ dataSource, service }) => {
-        const seeded = await seedTenant(dataSource, { isPerishable: false });
-        await seedBatch(dataSource, seeded, 5);
-        const before = await readStockAndBatchSum(dataSource, seeded);
+      await withIsolatedSchema(
+        'lot_guard_refuse',
+        async ({ dataSource, service }) => {
+          const seeded = await seedTenant(dataSource, { isPerishable: false });
+          await seedBatch(dataSource, seeded, 5);
+          const before = await readStockAndBatchSum(dataSource, seeded);
 
-        await expect(
-          service.recordPurchase(recordInput(seeded, 'REFUSED-1')),
-        ).rejects.toThrow(
-          'This item is already tracked by lot: lotCode, receivedDate, and expirationDate are required so the batch balances do not fall behind the aggregate stock',
-        );
+          await expect(
+            service.recordPurchase(recordInput(seeded, 'REFUSED-1')),
+          ).rejects.toThrow(
+            'This item is already tracked by lot: lotCode, receivedDate, and expirationDate are required so the batch balances do not fall behind the aggregate stock',
+          );
 
-        const after = await readStockAndBatchSum(dataSource, seeded);
-        // Nothing moved: a refusal that wrote anything would BE the divergence.
-        expect(after.stock).toBe(before.stock);
-        expect(after.batchSum).toBe(before.batchSum);
-        expect(after.batches).toBe(before.batches);
-        expect(after.purchaseDocs).toBe(0);
-      });
+          const after = await readStockAndBatchSum(dataSource, seeded);
+          // Nothing moved: a refusal that wrote anything would BE the divergence.
+          expect(after.stock).toBe(before.stock);
+          expect(after.batchSum).toBe(before.batchSum);
+          expect(after.batches).toBe(before.batches);
+          expect(after.purchaseDocs).toBe(0);
+        },
+      );
     },
     TEST_TIMEOUT_MS,
   );
@@ -297,25 +311,28 @@ describe('purchase lot guard (#938) — real PostgreSQL', () => {
   it(
     'records the purchase WITH a lot and keeps stock equal to the sum of lots',
     async () => {
-      await withIsolatedSchema('lot_guard_accept', async ({ dataSource, service }) => {
-        const seeded = await seedTenant(dataSource, { isPerishable: false });
-        await seedBatch(dataSource, seeded, 5);
+      await withIsolatedSchema(
+        'lot_guard_accept',
+        async ({ dataSource, service }) => {
+          const seeded = await seedTenant(dataSource, { isPerishable: false });
+          await seedBatch(dataSource, seeded, 5);
 
-        await service.recordPurchase({
-          ...recordInput(seeded, 'ACCEPTED-1'),
-          lotCode: 'LOT-NEW',
-          receivedDate: '2026-01-03',
-          expirationDate: '2026-06-03',
-        });
+          await service.recordPurchase({
+            ...recordInput(seeded, 'ACCEPTED-1'),
+            lotCode: 'LOT-NEW',
+            receivedDate: '2026-01-03',
+            expirationDate: '2026-06-03',
+          });
 
-        const after = await readStockAndBatchSum(dataSource, seeded);
-        // quantity 2 purchase units x 1000 = 2000 consumption units.
-        expect(after.stock).toBe(2005);
-        // The invariant: the aggregate and the lot balances agree.
-        expect(after.batchSum).toBe(after.stock);
-        expect(after.batches).toBe(2);
-        expect(after.purchaseDocs).toBe(1);
-      });
+          const after = await readStockAndBatchSum(dataSource, seeded);
+          // quantity 2 purchase units x 1000 = 2000 consumption units.
+          expect(after.stock).toBe(2005);
+          // The invariant: the aggregate and the lot balances agree.
+          expect(after.batchSum).toBe(after.stock);
+          expect(after.batches).toBe(2);
+          expect(after.purchaseDocs).toBe(1);
+        },
+      );
     },
     TEST_TIMEOUT_MS,
   );
@@ -323,25 +340,28 @@ describe('purchase lot guard (#938) — real PostgreSQL', () => {
   it(
     'does not let another tenant’s batches force a lot here',
     async () => {
-      await withIsolatedSchema('lot_guard_tenant', async ({ dataSource, service }) => {
-        const tenantWithLots = await seedTenant(dataSource, {
-          isPerishable: false,
-        });
-        await seedBatch(dataSource, tenantWithLots, 5);
+      await withIsolatedSchema(
+        'lot_guard_tenant',
+        async ({ dataSource, service }) => {
+          const tenantWithLots = await seedTenant(dataSource, {
+            isPerishable: false,
+          });
+          await seedBatch(dataSource, tenantWithLots, 5);
 
-        const tenantWithoutLots = await seedTenant(dataSource, {
-          isPerishable: false,
-        });
+          const tenantWithoutLots = await seedTenant(dataSource, {
+            isPerishable: false,
+          });
 
-        const preview = await service.previewPurchase({
-          ...recordInput(tenantWithoutLots, 'PREVIEW-TENANT'),
-          id: randomUUID(),
-        });
+          const preview = await service.previewPurchase({
+            ...recordInput(tenantWithoutLots, 'PREVIEW-TENANT'),
+            id: randomUUID(),
+          });
 
-        // A tenant-scoped count that forgot `tenant_id` would answer `true`
-        // here and demand a lot for an insumo that carries none.
-        expect(preview.requiresBatchTracking).toBe(false);
-      });
+          // A tenant-scoped count that forgot `tenant_id` would answer `true`
+          // here and demand a lot for an insumo that carries none.
+          expect(preview.requiresBatchTracking).toBe(false);
+        },
+      );
     },
     TEST_TIMEOUT_MS,
   );
@@ -349,22 +369,25 @@ describe('purchase lot guard (#938) — real PostgreSQL', () => {
   it(
     'keeps buying a NON-perishable insumo with no lots without any lot field',
     async () => {
-      await withIsolatedSchema('lot_guard_nolots', async ({ dataSource, service }) => {
-        const seeded = await seedTenant(dataSource, { isPerishable: false });
+      await withIsolatedSchema(
+        'lot_guard_nolots',
+        async ({ dataSource, service }) => {
+          const seeded = await seedTenant(dataSource, { isPerishable: false });
 
-        const preview = await service.previewPurchase({
-          ...recordInput(seeded, 'PREVIEW-NOLOTS'),
-          id: randomUUID(),
-        });
-        expect(preview.requiresBatchTracking).toBe(false);
+          const preview = await service.previewPurchase({
+            ...recordInput(seeded, 'PREVIEW-NOLOTS'),
+            id: randomUUID(),
+          });
+          expect(preview.requiresBatchTracking).toBe(false);
 
-        await service.recordPurchase(recordInput(seeded, 'NOLOTS-1'));
+          await service.recordPurchase(recordInput(seeded, 'NOLOTS-1'));
 
-        const after = await readStockAndBatchSum(dataSource, seeded);
-        expect(after.stock).toBe(2000);
-        expect(after.batches).toBe(0);
-        expect(after.purchaseDocs).toBe(1);
-      });
+          const after = await readStockAndBatchSum(dataSource, seeded);
+          expect(after.stock).toBe(2000);
+          expect(after.batches).toBe(0);
+          expect(after.purchaseDocs).toBe(1);
+        },
+      );
     },
     TEST_TIMEOUT_MS,
   );
@@ -372,18 +395,21 @@ describe('purchase lot guard (#938) — real PostgreSQL', () => {
   it(
     'keeps the exact previous refusal for a perishable insumo without a lot',
     async () => {
-      await withIsolatedSchema('lot_guard_perishable', async ({ dataSource, service }) => {
-        const seeded = await seedTenant(dataSource, { isPerishable: true });
+      await withIsolatedSchema(
+        'lot_guard_perishable',
+        async ({ dataSource, service }) => {
+          const seeded = await seedTenant(dataSource, { isPerishable: true });
 
-        await expect(
-          service.recordPurchase(recordInput(seeded, 'PERISHABLE-1')),
-        ).rejects.toBeInstanceOf(BadRequestException);
-        await expect(
-          service.recordPurchase(recordInput(seeded, 'PERISHABLE-2')),
-        ).rejects.toThrow(
-          'Batch-managed purchases require lotCode, receivedDate, and expirationDate',
-        );
-      });
+          await expect(
+            service.recordPurchase(recordInput(seeded, 'PERISHABLE-1')),
+          ).rejects.toBeInstanceOf(BadRequestException);
+          await expect(
+            service.recordPurchase(recordInput(seeded, 'PERISHABLE-2')),
+          ).rejects.toThrow(
+            'Batch-managed purchases require lotCode, receivedDate, and expirationDate',
+          );
+        },
+      );
     },
     TEST_TIMEOUT_MS,
   );
@@ -394,21 +420,24 @@ describe('purchase lot guard (#938) — real PostgreSQL', () => {
       // The backend is the authority: the client flag never decides whether a
       // lot row is written, because a client that says "no batch" cannot be
       // trusted with the invariant.
-      await withIsolatedSchema('lot_guard_client', async ({ dataSource, service }) => {
-        const seeded = await seedTenant(dataSource, { isPerishable: false });
-        await seedBatch(dataSource, seeded, 5);
+      await withIsolatedSchema(
+        'lot_guard_client',
+        async ({ dataSource, service }) => {
+          const seeded = await seedTenant(dataSource, { isPerishable: false });
+          await seedBatch(dataSource, seeded, 5);
 
-        await service.recordPurchase({
-          ...recordInput(seeded, 'CLIENT-FLAG-1'),
-          lotCode: 'LOT-FROM-CLIENT',
-          receivedDate: '2026-01-03',
-          expirationDate: '2026-06-03',
-        });
+          await service.recordPurchase({
+            ...recordInput(seeded, 'CLIENT-FLAG-1'),
+            lotCode: 'LOT-FROM-CLIENT',
+            receivedDate: '2026-01-03',
+            expirationDate: '2026-06-03',
+          });
 
-        const after = await readStockAndBatchSum(dataSource, seeded);
-        expect(after.batches).toBe(2);
-        expect(after.batchSum).toBe(after.stock);
-      });
+          const after = await readStockAndBatchSum(dataSource, seeded);
+          expect(after.batches).toBe(2);
+          expect(after.batchSum).toBe(after.stock);
+        },
+      );
     },
     TEST_TIMEOUT_MS,
   );
@@ -416,26 +445,29 @@ describe('purchase lot guard (#938) — real PostgreSQL', () => {
   it(
     'treats a whitespace-only lot code as no lot and refuses the purchase',
     async () => {
-      await withIsolatedSchema('lot_guard_blank', async ({ dataSource, service }) => {
-        const seeded = await seedTenant(dataSource, { isPerishable: false });
-        await seedBatch(dataSource, seeded, 5);
+      await withIsolatedSchema(
+        'lot_guard_blank',
+        async ({ dataSource, service }) => {
+          const seeded = await seedTenant(dataSource, { isPerishable: false });
+          await seedBatch(dataSource, seeded, 5);
 
-        await expect(
-          service.recordPurchase({
-            ...recordInput(seeded, 'BLANK-LOT-1'),
-            lotCode: '   ',
-            receivedDate: '2026-01-03',
-            expirationDate: '2026-06-03',
-          }),
-        ).rejects.toThrow(
-          'This item is already tracked by lot: lotCode, receivedDate, and expirationDate are required so the batch balances do not fall behind the aggregate stock',
-        );
+          await expect(
+            service.recordPurchase({
+              ...recordInput(seeded, 'BLANK-LOT-1'),
+              lotCode: '   ',
+              receivedDate: '2026-01-03',
+              expirationDate: '2026-06-03',
+            }),
+          ).rejects.toThrow(
+            'This item is already tracked by lot: lotCode, receivedDate, and expirationDate are required so the batch balances do not fall behind the aggregate stock',
+          );
 
-        const after = await readStockAndBatchSum(dataSource, seeded);
-        expect(after.stock).toBe(5);
-        expect(after.batches).toBe(1);
-        expect(after.purchaseDocs).toBe(0);
-      });
+          const after = await readStockAndBatchSum(dataSource, seeded);
+          expect(after.stock).toBe(5);
+          expect(after.batches).toBe(1);
+          expect(after.purchaseDocs).toBe(0);
+        },
+      );
     },
     TEST_TIMEOUT_MS,
   );
@@ -443,22 +475,25 @@ describe('purchase lot guard (#938) — real PostgreSQL', () => {
   it(
     'stores the lot code trimmed',
     async () => {
-      await withIsolatedSchema('lot_guard_trim', async ({ dataSource, service }) => {
-        const seeded = await seedTenant(dataSource, { isPerishable: false });
-        await seedBatch(dataSource, seeded, 5);
+      await withIsolatedSchema(
+        'lot_guard_trim',
+        async ({ dataSource, service }) => {
+          const seeded = await seedTenant(dataSource, { isPerishable: false });
+          await seedBatch(dataSource, seeded, 5);
 
-        await service.recordPurchase({
-          ...recordInput(seeded, 'TRIM-1'),
-          lotCode: '  LOT-TRIMMED  ',
-          receivedDate: '2026-01-03',
-          expirationDate: '2026-06-03',
-        });
+          await service.recordPurchase({
+            ...recordInput(seeded, 'TRIM-1'),
+            lotCode: '  LOT-TRIMMED  ',
+            receivedDate: '2026-01-03',
+            expirationDate: '2026-06-03',
+          });
 
-        const batches = await dataSource.getRepository(Batch).find({
-          where: { tenant_id: seeded.tenantId },
-        });
-        expect(batches.map((b) => b.batch_number)).toContain('LOT-TRIMMED');
-      });
+          const batches = await dataSource.getRepository(Batch).find({
+            where: { tenant_id: seeded.tenantId },
+          });
+          expect(batches.map((b) => b.batch_number)).toContain('LOT-TRIMMED');
+        },
+      );
     },
     TEST_TIMEOUT_MS,
   );
@@ -466,26 +501,31 @@ describe('purchase lot guard (#938) — real PostgreSQL', () => {
   it(
     'writes the outflow-guard-visible moving parts for one purchase end to end',
     async () => {
-      await withIsolatedSchema('lot_guard_kardex', async ({ dataSource, service }) => {
-        const seeded = await seedTenant(dataSource, { isPerishable: false });
-        await seedBatch(dataSource, seeded, 5);
+      await withIsolatedSchema(
+        'lot_guard_kardex',
+        async ({ dataSource, service }) => {
+          const seeded = await seedTenant(dataSource, { isPerishable: false });
+          await seedBatch(dataSource, seeded, 5);
 
-        await service.recordPurchase({
-          ...recordInput(seeded, 'KARDEX-1'),
-          lotCode: 'LOT-KARDEX',
-          receivedDate: '2026-01-03',
-          expirationDate: '2026-06-03',
-        });
+          await service.recordPurchase({
+            ...recordInput(seeded, 'KARDEX-1'),
+            lotCode: 'LOT-KARDEX',
+            receivedDate: '2026-01-03',
+            expirationDate: '2026-06-03',
+          });
 
-        const movements = await dataSource.getRepository(InventoryMovement).find({
-          where: { tenant_id: seeded.tenantId },
-        });
+          const movements = await dataSource
+            .getRepository(InventoryMovement)
+            .find({
+              where: { tenant_id: seeded.tenantId },
+            });
 
-        expect(movements).toHaveLength(1);
-        expect(movements[0].type).toBe(MovementType.ENTRADA_COMPRA);
-        expect(Number(movements[0].quantity)).toBe(2000);
-        expect(Number(movements[0].newStock)).toBe(2005);
-      });
+          expect(movements).toHaveLength(1);
+          expect(movements[0].type).toBe(MovementType.ENTRADA_COMPRA);
+          expect(Number(movements[0].quantity)).toBe(2000);
+          expect(Number(movements[0].newStock)).toBe(2005);
+        },
+      );
     },
     TEST_TIMEOUT_MS,
   );

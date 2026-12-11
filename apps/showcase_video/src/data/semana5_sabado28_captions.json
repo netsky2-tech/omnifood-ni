@@ -1,0 +1,997 @@
+{
+  "source": "/tmp/sabado28_voice_timeline.wav",
+  "engine": "whisperx-aligned",
+  "language": "es",
+  "model": "small",
+  "fps": 30,
+  "word_count": 60,
+  "chunk_count": 16,
+  "words": [
+    {
+      "word": "Si",
+      "start_s": 0.091,
+      "end_s": 0.171,
+      "start_frame": 3,
+      "end_frame": 5
+    },
+    {
+      "word": "tu",
+      "start_s": 0.211,
+      "end_s": 0.291,
+      "start_frame": 6,
+      "end_frame": 9
+    },
+    {
+      "word": "caja",
+      "start_s": 0.331,
+      "end_s": 0.551,
+      "start_frame": 10,
+      "end_frame": 17
+    },
+    {
+      "word": "pierde",
+      "start_s": 0.631,
+      "end_s": 0.851,
+      "start_frame": 19,
+      "end_frame": 26
+    },
+    {
+      "word": "60",
+      "start_s": 0.871,
+      "end_s": 1.252,
+      "start_frame": 26,
+      "end_frame": 38
+    },
+    {
+      "word": "córdobas",
+      "start_s": 1.332,
+      "end_s": 1.672,
+      "start_frame": 40,
+      "end_frame": 50
+    },
+    {
+      "word": "al",
+      "start_s": 1.732,
+      "end_s": 1.792,
+      "start_frame": 52,
+      "end_frame": 54
+    },
+    {
+      "word": "día,",
+      "start_s": 1.832,
+      "end_s": 2.032,
+      "start_frame": 55,
+      "end_frame": 61
+    },
+    {
+      "word": "ya",
+      "start_s": 2.312,
+      "end_s": 2.412,
+      "start_frame": 69,
+      "end_frame": 72
+    },
+    {
+      "word": "estás",
+      "start_s": 2.452,
+      "end_s": 2.692,
+      "start_frame": 74,
+      "end_frame": 81
+    },
+    {
+      "word": "pagando",
+      "start_s": 2.753,
+      "end_s": 3.053,
+      "start_frame": 83,
+      "end_frame": 92
+    },
+    {
+      "word": "un",
+      "start_s": 3.073,
+      "end_s": 3.193,
+      "start_frame": 92,
+      "end_frame": 96
+    },
+    {
+      "word": "POS",
+      "start_s": 3.273,
+      "end_s": 3.413,
+      "start_frame": 98,
+      "end_frame": 102
+    },
+    {
+      "word": "sin",
+      "start_s": 3.433,
+      "end_s": 3.533,
+      "start_frame": 103,
+      "end_frame": 106
+    },
+    {
+      "word": "tenerlo.",
+      "start_s": 3.573,
+      "end_s": 3.893,
+      "start_frame": 107,
+      "end_frame": 117
+    },
+    {
+      "word": "Un",
+      "start_s": 4.313,
+      "end_s": 4.393,
+      "start_frame": 129,
+      "end_frame": 132
+    },
+    {
+      "word": "vuelto",
+      "start_s": 4.433,
+      "end_s": 4.634,
+      "start_frame": 133,
+      "end_frame": 139
+    },
+    {
+      "word": "mal",
+      "start_s": 4.694,
+      "end_s": 4.834,
+      "start_frame": 141,
+      "end_frame": 145
+    },
+    {
+      "word": "dado",
+      "start_s": 4.874,
+      "end_s": 5.054,
+      "start_frame": 146,
+      "end_frame": 152
+    },
+    {
+      "word": "o",
+      "start_s": 5.074,
+      "end_s": 5.094,
+      "start_frame": 152,
+      "end_frame": 153
+    },
+    {
+      "word": "un",
+      "start_s": 5.214,
+      "end_s": 5.274,
+      "start_frame": 156,
+      "end_frame": 158
+    },
+    {
+      "word": "cobro",
+      "start_s": 5.454,
+      "end_s": 5.674,
+      "start_frame": 164,
+      "end_frame": 170
+    },
+    {
+      "word": "sin",
+      "start_s": 5.734,
+      "end_s": 5.834,
+      "start_frame": 172,
+      "end_frame": 175
+    },
+    {
+      "word": "anotar",
+      "start_s": 5.874,
+      "end_s": 6.194,
+      "start_frame": 176,
+      "end_frame": 186
+    },
+    {
+      "word": "suma",
+      "start_s": 6.254,
+      "end_s": 6.635,
+      "start_frame": 188,
+      "end_frame": 199
+    },
+    {
+      "word": "1,800",
+      "start_s": 6.715,
+      "end_s": 7.115,
+      "start_frame": 201,
+      "end_frame": 213
+    },
+    {
+      "word": "córdobas",
+      "start_s": 7.195,
+      "end_s": 7.615,
+      "start_frame": 216,
+      "end_frame": 228
+    },
+    {
+      "word": "al",
+      "start_s": 7.655,
+      "end_s": 7.735,
+      "start_frame": 230,
+      "end_frame": 232
+    },
+    {
+      "word": "mes.",
+      "start_s": 7.775,
+      "end_s": 7.955,
+      "start_frame": 233,
+      "end_frame": 239
+    },
+    {
+      "word": "Con",
+      "start_s": 8.456,
+      "end_s": 8.556,
+      "start_frame": 254,
+      "end_frame": 257
+    },
+    {
+      "word": "lo",
+      "start_s": 8.596,
+      "end_s": 8.656,
+      "start_frame": 258,
+      "end_frame": 260
+    },
+    {
+      "word": "que",
+      "start_s": 8.676,
+      "end_s": 8.756,
+      "start_frame": 260,
+      "end_frame": 263
+    },
+    {
+      "word": "se",
+      "start_s": 8.776,
+      "end_s": 8.856,
+      "start_frame": 263,
+      "end_frame": 266
+    },
+    {
+      "word": "escapa",
+      "start_s": 8.876,
+      "end_s": 9.176,
+      "start_frame": 266,
+      "end_frame": 275
+    },
+    {
+      "word": "en",
+      "start_s": 9.216,
+      "end_s": 9.276,
+      "start_frame": 276,
+      "end_frame": 278
+    },
+    {
+      "word": "un",
+      "start_s": 9.316,
+      "end_s": 9.376,
+      "start_frame": 279,
+      "end_frame": 281
+    },
+    {
+      "word": "mes",
+      "start_s": 9.436,
+      "end_s": 9.556,
+      "start_frame": 283,
+      "end_frame": 287
+    },
+    {
+      "word": "ya",
+      "start_s": 9.596,
+      "end_s": 9.676,
+      "start_frame": 288,
+      "end_frame": 290
+    },
+    {
+      "word": "cubres",
+      "start_s": 9.776,
+      "end_s": 10.057,
+      "start_frame": 293,
+      "end_frame": 302
+    },
+    {
+      "word": "la",
+      "start_s": 10.097,
+      "end_s": 10.137,
+      "start_frame": 303,
+      "end_frame": 304
+    },
+    {
+      "word": "mensualidad",
+      "start_s": 10.177,
+      "end_s": 10.597,
+      "start_frame": 305,
+      "end_frame": 318
+    },
+    {
+      "word": "de",
+      "start_s": 10.637,
+      "end_s": 10.737,
+      "start_frame": 319,
+      "end_frame": 322
+    },
+    {
+      "word": "un",
+      "start_s": 10.777,
+      "end_s": 10.837,
+      "start_frame": 323,
+      "end_frame": 325
+    },
+    {
+      "word": "POS",
+      "start_s": 10.897,
+      "end_s": 10.977,
+      "start_frame": 327,
+      "end_frame": 329
+    },
+    {
+      "word": "real,",
+      "start_s": 10.997,
+      "end_s": 11.257,
+      "start_frame": 330,
+      "end_frame": 338
+    },
+    {
+      "word": "pero",
+      "start_s": 11.557,
+      "end_s": 11.657,
+      "start_frame": 347,
+      "end_frame": 350
+    },
+    {
+      "word": "con",
+      "start_s": 11.677,
+      "end_s": 11.738,
+      "start_frame": 350,
+      "end_frame": 352
+    },
+    {
+      "word": "control",
+      "start_s": 11.758,
+      "end_s": 12.238,
+      "start_frame": 353,
+      "end_frame": 367
+    },
+    {
+      "word": "en caja.",
+      "start_s": 12.278,
+      "end_s": 12.638,
+      "start_frame": 368,
+      "end_frame": 379
+    },
+    {
+      "word": "Comenta",
+      "start_s": 13.138,
+      "end_s": 13.438,
+      "start_frame": 394,
+      "end_frame": 403
+    },
+    {
+      "word": "demo",
+      "start_s": 13.478,
+      "end_s": 13.699,
+      "start_frame": 404,
+      "end_frame": 411
+    },
+    {
+      "word": "y",
+      "start_s": 13.719,
+      "end_s": 13.759,
+      "start_frame": 412,
+      "end_frame": 413
+    },
+    {
+      "word": "te",
+      "start_s": 13.799,
+      "end_s": 13.859,
+      "start_frame": 414,
+      "end_frame": 416
+    },
+    {
+      "word": "mandamos",
+      "start_s": 13.899,
+      "end_s": 14.239,
+      "start_frame": 417,
+      "end_frame": 427
+    },
+    {
+      "word": "los",
+      "start_s": 14.299,
+      "end_s": 14.399,
+      "start_frame": 429,
+      "end_frame": 432
+    },
+    {
+      "word": "planes",
+      "start_s": 14.439,
+      "end_s": 14.679,
+      "start_frame": 433,
+      "end_frame": 440
+    },
+    {
+      "word": "y",
+      "start_s": 14.699,
+      "end_s": 14.719,
+      "start_frame": 441,
+      "end_frame": 442
+    },
+    {
+      "word": "una",
+      "start_s": 14.919,
+      "end_s": 15.039,
+      "start_frame": 448,
+      "end_frame": 451
+    },
+    {
+      "word": "demo",
+      "start_s": 15.079,
+      "end_s": 15.279,
+      "start_frame": 452,
+      "end_frame": 458
+    },
+    {
+      "word": "personalizada.",
+      "start_s": 15.34,
+      "end_s": 16.04,
+      "start_frame": 460,
+      "end_frame": 481
+    }
+  ],
+  "chunks": [
+    {
+      "text": "Si tu caja pierde",
+      "start_s": 0.091,
+      "end_s": 0.851,
+      "start_frame": 3,
+      "end_frame": 26,
+      "words": [
+        {
+          "word": "Si",
+          "start_s": 0.091,
+          "end_s": 0.171,
+          "start_frame": 3,
+          "end_frame": 5
+        },
+        {
+          "word": "tu",
+          "start_s": 0.211,
+          "end_s": 0.291,
+          "start_frame": 6,
+          "end_frame": 9
+        },
+        {
+          "word": "caja",
+          "start_s": 0.331,
+          "end_s": 0.551,
+          "start_frame": 10,
+          "end_frame": 17
+        },
+        {
+          "word": "pierde",
+          "start_s": 0.631,
+          "end_s": 0.851,
+          "start_frame": 19,
+          "end_frame": 26
+        }
+      ]
+    },
+    {
+      "text": "60 córdobas al día,",
+      "start_s": 0.871,
+      "end_s": 2.032,
+      "start_frame": 26,
+      "end_frame": 61,
+      "words": [
+        {
+          "word": "60",
+          "start_s": 0.871,
+          "end_s": 1.252,
+          "start_frame": 26,
+          "end_frame": 38
+        },
+        {
+          "word": "córdobas",
+          "start_s": 1.332,
+          "end_s": 1.672,
+          "start_frame": 40,
+          "end_frame": 50
+        },
+        {
+          "word": "al",
+          "start_s": 1.732,
+          "end_s": 1.792,
+          "start_frame": 52,
+          "end_frame": 54
+        },
+        {
+          "word": "día,",
+          "start_s": 1.832,
+          "end_s": 2.032,
+          "start_frame": 55,
+          "end_frame": 61
+        }
+      ]
+    },
+    {
+      "text": "ya estás pagando un",
+      "start_s": 2.312,
+      "end_s": 3.193,
+      "start_frame": 69,
+      "end_frame": 96,
+      "words": [
+        {
+          "word": "ya",
+          "start_s": 2.312,
+          "end_s": 2.412,
+          "start_frame": 69,
+          "end_frame": 72
+        },
+        {
+          "word": "estás",
+          "start_s": 2.452,
+          "end_s": 2.692,
+          "start_frame": 74,
+          "end_frame": 81
+        },
+        {
+          "word": "pagando",
+          "start_s": 2.753,
+          "end_s": 3.053,
+          "start_frame": 83,
+          "end_frame": 92
+        },
+        {
+          "word": "un",
+          "start_s": 3.073,
+          "end_s": 3.193,
+          "start_frame": 92,
+          "end_frame": 96
+        }
+      ]
+    },
+    {
+      "text": "POS sin tenerlo.",
+      "start_s": 3.273,
+      "end_s": 3.893,
+      "start_frame": 98,
+      "end_frame": 117,
+      "words": [
+        {
+          "word": "POS",
+          "start_s": 3.273,
+          "end_s": 3.413,
+          "start_frame": 98,
+          "end_frame": 102
+        },
+        {
+          "word": "sin",
+          "start_s": 3.433,
+          "end_s": 3.533,
+          "start_frame": 103,
+          "end_frame": 106
+        },
+        {
+          "word": "tenerlo.",
+          "start_s": 3.573,
+          "end_s": 3.893,
+          "start_frame": 107,
+          "end_frame": 117
+        }
+      ]
+    },
+    {
+      "text": "Un vuelto mal dado",
+      "start_s": 4.313,
+      "end_s": 5.054,
+      "start_frame": 129,
+      "end_frame": 152,
+      "words": [
+        {
+          "word": "Un",
+          "start_s": 4.313,
+          "end_s": 4.393,
+          "start_frame": 129,
+          "end_frame": 132
+        },
+        {
+          "word": "vuelto",
+          "start_s": 4.433,
+          "end_s": 4.634,
+          "start_frame": 133,
+          "end_frame": 139
+        },
+        {
+          "word": "mal",
+          "start_s": 4.694,
+          "end_s": 4.834,
+          "start_frame": 141,
+          "end_frame": 145
+        },
+        {
+          "word": "dado",
+          "start_s": 4.874,
+          "end_s": 5.054,
+          "start_frame": 146,
+          "end_frame": 152
+        }
+      ]
+    },
+    {
+      "text": "o un cobro sin",
+      "start_s": 5.074,
+      "end_s": 5.834,
+      "start_frame": 152,
+      "end_frame": 175,
+      "words": [
+        {
+          "word": "o",
+          "start_s": 5.074,
+          "end_s": 5.094,
+          "start_frame": 152,
+          "end_frame": 153
+        },
+        {
+          "word": "un",
+          "start_s": 5.214,
+          "end_s": 5.274,
+          "start_frame": 156,
+          "end_frame": 158
+        },
+        {
+          "word": "cobro",
+          "start_s": 5.454,
+          "end_s": 5.674,
+          "start_frame": 164,
+          "end_frame": 170
+        },
+        {
+          "word": "sin",
+          "start_s": 5.734,
+          "end_s": 5.834,
+          "start_frame": 172,
+          "end_frame": 175
+        }
+      ]
+    },
+    {
+      "text": "anotar suma 1,800 córdobas",
+      "start_s": 5.874,
+      "end_s": 7.615,
+      "start_frame": 176,
+      "end_frame": 228,
+      "words": [
+        {
+          "word": "anotar",
+          "start_s": 5.874,
+          "end_s": 6.194,
+          "start_frame": 176,
+          "end_frame": 186
+        },
+        {
+          "word": "suma",
+          "start_s": 6.254,
+          "end_s": 6.635,
+          "start_frame": 188,
+          "end_frame": 199
+        },
+        {
+          "word": "1,800",
+          "start_s": 6.715,
+          "end_s": 7.115,
+          "start_frame": 201,
+          "end_frame": 213
+        },
+        {
+          "word": "córdobas",
+          "start_s": 7.195,
+          "end_s": 7.615,
+          "start_frame": 216,
+          "end_frame": 228
+        }
+      ]
+    },
+    {
+      "text": "al mes.",
+      "start_s": 7.655,
+      "end_s": 7.955,
+      "start_frame": 230,
+      "end_frame": 239,
+      "words": [
+        {
+          "word": "al",
+          "start_s": 7.655,
+          "end_s": 7.735,
+          "start_frame": 230,
+          "end_frame": 232
+        },
+        {
+          "word": "mes.",
+          "start_s": 7.775,
+          "end_s": 7.955,
+          "start_frame": 233,
+          "end_frame": 239
+        }
+      ]
+    },
+    {
+      "text": "Con lo que se",
+      "start_s": 8.456,
+      "end_s": 8.856,
+      "start_frame": 254,
+      "end_frame": 266,
+      "words": [
+        {
+          "word": "Con",
+          "start_s": 8.456,
+          "end_s": 8.556,
+          "start_frame": 254,
+          "end_frame": 257
+        },
+        {
+          "word": "lo",
+          "start_s": 8.596,
+          "end_s": 8.656,
+          "start_frame": 258,
+          "end_frame": 260
+        },
+        {
+          "word": "que",
+          "start_s": 8.676,
+          "end_s": 8.756,
+          "start_frame": 260,
+          "end_frame": 263
+        },
+        {
+          "word": "se",
+          "start_s": 8.776,
+          "end_s": 8.856,
+          "start_frame": 263,
+          "end_frame": 266
+        }
+      ]
+    },
+    {
+      "text": "escapa en un mes",
+      "start_s": 8.876,
+      "end_s": 9.556,
+      "start_frame": 266,
+      "end_frame": 287,
+      "words": [
+        {
+          "word": "escapa",
+          "start_s": 8.876,
+          "end_s": 9.176,
+          "start_frame": 266,
+          "end_frame": 275
+        },
+        {
+          "word": "en",
+          "start_s": 9.216,
+          "end_s": 9.276,
+          "start_frame": 276,
+          "end_frame": 278
+        },
+        {
+          "word": "un",
+          "start_s": 9.316,
+          "end_s": 9.376,
+          "start_frame": 279,
+          "end_frame": 281
+        },
+        {
+          "word": "mes",
+          "start_s": 9.436,
+          "end_s": 9.556,
+          "start_frame": 283,
+          "end_frame": 287
+        }
+      ]
+    },
+    {
+      "text": "ya cubres la mensualidad",
+      "start_s": 9.596,
+      "end_s": 10.597,
+      "start_frame": 288,
+      "end_frame": 318,
+      "words": [
+        {
+          "word": "ya",
+          "start_s": 9.596,
+          "end_s": 9.676,
+          "start_frame": 288,
+          "end_frame": 290
+        },
+        {
+          "word": "cubres",
+          "start_s": 9.776,
+          "end_s": 10.057,
+          "start_frame": 293,
+          "end_frame": 302
+        },
+        {
+          "word": "la",
+          "start_s": 10.097,
+          "end_s": 10.137,
+          "start_frame": 303,
+          "end_frame": 304
+        },
+        {
+          "word": "mensualidad",
+          "start_s": 10.177,
+          "end_s": 10.597,
+          "start_frame": 305,
+          "end_frame": 318
+        }
+      ]
+    },
+    {
+      "text": "de un POS real,",
+      "start_s": 10.637,
+      "end_s": 11.257,
+      "start_frame": 319,
+      "end_frame": 338,
+      "words": [
+        {
+          "word": "de",
+          "start_s": 10.637,
+          "end_s": 10.737,
+          "start_frame": 319,
+          "end_frame": 322
+        },
+        {
+          "word": "un",
+          "start_s": 10.777,
+          "end_s": 10.837,
+          "start_frame": 323,
+          "end_frame": 325
+        },
+        {
+          "word": "POS",
+          "start_s": 10.897,
+          "end_s": 10.977,
+          "start_frame": 327,
+          "end_frame": 329
+        },
+        {
+          "word": "real,",
+          "start_s": 10.997,
+          "end_s": 11.257,
+          "start_frame": 330,
+          "end_frame": 338
+        }
+      ]
+    },
+    {
+      "text": "pero con control en caja.",
+      "start_s": 11.557,
+      "end_s": 12.638,
+      "start_frame": 347,
+      "end_frame": 379,
+      "words": [
+        {
+          "word": "pero",
+          "start_s": 11.557,
+          "end_s": 11.657,
+          "start_frame": 347,
+          "end_frame": 350
+        },
+        {
+          "word": "con",
+          "start_s": 11.677,
+          "end_s": 11.738,
+          "start_frame": 350,
+          "end_frame": 352
+        },
+        {
+          "word": "control",
+          "start_s": 11.758,
+          "end_s": 12.238,
+          "start_frame": 353,
+          "end_frame": 367
+        },
+        {
+          "word": "en caja.",
+          "start_s": 12.278,
+          "end_s": 12.638,
+          "start_frame": 368,
+          "end_frame": 379
+        }
+      ]
+    },
+    {
+      "text": "Comenta DEMO y te",
+      "start_s": 13.138,
+      "end_s": 13.859,
+      "start_frame": 394,
+      "end_frame": 416,
+      "words": [
+        {
+          "word": "Comenta",
+          "start_s": 13.138,
+          "end_s": 13.438,
+          "start_frame": 394,
+          "end_frame": 403
+        },
+        {
+          "word": "DEMO",
+          "start_s": 13.478,
+          "end_s": 13.699,
+          "start_frame": 404,
+          "end_frame": 411
+        },
+        {
+          "word": "y",
+          "start_s": 13.719,
+          "end_s": 13.759,
+          "start_frame": 412,
+          "end_frame": 413
+        },
+        {
+          "word": "te",
+          "start_s": 13.799,
+          "end_s": 13.859,
+          "start_frame": 414,
+          "end_frame": 416
+        }
+      ]
+    },
+    {
+      "text": "mandamos los planes y",
+      "start_s": 13.899,
+      "end_s": 14.719,
+      "start_frame": 417,
+      "end_frame": 442,
+      "words": [
+        {
+          "word": "mandamos",
+          "start_s": 13.899,
+          "end_s": 14.239,
+          "start_frame": 417,
+          "end_frame": 427
+        },
+        {
+          "word": "los",
+          "start_s": 14.299,
+          "end_s": 14.399,
+          "start_frame": 429,
+          "end_frame": 432
+        },
+        {
+          "word": "planes",
+          "start_s": 14.439,
+          "end_s": 14.679,
+          "start_frame": 433,
+          "end_frame": 440
+        },
+        {
+          "word": "y",
+          "start_s": 14.699,
+          "end_s": 14.719,
+          "start_frame": 441,
+          "end_frame": 442
+        }
+      ]
+    },
+    {
+      "text": "una demo personalizada.",
+      "start_s": 14.919,
+      "end_s": 16.04,
+      "start_frame": 448,
+      "end_frame": 481,
+      "words": [
+        {
+          "word": "una",
+          "start_s": 14.919,
+          "end_s": 15.039,
+          "start_frame": 448,
+          "end_frame": 451
+        },
+        {
+          "word": "demo",
+          "start_s": 15.079,
+          "end_s": 15.279,
+          "start_frame": 452,
+          "end_frame": 458
+        },
+        {
+          "word": "personalizada.",
+          "start_s": 15.34,
+          "end_s": 16.04,
+          "start_frame": 460,
+          "end_frame": 481
+        }
+      ]
+    }
+  ]
+}

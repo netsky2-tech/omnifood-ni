@@ -6,6 +6,8 @@ import '../models/inventory/product_entity.dart';
 import '../models/local_config_entity.dart';
 import '../ports/activation_priming_port.dart';
 import 'fiscal_inbox_handler.dart';
+import 'restaurant_topology_hydration.dart';
+import 'sales/dgi_numbering_service_impl.dart';
 import '../../core/utils/numeric_utils.dart';
 
 /// The outcome of applying a priming payload to the local database.
@@ -189,6 +191,55 @@ class ActivationPrimingService {
       );
     }
 
+    // 3c. Auto-initialize local DGI sequence ONLY when absent or blank (never
+    //     overwriting an existing valid or corrupt non-empty cursor per D-1/D-18).
+    final isCursorAbsentOrBlank =
+        cursorEntity == null || cursorEntity.value.trim().isEmpty;
+    if (isCursorAbsentOrBlank) {
+      final existingPrefixRow =
+          await _database.localConfigDao.getConfigByKey('dgi_prefix');
+      final existingPrefix = existingPrefixRow?.value.trim() ?? '';
+      final cloudPrefix =
+          fiscalEnvelope?['dgiPrefix']?.toString().trim() ?? '';
+      final resolvedPrefix =
+          existingPrefix.isNotEmpty ? existingPrefix : cloudPrefix;
+      final cloudInitialSeq = asInt(fiscalEnvelope?['dgiInitialSequence']);
+      final minFromCloud = payload.highestSequenceNumber >= 0
+          ? payload.highestSequenceNumber + 1
+          : 1;
+      final nextStart =
+          (cloudInitialSeq != null && cloudInitialSeq > minFromCloud)
+              ? cloudInitialSeq
+              : minFromCloud;
+      await DgiNumberingServiceImpl(
+        _database.localConfigDao,
+      ).initializeRange(
+        prefix: resolvedPrefix,
+        start: nextStart,
+      );
+    }
+
+    // 3d. BCN official exchange rate projection (when delivered by priming).
+    final bcnRate = payload.bcnOfficialExchangeRate;
+    if (bcnRate != null && bcnRate.isFinite && bcnRate > 0) {
+      await _database.localConfigDao.saveConfig(
+        LocalConfigEntity(
+          key: 'bcn_official_exchange_rate',
+          value: bcnRate.toString(),
+          description: 'Projected BCN official exchange rate from priming',
+        ),
+      );
+    }
+
+    // 3e. Restaurant areas & tables topology projection (RESTAURANT / HYBRID).
+    if (payload.restaurantAreas != null) {
+      await RestaurantTopologyHydration.apply(
+        _database,
+        areas: payload.restaurantAreas!,
+        tables: payload.restaurantTables ?? const [],
+      );
+    }
+
     // 4. Record that priming happened — under the DISTINCT priming key. The
     //    inbound sync cursor `last_inbound_sync_version` is deliberately not
     //    touched: priming delivers a subset of delta types, and advancing
@@ -221,5 +272,53 @@ class ActivationPrimingService {
       fiscalOutcome: fiscalOutcome,
       serverCurrentVersion: payload.currentVersion,
     );
+  }
+
+  /// Ensures a wiped/reactivated terminal (#566) automatically receives the
+  /// tenant's fiscal projection (FX rates, DGI metadata) and initializes its
+  /// local DGI sequence cursor at `max(cloud issued) + 1` on its first online
+  /// login, without repeating the activation wizard or restarting at folio 1.
+  ///
+  /// Returns `false` immediately when both the fiscal projection and DGI
+  /// cursor are already present locally (zero network overhead on normal
+  /// logins).
+  Future<bool> primeIfNeededAfterLogin() async {
+    final currentSeqRow =
+        await _database.localConfigDao.getConfigByKey('dgi_current_number');
+    final currentSeq = int.tryParse(currentSeqRow?.value.trim() ?? '');
+    final fxRow = await _database.localConfigDao
+        .getConfigByKey(FiscalProjectionKeys.commercialExchangeRate);
+    final bcnFxRow = await _database.localConfigDao
+        .getConfigByKey('bcn_official_exchange_rate');
+    final hasFx = (fxRow?.value.trim().isNotEmpty ?? false);
+    final hasBcnFx = (bcnFxRow?.value.trim().isNotEmpty ?? false);
+    final hasSeq = currentSeq != null && currentSeq >= 1;
+
+    if (hasSeq && hasFx && hasBcnFx) {
+      return false;
+    }
+
+    await primeTerminal();
+
+    final seqAfterPrimeRow =
+        await _database.localConfigDao.getConfigByKey('dgi_current_number');
+    final seqAfterPrime = int.tryParse(seqAfterPrimeRow?.value.trim() ?? '');
+    if (seqAfterPrime == null || seqAfterPrime < 1) {
+      final cloudHighestRow = await _database.localConfigDao
+          .getConfigByKey('dgi_cloud_highest_sequence');
+      final cloudHighest = int.tryParse(cloudHighestRow?.value.trim() ?? '') ?? 0;
+      final existingPrefixRow =
+          await _database.localConfigDao.getConfigByKey('dgi_prefix');
+      final nextStart = cloudHighest >= 0 ? cloudHighest + 1 : 1;
+
+      await DgiNumberingServiceImpl(
+        _database.localConfigDao,
+      ).initializeRange(
+        prefix: existingPrefixRow?.value ?? '',
+        start: nextStart,
+      );
+    }
+
+    return true;
   }
 }

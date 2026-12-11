@@ -71,6 +71,62 @@ describe('SyncBatchEnvelopeDto', () => {
     });
   });
 
+  it('accepts the operator userId the terminal stamps on shrinkage deltas (#988)', () => {
+    // #988: the POS has sent `userId` on shrinkage movements since #653/#535,
+    // but the contract never declared it, so the runtime pipe
+    // (forbidNonWhitelisted, src/main.ts) rejected the whole batch with 400 and
+    // no SHRINKAGE movement ever reached the kardex.
+    const shrinkage = {
+      ...validRecord,
+      documentType: 'SHRINKAGE',
+      movements: [
+        {
+          insumoId: 'ins-1',
+          quantity: -500,
+          userId: 'user-1',
+          sourceDocumentType: 'SHRINKAGE',
+        },
+      ],
+    };
+    const dto = plainToInstance(SyncBatchEnvelopeDto, { records: [shrinkage] });
+    const errors = validateSync(dto, {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      forbidUnknownValues: false,
+    });
+
+    expect(errors).toHaveLength(0);
+    expect(dto.records[0].movements?.[0]).toMatchObject({
+      insumoId: 'ins-1',
+      quantity: -500,
+      userId: 'user-1',
+    });
+  });
+
+  it('still rejects undeclared movement properties at the same boundary', () => {
+    const withUnknown = {
+      ...validRecord,
+      movements: [
+        {
+          insumoId: 'ins-1',
+          quantity: 2,
+          stockAfter: 10,
+        },
+      ],
+    };
+    const dto = plainToInstance(SyncBatchEnvelopeDto, {
+      records: [withUnknown],
+    });
+    const errors = validateSync(dto, {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      forbidUnknownValues: false,
+    });
+
+    expect(errors.length).toBeGreaterThan(0);
+    expect(JSON.stringify(errors)).toContain('stockAfter');
+  });
+
   it('rejects absolute stock fields at the DTO boundary', () => {
     const dto = plainToInstance(SyncBatchEnvelopeDto, {
       records: [
@@ -543,5 +599,70 @@ describe('SyncBatchEnvelopeDto', () => {
       ],
     };
     expect(validateStrict([unknownField]).length).toBeGreaterThan(0);
+  });
+
+  it('whitelists and validates optional contingency manual reference fields (DT 09-2007 3.3.a/b)', () => {
+    const validateStrict = (records: unknown[]) => {
+      const dto = plainToInstance(SyncBatchEnvelopeDto, { records });
+      const errors = validateSync(dto, {
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        forbidUnknownValues: false,
+      });
+      return { dto, errors };
+    };
+
+    const baseSale = {
+      idempotencyKey: 'sale-cont-1',
+      sourceDeviceId: 'terminal-1',
+      sourceSequence: 10,
+      flowType: 'sales',
+      documentType: 'SALE',
+      invoice: {
+        id: 'inv-cont-1',
+        number: '001-001-01-00000010',
+        createdAt: '2026-04-15T14:00:00.000Z',
+        userId: 'user-1',
+        subtotal: 100,
+        totalTax: 15,
+        total: 115,
+        paymentStatus: 'paid',
+        items: [],
+        payments: [],
+        contingencyManualSeries: ' MAN-A ',
+        contingencyManualNumber: ' 000042 ',
+        contingencyManualIssuedAt: '2026-04-15',
+      },
+    };
+
+    const valid = validateStrict([baseSale]);
+    expect(valid.errors).toHaveLength(0);
+    expect(valid.dto.records[0].invoice).toMatchObject({
+      contingencyManualSeries: 'MAN-A',
+      contingencyManualNumber: '000042',
+      contingencyManualIssuedAt: '2026-04-15',
+    });
+
+    const badDate = validateStrict([
+      {
+        ...baseSale,
+        invoice: {
+          ...baseSale.invoice,
+          contingencyManualIssuedAt: '15/04/2026',
+        },
+      },
+    ]);
+    expect(badDate.errors.length).toBeGreaterThan(0);
+
+    const tooLongSeries = validateStrict([
+      {
+        ...baseSale,
+        invoice: {
+          ...baseSale.invoice,
+          contingencyManualSeries: 'S'.repeat(33),
+        },
+      },
+    ]);
+    expect(tooLongSeries.errors.length).toBeGreaterThan(0);
   });
 });

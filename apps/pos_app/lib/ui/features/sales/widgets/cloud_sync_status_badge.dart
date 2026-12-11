@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../../../../core/localization/label_map.dart';
 import '../../../../data/services/sync_service.dart';
 import '../../../../data/services/network_connectivity_service.dart';
+import '../../../../domain/models/sync/quarantined_sync_document.dart';
+import '../../../../domain/services/fulfillment/retention_maintenance.dart';
 import '../../../design_system/nhilos_tokens.dart';
 import '../../../design_system/responsive_layout.dart';
 
@@ -22,6 +24,25 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
   Timer? _refreshTimer;
   int _pendingCount = 0;
   int _pendingAuditCount = 0;
+  int _quarantinedCount = 0;
+  List<QuarantinedSyncDocument> _quarantinedDocs = const [];
+  RetentionMaintenance? _retentionMaintenance;
+  RetentionMaintenanceResult? _capacitySnapshot;
+
+  DeviceCapacityLevel get _capacityLevel {
+    final snapshot = _capacitySnapshot;
+    if (snapshot == null) return DeviceCapacityLevel.normal;
+    final retention = _retentionMaintenance;
+    if (retention != null) {
+      return snapshot.capacityLevel(
+        warningBytes: retention.dbSizeWarningBytes,
+        criticalBytes: retention.dbSizeCriticalBytes,
+        warningUnsynced: retention.unsyncedWarningThreshold,
+        criticalUnsynced: retention.unsyncedCriticalThreshold,
+      );
+    }
+    return snapshot.capacityLevel();
+  }
 
   /// R-16: age of the oldest unconfirmed pending item in the outbox (from
   /// [SyncService.getOldestPendingItemAge]). The badge's stall signal: when
@@ -89,6 +110,22 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
         if (mounted) setState(() {});
       });
     } catch (_) {}
+
+    try {
+      final retention = context.read<RetentionMaintenance?>();
+      if (retention != null) {
+        _retentionMaintenance = retention;
+        _capacitySnapshot = retention.latestSnapshot.value;
+        retention.latestSnapshot.addListener(_onCapacitySnapshotChanged);
+      }
+    } catch (_) {}
+  }
+
+  void _onCapacitySnapshotChanged() {
+    if (!mounted) return;
+    setState(() {
+      _capacitySnapshot = _retentionMaintenance?.latestSnapshot.value;
+    });
   }
 
   Future<void> _refreshPendingCount() async {
@@ -113,11 +150,27 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
       try {
         oldestPendingAge = await syncService.getOldestPendingItemAge();
       } catch (_) {}
+      int quarantinedCount = _quarantinedCount;
+      List<QuarantinedSyncDocument> quarantinedDocs = _quarantinedDocs;
+      try {
+        quarantinedCount = await syncService.getQuarantinedCount();
+        quarantinedDocs = await syncService.getQuarantinedDocuments();
+      } catch (_) {}
+      RetentionMaintenanceResult? capacitySnapshot = _capacitySnapshot;
+      try {
+        final retention = _retentionMaintenance ?? context.read<RetentionMaintenance?>();
+        if (retention != null) {
+          capacitySnapshot = await retention.measureCapacityOnly();
+        }
+      } catch (_) {}
       if (mounted) {
         setState(() {
           _pendingCount = count;
           _pendingAuditCount = auditCount;
           _oldestPendingAge = oldestPendingAge;
+          _quarantinedCount = quarantinedCount;
+          _quarantinedDocs = quarantinedDocs;
+          _capacitySnapshot = capacitySnapshot;
         });
       }
     } catch (_) {}
@@ -125,6 +178,9 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
 
   @override
   void dispose() {
+    _retentionMaintenance?.latestSnapshot.removeListener(
+      _onCapacitySnapshotChanged,
+    );
     _statusSub?.cancel();
     _connectivitySub?.cancel();
     _refreshTimer?.cancel();
@@ -183,20 +239,74 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
         _oldestPendingAge! > SyncService.pendingStallThreshold;
     // When the audit stream is the only thing pending, show its count on
     // the badge instead of the (zero) business outbox count.
-    final int badgeCount = auditDegraded && _pendingCount == 0
-        ? _pendingAuditCount
-        : _pendingCount;
+    // When quarantined documents exist, include them so the badge counter is visible.
+    final int badgeCount = _quarantinedCount > 0
+        ? _pendingCount + _quarantinedCount
+        : (auditDegraded && _pendingCount == 0
+            ? _pendingAuditCount
+            : _pendingCount);
 
     Color iconColor;
     IconData iconData;
     String tooltip;
 
+    // Issue #987: the advisory connectivity flag can stay offline for up to a
+    // full 30 s health-poll cycle after the backend is actually reachable
+    // (the native signal only flips the state UP after an HTTP verification,
+    // and never fires when the WiFi link itself never dropped). Because
+    // triggerManualSync() has no connectivity gate, a pass can drain the
+    // outbox inside that window; the server has then confirmed every record,
+    // and claiming "Venta local protegida — 0 pendiente(s)" is a
+    // self-contradiction. The truth signal is the server's own
+    // acknowledgement: lastSyncTime is set only when a pass completes with
+    // every domain confirmed. The reverse stays honest: an empty local queue
+    // without an accepted pass (never synced, or the last pass failed) never
+    // turns green.
+    // R3-003: green must be bound to the sync pass, not to a bare
+    // timestamp. `lastSyncTime` is stamped only by an accepted pass, but by
+    // itself it survives everything that happens afterwards: a later failed
+    // or degraded pass leaves it untouched, and the old denylist
+    // (`!= error && != syncing`) let any status it forgot about — notably
+    // `auditDegraded`, the settled state of a pass that did NOT fully
+    // confirm the device — keep the green alive. Instead of denying the
+    // known-bad states, allow only the settled states that legitimately
+    // carry the acceptance: the service announces every pass with
+    // `syncing` and settles it into `idle` (fully accepted), `error`
+    // (failed) or `auditDegraded` (partially confirmed), so a failed or
+    // degraded pass can never leave green behind and a pass in progress is
+    // never green. `offline` is the network drop AFTER that acceptance —
+    // no new pass has run, so the evidence still stands. The pre-first-pass
+    // initial `idle` is gated out by `lastSyncTime != null`.
+    final bool lastPassAcceptedByServer =
+        syncService?.lastSyncTime != null &&
+        (status == CloudSyncStatus.idle ||
+            status == CloudSyncStatus.offline);
+    final bool businessQueueEmpty =
+        _pendingCount == 0 && _pendingAuditCount == 0 && _quarantinedCount == 0;
+
     if (!isOnline || status == CloudSyncStatus.offline) {
-      // §35.4: no connection is "local sale protected", not a catastrophe.
-      // Serene amber, never alarm red.
-      iconColor = NhilosColors.warning;
-      iconData = Icons.cloud_off;
-      tooltip = 'Venta local protegida — $_pendingCount pendiente(s)';
+      if (businessQueueEmpty && lastPassAcceptedByServer) {
+        // #987: the cloud just confirmed the queue is empty — the sale is
+        // protected in the cloud, not merely locally. Render immediately;
+        // this branch is driven by the status-stream refresh that fires on
+        // every pass completion, not by the connectivity poll.
+        iconColor = NhilosColors.success;
+        iconData = Icons.cloud_done;
+        tooltip = 'Nube Sincronizada';
+      } else if (_pendingCount == 0) {
+        // #987: with zero pending business documents there is no unprotected
+        // sale, so the "local sale protected" claim (and its count) must not
+        // render. Plain offline is the honest state.
+        iconColor = NhilosColors.warning;
+        iconData = Icons.cloud_off;
+        tooltip = 'Sin Conexión (Offline)';
+      } else {
+        // §35.4: no connection is "local sale protected", not a catastrophe.
+        // Serene amber, never alarm red.
+        iconColor = NhilosColors.warning;
+        iconData = Icons.cloud_off;
+        tooltip = 'Venta local protegida — $_pendingCount pendiente(s)';
+      }
     } else if (status == CloudSyncStatus.syncing) {
       iconColor = NhilosColors.brandPrimary;
       iconData = Icons.sync;
@@ -222,10 +332,24 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
         'AUDIT_SYNC_DEGRADED_TOOLTIP',
         kAuditDegradedLabels,
       ).replaceFirst('{count}', '$_pendingAuditCount');
+    } else if (_quarantinedCount > 0) {
+      // S3: quarantined documents require operator review/retry. Calm amber
+      // NHILOS Luxury +1 warning token, never generic red alarmism.
+      iconColor = NhilosColors.warning;
+      iconData = Icons.warning_amber_rounded;
+      tooltip = _pendingCount > 0
+          ? '$_pendingCount pendiente(s) · $_quarantinedCount en cuarentena'
+          : '$_quarantinedCount documento(s) en cuarentena — requiere revisión';
     } else if (_pendingCount > 0) {
       iconColor = NhilosColors.warning;
       iconData = Icons.cloud_upload;
       tooltip = '$_pendingCount documentos pendientes de sincronizar';
+    } else if (_capacityLevel != DeviceCapacityLevel.normal) {
+      final isCritical = _capacityLevel == DeviceCapacityLevel.critical;
+      iconColor = isCritical ? NhilosColors.danger : NhilosColors.warning;
+      iconData = Icons.storage_rounded;
+      final mb = (_capacitySnapshot?.dbSizeMb ?? 0).toStringAsFixed(1);
+      tooltip = 'Almacenamiento local: $mb MB — capacidad en alerta';
     } else {
       iconColor = NhilosColors.success;
       iconData = Icons.cloud_done;
@@ -339,6 +463,10 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
           );
           statusColor = NhilosColors.warning;
           statusIcon = Icons.cloud_upload;
+        } else if (_quarantinedCount > 0) {
+          statusLabel = '$_quarantinedCount documento(s) en cuarentena';
+          statusColor = NhilosColors.warning;
+          statusIcon = Icons.warning_amber_rounded;
         } else if (_pendingCount > 0) {
           statusLabel = '$_pendingCount cambios locales pendientes';
           statusColor = NhilosColors.warning;
@@ -405,6 +533,13 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
                     label: 'Pendientes en Outbox:',
                     value: '$_pendingCount documento(s)',
                   ),
+                  if (_quarantinedCount > 0) ...[
+                    const SizedBox(height: 8),
+                    _DialogDetailRow(
+                      label: 'En cuarentena:',
+                      value: '$_quarantinedCount documento(s)',
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   // D-18: the audit stream truth lives next to the outbox
                   // row, never inside the error detail box (audit is not a
@@ -467,6 +602,45 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
                     label: 'Último Sync Exitoso:',
                     value: lastSyncStr,
                   ),
+                  if (_capacitySnapshot != null) ...[
+                    const SizedBox(height: 8),
+                    _DialogDetailRow(
+                      label: 'Base de datos local:',
+                      value:
+                          '${_capacitySnapshot!.dbSizeMb.toStringAsFixed(2)} MB '
+                          '(retención ${_capacitySnapshot!.retentionDays}d)',
+                    ),
+                    if (_capacityLevel != DeviceCapacityLevel.normal) ...[
+                      const SizedBox(height: 8),
+                      _DialogNote(
+                        color: _capacityLevel == DeviceCapacityLevel.critical
+                            ? NhilosColors.danger
+                            : NhilosColors.warning,
+                        background:
+                            _capacityLevel == DeviceCapacityLevel.critical
+                            ? NhilosColors.dangerLight
+                            : NhilosColors.warningLight,
+                        child: Text(
+                          _capacityLevel == DeviceCapacityLevel.critical
+                              ? 'Capacidad local crítica '
+                                  '(${_capacitySnapshot!.dbSizeMb.toStringAsFixed(2)} MB, '
+                                  '${_capacitySnapshot!.totalUnsyncedDepth} pendientes). '
+                                  'Sincroniza los datos pendientes o contacta a soporte.'
+                              : 'Almacenamiento local elevado '
+                                  '(${_capacitySnapshot!.dbSizeMb.toStringAsFixed(2)} MB, '
+                                  '${_capacitySnapshot!.totalUnsyncedDepth} pendientes). '
+                                  'Sincroniza cuando tengas conexión.',
+                          style: TextStyle(
+                            color: _capacityLevel == DeviceCapacityLevel.critical
+                                ? NhilosColors.danger
+                                : NhilosColors.warning,
+                            fontSize: 12,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                   if (lastError != null && lastError.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     const Text(
@@ -517,6 +691,14 @@ class _CloudSyncStatusBadgeState extends State<CloudSyncStatusBadge>
                       return _InertRecipesDetailSection(report: report);
                     },
                   ),
+                  if (_quarantinedDocs.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _QuarantinedDocumentsSection(
+                      syncService: syncService,
+                      initialDocs: _quarantinedDocs,
+                      onRetried: () => _refreshPendingCount(),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -609,6 +791,155 @@ class _StatusBanner extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _QuarantinedDocumentsSection extends StatefulWidget {
+  final SyncService? syncService;
+  final List<QuarantinedSyncDocument> initialDocs;
+  final VoidCallback onRetried;
+
+  const _QuarantinedDocumentsSection({
+    required this.syncService,
+    required this.initialDocs,
+    required this.onRetried,
+  });
+
+  @override
+  State<_QuarantinedDocumentsSection> createState() =>
+      _QuarantinedDocumentsSectionState();
+}
+
+class _QuarantinedDocumentsSectionState
+    extends State<_QuarantinedDocumentsSection> {
+  late List<QuarantinedSyncDocument> _docs;
+  String? _retryingInvoiceId;
+
+  @override
+  void initState() {
+    super.initState();
+    _docs = List<QuarantinedSyncDocument>.from(widget.initialDocs);
+  }
+
+  Future<void> _retry(QuarantinedSyncDocument doc) async {
+    final syncService = widget.syncService;
+    if (syncService == null || _retryingInvoiceId != null) return;
+    setState(() => _retryingInvoiceId = doc.invoiceId);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await syncService.retryQuarantinedDocument(doc.invoiceId);
+      final updated = await syncService.getQuarantinedDocuments();
+      widget.onRetried();
+      if (!mounted) return;
+      setState(() {
+        _docs = updated;
+        _retryingInvoiceId = null;
+      });
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Reintento ejecutado para ${doc.invoiceNumber}.',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _retryingInvoiceId = null);
+      messenger?.showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo reintentar la sincronización.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_docs.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Documentos en cuarentena',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: NhilosColors.warning,
+            fontSize: 12,
+          ),
+        ),
+        const SizedBox(height: 6),
+        for (final doc in _docs)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: NhilosColors.warningLight,
+                borderRadius: NhilosRadii.chipRadius,
+                border: Border.all(
+                  color: NhilosColors.warning.withValues(alpha: 0.30),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          doc.invoiceNumber,
+                          style: NhilosTextStyles.tabular(
+                            base: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                              color: NhilosColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Semantics(
+                        label: 'Reintentar sincronización de ${doc.invoiceNumber}',
+                        button: true,
+                        child: OutlinedButton(
+                          key: Key('retry_quarantined_doc_${doc.invoiceId}'),
+                          style: OutlinedButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                          ),
+                          onPressed: _retryingInvoiceId == doc.invoiceId
+                              ? null
+                              : () => _retry(doc),
+                          child: Text(
+                            _retryingInvoiceId == doc.invoiceId
+                                ? 'Reintentando...'
+                                : 'Reintentar',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    doc.reason,
+                    style: const TextStyle(
+                      color: NhilosColors.textSecondary,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

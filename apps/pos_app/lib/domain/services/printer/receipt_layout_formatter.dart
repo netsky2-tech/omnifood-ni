@@ -152,19 +152,34 @@ class ReceiptLayoutFormatter {
 
   /// D-17 (DT 09-2007 QUINTO): the fiscal authorization number prints at
   /// the bottom-right of the printed document. One right-aligned line when
-  /// it fits at the current width; otherwise the label sits above a wrapped
-  /// value block ([formatKeyValue] idiom). Empty value renders nothing —
-  /// absence on paper is the honest state until the business fills the
-  /// field (#548: never fabricate presence).
+  /// it fits at the current width; otherwise wrapped lines are each
+  /// right-aligned to [maxCols] so 58mm tickets never fall back to left
+  /// alignment. Empty value renders nothing — absence on paper is the
+  /// honest state until the business fills the field (#548: never fabricate
+  /// presence).
   List<String> fiscalAuthorizationLines(String? number) {
     final value = sanitizeInlineText(number ?? '');
     if (value.isEmpty) return const [];
     const label = 'Autorización DGI:';
-    final oneLine = '$label $value';
+    final oneLine = sanitizeInlineText('$label $value');
     if (oneLine.length <= maxCols) {
       return [oneLine.padLeft(maxCols)];
     }
-    return formatKeyValue(label, value);
+    final cleanLabel = sanitizeInlineText(label);
+    final wrappedValue = wrap(value, maxCols);
+    return [
+      cleanLabel.length >= maxCols ? cleanLabel : cleanLabel.padLeft(maxCols),
+      ...wrappedValue.map(
+        (line) => line.length >= maxCols ? line : line.padLeft(maxCols),
+      ),
+    ];
+  }
+
+  /// DT 09-2007 1.7/1.8: human-readable fiscal condition label.
+  static String paymentConditionLabel(String paymentCondition) {
+    return paymentCondition.trim().toUpperCase() == 'CREDITO'
+        ? 'Credito'
+        : 'Contado';
   }
 
   /// A customer-block value is printable only when it is non-blank AND is not
@@ -514,16 +529,23 @@ class ReceiptLayoutFormatter {
     final dateFormat = DateFormat('dd/MM/yyyy HH:mm');
 
     // 1. BUSINESS HEADER (Centered)
-    buffer.writeln(center(doc.businessName));
+    if (doc.businessName.trim().isNotEmpty) {
+      buffer.writeln(center(doc.businessName));
+    }
     if (doc.legalName != null && doc.legalName!.isNotEmpty) {
       buffer.writeln(center(doc.legalName!));
     }
-    if (doc.ruc != null && doc.ruc!.isNotEmpty) {
+    if (!doc.taxRegime.isControlInterno &&
+        doc.ruc != null &&
+        doc.ruc!.isNotEmpty) {
       buffer.writeln(center('RUC: ${doc.ruc!}'));
     }
 
     // Regime Identification from Canonical Company Settings
-    buffer.writeln(center(doc.taxRegime.receiptRegimeHeader));
+    if (!doc.taxRegime.isControlInterno &&
+        doc.taxRegime.receiptRegimeHeader.isNotEmpty) {
+      buffer.writeln(center(doc.taxRegime.receiptRegimeHeader));
+    }
 
     if (doc.address != null && doc.address!.isNotEmpty) {
       for (final line in wrap(doc.address!)) {
@@ -544,8 +566,18 @@ class ReceiptLayoutFormatter {
         buffer.writeln(l);
       }
     }
+    if (doc.copyLabel != null && doc.copyLabel!.trim().isNotEmpty) {
+      buffer.writeln(doubleDivider());
+      for (final l in centerLines('*** ${doc.copyLabel!.trim()} ***')) {
+        buffer.writeln(l);
+      }
+    }
     buffer.writeln(doubleDivider());
-    buffer.writeln(center(doc.documentTitle));
+    buffer.writeln(center(
+      doc.taxRegime.isControlInterno && !doc.isCreditNote
+          ? TaxRegime.controlInterno.defaultReceiptTitle
+          : doc.documentTitle,
+    ));
     buffer.writeln(center('No. ${doc.documentNumber}'));
     if (doc.isCanceled) {
       final reason = doc.voidReason?.trim().isNotEmpty == true
@@ -642,6 +674,26 @@ class ReceiptLayoutFormatter {
       }
     }
 
+    if (doc.hasContingencyReference) {
+      for (final l in centerLines('INGRESO POR CONTINGENCIA')) {
+        buffer.writeln(l);
+      }
+      final ref =
+          '${doc.contingencyManualSeries!.trim()}-${doc.contingencyManualNumber!.trim()}';
+      for (final l in formatKeyValue('Ref. Factura Manual:', ref)) {
+        buffer.writeln(l);
+      }
+      if (doc.contingencyManualIssuedAt != null &&
+          doc.contingencyManualIssuedAt!.trim().isNotEmpty) {
+        for (final l in formatKeyValue(
+          'Fecha Manual:',
+          doc.contingencyManualIssuedAt!.trim(),
+        )) {
+          buffer.writeln(l);
+        }
+      }
+    }
+
     buffer.writeln(divider('-'));
 
     // 3. ITEMS TABLE HEADER
@@ -718,8 +770,8 @@ class ReceiptLayoutFormatter {
         ? doc.grossSubtotal
         : (hasDiscount ? (doc.subtotal + doc.discountTotal) : doc.subtotal);
 
-    if (doc.taxRegime.isCuotaFija) {
-      // Cuota Fija: Subtotal & Total. Never print an IVA line or VENTA EXENTA.
+    if (!doc.taxRegime.collectsIva) {
+      // Cuota Fija & Control Interno: Subtotal & Total. Never print an IVA line or VENTA EXENTA.
       if (hasDiscount) {
         if (metrics.is80mm) {
           buffer.writeln(
@@ -813,10 +865,11 @@ class ReceiptLayoutFormatter {
               : formatTwoColumns('TOTAL CORDOBAS:', formatMoney(doc.total)),
         );
         buffer.writeln(doubleDivider());
-        for (final line in centerLines(
-          '** VENTA EXENTA DE IVA - POLITICA TEMPORAL **',
-        )) {
-          buffer.writeln(line);
+        final exemptionReason = doc.taxExemptionReason?.trim();
+        if (exemptionReason != null && exemptionReason.isNotEmpty) {
+          for (final line in centerLines(exemptionReason)) {
+            buffer.writeln(line);
+          }
         }
       } else {
         if (hasDiscount) {
@@ -919,10 +972,15 @@ class ReceiptLayoutFormatter {
     // 7. PAYMENT BREAKDOWN
     buffer.writeln(divider('-'));
     buffer.writeln(sectionHeader('DETALLE DE PAGO'));
+    // DT 09-2007 1.7/1.8: always indicate whether the invoice is Contado or Credito.
+    buffer.writeln(
+      formatTwoColumns(
+        'Condicion:',
+        paymentConditionLabel(doc.paymentCondition),
+      ),
+    );
 
-    if (doc.payments.isEmpty) {
-      buffer.writeln(formatTwoColumns('Condicion:', 'Contado'));
-    } else {
+    if (doc.payments.isNotEmpty) {
       for (final p in doc.payments) {
         final String amountFormatted;
         if (metrics.is80mm) {
@@ -964,9 +1022,11 @@ class ReceiptLayoutFormatter {
     buffer.writeln(doubleDivider());
 
     // D-17 fiscal authorization number: bottom-right of the document
-    // (DT 09-2007 QUINTO). Nothing prints when unconfigured.
-    for (final line in fiscalAuthorizationLines(doc.fiscalAuthorizationNumber)) {
-      buffer.writeln(line);
+    // (DT 09-2007 QUINTO). Nothing prints when unconfigured or CONTROL_INTERNO.
+    if (!doc.taxRegime.isControlInterno) {
+      for (final line in fiscalAuthorizationLines(doc.fiscalAuthorizationNumber)) {
+        buffer.writeln(line);
+      }
     }
 
     // Loyalty block — presentation only, inserted before the footer so the
@@ -986,10 +1046,15 @@ class ReceiptLayoutFormatter {
       }
     }
 
-    // Cuota Fija Notice
+    // Cuota Fija / Control Interno Notice
     if (doc.taxRegime.isCuotaFija) {
       buffer.writeln(center('CONTRIBUYENTE DE CUOTA FIJA'));
       buffer.writeln(center('NO RECAUDA IVA'));
+      buffer.writeln('');
+    } else if (doc.taxRegime.isControlInterno) {
+      buffer.writeln(center('DOCUMENTO NO FISCAL'));
+      buffer.writeln(center('NO VALIDO COMO FACTURA'));
+      buffer.writeln(center('SOLO CONTROL INTERNO'));
       buffer.writeln('');
     }
 
@@ -1140,25 +1205,32 @@ class ReceiptLayoutFormatter {
     }
 
     // 2. Business Header
-    builder
-        .align(EscPosAlign.center)
-        .bold(true)
-        .fontSize(EscPosFontSize.doubleWidth)
-        .textLine(marginLine(doc.businessName))
-        .fontSize(EscPosFontSize.normal)
-        .bold(false);
+    builder.align(EscPosAlign.center);
+    if (doc.businessName.trim().isNotEmpty) {
+      builder
+          .bold(true)
+          .fontSize(EscPosFontSize.doubleWidth)
+          .textLine(marginLine(doc.businessName))
+          .fontSize(EscPosFontSize.normal)
+          .bold(false);
+    }
 
     if (doc.legalName != null && doc.legalName!.isNotEmpty) {
       marginTextLine(builder, doc.legalName!);
     }
-    if (doc.ruc != null && doc.ruc!.isNotEmpty) {
+    if (!doc.taxRegime.isControlInterno &&
+        doc.ruc != null &&
+        doc.ruc!.isNotEmpty) {
       marginTextLine(builder, 'RUC: ${doc.ruc!}');
     }
 
-    builder
-        .bold(true)
-        .textLine(marginLine(doc.taxRegime.receiptRegimeHeader))
-        .bold(false);
+    if (!doc.taxRegime.isControlInterno &&
+        doc.taxRegime.receiptRegimeHeader.isNotEmpty) {
+      builder
+          .bold(true)
+          .textLine(marginLine(doc.taxRegime.receiptRegimeHeader))
+          .bold(false);
+    }
 
     if (doc.address != null && doc.address!.isNotEmpty) {
       for (final line in wrap(doc.address!)) {
@@ -1198,10 +1270,25 @@ class ReceiptLayoutFormatter {
           )
           .align(EscPosAlign.left);
     }
+    if (doc.copyLabel != null && doc.copyLabel!.trim().isNotEmpty) {
+      builder
+          .align(EscPosAlign.center)
+          .bold(true);
+      for (final l in centerLines('*** ${doc.copyLabel!.trim()} ***')) {
+        marginTextLine(builder, l);
+      }
+      builder
+          .bold(false)
+          .align(EscPosAlign.left);
+    }
     builder
         .textLine(marginLine(doubleDivider()))
         .bold(true)
-        .textLine(marginLine(doc.documentTitle))
+        .textLine(marginLine(
+          doc.taxRegime.isControlInterno && !doc.isCreditNote
+              ? TaxRegime.controlInterno.defaultReceiptTitle
+              : doc.documentTitle,
+        ))
         .textLine(marginLine('No. ${doc.documentNumber}'))
         .bold(false)
         .align(EscPosAlign.left);
@@ -1266,6 +1353,26 @@ class ReceiptLayoutFormatter {
     if (!doc.isCanceled && creditNoteReason != null) {
       for (final l in formatKeyValue('Motivo:', creditNoteReason)) {
         marginTextLine(builder, l);
+      }
+    }
+
+    if (doc.hasContingencyReference) {
+      for (final l in centerLines('INGRESO POR CONTINGENCIA')) {
+        marginTextLine(builder, l);
+      }
+      final ref =
+          '${doc.contingencyManualSeries!.trim()}-${doc.contingencyManualNumber!.trim()}';
+      for (final l in formatKeyValue('Ref. Factura Manual:', ref)) {
+        marginTextLine(builder, l);
+      }
+      if (doc.contingencyManualIssuedAt != null &&
+          doc.contingencyManualIssuedAt!.trim().isNotEmpty) {
+        for (final l in formatKeyValue(
+          'Fecha Manual:',
+          doc.contingencyManualIssuedAt!.trim(),
+        )) {
+          marginTextLine(builder, l);
+        }
       }
     }
 
@@ -1352,7 +1459,7 @@ class ReceiptLayoutFormatter {
         ? doc.grossSubtotal
         : (hasDiscountEsc ? (doc.subtotal + doc.discountTotal) : doc.subtotal);
 
-    if (doc.taxRegime.isCuotaFija) {
+    if (!doc.taxRegime.collectsIva) {
       if (hasDiscountEsc) {
         if (metrics.is80mm) {
           marginTextLine(
@@ -1479,12 +1586,13 @@ class ReceiptLayoutFormatter {
               ),
             )
             .bold(false)
-            .textLine(marginLine(doubleDivider()))
-            .align(EscPosAlign.center);
-        for (final line in centerLines(
-          '** VENTA EXENTA DE IVA - POLITICA TEMPORAL **',
-        )) {
-          marginTextLine(builder, line);
+            .textLine(marginLine(doubleDivider()));
+        final exemptionReasonEsc = doc.taxExemptionReason?.trim();
+        if (exemptionReasonEsc != null && exemptionReasonEsc.isNotEmpty) {
+          builder.align(EscPosAlign.center);
+          for (final line in centerLines(exemptionReasonEsc)) {
+            marginTextLine(builder, line);
+          }
         }
         builder.align(EscPosAlign.left);
       } else {
@@ -1620,9 +1728,16 @@ class ReceiptLayoutFormatter {
         .textLine(marginLine(sectionHeader('DETALLE DE PAGO')))
         .align(EscPosAlign.left);
 
-    if (doc.payments.isEmpty) {
-      marginTextLine(builder, formatTwoColumns('Condicion:', 'Contado'));
-    } else {
+    // DT 09-2007 1.7/1.8: always indicate whether the invoice is Contado or Credito.
+    marginTextLine(
+      builder,
+      formatTwoColumns(
+        'Condicion:',
+        paymentConditionLabel(doc.paymentCondition),
+      ),
+    );
+
+    if (doc.payments.isNotEmpty) {
       for (final p in doc.payments) {
         final String amountFormatted;
         if (metrics.is80mm) {
@@ -1668,15 +1783,17 @@ class ReceiptLayoutFormatter {
     marginTextLine(builder, doubleDivider()).align(EscPosAlign.center);
 
     // D-17 fiscal authorization number: bottom-right of the document
-    // (DT 09-2007 QUINTO). Nothing prints when unconfigured.
-    final authorizationLines =
-        fiscalAuthorizationLines(doc.fiscalAuthorizationNumber);
-    if (authorizationLines.isNotEmpty) {
-      builder.align(EscPosAlign.right);
-      for (final line in authorizationLines) {
-        marginTextLine(builder, line.trim());
+    // (DT 09-2007 QUINTO). Nothing prints when unconfigured or CONTROL_INTERNO.
+    if (!doc.taxRegime.isControlInterno) {
+      final authorizationLines =
+          fiscalAuthorizationLines(doc.fiscalAuthorizationNumber);
+      if (authorizationLines.isNotEmpty) {
+        builder.align(EscPosAlign.right);
+        for (final line in authorizationLines) {
+          marginTextLine(builder, line.trim());
+        }
+        builder.align(EscPosAlign.left);
       }
-      builder.align(EscPosAlign.left);
     }
 
     // First issuance only — see the canonical text renderer for the decision
@@ -1692,6 +1809,11 @@ class ReceiptLayoutFormatter {
         builder,
         'CONTRIBUYENTE DE CUOTA FIJA',
       ).textLine(marginLine('NO RECAUDA IVA')).feedLines(1);
+    } else if (doc.taxRegime.isControlInterno) {
+      marginTextLine(builder, 'DOCUMENTO NO FISCAL')
+          .textLine(marginLine('NO VALIDO COMO FACTURA'))
+          .textLine(marginLine('SOLO CONTROL INTERNO'))
+          .feedLines(1);
     }
 
     final footerMsg = doc.footerMessage ?? '*** GRACIAS POR SU COMPRA ***';

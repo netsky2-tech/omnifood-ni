@@ -39,3 +39,9 @@ export class ListPurchasesQueryDto {
   @Max(500)
   limit?: number;
 }
+
+export class ExportPurchasesQueryDto extends ListPurchasesQueryDto {
+  @IsOptional()
+  @IsString()
+  format?: string;
+}

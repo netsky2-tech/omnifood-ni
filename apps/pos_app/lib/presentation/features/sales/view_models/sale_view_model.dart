@@ -27,6 +27,7 @@ import '../../../../data/mappers/sales_mapper.dart';
 import '../../../../data/mappers/customer_mapper.dart';
 import '../../../../data/models/customer/customer_entity.dart';
 import '../../../../domain/models/config/printer_config.dart';
+import '../../../../domain/models/printer/receipt_document.dart';
 import 'package:pos_app/domain/services/sales/table_order_service.dart';
 import 'package:pos_app/domain/services/sales/promotions_engine.dart';
 import 'package:pos_app/domain/services/sales/loyalty_service.dart';
@@ -657,6 +658,36 @@ class SaleViewModel extends ChangeNotifier {
     _buzzerNumber = (number != null && number.trim().isNotEmpty)
         ? number.trim()
         : null;
+    notifyListeners();
+  }
+
+  String? _contingencyManualSeries;
+  String? _contingencyManualNumber;
+  String? _contingencyManualIssuedAt;
+
+  String? get contingencyManualSeries => _contingencyManualSeries;
+  String? get contingencyManualNumber => _contingencyManualNumber;
+  String? get contingencyManualIssuedAt => _contingencyManualIssuedAt;
+  bool get hasContingencyManualReference =>
+      (_contingencyManualSeries?.trim().isNotEmpty ?? false) &&
+      (_contingencyManualNumber?.trim().isNotEmpty ?? false) &&
+      (_contingencyManualIssuedAt?.trim().isNotEmpty ?? false);
+
+  void setContingencyManualReference({
+    required String series,
+    required String number,
+    required String issuedAt,
+  }) {
+    _contingencyManualSeries = series.trim();
+    _contingencyManualNumber = number.trim();
+    _contingencyManualIssuedAt = issuedAt.trim();
+    notifyListeners();
+  }
+
+  void clearContingencyManualReference() {
+    _contingencyManualSeries = null;
+    _contingencyManualNumber = null;
+    _contingencyManualIssuedAt = null;
     notifyListeners();
   }
 
@@ -1701,12 +1732,15 @@ class SaleViewModel extends ChangeNotifier {
     }
   }
 
+  bool _isDisposed = false;
+
   HoldTicket? _activeLoadedHoldTicket;
   HoldTicket? get activeLoadedHoldTicket => _activeLoadedHoldTicket;
   String? get activeTableId => _activeLoadedHoldTicket?.tableId;
 
   Future<void> loadHoldTickets() async {
     _holdTickets = await _tableOrderService.getAllOpenOrders();
+    if (_isDisposed) return;
     notifyListeners();
   }
 
@@ -2033,6 +2067,9 @@ class SaleViewModel extends ChangeNotifier {
     _tipType = TipType.none;
     _customTipPercentage = 0.0;
     _fixedTipAmount = 0.0;
+    _contingencyManualSeries = null;
+    _contingencyManualNumber = null;
+    _contingencyManualIssuedAt = null;
     notifyListeners();
   }
 
@@ -2278,6 +2315,15 @@ class SaleViewModel extends ChangeNotifier {
       tipAmountUsd: hasTip ? tip.tipAmountUsd : null,
       tipPercentage: hasTip ? tip.effectivePercentage : null,
       tipEligibleBaseNio: hasTip ? tip.subtotalNio : null,
+      contingencyManualSeries: hasContingencyManualReference
+          ? _contingencyManualSeries!.trim()
+          : null,
+      contingencyManualNumber: hasContingencyManualReference
+          ? _contingencyManualNumber!.trim()
+          : null,
+      contingencyManualIssuedAt: hasContingencyManualReference
+          ? _contingencyManualIssuedAt!.trim()
+          : null,
     );
 
     final payments = customPayments != null && customPayments.isNotEmpty
@@ -2312,6 +2358,9 @@ class SaleViewModel extends ChangeNotifier {
         ? _terminalId.trim()
         : 'TERM-01';
 
+    final liquidatedTicket = _activeLoadedHoldTicket;
+    var liquidatedAtomically = false;
+
     try {
       final prepService = CheckoutInventoryPreparationService(_database);
       final prepResult = await prepService.prepare(
@@ -2322,11 +2371,24 @@ class SaleViewModel extends ChangeNotifier {
         terminalId: effectiveTerminalId,
       );
 
-      await _salesRepository.saveSale(
-        invoice: prepResult.invoice,
-        items: prepResult.items,
-        payments: payments,
-      );
+      final salesRepository = _salesRepository;
+      if (liquidatedTicket != null &&
+          salesRepository is AtomicHoldTicketSaleRepository) {
+        await (salesRepository as AtomicHoldTicketSaleRepository)
+            .saveSaleLiquidatingHoldTicket(
+              invoice: prepResult.invoice,
+              items: prepResult.items,
+              payments: payments,
+              holdTicketId: liquidatedTicket.id,
+            );
+        liquidatedAtomically = true;
+      } else {
+        await salesRepository.saveSale(
+          invoice: prepResult.invoice,
+          items: prepResult.items,
+          payments: payments,
+        );
+      }
 
       // Fire-and-forget: trigger cloud sync after 3s debounce
       // (batches rapid consecutive sales into one sync pass)
@@ -2488,11 +2550,9 @@ class SaleViewModel extends ChangeNotifier {
       }
       final invoiceToProcess = savedInvoice ?? invoice;
 
-      if (_activeLoadedHoldTicket != null) {
+      if (liquidatedTicket != null) {
         // Issue #785 (legacy-path parity): a sale resumed from a hold ticket
-        // must reach the kitchen exactly like a direct counter sale. Dispatch
-        // BEFORE liquidation so the kitchen comanda exists even if the hold
-        // liquidation fails.
+        // must reach the kitchen exactly like a direct counter sale.
         await _dispatchCartToKitchen(
           invoiceId: invoiceId,
           invoiceNumber: invoiceToProcess.number,
@@ -2500,7 +2560,9 @@ class SaleViewModel extends ChangeNotifier {
           effectiveCustomerName: effectiveCustomerName,
           waiterName: user.name,
         );
-        await _tableOrderService.liquidateOrder(_activeLoadedHoldTicket!.id);
+        if (!liquidatedAtomically) {
+          await _tableOrderService.liquidateOrder(liquidatedTicket.id);
+        }
         _activeLoadedHoldTicket = null;
         // K1 (device verification): liquidateOrder deletes the SQLite row, but
         // _holdTickets is the list the recall dialog renders. Without this
@@ -2575,7 +2637,9 @@ class SaleViewModel extends ChangeNotifier {
         if (printerConfig.autoPrintInvoice) {
           // #539 S1.3 (AC-3): same configuration warning as the reprint path.
           final checkoutAuthNumber = printerConfig.dgiAuthorizationCode;
-          if (checkoutAuthNumber == null ||
+          if (_companyTaxRegime?.isControlInterno == true) {
+            _fiscalConfigWarning = null;
+          } else if (checkoutAuthNumber == null ||
               checkoutAuthNumber.trim().isEmpty) {
             _fiscalConfigWarning =
                 'Falta el Código / Resolución de Autorización DGI (CAFD). '
@@ -2584,27 +2648,73 @@ class SaleViewModel extends ChangeNotifier {
           } else {
             _fiscalConfigWarning = null;
           }
-          final printResult = await activePrinterPort.printInvoice(
-            invoiceToPrint,
-            items: items,
-            payments: payments,
-            businessName: printerConfig.headerBusinessName,
-            legalName: printerConfig.headerLegalName,
-            ruc: printerConfig.fiscalRuc,
-            address: printerConfig.headerAddress,
-            phone: printerConfig.headerPhone,
-            cashierName: user.name,
-            logoRasterBytes: logoRasterBytes,
-            taxRegime: _companyTaxRegime!,
-            isTaxExempt: _isGlobalTaxExempt,
-            paperWidthMm: printerConfig.paperWidthMm,
-            loyaltyFeedback: _lastPostPaidFeedback,
-            fiscalAuthorizationNumber: checkoutAuthNumber,
-          );
+          final isContingencyBackEntry =
+              (invoiceToPrint.contingencyManualSeries?.trim().isNotEmpty ??
+                  false) &&
+              (invoiceToPrint.contingencyManualNumber?.trim().isNotEmpty ??
+                  false);
 
-          if (!printResult.isSuccess) {
-            _lastPrintError =
-                printResult.message ?? 'Error de impresión en hardware';
+          if (isContingencyBackEntry) {
+            // #539 S3 (DT 09-2007 3.3.b): print ORIGINAL and COPIA automatically.
+            for (final copyLabel in const [
+              'ORIGINAL',
+              'COPIA - ADJUNTAR COPIA MANUAL',
+            ]) {
+              final doc = ReceiptDocument.fromInvoice(
+                invoiceToPrint,
+                items: items,
+                payments: payments,
+                businessName: printerConfig.headerBusinessName,
+                legalName: printerConfig.headerLegalName,
+                ruc: printerConfig.fiscalRuc,
+                address: printerConfig.headerAddress,
+                phone: printerConfig.headerPhone,
+                cashierName: user.name,
+                customerRuc: invoiceToPrint.customerTaxId,
+                logoRasterBytes: logoRasterBytes,
+                taxRegime: _companyTaxRegime!,
+                isTaxExempt: _isGlobalTaxExempt,
+                loyaltyFeedback: _lastPostPaidFeedback,
+                fiscalAuthorizationNumber: checkoutAuthNumber,
+                footerMessage: printerConfig.legalFooter,
+                taxExemptionReason: printerConfig.taxExemptionReason,
+                copyLabel: copyLabel,
+              );
+              final copyResult = await activePrinterPort.printReceiptDocument(
+                doc,
+                paperWidthMm: printerConfig.paperWidthMm,
+              );
+              if (!copyResult.isSuccess) {
+                _lastPrintError =
+                    copyResult.message ?? 'Error de impresión en hardware';
+              }
+            }
+          } else {
+            final printResult = await activePrinterPort.printInvoice(
+              invoiceToPrint,
+              items: items,
+              payments: payments,
+              businessName: printerConfig.headerBusinessName,
+              legalName: printerConfig.headerLegalName,
+              ruc: printerConfig.fiscalRuc,
+              address: printerConfig.headerAddress,
+              phone: printerConfig.headerPhone,
+              cashierName: user.name,
+              customerRuc: invoiceToPrint.customerTaxId,
+              logoRasterBytes: logoRasterBytes,
+              taxRegime: _companyTaxRegime!,
+              isTaxExempt: _isGlobalTaxExempt,
+              paperWidthMm: printerConfig.paperWidthMm,
+              loyaltyFeedback: _lastPostPaidFeedback,
+              fiscalAuthorizationNumber: checkoutAuthNumber,
+              footerMessage: printerConfig.legalFooter,
+              taxExemptionReason: printerConfig.taxExemptionReason,
+            );
+
+            if (!printResult.isSuccess) {
+              _lastPrintError =
+                  printResult.message ?? 'Error de impresión en hardware';
+            }
           }
         }
 
@@ -2618,7 +2728,7 @@ class SaleViewModel extends ChangeNotifier {
             timestamp: DateTime.now(),
             items: items,
             buzzerNumber: int.tryParse(effectiveBuzzer ?? ''),
-            tableName: _activeLoadedHoldTicket?.name,
+            tableName: liquidatedTicket?.name ?? _activeLoadedHoldTicket?.name,
           );
         }
       } catch (e) {
@@ -2679,6 +2789,10 @@ class SaleViewModel extends ChangeNotifier {
                 'No se pudo autorizar el inventario para la venta. Verificá la configuración del producto o avisá al encargado.';
             break;
         }
+      } else if (e is ArgumentError &&
+          e.message is String &&
+          (e.message as String).trim().isNotEmpty) {
+        _errorMessage = (e.message as String).trim();
       } else {
         // Go-live fix (NHILOS §4.1): user-facing copy never carries raw
         // errors, UUIDs or English data-layer text. The repository's
@@ -2843,7 +2957,9 @@ class SaleViewModel extends ChangeNotifier {
       final fiscalAuthorizationNumber = fromSnapshot
           ? fiscalHeader['fiscalAuthorizationNumber']?.toString()
           : config.dgiAuthorizationCode;
-      if (fiscalAuthorizationNumber == null ||
+      if (effectiveRegime.isControlInterno) {
+        _fiscalConfigWarning = null;
+      } else if (fiscalAuthorizationNumber == null ||
           fiscalAuthorizationNumber.trim().isEmpty) {
         _fiscalConfigWarning =
             'Falta el Código / Resolución de Autorización DGI (CAFD). '
@@ -2868,6 +2984,7 @@ class SaleViewModel extends ChangeNotifier {
         phone: fromSnapshot ? fiscalHeader['phone'] : config.headerPhone,
         cashierName: cashierName,
         cajaLabel: cajaLabel,
+        customerRuc: invoice.customerTaxId,
         logoRasterBytes: logoRasterBytes,
         taxRegime: effectiveRegime,
         isTaxExempt: invoice.globalTaxOverride,
@@ -2876,6 +2993,8 @@ class SaleViewModel extends ChangeNotifier {
         isReprint: isReprint,
         reprintAt: reprintAt,
         originDocumentReference: originDocumentReference,
+        footerMessage: config.legalFooter,
+        taxExemptionReason: config.taxExemptionReason,
       );
 
       if (!res.isSuccess) {
@@ -3313,6 +3432,7 @@ class SaleViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
     _syncDebounceTimer?.cancel();
     _syncSubscription?.cancel();
     super.dispose();

@@ -97,6 +97,11 @@ class HardwareSettingsView extends StatelessWidget {
                                 icon: Icon(Icons.bluetooth),
                               ),
                               ButtonSegment(
+                                value: PrinterDriverType.none,
+                                label: Text('Sin impresora'),
+                                icon: Icon(Icons.print_disabled),
+                              ),
+                              ButtonSegment(
                                 value: PrinterDriverType.mock,
                                 label: Text('Simulador'),
                                 icon: Icon(Icons.computer),
@@ -120,6 +125,94 @@ class HardwareSettingsView extends StatelessWidget {
                                     }
                                   },
                           ),
+                        ),
+                        const SizedBox(height: 8),
+                        if (viewModel.selectedDriverCompatibilityWarning !=
+                            null) ...[
+                          Container(
+                            key: const Key(
+                                'driver_hardware_incompatible_banner'),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.amber.shade50,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.amber.shade700),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      Icons.warning_amber_rounded,
+                                      color: Colors.amber.shade900,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        viewModel
+                                            .selectedDriverCompatibilityWarning!,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: Colors.amber.shade900,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                TextButton(
+                                  key: const Key(
+                                      'switch_to_none_driver_button'),
+                                  onPressed: () {
+                                    if (profileUnconfigured) {
+                                      viewModel.selectDriverType(
+                                          PrinterDriverType.none);
+                                    } else {
+                                      viewModel
+                                          .setDriverType(PrinterDriverType.none);
+                                    }
+                                  },
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Colors.amber.shade900,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 4),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  child: const Text(
+                                    'Usar "Sin impresora (BYOD)"',
+                                    style:
+                                        TextStyle(fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        Text(
+                          'Simulador: Impresión simulada (solo pruebas / demo) — no válida para activación en producción.',
+                          key: const Key('mock_driver_hint'),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: Colors.blueGrey.shade700),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Sin impresora (BYOD): operación solo digital sin impresora física (activa con advertencia).',
+                          key: const Key('none_driver_hint'),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: Colors.blueGrey.shade700),
                         ),
                       ],
                     ),
@@ -500,10 +593,11 @@ class HardwareSettingsView extends StatelessWidget {
     // decides the copy, never the status the double reports.
     if (viewModel.config.driverType == PrinterDriverType.mock) {
       statusColor = Colors.blueGrey;
-      statusTitle = 'Modo Simulador (sin impresora física)';
+      statusTitle = 'Modo Simulador — Impresión simulada (solo pruebas / demo)';
       statusDescription =
-          'Este terminal no tiene una impresora configurada: los comprobantes '
-          'no se imprimen. Elegí Sunmi V2s o Q80 / iPos cuando la impresora '
+          'Este terminal no tiene una impresora física configurada: los '
+          'comprobantes no se imprimen y no es válida para activación en '
+          'producción. Elegí Sunmi V2s o Q80 / iPos cuando la impresora '
           'esté conectada.';
       statusIcon = Icons.info;
     }

@@ -6,7 +6,11 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { InboundSyncService } from '../../sales/services/inbound-sync.service';
-import type { InboundSyncResponseDto } from '../../sales/dto/inbound-sync.dto';
+import type {
+  InboundRestaurantAreaDeltaDto,
+  InboundRestaurantTableDeltaDto,
+  InboundSyncResponseDto,
+} from '../../sales/dto/inbound-sync.dto';
 import type { FiscalConfigSnapshot } from '../dto/fiscal-config-version.dto';
 import { runInTenantTransaction } from '../../../core/database/tenant-transaction';
 import { FiscalSequenceRecoveryRequiredException } from '../exceptions/fiscal-sequence-recovery-required.exception';
@@ -20,7 +24,8 @@ import { readHighestInvoiceSequence } from './fiscal-sequence-watermark';
  * place on a human-authenticated catalog pull. Restricting the requested
  * types is the first layer; the response mapping below is the second.
  */
-export const TERMINAL_PRIMING_REQUESTED_TYPES = 'products,catalogvalues,fiscal';
+export const TERMINAL_PRIMING_REQUESTED_TYPES =
+  'products,catalogvalues,fiscal,topology';
 
 export interface TerminalPrimingProductDto {
   id: string;
@@ -56,6 +61,10 @@ export interface TerminalPrimingDeltasDto {
   products: TerminalPrimingProductDto[];
   catalogValues: TerminalPrimingCatalogValueDto[];
   fiscalConfig?: FiscalConfigSnapshot | null;
+  restaurantAreas?: InboundRestaurantAreaDeltaDto[];
+  restaurantTables?: InboundRestaurantTableDeltaDto[];
+  bcnOfficialExchangeRate?: number | null;
+  bcnOfficialExchangeRateDate?: string | null;
 }
 
 export interface TerminalPrimingResponseDto {
@@ -65,6 +74,8 @@ export interface TerminalPrimingResponseDto {
   highestSequenceNumber?: number;
   deltas: TerminalPrimingDeltasDto;
   fiscalConfig?: FiscalConfigSnapshot | null;
+  bcnOfficialExchangeRate?: number | null;
+  bcnOfficialExchangeRateDate?: string | null;
 }
 
 /**
@@ -208,6 +219,11 @@ export class TerminalPrimingService {
     envelope: InboundSyncResponseDto,
     highestSequenceNumber = 0,
   ): TerminalPrimingResponseDto {
+    const hasRestaurantAreas = Array.isArray(envelope.deltas.restaurantAreas);
+    const hasRestaurantTables = Array.isArray(envelope.deltas.restaurantTables);
+    const bcnRate = envelope.bcnOfficialExchangeRate;
+    const bcnDate = envelope.bcnOfficialExchangeRateDate;
+
     return {
       status: envelope.status,
       serverTime: envelope.serverTime,
@@ -217,8 +233,26 @@ export class TerminalPrimingService {
         products: envelope.deltas.products,
         catalogValues: envelope.deltas.catalogValues,
         fiscalConfig: envelope.deltas.fiscalConfig ?? null,
+        ...(hasRestaurantAreas
+          ? { restaurantAreas: envelope.deltas.restaurantAreas }
+          : {}),
+        ...(hasRestaurantTables
+          ? { restaurantTables: envelope.deltas.restaurantTables }
+          : {}),
+        ...(bcnRate != null
+          ? {
+              bcnOfficialExchangeRate: bcnRate,
+              bcnOfficialExchangeRateDate: bcnDate ?? null,
+            }
+          : {}),
       },
       fiscalConfig: envelope.fiscalConfig ?? null,
+      ...(bcnRate != null
+        ? {
+            bcnOfficialExchangeRate: bcnRate,
+            bcnOfficialExchangeRateDate: bcnDate ?? null,
+          }
+        : {}),
     };
   }
 }

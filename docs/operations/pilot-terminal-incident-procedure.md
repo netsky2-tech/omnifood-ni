@@ -96,12 +96,11 @@ When the system comes back, the manual tickets are **not** finished business. Th
 
 Steps:
 1. Collect every used manual form (original issued to customer; **keep the duplicate**).
-2. Enter each as a computerized invoice **in the same order** as the manual numbering.
-3. Annotate each computerized invoice with the manual number it replaces.
-4. Print each in **original and duplicate**; staple the manual duplicate to it as support.
-5. Give the accountant the reconciliation list (manual number ↔ system number ↔ amount) the same day.
-
-**Product reality:** step 3 has **no field in our system today** — there is no way to record "this invoice replaces manual ticket N". The workaround until #539 S3 lands is a paper register kept with the fiscal binder and the accountant notified the same day. **That is a workaround, not compliance**, and it is why #539 S3 sits in the gate (#531 G5.4) rather than the backlog.
+2. In the POS, open the **"Contingencia Manual"** back-entry flow and enter each ticket **in the same order** as the manual numbering, recording the manual **series**, **number**, and **issue date** (`YYYY-MM-DD`).
+   - The POS and backend enforce **anti-collision** against the computerized `dgi_prefix` (DT 09-2007 3.3.a: manual series must differ from the computerized series) and persist the cross-reference note (`contingency_manual_series`, `contingency_manual_number`, `contingency_manual_issued_at`).
+3. The POS automatically prints the computerized invoice twice — **`ORIGINAL`** and **`COPIA - ADJUNTAR COPIA MANUAL`** — with the manual invoice cross-reference printed on both copies.
+4. Staple the manual duplicate (`copia de la facturación manual`) to the computerized `COPIA` as fiscal support.
+5. Once online, verify cloud sync and audit the back-entered tickets in the **Owner Dashboard → Ventas → Notas de Crédito** using the **"Solo contingencia manual"** filter (`Contingencia manual` badge + `Ref. manual: <SERIE>-<NUM> · <YYYY-MM-DD>`), and deliver the reconciliation list (manual number ↔ system number ↔ amount) to the accountant the same day.
 
 ## What this procedure does NOT fix
 
@@ -112,6 +111,20 @@ It is a containment and evidence plan, not a substitute for the code work. Three
 - **#520 / #532 T1** — identity and range are per-device and boot-overwritten; until numbering has cloud authority, Scenario C's reconciliation is manual forever.
 
 Land those and this document gets shorter. Until then, **P1–P5 are prerequisites for opening day, not follow-ups.**
+
+## F. Operator Encrypted Backup/Restore & Scenario A Rehearsal Log (#526 B3/B5/B6)
+
+1. **Daily Backup (DT 09-2007 SEGUNDO 1.4 — no `adb`, no engineer):**
+   - Sign in as **Propietario (`OWNER`)** or **Gerente (`MANAGER`)**, open **Configuración → Identidad de Terminal → Respaldo y Restauración de Terminal (DGI)**, tap **Exportar respaldo cifrado**, and enter a passphrase (≥ 8 characters).
+   - NHILOS POS produces a consistent SQLite snapshot via `VACUUM INTO`, encrypts it with AES-256-CBC + HMAC-SHA256 (PBKDF2-HMAC-SHA256, 100,000 iterations), verifies the `audit_logs` hash chain, and writes `nhilos_backup_<YYYYMMDD_HHMMSS>.nhilosbak`. Copy the `.nhilosbak` file off the device (USB / cloud drive) daily.
+2. **Replacement Restore (Scenario A — dead/re-imaged terminal):**
+   - On the replacement terminal, open **Respaldo y Restauración de Terminal (DGI)** → **Restaurar desde respaldo**, pick the `.nhilosbak` file, and enter the passphrase.
+   - The app verifies HMAC-SHA256, SHA-256, `PRAGMA integrity_check`, schema version, `audit_logs` hash-chain contiguity, and the **B5 replay tripwire** (refuses in Spanish with *"No facture y contacte a soporte"* if the backup cursor is `≤` the cloud highest sequence, without modifying the DB).
+   - Close and reopen NHILOS POS; `applyPendingRestoreIfPresent()` swaps `app_database.db` atomically before Floor opens and records the restore and audit-chain status in `local_configs['last_database_restore_json']`.
+3. **Real Hardware Rehearsal Evidence (`#526` AC-9):**
+   - **Device:** Samsung Galaxy S23 (`SM_S918B`, `R5CWB2LQJDJ`, ARM64, Android, package `com.nhilos.pos_app`).
+   - **Runner:** `apps/pos_app/integration_test/terminal_backup_s23_hardware_e2e_test.dart`.
+   - **Observed Result:** **5/5 `ALL_TESTS_PASSED`** — `[1/5]` encrypted `.nhilosbak` exported (`49,747 bytes`, 7 invoices, cursor `8`, `chain=INTACT`); `[2/5]` dead-terminal DB wipe + atomic restore preserved 7 invoices, cursor `8` (`> 7`), and `INTACT` chain; `[3/5]` B5 replay tripwire refused cursor `8 <= cloud 12` in Spanish with zero writes; `[4/5]` double-boot monotonic cursor remained `8`; `[5/5]` wrong passphrase rejected fail-closed with zero writes.
 
 ## Sources
 

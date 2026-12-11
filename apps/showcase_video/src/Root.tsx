@@ -11,6 +11,23 @@ import { OwnerDashboardReel } from './compositions/OwnerDashboardReel';
 import { VoidAuditReel } from './compositions/VoidAuditReel';
 import { MultiCurrencyReel } from './compositions/MultiCurrencyReel';
 import { KardexAuditReel } from './compositions/KardexAuditReel';
+import { Semana4Carrusel } from './compositions/Semana4Carrusel';
+import { Semana4CarruselVertical } from './compositions/Semana4CarruselVertical';
+import { Semana4PosScreen, Semana4Ticket80mm, Semana4Overlays, Semana4HeroSalesScreen } from './compositions/Semana4AssetKit';
+import { Semana4Pieza2Digital } from './compositions/Semana4Pieza2Digital';
+import { Viernes20CafeteriaCodigoReel } from './compositions/Viernes20CafeteriaCodigoReel';
+import { Semana5CarruselDgi } from './compositions/Semana5CarruselDgi';
+import { Semana5CarruselDgiVertical } from './compositions/Semana5CarruselDgiVertical';
+import { Semana5TelefonoD12 } from './compositions/Semana5TelefonoD12';
+import { Semana5RoiD8 } from './compositions/Semana5RoiD8';
+import { Martes02Vuelto200Reel } from './compositions/Martes02Vuelto200Reel';
+import { Jueves03CarruselCierre } from './compositions/Jueves03CarruselCierre';
+import { Jueves03CarruselCierreVertical } from './compositions/Jueves03CarruselCierreVertical';
+import { Sabado05ModoAvionReel } from './compositions/Sabado05ModoAvionReel';
+import { Martes08CelularIpadReel } from './compositions/Martes08CelularIpadReel';
+import { Jueves10CarruselCierreAnio } from './compositions/Jueves10CarruselCierreAnio';
+import { Jueves10CarruselCierreAnioVertical } from './compositions/Jueves10CarruselCierreAnioVertical';
+import { Sabado12CuadernoAPosReel } from './compositions/Sabado12CuadernoAPosReel';
 import { MetricsShowcase } from './compositions/MetricsShowcase';
 import { COMPOSITION_PRESETS } from './tokens/brand';
 import './styles/global.css';
@@ -136,6 +153,202 @@ export const RemotionRoot: React.FC = () => {
         fps={COMPOSITION_PRESETS.kardexAuditReel.fps}
         width={COMPOSITION_PRESETS.kardexAuditReel.width}
         height={COMPOSITION_PRESETS.kardexAuditReel.height}
+      />
+
+      {/* 13. Carrusel Estático 4:5 - Semana 4 Martes: 3 Fugas de Efectivo (4 láminas) */}
+      <Composition
+        id={COMPOSITION_PRESETS.semana4Carrusel.id}
+        component={Semana4Carrusel}
+        durationInFrames={COMPOSITION_PRESETS.semana4Carrusel.durationInFrames}
+        fps={COMPOSITION_PRESETS.semana4Carrusel.fps}
+        width={COMPOSITION_PRESETS.semana4Carrusel.width}
+        height={COMPOSITION_PRESETS.semana4Carrusel.height}
+      />
+
+      {/* 14. Carrusel Estático 9:16 - Semana 4 Martes: variante nativa TikTok Photo Mode */}
+      <Composition
+        id={COMPOSITION_PRESETS.semana4CarruselVertical.id}
+        component={Semana4CarruselVertical}
+        durationInFrames={COMPOSITION_PRESETS.semana4CarruselVertical.durationInFrames}
+        fps={COMPOSITION_PRESETS.semana4CarruselVertical.fps}
+        width={COMPOSITION_PRESETS.semana4CarruselVertical.width}
+        height={COMPOSITION_PRESETS.semana4CarruselVertical.height}
+      />
+
+      {/* 15. Asset Kit Video Físico - Semana 4 Jueves: pantalla Q80, ticket 80mm y overlays alpha */}
+      <Composition
+        id={COMPOSITION_PRESETS.semana4PosScreenAsset.id}
+        component={Semana4PosScreen}
+        durationInFrames={COMPOSITION_PRESETS.semana4PosScreenAsset.durationInFrames}
+        fps={COMPOSITION_PRESETS.semana4PosScreenAsset.fps}
+        width={COMPOSITION_PRESETS.semana4PosScreenAsset.width}
+        height={COMPOSITION_PRESETS.semana4PosScreenAsset.height}
+      />
+      <Composition
+        id={COMPOSITION_PRESETS.semana4Ticket80mmAsset.id}
+        component={Semana4Ticket80mm}
+        durationInFrames={COMPOSITION_PRESETS.semana4Ticket80mmAsset.durationInFrames}
+        fps={COMPOSITION_PRESETS.semana4Ticket80mmAsset.fps}
+        width={COMPOSITION_PRESETS.semana4Ticket80mmAsset.width}
+        height={COMPOSITION_PRESETS.semana4Ticket80mmAsset.height}
+      />
+      <Composition
+        id={COMPOSITION_PRESETS.semana4OverlaysAsset.id}
+        component={Semana4Overlays}
+        durationInFrames={COMPOSITION_PRESETS.semana4OverlaysAsset.durationInFrames}
+        fps={COMPOSITION_PRESETS.semana4OverlaysAsset.fps}
+        width={COMPOSITION_PRESETS.semana4OverlaysAsset.width}
+        height={COMPOSITION_PRESETS.semana4OverlaysAsset.height}
+      />
+
+      {/* 16. Web Hero - pantalla de ventas real para montaje en dispositivo (referencia PayOne) */}
+      <Composition
+        id={COMPOSITION_PRESETS.semana4HeroSalesScreenAsset.id}
+        component={Semana4HeroSalesScreen}
+        durationInFrames={COMPOSITION_PRESETS.semana4HeroSalesScreenAsset.durationInFrames}
+        fps={COMPOSITION_PRESETS.semana4HeroSalesScreenAsset.fps}
+        width={COMPOSITION_PRESETS.semana4HeroSalesScreenAsset.width}
+        height={COMPOSITION_PRESETS.semana4HeroSalesScreenAsset.height}
+      />
+
+      {/* 17. Demo 100% Digital - Cobro Bimoneda (Jueves 19/11): argumento de cinco tiempos, 18s (tipo a todo lo ancho, la multiplicación en ámbar, pantalla real con la tasa, resolución ámbar→esmeralda, cierre de marca); loop; sin ticket ni claims falsos */}
+      <Composition
+        id={COMPOSITION_PRESETS.semana4Pieza2DigitalAsset.id}
+        component={Semana4Pieza2Digital}
+        durationInFrames={COMPOSITION_PRESETS.semana4Pieza2DigitalAsset.durationInFrames}
+        fps={COMPOSITION_PRESETS.semana4Pieza2DigitalAsset.fps}
+        width={COMPOSITION_PRESETS.semana4Pieza2DigitalAsset.width}
+        height={COMPOSITION_PRESETS.semana4Pieza2DigitalAsset.height}
+      />
+
+      {/* 18. Viernes 20/11 - Cafetería Búsqueda por Código + Venta Rápida (25s): hook G4 Macro-Zoom f1 + aritmética T2 + UI real Handheld SKU 104 + Cobro rápido C$ 100.00 vuelto */}
+      <Composition
+        id={COMPOSITION_PRESETS.viernes20CafeteriaCodigo.id}
+        component={Viernes20CafeteriaCodigoReel}
+        durationInFrames={COMPOSITION_PRESETS.viernes20CafeteriaCodigo.durationInFrames}
+        fps={COMPOSITION_PRESETS.viernes20CafeteriaCodigo.fps}
+        width={COMPOSITION_PRESETS.viernes20CafeteriaCodigo.width}
+        height={COMPOSITION_PRESETS.viernes20CafeteriaCodigo.height}
+      />
+
+      {/* 19. Carrusel Estático 4:5 - Semana 5 Martes 24/11: D14 Certeza Fiscal DGI (DT 09-2007) */}
+      <Composition
+        id={COMPOSITION_PRESETS.semana5CarruselDgi.id}
+        component={Semana5CarruselDgi}
+        durationInFrames={COMPOSITION_PRESETS.semana5CarruselDgi.durationInFrames}
+        fps={COMPOSITION_PRESETS.semana5CarruselDgi.fps}
+        width={COMPOSITION_PRESETS.semana5CarruselDgi.width}
+        height={COMPOSITION_PRESETS.semana5CarruselDgi.height}
+      />
+
+      {/* 20. Carrusel Estático 9:16 - Semana 5 Martes 24/11: variante nativa TikTok Photo Mode */}
+      <Composition
+        id={COMPOSITION_PRESETS.semana5CarruselDgiVertical.id}
+        component={Semana5CarruselDgiVertical}
+        durationInFrames={COMPOSITION_PRESETS.semana5CarruselDgiVertical.durationInFrames}
+        fps={COMPOSITION_PRESETS.semana5CarruselDgiVertical.fps}
+        width={COMPOSITION_PRESETS.semana5CarruselDgiVertical.width}
+        height={COMPOSITION_PRESETS.semana5CarruselDgiVertical.height}
+      />
+
+      {/* 21. Video 9:16 - Semana 5 Jueves 26/11 (Plan B Digital): D12 Teléfono/Tablet Android */}
+      <Composition
+        id={COMPOSITION_PRESETS.semana5TelefonoD12.id}
+        component={Semana5TelefonoD12}
+        durationInFrames={COMPOSITION_PRESETS.semana5TelefonoD12.durationInFrames}
+        fps={COMPOSITION_PRESETS.semana5TelefonoD12.fps}
+        width={COMPOSITION_PRESETS.semana5TelefonoD12.width}
+        height={COMPOSITION_PRESETS.semana5TelefonoD12.height}
+      />
+
+      {/* 22. Video 9:16 - Semana 5 Sábado 28/11: D8 C$60/día ROI (T2 + T3, Opción B sin precio fijo) */}
+      <Composition
+        id={COMPOSITION_PRESETS.semana5RoiD8.id}
+        component={Semana5RoiD8}
+        durationInFrames={COMPOSITION_PRESETS.semana5RoiD8.durationInFrames}
+        fps={COMPOSITION_PRESETS.semana5RoiD8.fps}
+        width={COMPOSITION_PRESETS.semana5RoiD8.width}
+        height={COMPOSITION_PRESETS.semana5RoiD8.height}
+      />
+
+      {/* 23. Video 9:16 - Martes 02/12: El vuelto de C$200 (T1 + T5 + T1 + Otro, 15s) */}
+      <Composition
+        id={COMPOSITION_PRESETS.martes02Vuelto200Reel.id}
+        component={Martes02Vuelto200Reel}
+        durationInFrames={COMPOSITION_PRESETS.martes02Vuelto200Reel.durationInFrames}
+        fps={COMPOSITION_PRESETS.martes02Vuelto200Reel.fps}
+        width={COMPOSITION_PRESETS.martes02Vuelto200Reel.width}
+        height={COMPOSITION_PRESETS.martes02Vuelto200Reel.height}
+      />
+
+      {/* 24. Carrusel Estático 4:5 - Jueves 03/12: Los 5 números del cierre de diciembre (3 láminas) */}
+      <Composition
+        id={COMPOSITION_PRESETS.jueves03CarruselCierre.id}
+        component={Jueves03CarruselCierre}
+        durationInFrames={COMPOSITION_PRESETS.jueves03CarruselCierre.durationInFrames}
+        fps={COMPOSITION_PRESETS.jueves03CarruselCierre.fps}
+        width={COMPOSITION_PRESETS.jueves03CarruselCierre.width}
+        height={COMPOSITION_PRESETS.jueves03CarruselCierre.height}
+      />
+
+      {/* 25. Carrusel Estático 9:16 - Jueves 03/12: variante nativa TikTok Photo Mode (3 láminas) */}
+      <Composition
+        id={COMPOSITION_PRESETS.jueves03CarruselCierreVertical.id}
+        component={Jueves03CarruselCierreVertical}
+        durationInFrames={COMPOSITION_PRESETS.jueves03CarruselCierreVertical.durationInFrames}
+        fps={COMPOSITION_PRESETS.jueves03CarruselCierreVertical.fps}
+        width={COMPOSITION_PRESETS.jueves03CarruselCierreVertical.width}
+        height={COMPOSITION_PRESETS.jueves03CarruselCierreVertical.height}
+      />
+
+      {/* 26. Video 9:16 - Sábado 05/12: Modo avión / venta sin red (T1→T5→T2, 16.67s) */}
+      <Composition
+        id={COMPOSITION_PRESETS.sabado05ModoAvionReel.id}
+        component={Sabado05ModoAvionReel}
+        durationInFrames={COMPOSITION_PRESETS.sabado05ModoAvionReel.durationInFrames}
+        fps={COMPOSITION_PRESETS.sabado05ModoAvionReel.fps}
+        width={COMPOSITION_PRESETS.sabado05ModoAvionReel.width}
+        height={COMPOSITION_PRESETS.sabado05ModoAvionReel.height}
+      />
+
+      {/* 27. Video 9:16 - Martes 08/12: Cobrás en tu celular, lo ves en tu iPad (T2→T1→T4, 21.00s) */}
+      <Composition
+        id={COMPOSITION_PRESETS.martes08CelularIpadReel.id}
+        component={Martes08CelularIpadReel}
+        durationInFrames={COMPOSITION_PRESETS.martes08CelularIpadReel.durationInFrames}
+        fps={COMPOSITION_PRESETS.martes08CelularIpadReel.fps}
+        width={COMPOSITION_PRESETS.martes08CelularIpadReel.width}
+        height={COMPOSITION_PRESETS.martes08CelularIpadReel.height}
+      />
+
+      {/* 28. Carrusel 4:5 - Pieza 2 S7: Cierre de año para tu contador (4 láminas IG/FB) */}
+      <Composition
+        id={COMPOSITION_PRESETS.jueves10CarruselCierreAnio.id}
+        component={Jueves10CarruselCierreAnio}
+        durationInFrames={COMPOSITION_PRESETS.jueves10CarruselCierreAnio.durationInFrames}
+        fps={COMPOSITION_PRESETS.jueves10CarruselCierreAnio.fps}
+        width={COMPOSITION_PRESETS.jueves10CarruselCierreAnio.width}
+        height={COMPOSITION_PRESETS.jueves10CarruselCierreAnio.height}
+      />
+
+      {/* 29. Carrusel 9:16 - Pieza 2 S7: Cierre de año para tu contador (4 láminas TikTok Modo Foto) */}
+      <Composition
+        id={COMPOSITION_PRESETS.jueves10CarruselCierreAnioVertical.id}
+        component={Jueves10CarruselCierreAnioVertical}
+        durationInFrames={COMPOSITION_PRESETS.jueves10CarruselCierreAnioVertical.durationInFrames}
+        fps={COMPOSITION_PRESETS.jueves10CarruselCierreAnioVertical.fps}
+        width={COMPOSITION_PRESETS.jueves10CarruselCierreAnioVertical.width}
+        height={COMPOSITION_PRESETS.jueves10CarruselCierreAnioVertical.height}
+      />
+
+      {/* 30. Video 9:16 - Pieza 3 S7: Del cuaderno a un POS en una tarde (32.70s @ 30fps) */}
+      <Composition
+        id={COMPOSITION_PRESETS.sabado12CuadernoAPosReel.id}
+        component={Sabado12CuadernoAPosReel}
+        durationInFrames={COMPOSITION_PRESETS.sabado12CuadernoAPosReel.durationInFrames}
+        fps={COMPOSITION_PRESETS.sabado12CuadernoAPosReel.fps}
+        width={COMPOSITION_PRESETS.sabado12CuadernoAPosReel.width}
+        height={COMPOSITION_PRESETS.sabado12CuadernoAPosReel.height}
       />
     </>
   );

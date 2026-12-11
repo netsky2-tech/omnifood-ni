@@ -1,0 +1,8 @@
+name = "nhilos-web"
+compatibility_date = "2026-12-09"
+pages_build_output_dir = "dist/nhilos-web"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nhilos-web-leads"
+database_id = "86cc8bad-5f86-4374-8119-773d00b3399a"

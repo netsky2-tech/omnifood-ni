@@ -93,4 +93,38 @@ void main() {
 
     expect(find.text('No hay alertas de stock activas.'), findsOneWidget);
   });
+
+  testWidgets('renders Reposición Estimada, per-item CPP/estimate, and N/D for missing CPP', (tester) async {
+    when(() => repository.getActiveInsumos()).thenAnswer((_) async => const [
+      Insumo(
+        id: 'ins-costed',
+        name: 'Café Grano',
+        consumptionUom: 'kg',
+        stock: 4.0,
+        averageCost: 150.25,
+        stockMin: 5.0,
+        parLevel: 20.0, // reorder 16 * 150.25 = 2404.00
+      ),
+      Insumo(
+        id: 'ins-uncosted',
+        name: 'Canela Molida',
+        consumptionUom: 'kg',
+        stock: 0.0,
+        averageCost: 0.0,
+        stockMin: 2.0,
+        parLevel: 10.0,
+      ),
+    ]);
+
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reposición Estimada'), findsOneWidget);
+    expect(find.text('C\$ 2404.00'), findsOneWidget);
+    expect(find.textContaining('Estimación parcial: 1 insumo(s) sin CPP registrado'), findsOneWidget);
+    expect(find.text('CPP: C\$ 150.25'), findsOneWidget);
+    expect(find.text('Est. reposición: C\$ 2404.00'), findsOneWidget);
+    expect(find.text('CPP: N/D'), findsOneWidget);
+    expect(find.text('Est. reposición: N/D'), findsOneWidget);
+  });
 }

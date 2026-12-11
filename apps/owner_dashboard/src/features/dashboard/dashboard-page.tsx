@@ -1,7 +1,12 @@
 import { Suspense, lazy, useState, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
 import { FreshnessBadge } from "@/components/freshness-badge";
 import { DateRangePicker, type DateRangeValue } from "@/components/date-range-picker";
+import { Button } from "@/components/ui/button";
 import { useSafeSearchParams } from "@/lib/safe-search-params";
+import { useTenantId } from "@/lib/tenant";
+import { cn } from "@/lib/utils";
 import { useSalesDashboard } from "@/features/sales/use-sales-reports";
 import { useCanViewInventoryCost } from "@/features/auth/permissions";
 import { KpiStrip } from "./kpi-strip";
@@ -38,6 +43,7 @@ import { formatLocalDate } from "@/lib/utils";
 // are keyed strictly by the backend FiscalRegime enum values (FR-FISCAL-01);
 // an unknown regime produces no label at all.
 const FISCAL_REGIME_LABELS: Record<string, string> = {
+  CONTROL_INTERNO: "Control Interno (No fiscal)",
   CUOTA_FIJA: "Cuota Fija",
   REGIMEN_GENERAL: "Régimen General",
 };
@@ -67,8 +73,25 @@ function rangeFromSearchParams(sp: URLSearchParams): DateRangeValue {
 }
 
 export function DashboardPage() {
+  const queryClient = useQueryClient();
+  const tenantId = useTenantId();
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchParams, setSearchParams] = useSafeSearchParams();
   const [range, setRange] = useState<DateRangeValue>(() => rangeFromSearchParams(searchParams));
+
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["sales", tenantId] }),
+        queryClient.invalidateQueries({ queryKey: ["inventory", tenantId, "cogs"] }),
+        queryClient.invalidateQueries({ queryKey: ["sync-freshness", tenantId] }),
+        queryClient.invalidateQueries({ queryKey: ["onboarding", tenantId, "fiscal-setup"] }),
+      ]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [queryClient, tenantId]);
 
   const handleRangeChange = useCallback(
     (next: DateRangeValue) => {
@@ -161,6 +184,22 @@ export function DashboardPage() {
               isLoading={isFreshnessLoading}
             />
           )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void handleRefresh()}
+            disabled={isRefreshing}
+            data-testid="dashboard-refresh-button"
+            aria-label="Actualizar datos del dashboard"
+            className="gap-1.5"
+          >
+            <RefreshCw
+              className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")}
+              aria-hidden="true"
+            />
+            <span>Actualizar</span>
+          </Button>
           <DateRangePicker value={range} onChange={handleRangeChange} />
         </div>
       </div>

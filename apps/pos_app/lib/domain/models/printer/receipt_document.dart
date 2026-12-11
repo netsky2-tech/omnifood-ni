@@ -102,7 +102,7 @@ class ReceiptLine {
     final double effectiveTaxableBase;
     final double effectiveExemptBase;
 
-    if (taxRegime.isCuotaFija) {
+    if (!taxRegime.collectsIva) {
       effectiveTaxRate = 0.0;
       effectiveTaxAmount = 0.0;
       effectiveTaxableBase = 0.0;
@@ -121,7 +121,7 @@ class ReceiptLine {
 
     final lineTotal = item.total > 0
         ? item.total
-        : (taxRegime.isCuotaFija ? lineSubtotal : (lineSubtotal + effectiveTaxAmount));
+        : (!taxRegime.collectsIva ? lineSubtotal : (lineSubtotal + effectiveTaxAmount));
 
     final modifierDisplays = item.selectedModifiers.map((m) => ReceiptModifierDisplay(
           name: m.name,
@@ -258,10 +258,18 @@ class ReceiptDocument {
   final double totalUsd;
 
   final List<ReceiptPayment> payments;
+  /// DT 09-2007 1.7/1.8: fiscal payment condition ('CONTADO' | 'CREDITO').
+  final String paymentCondition;
   final String? footerMessage;
   final List<int>? logoRasterBytes;
   final bool isTaxExempt;
   final bool globalTaxOverride;
+
+  /// #540 AC-4 / LCT Art. 143.3: optional configured legal basis for temporary
+  /// VAT exoneration (e.g. MHCP-INTUR-DGI agreement for Fiestas Patrias /
+  /// Semana Santa / Navidad Sin IVA). Printed only when non-blank on exempt
+  /// Régimen General receipts; never fabricated as a hardcoded literal.
+  final String? taxExemptionReason;
 
   /// True when the source invoice was voided (anulada). Voided documents are
   /// never deleted (DGI DT 09-2007): they print with an ANULADO banner instead.
@@ -305,6 +313,14 @@ class ReceiptDocument {
   /// banner. Defaults to true so every existing sale path stays byte-identical.
   final bool isFiscalDocument;
 
+  /// #539 S3 (DT 09-2007 3.3.b): manual contingency invoice back-entry
+  /// cross-reference fields and copy banner ('ORIGINAL' /
+  /// 'COPIA - ADJUNTAR COPIA MANUAL').
+  final String? contingencyManualSeries;
+  final String? contingencyManualNumber;
+  final String? contingencyManualIssuedAt;
+  final String? copyLabel;
+
   const ReceiptDocument({
     required this.businessName,
     this.legalName,
@@ -334,10 +350,12 @@ class ReceiptDocument {
     this.bcnOfficialRate = 36.6241,
     required this.totalUsd,
     this.payments = const [],
+    this.paymentCondition = 'CONTADO',
     this.footerMessage,
     this.logoRasterBytes,
     this.isTaxExempt = false,
     this.globalTaxOverride = false,
+    this.taxExemptionReason,
     this.isCanceled = false,
     this.voidReason,
     this.fiscalAuthorizationNumber,
@@ -348,10 +366,20 @@ class ReceiptDocument {
     this.tipPercentage,
     this.loyaltyFeedback,
     this.isFiscalDocument = true,
+    this.contingencyManualSeries,
+    this.contingencyManualNumber,
+    this.contingencyManualIssuedAt,
+    this.copyLabel,
   }) : grossSubtotal = grossSubtotal ?? (discountTotal > 0 ? (subtotal + discountTotal) : subtotal);
 
+  bool get isControlInterno => taxRegime.isControlInterno;
   bool get isCuotaFija => taxRegime.isCuotaFija;
   bool get isGlobalTaxExempt => isTaxExempt || globalTaxOverride;
+
+  /// True when a manual contingency cross-reference is present (DT 09-2007 3.3.b).
+  bool get hasContingencyReference =>
+      (contingencyManualSeries?.trim().isNotEmpty ?? false) &&
+      (contingencyManualNumber?.trim().isNotEmpty ?? false);
 
   /// True when a voluntary tip was captured. A zero tip is indistinguishable
   /// from "no tip": neither prints a tip block.
@@ -398,10 +426,12 @@ class ReceiptDocument {
         bcnOfficialRate: bcnOfficialRate,
         totalUsd: totalUsd,
         payments: payments,
+        paymentCondition: paymentCondition,
         footerMessage: footerMessage,
         logoRasterBytes: logoBytes,
         isTaxExempt: isTaxExempt,
         globalTaxOverride: globalTaxOverride,
+        taxExemptionReason: taxExemptionReason,
         isCanceled: isCanceled,
         voidReason: voidReason,
         fiscalAuthorizationNumber: fiscalAuthorizationNumber,
@@ -412,6 +442,10 @@ class ReceiptDocument {
         tipPercentage: tipPercentage,
         loyaltyFeedback: loyaltyFeedback,
         isFiscalDocument: isFiscalDocument,
+        contingencyManualSeries: contingencyManualSeries,
+        contingencyManualNumber: contingencyManualNumber,
+        contingencyManualIssuedAt: contingencyManualIssuedAt,
+        copyLabel: copyLabel,
       );
   String get regimeHeader => taxRegime.receiptRegimeHeader;
   String? get fiscalNotice => taxRegime.fiscalNotice;
@@ -479,12 +513,14 @@ class ReceiptDocument {
     required TaxRegime taxRegime,
     bool isTaxExempt = false,
     String? footerMessage,
+    String? taxExemptionReason,
     List<int>? logoRasterBytes,
     String? fiscalAuthorizationNumber,
     bool isReprint = false,
     DateTime? reprintAt,
     String? originDocumentReference,
     PostPaidFeedback? loyaltyFeedback,
+    String? copyLabel,
   }) {
     final receiptLines = items
         .map((item) => ReceiptLine.fromInvoiceItem(item, taxRegime: taxRegime))
@@ -515,7 +551,7 @@ class ReceiptDocument {
     final double effectiveTotalTax;
     final double effectiveTotal;
 
-    if (taxRegime.isCuotaFija) {
+    if (!taxRegime.collectsIva) {
       effectiveSubtotal = invoice.subtotal > 0 ? invoice.subtotal : computedSubtotal;
       effectiveTotalTax = 0.0;
       effectiveTotal = invoice.total > 0 ? invoice.total : effectiveSubtotal;
@@ -538,11 +574,13 @@ class ReceiptDocument {
     final docTitle = _resolveDocTitle(invoice.type, taxRegime);
 
     return ReceiptDocument(
-      businessName: businessName?.trim().isNotEmpty == true ? businessName!.trim() : 'OMNIFOOD NI',
+      businessName: businessName?.trim().isNotEmpty == true ? businessName!.trim() : '',
       legalName: (legalName != null && legalName.trim().isNotEmpty && legalName.trim() != businessName?.trim())
           ? legalName.trim()
           : null,
-      ruc: (ruc != null && ruc.trim().isNotEmpty) ? ruc.trim() : null,
+      ruc: (!taxRegime.isControlInterno && ruc != null && ruc.trim().isNotEmpty)
+          ? ruc.trim()
+          : null,
       taxRegime: taxRegime,
       address: (address != null && address.trim().isNotEmpty) ? address.trim() : null,
       phone: (phone != null && phone.trim().isNotEmpty) ? phone.trim() : null,
@@ -583,17 +621,24 @@ class ReceiptDocument {
       bcnOfficialRate: invoice.bcnOfficialRate > 0 ? invoice.bcnOfficialRate : 36.6241,
       totalUsd: totalUsdCalc,
       payments: payments.map(ReceiptPayment.fromPayment).toList(),
+      paymentCondition: invoice.paymentCondition,
       footerMessage: footerMessage,
       logoRasterBytes: logoRasterBytes,
       isTaxExempt: taxRegime.isRegimenGeneral &&
           (isTaxExempt || invoice.globalTaxOverride || (computedExempt > 0 && computedTaxable == 0)),
       globalTaxOverride: invoice.globalTaxOverride,
+      taxExemptionReason:
+          (taxExemptionReason != null && taxExemptionReason.trim().isNotEmpty)
+              ? taxExemptionReason.trim()
+              : null,
       isCanceled: invoice.isCanceled,
       voidReason: invoice.voidReason,
       // D-17: trimmed and dropped when blank, so a blank-looking value can
       // never reach the paper (same honesty rule as the other header facts).
       fiscalAuthorizationNumber:
-          (fiscalAuthorizationNumber != null && fiscalAuthorizationNumber.trim().isNotEmpty)
+          (!taxRegime.isControlInterno &&
+                  fiscalAuthorizationNumber != null &&
+                  fiscalAuthorizationNumber.trim().isNotEmpty)
               ? fiscalAuthorizationNumber.trim()
               : null,
       isReprint: isReprint,
@@ -605,11 +650,29 @@ class ReceiptDocument {
       tipAmountUsd: invoice.tipAmountUsd ?? 0.0,
       tipPercentage: invoice.tipPercentage,
       loyaltyFeedback: loyaltyFeedback,
+      contingencyManualSeries:
+          (invoice.contingencyManualSeries != null &&
+                  invoice.contingencyManualSeries!.trim().isNotEmpty)
+              ? invoice.contingencyManualSeries!.trim()
+              : null,
+      contingencyManualNumber:
+          (invoice.contingencyManualNumber != null &&
+                  invoice.contingencyManualNumber!.trim().isNotEmpty)
+              ? invoice.contingencyManualNumber!.trim()
+              : null,
+      contingencyManualIssuedAt:
+          (invoice.contingencyManualIssuedAt != null &&
+                  invoice.contingencyManualIssuedAt!.trim().isNotEmpty)
+              ? invoice.contingencyManualIssuedAt!.trim()
+              : null,
+      copyLabel: (copyLabel != null && copyLabel.trim().isNotEmpty)
+          ? copyLabel.trim()
+          : null,
     );
   }
 
   static String _resolveDocTitle(InvoiceType type, TaxRegime regime) {
     if (type == InvoiceType.creditNote) return 'NOTA DE CREDITO';
-    return regime.isCuotaFija ? 'COMPROBANTE DE VENTA' : 'FACTURA DE VENTA';
+    return regime.defaultReceiptTitle;
   }
 }

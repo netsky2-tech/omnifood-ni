@@ -129,6 +129,28 @@ class _FakeTerminalLinking_4 extends _i1.SmartFake
         );
 }
 
+class _FakeDeviceReactivationLookupResult_5 extends _i1.SmartFake
+    implements _i5.DeviceReactivationLookupResult {
+  _FakeDeviceReactivationLookupResult_5(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
+class _FakeCompletedReactivationResult_6 extends _i1.SmartFake
+    implements _i5.CompletedReactivationResult {
+  _FakeCompletedReactivationResult_6(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
 /// A class which mocks [AuditRepository].
 ///
 /// See the documentation for Mockito's code generation for more information.
@@ -1208,6 +1230,39 @@ class MockSalesTransactionDao extends _i1.Mock
       ) as _i7.Future<List<_i31.InvoiceEntity>>);
 
   @override
+  _i7.Future<void> releaseTableForHoldTicket(String? holdTicketId) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #releaseTableForHoldTicket,
+          [holdTicketId],
+        ),
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
+
+  @override
+  _i7.Future<void> deleteHoldTicketItemsByTicketId(String? holdTicketId) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #deleteHoldTicketItemsByTicketId,
+          [holdTicketId],
+        ),
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
+
+  @override
+  _i7.Future<void> deleteHoldTicketById(String? holdTicketId) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #deleteHoldTicketById,
+          [holdTicketId],
+        ),
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
+
+  @override
   _i7.Future<int?> getNextInvoiceSourceSequence(String? terminalId) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -1421,6 +1476,37 @@ class MockSalesTransactionDao extends _i1.Mock
       ) as _i7.Future<void>);
 
   @override
+  _i7.Future<void> executeSaleWithDgiAndHoldLiquidationTransaction(
+    _i31.InvoiceEntity? invoice,
+    List<_i32.InvoiceItemEntity>? items,
+    List<_i33.InvoiceItemModifierEntity>? modifiers,
+    List<_i34.PaymentEntity>? payments,
+    List<_i36.MovementEntity>? movements,
+    _i37.AuditLogEntity? auditLog,
+    String? nextDgiSequence,
+    String? holdTicketId,
+    bool? shouldFail,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #executeSaleWithDgiAndHoldLiquidationTransaction,
+          [
+            invoice,
+            items,
+            modifiers,
+            payments,
+            movements,
+            auditLog,
+            nextDgiSequence,
+            holdTicketId,
+            shouldFail,
+          ],
+        ),
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
+
+  @override
   _i7.Future<void> executeFulfillmentSaleTransaction(
     _i31.InvoiceEntity? invoice,
     List<_i32.InvoiceItemEntity>? items,
@@ -1446,6 +1532,41 @@ class MockSalesTransactionDao extends _i1.Mock
             fulfillment,
             printJobs,
             outbox,
+            shouldFail,
+          ],
+        ),
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
+
+  @override
+  _i7.Future<void> executeFulfillmentSaleWithHoldLiquidationTransaction(
+    _i31.InvoiceEntity? invoice,
+    List<_i32.InvoiceItemEntity>? items,
+    List<_i33.InvoiceItemModifierEntity>? modifiers,
+    List<_i34.PaymentEntity>? payments,
+    List<_i36.MovementEntity>? movements,
+    _i37.AuditLogEntity? auditLog,
+    _i39.FulfillmentRecordEntity? fulfillment,
+    List<_i39.PrintJobEntity>? printJobs,
+    _i39.OutboxEventEntity? outbox,
+    String? holdTicketId,
+    bool? shouldFail,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #executeFulfillmentSaleWithHoldLiquidationTransaction,
+          [
+            invoice,
+            items,
+            modifiers,
+            payments,
+            movements,
+            auditLog,
+            fulfillment,
+            printJobs,
+            outbox,
+            holdTicketId,
             shouldFail,
           ],
         ),
@@ -1927,8 +2048,9 @@ class MockAuthRepository extends _i1.Mock implements _i42.AuthRepository {
   @override
   _i7.Future<_i5.TerminalLinking> claimLinkingCode(
     String? code,
-    String? deviceId,
-  ) =>
+    String? deviceId, {
+    String? hardwareFingerprint,
+  }) =>
       (super.noSuchMethod(
         Invocation.method(
           #claimLinkingCode,
@@ -1936,6 +2058,7 @@ class MockAuthRepository extends _i1.Mock implements _i42.AuthRepository {
             code,
             deviceId,
           ],
+          {#hardwareFingerprint: hardwareFingerprint},
         ),
         returnValue:
             _i7.Future<_i5.TerminalLinking>.value(_FakeTerminalLinking_4(
@@ -1946,9 +2069,81 @@ class MockAuthRepository extends _i1.Mock implements _i42.AuthRepository {
               code,
               deviceId,
             ],
+            {#hardwareFingerprint: hardwareFingerprint},
           ),
         )),
       ) as _i7.Future<_i5.TerminalLinking>);
+
+  @override
+  _i7.Future<_i5.DeviceReactivationLookupResult> lookupReactivationDevice(
+          String? hardwareFingerprint) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #lookupReactivationDevice,
+          [hardwareFingerprint],
+        ),
+        returnValue: _i7.Future<_i5.DeviceReactivationLookupResult>.value(
+            _FakeDeviceReactivationLookupResult_5(
+          this,
+          Invocation.method(
+            #lookupReactivationDevice,
+            [hardwareFingerprint],
+          ),
+        )),
+      ) as _i7.Future<_i5.DeviceReactivationLookupResult>);
+
+  @override
+  _i7.Future<_i5.CompletedReactivationResult> completeReactivation({
+    required String? challengeId,
+    required String? hardwareFingerprint,
+    String? recoveryCode,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #completeReactivation,
+          [],
+          {
+            #challengeId: challengeId,
+            #hardwareFingerprint: hardwareFingerprint,
+            #recoveryCode: recoveryCode,
+          },
+        ),
+        returnValue: _i7.Future<_i5.CompletedReactivationResult>.value(
+            _FakeCompletedReactivationResult_6(
+          this,
+          Invocation.method(
+            #completeReactivation,
+            [],
+            {
+              #challengeId: challengeId,
+              #hardwareFingerprint: hardwareFingerprint,
+              #recoveryCode: recoveryCode,
+            },
+          ),
+        )),
+      ) as _i7.Future<_i5.CompletedReactivationResult>);
+
+  @override
+  _i7.Future<void> confirmReactivationCredential({
+    required String? challengeId,
+    required String? credentialId,
+    required int? version,
+    required String? renewalSecret,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #confirmReactivationCredential,
+          [],
+          {
+            #challengeId: challengeId,
+            #credentialId: credentialId,
+            #version: version,
+            #renewalSecret: renewalSecret,
+          },
+        ),
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
 
   @override
   _i7.Future<void> syncStaff() => (super.noSuchMethod(

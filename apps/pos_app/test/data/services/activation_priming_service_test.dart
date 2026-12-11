@@ -73,6 +73,9 @@ void main() {
     bool omitCategoryId = false,
     bool clearCategoryId = false,
     int? highestSequenceNumber,
+    List<Map<String, dynamic>>? restaurantAreas,
+    List<Map<String, dynamic>>? restaurantTables,
+    double? bcnOfficialExchangeRate,
   }) {
     final json = <String, dynamic>{
       'status': 'success',
@@ -122,6 +125,17 @@ void main() {
     // runner's Dart SDK cannot parse that marker yet.
     if (highestSequenceNumber != null) {
       json['highestSequenceNumber'] = highestSequenceNumber;
+    }
+    if (restaurantAreas != null) {
+      (json['deltas'] as Map<String, dynamic>)['restaurantAreas'] =
+          restaurantAreas;
+    }
+    if (restaurantTables != null) {
+      (json['deltas'] as Map<String, dynamic>)['restaurantTables'] =
+          restaurantTables;
+    }
+    if (bcnOfficialExchangeRate != null) {
+      json['bcnOfficialExchangeRate'] = bcnOfficialExchangeRate;
     }
     return TerminalPrimingPayload.fromJson(json);
   }
@@ -437,6 +451,139 @@ void main() {
       final cleared =
           await database.productDao.findProductById('prod-uuid-1');
       expect(cleared!.categoryId, isNull);
+    });
+
+    test(
+        'primeIfNeededAfterLogin primes FX + BCN rate + initializes DGI sequence at max(cloud)+1 when empty after wipe (#566, #1007)',
+        () async {
+      primingPort.payload = payload(
+        highestSequenceNumber: 15,
+        bcnOfficialExchangeRate: 36.6243,
+      );
+
+      final didPrime = await service.primeIfNeededAfterLogin();
+
+      expect(didPrime, isTrue);
+      final seqRow =
+          await database.localConfigDao.getConfigByKey('dgi_current_number');
+      expect(seqRow?.value, equals('16'));
+      final bcnRow = await database.localConfigDao
+          .getConfigByKey('bcn_official_exchange_rate');
+      expect(bcnRow?.value, equals('36.6243'));
+
+      // Second call when FX, BCN rate, and DGI sequence are present is a fast no-op.
+      final didPrimeAgain = await service.primeIfNeededAfterLogin();
+      expect(didPrimeAgain, isFalse);
+    });
+
+    test(
+        'primeTerminal hydrates restaurantAreas, restaurantTables, and bcn_official_exchange_rate without overwriting existing DGI cursor (#1007)',
+        () async {
+      await database.localConfigDao.saveConfig(
+        LocalConfigEntity(key: 'dgi_current_number', value: '99'),
+      );
+      primingPort.payload = payload(
+        highestSequenceNumber: 15,
+        bcnOfficialExchangeRate: 36.6243,
+        restaurantAreas: [
+          {
+            'id': 'SALON_PRINCIPAL',
+            'name': 'Salón Principal',
+            'displayOrder': 0,
+            'isActive': true,
+          },
+        ],
+        restaurantTables: [
+          {
+            'id': 'M-01',
+            'areaId': 'SALON_PRINCIPAL',
+            'tableNumber': 'M-01',
+            'capacity': 4,
+          },
+        ],
+      );
+
+      await service.primeTerminal();
+
+      final seqRow =
+          await database.localConfigDao.getConfigByKey('dgi_current_number');
+      expect(seqRow?.value, equals('99'));
+      final bcnRow = await database.localConfigDao
+          .getConfigByKey('bcn_official_exchange_rate');
+      expect(bcnRow?.value, equals('36.6243'));
+      final areas = await database.restaurantAreaDao.getActiveAreas();
+      expect(areas.map((a) => a.id), equals(['SALON_PRINCIPAL']));
+      final tables = await database.restaurantTableDao.getAllTables();
+      expect(tables.map((t) => t.id), equals(['M-01']));
+    });
+
+    test(
+        '#1058: projects dgiPrefix and computes max(highestSequenceNumber + 1, dgiInitialSequence) while preserving DGI-09 local prefix',
+        () async {
+      primingPort.payload = payload(
+        highestSequenceNumber: 24,
+        fiscalConfig: {
+          'tenantId': 'tenant-founder-01',
+          'businessName': 'Café Piloto',
+          'ruc': 'J0310000001234',
+          'fiscalRegime': 'CUOTA_FIJA',
+          'taxRate': 0.0,
+          'pricesIncludeTax': true,
+          'commercialFxSpread': 36.5,
+          'dgiPrefix': 'A-',
+          'dgiInitialSequence': 10,
+          'configVersion': {
+            'revision': 4,
+            'fingerprint': 'fiscal-fp-sha256-1058',
+          },
+          'generatedAt': '2026-12-09T12:00:00.000Z',
+        },
+      );
+
+      await service.primeTerminal();
+
+      final prefixRow =
+          await database.localConfigDao.getConfigByKey('dgi_prefix');
+      final seqRow =
+          await database.localConfigDao.getConfigByKey('dgi_current_number');
+      expect(prefixRow?.value, equals('A-'));
+      expect(seqRow?.value, equals('25'));
+    });
+
+    test(
+        '#1058 DGI-09: preserves locally configured dgi_prefix on multi-terminal setup',
+        () async {
+      await database.localConfigDao.saveConfig(
+        LocalConfigEntity(key: 'dgi_prefix', value: 'B-'),
+      );
+      primingPort.payload = payload(
+        highestSequenceNumber: 0,
+        fiscalConfig: {
+          'tenantId': 'tenant-founder-01',
+          'businessName': 'Café Piloto',
+          'ruc': 'J0310000001234',
+          'fiscalRegime': 'CUOTA_FIJA',
+          'taxRate': 0.0,
+          'pricesIncludeTax': true,
+          'commercialFxSpread': 36.5,
+          'dgiPrefix': 'A-',
+          'dgiInitialSequence': 100,
+          'configVersion': {
+            'revision': 5,
+            'fingerprint': 'fiscal-fp-sha256-1058b',
+          },
+          'generatedAt': '2026-12-09T12:00:00.000Z',
+        },
+      );
+
+      await service.primeTerminal();
+
+      final prefixRow =
+          await database.localConfigDao.getConfigByKey('dgi_prefix');
+      final seqRow =
+          await database.localConfigDao.getConfigByKey('dgi_current_number');
+      expect(prefixRow?.value, equals('B-'));
+      expect(seqRow?.value, equals('100'));
     });
   });
 }

@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "fps": 30,
+  "video": "apps/showcase_video/out/sabado12_cuaderno_a_pos_raw.mp4",
+  "output": "apps/showcase_video/out/sabado12_cuaderno_a_pos_final.mp4",
+  "loudness": {
+    "target_lufs": -14,
+    "true_peak_db": -1,
+    "lra": 6
+  },
+  "voice_track": "apps/showcase_video/public/audio/sabado12_vo.mp3",
+  "music_bed": {
+    "path": "assets/sfx/music/112bpm-catchy-reverb-synth-loop-wav-1b9408c7.mp3",
+    "gain_db": -20,
+    "loop": true
+  },
+  "ducking": {
+    "threshold_db": -30,
+    "ratio": 5.0,
+    "attack_ms": 20,
+    "release_ms": 260
+  },
+  "sfx_cues": [
+    {
+      "cue_id": "hook-whoosh",
+      "frame": 2,
+      "kind": "whoosh",
+      "source": {
+        "type": "file",
+        "path": "assets/sfx/whoosh/deep-whoosh-1-eab8a6e2.mp3"
+      },
+      "gain_db": -24,
+      "length_s": 0.5
+    },
+    {
+      "cue_id": "to-paso1-whoosh",
+      "frame": 225,
+      "kind": "whoosh",
+      "source": {
+        "type": "file",
+        "path": "assets/sfx/whoosh/deep-whoosh-1-eab8a6e2.mp3"
+      },
+      "gain_db": -25,
+      "length_s": 0.45
+    },
+    {
+      "cue_id": "to-paso2-whoosh",
+      "frame": 345,
+      "kind": "whoosh",
+      "source": {
+        "type": "file",
+        "path": "assets/sfx/whoosh/deep-whoosh-1-eab8a6e2.mp3"
+      },
+      "gain_db": -25,
+      "length_s": 0.45
+    },
+    {
+      "cue_id": "to-paso3-chime",
+      "frame": 525,
+      "kind": "success",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 880,
+        "duration_s": 0.3
+      },
+      "gain_db": -22
+    },
+    {
+      "cue_id": "to-resumen-whoosh",
+      "frame": 660,
+      "kind": "whoosh",
+      "source": {
+        "type": "file",
+        "path": "assets/sfx/whoosh/deep-whoosh-1-eab8a6e2.mp3"
+      },
+      "gain_db": -25,
+      "length_s": 0.45
+    },
+    {
+      "cue_id": "cta-chime",
+      "frame": 735,
+      "kind": "success",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 660,
+        "duration_s": 0.35
+      },
+      "gain_db": -21
+    }
+  ],
+  "license_manifest": "assets/sfx/licenses.json"
+}

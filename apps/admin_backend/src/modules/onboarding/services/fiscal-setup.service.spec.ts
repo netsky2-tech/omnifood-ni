@@ -4,7 +4,10 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FiscalSetupService, FiscalRegime } from './fiscal-setup.service';
 import { TENANT_CONTEXT_SET_CONFIG_SQL } from '../../../core/database/tenant-transaction';
 import { Tenant } from '../../tenant/entities/tenant.entity';
-import { SystemParametersConfig } from '../../inventory/entities/system-parameters-config.entity';
+import {
+  SystemParametersConfig,
+  SystemParametersConfigActiveView,
+} from '../../inventory/entities/system-parameters-config.entity';
 import {
   CheckoutFxMode,
   FiscalSetupDto,
@@ -156,6 +159,8 @@ describe('FiscalSetupService (Unit & Triangulation)', () => {
         dgiAuthorizationCode: null,
         dgiAuthorizationIssuedAt: null,
         dgiAuthorizationExpiresAt: null,
+        dgiPrefix: null,
+        dgiInitialSequence: null,
         // SOHO P3 (D-A): unconfigured discount caps read as null — absence
         // must look like absence, never rebased to a default.
         maxDiscountAmount: null,
@@ -225,6 +230,8 @@ describe('FiscalSetupService (Unit & Triangulation)', () => {
         dgiAuthorizationCode: null,
         dgiAuthorizationIssuedAt: null,
         dgiAuthorizationExpiresAt: null,
+        dgiPrefix: null,
+        dgiInitialSequence: null,
         maxDiscountAmount: null,
         maxDiscountPercent: null,
       });
@@ -1476,6 +1483,242 @@ describe('FiscalSetupService (Unit & Triangulation)', () => {
       // (c) The post-write read resolves the tombstone as absent: null, not
       // the string 'null', not a POS default, not the superseded value.
       expect(result.checkoutFxMode).toBeNull();
+    });
+  });
+
+  describe('CONTROL_INTERNO regime (issue #1049, S1)', () => {
+    it('configures CONTROL_INTERNO without RUC (stores null on tenant.ruc, forces TAX_RATE_IVA = 0)', async () => {
+      mockManager.findOne.mockResolvedValueOnce({ ...mockTenant });
+      mockManager.find.mockResolvedValue([]);
+
+      const dto: FiscalSetupDto = {
+        regime: FiscalRegime.CONTROL_INTERNO,
+        businessName: 'Pulpería La Bendición',
+        ruc: null,
+        commercialFxSpread: 36.5,
+        pricesIncludeTax: true,
+        operationMode: TenantOperationMode.FOODPARK_QSR,
+        checkoutFxMode: CheckoutFxMode.COMMERCIAL,
+      };
+
+      const result = await service.configureFiscalSetup(tenantId, dto, userId);
+
+      expect(result).toMatchObject({
+        tenantId,
+        businessName: 'Pulpería La Bendición',
+        ruc: null,
+        regime: FiscalRegime.CONTROL_INTERNO,
+        taxRateIva: 0.0,
+      });
+      expect(mockManager.save).toHaveBeenCalledWith(
+        Tenant,
+        expect.objectContaining({ ruc: null }),
+      );
+      expect(mockManager.save).toHaveBeenCalledWith(
+        SystemParametersConfig,
+        expect.objectContaining({
+          paramKey: 'FISCAL_REGIME',
+          paramValue: FiscalRegime.CONTROL_INTERNO,
+        }),
+      );
+      expect(mockManager.save).toHaveBeenCalledWith(
+        SystemParametersConfig,
+        expect.objectContaining({
+          paramKey: 'TAX_RATE_IVA',
+          paramValue: 0.0,
+        }),
+      );
+    });
+
+    it('configures CONTROL_INTERNO with whitespace-only RUC as null on tenant.ruc', async () => {
+      mockManager.findOne.mockResolvedValueOnce({
+        ...mockTenant,
+        ruc: 'J0310000055555',
+      });
+      mockManager.find.mockResolvedValue([]);
+
+      const dto: FiscalSetupDto = {
+        regime: FiscalRegime.CONTROL_INTERNO,
+        businessName: 'Pulpería La Bendición',
+        ruc: '   ',
+        commercialFxSpread: 36.5,
+        pricesIncludeTax: true,
+      };
+
+      const result = await service.configureFiscalSetup(tenantId, dto, userId);
+
+      expect(result.ruc).toBeNull();
+      expect(mockManager.save).toHaveBeenCalledWith(
+        Tenant,
+        expect.objectContaining({ ruc: null }),
+      );
+    });
+
+    it('rejects CONTROL_INTERNO when a non-empty invalid RUC is provided', async () => {
+      const dto: FiscalSetupDto = {
+        regime: FiscalRegime.CONTROL_INTERNO,
+        businessName: 'Pulpería La Bendición',
+        ruc: 'CF-12345',
+        commercialFxSpread: 36.5,
+        pricesIncludeTax: true,
+      };
+
+      await expect(
+        service.configureFiscalSetup(tenantId, dto, userId),
+      ).rejects.toThrow(BadRequestException);
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('reads CONTROL_INTERNO and taxRateIva = 0 in getFiscalSetup', async () => {
+      tenantRepo.findOne.mockResolvedValueOnce({
+        ...mockTenant,
+        name: 'Pulpería La Bendición',
+        ruc: null,
+      });
+      mockManager.find.mockResolvedValueOnce([
+        {
+          id: '1',
+          tenant_id: tenantId,
+          tenant: mockTenant,
+          paramKey: 'FISCAL_REGIME',
+          paramValue: FiscalRegime.CONTROL_INTERNO,
+          version: 1,
+          effectiveFrom: new Date(),
+          effectiveTo: null,
+          isActive: true,
+          createdBy: userId,
+          createdAt: new Date(),
+        },
+        {
+          id: '2',
+          tenant_id: tenantId,
+          tenant: mockTenant,
+          paramKey: 'TAX_RATE_IVA',
+          paramValue: 0,
+          version: 1,
+          effectiveFrom: new Date(),
+          effectiveTo: null,
+          isActive: true,
+          createdBy: userId,
+          createdAt: new Date(),
+        },
+      ]);
+
+      const result = await service.getFiscalSetup(tenantId);
+
+      expect(result.regime).toBe(FiscalRegime.CONTROL_INTERNO);
+      expect(result.taxRateIva).toBe(0);
+      expect(result.ruc).toBeNull();
+    });
+
+    it.each([FiscalRegime.CUOTA_FIJA, FiscalRegime.REGIMEN_GENERAL])(
+      'still rejects %s without RUC',
+      async (regime) => {
+        const dto: FiscalSetupDto = {
+          regime,
+          businessName: 'Negocio Formal',
+          ruc: null,
+          commercialFxSpread: 36.5,
+          pricesIncludeTax: true,
+        };
+
+        await expect(
+          service.configureFiscalSetup(tenantId, dto, userId),
+        ).rejects.toThrow(BadRequestException);
+        expect(dataSource.transaction).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  describe('DGI fiscal series prefix & initial sequence (#1058)', () => {
+    it('persists and returns dgiPrefix and dgiInitialSequence', async () => {
+      mockManager.findOne.mockResolvedValueOnce({ ...mockTenant });
+      mockManager.find.mockImplementation(
+        async (entity: unknown): Promise<unknown[]> => {
+          if (entity === SystemParametersConfigActiveView) {
+            return [
+              {
+                id: 'p1',
+                tenant_id: tenantId,
+                tenant: mockTenant,
+                paramKey: 'DGI_PREFIX',
+                paramValue: 'A-',
+                version: 1,
+                effectiveFrom: new Date(),
+                effectiveTo: null,
+                isActive: true,
+                createdBy: userId,
+                createdAt: new Date(),
+              },
+              {
+                id: 'p2',
+                tenant_id: tenantId,
+                tenant: mockTenant,
+                paramKey: 'DGI_INITIAL_SEQUENCE',
+                paramValue: 25,
+                version: 1,
+                effectiveFrom: new Date(),
+                effectiveTo: null,
+                isActive: true,
+                createdBy: userId,
+                createdAt: new Date(),
+              },
+            ];
+          }
+          return [];
+        },
+      );
+
+      const result = await service.configureFiscalSetup(
+        tenantId,
+        {
+          regime: FiscalRegime.CUOTA_FIJA,
+          businessName: 'Café Managua',
+          ruc: 'J0310000001234',
+          commercialFxSpread: 36.5,
+          pricesIncludeTax: true,
+          dgiPrefix: 'A-',
+          dgiInitialSequence: 25,
+        },
+        userId,
+      );
+
+      expect(result.dgiPrefix).toBe('A-');
+      expect(result.dgiInitialSequence).toBe(25);
+    });
+
+    it('rejects invalid dgiPrefix or dgiInitialSequence < 1 before opening transaction', async () => {
+      await expect(
+        service.configureFiscalSetup(
+          tenantId,
+          {
+            regime: FiscalRegime.CUOTA_FIJA,
+            businessName: 'Café Managua',
+            ruc: 'J0310000001234',
+            commercialFxSpread: 36.5,
+            pricesIncludeTax: true,
+            dgiPrefix: 'BAD PREFIX!',
+          },
+          userId,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.configureFiscalSetup(
+          tenantId,
+          {
+            regime: FiscalRegime.CUOTA_FIJA,
+            businessName: 'Café Managua',
+            ruc: 'J0310000001234',
+            commercialFxSpread: 36.5,
+            pricesIncludeTax: true,
+            dgiInitialSequence: 0,
+          },
+          userId,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(dataSource.transaction).not.toHaveBeenCalled();
     });
   });
 });

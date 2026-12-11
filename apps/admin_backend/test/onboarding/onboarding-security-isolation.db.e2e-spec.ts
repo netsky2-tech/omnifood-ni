@@ -13,6 +13,9 @@ import {
   UserRole,
 } from '../../src/modules/identity/entities/user.entity';
 import { SecurityProfile } from '../../src/modules/identity/entities/security-profile.entity';
+import { DeviceSyncCredential } from '../../src/modules/identity/entities/device-sync-credential.entity';
+import { TerminalReactivationChallenge } from '../../src/modules/onboarding/entities/terminal-reactivation-challenge.entity';
+import { TerminalRecoveryCode } from '../../src/modules/onboarding/entities/terminal-recovery-code.entity';
 import {
   SystemParametersConfig,
   SystemParametersConfigActiveView,
@@ -40,6 +43,13 @@ import { ChangeLog } from '../../src/modules/audit/entities/change-log.entity';
 
 import { OnboardingSessionController } from '../../src/modules/onboarding/controllers/onboarding-session.controller';
 import { ActivationController } from '../../src/modules/onboarding/controllers/activation.controller';
+// ENT-03b (issue #984): ActivationController's device-credential routes
+// consult the terminal seat quota through the real TenantQuotaService
+// (backed by the real EntitlementsService), both resolved against this
+// suite's own real DataSource — the same object graph OnboardingModule
+// provides.
+import { EntitlementsService } from '../../src/modules/entitlements/entitlements.service';
+import { TenantQuotaService } from '../../src/modules/entitlements/tenant-quota.service';
 import { ImportStagingController } from '../../src/modules/onboarding/controllers/import-staging.controller';
 
 import { OnboardingSessionService } from '../../src/modules/onboarding/services/onboarding-session.service';
@@ -125,6 +135,12 @@ describe('ONB1.10C: Security & Multi-Tenant Isolation Hardening (Real PostgreSQL
         ActivationAttempt,
         ActivationCheckResult,
         ActivationFollowUp,
+        // Slice 566: the activation path resolves these through
+        // manager.getRepository(...) — the entities must be registered for
+        // TypeORM to resolve their metadata.
+        DeviceSyncCredential,
+        TerminalReactivationChallenge,
+        TerminalRecoveryCode,
         ImportStaging,
         ProductImportSession,
         LegacyOnboardingMigrationReceipt,
@@ -198,6 +214,8 @@ describe('ONB1.10C: Security & Multi-Tenant Isolation Hardening (Real PostgreSQL
           provide: DataSource,
           useValue: dataSource,
         },
+        EntitlementsService,
+        TenantQuotaService,
         {
           provide: 'TenantRepository',
           useValue: dataSource.getRepository(Tenant),

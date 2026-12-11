@@ -22,8 +22,41 @@ export interface CountSessionPrintableList {
   readonly filename: string;
 }
 
+export interface CountSessionSummaryItem {
+  readonly id: string;
+  readonly warehouseId: string;
+  readonly warehouseName: string;
+  readonly status: string;
+  readonly notes: string | null;
+  readonly cutoffAt: string;
+  readonly postedAt: string | null;
+  readonly createdAt: string;
+  readonly entryCount: number;
+  readonly lineCount: number;
+  readonly disputedCount: number;
+}
+
+export interface ListCountSessionsFilters {
+  readonly from?: string;
+  readonly to?: string;
+  readonly limit?: number;
+}
+
 const toCalendarDayOrNull = (value: Date | null): string | null =>
   value ? toCalendarDay(value.toISOString()) : null;
+
+const parseBoundaryDate = (
+  value: string,
+  boundary: 'start' | 'end',
+): Date | null => {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? `${trimmed}${boundary === 'start' ? 'T00:00:00.000Z' : 'T23:59:59.999Z'}`
+    : trimmed;
+  const parsed = new Date(iso);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
 
 /** Content-Disposition-safe file name: the session id may carry any text. */
 const buildFilename = (sessionId: string): string => {
@@ -56,6 +89,105 @@ export class CountSessionPrintableService {
     private readonly companyIdentityService: CompanyIdentityService,
     private readonly tenantBrandAssetService: TenantBrandAssetService,
   ) {}
+
+  async listCountSessions(
+    tenantId: string,
+    filters: ListCountSessionsFilters = {},
+  ): Promise<CountSessionSummaryItem[]> {
+    const rawLimit = filters.limit;
+    const safeLimit =
+      typeof rawLimit === 'number' && Number.isFinite(rawLimit)
+        ? Math.min(Math.max(Math.trunc(rawLimit), 1), 500)
+        : 100;
+    const fromDate = filters.from
+      ? parseBoundaryDate(filters.from, 'start')
+      : null;
+    const toDate = filters.to ? parseBoundaryDate(filters.to, 'end') : null;
+    const normalizedTenantId = tenantId.trim();
+
+    return runInTenantTransaction(
+      this.dataSource,
+      tenantId,
+      async (manager) => {
+        const qb = manager
+          .getRepository(CountSession)
+          .createQueryBuilder('cs')
+          .where('cs.tenant_id = :tenantId', { tenantId: normalizedTenantId })
+          .orderBy('cs.cutoff_at', 'DESC')
+          .addOrderBy('cs.created_at', 'DESC')
+          .take(safeLimit);
+
+        if (fromDate) {
+          qb.andWhere('cs.cutoff_at >= :fromDate', { fromDate });
+        }
+        if (toDate) {
+          qb.andWhere('cs.cutoff_at <= :toDate', { toDate });
+        }
+
+        const sessions = await qb.getMany();
+        if (sessions.length === 0) {
+          return [];
+        }
+
+        const sessionIds = sessions.map((s) => s.id);
+        const rawStats = await manager
+          .getRepository(CountSessionEntry)
+          .createQueryBuilder('entry')
+          .select('entry.session_id', 'sessionId')
+          .addSelect('COUNT(*)', 'entryCount')
+          .addSelect('COUNT(DISTINCT entry.line_id)', 'lineCount')
+          .addSelect(
+            'SUM(CASE WHEN entry.is_disputed THEN 1 ELSE 0 END)',
+            'disputedCount',
+          )
+          .where('entry.tenant_id = :tenantId', {
+            tenantId: normalizedTenantId,
+          })
+          .andWhere('entry.session_id IN (:...sessionIds)', { sessionIds })
+          .groupBy('entry.session_id')
+          .getRawMany<{
+            sessionId: string;
+            entryCount: string | number;
+            lineCount: string | number;
+            disputedCount: string | number | null;
+          }>();
+
+        const statsBySession = new Map(
+          rawStats.map((row) => [
+            row.sessionId,
+            {
+              entryCount: Number(row.entryCount) || 0,
+              lineCount: Number(row.lineCount) || 0,
+              disputedCount: Number(row.disputedCount ?? 0) || 0,
+            },
+          ]),
+        );
+
+        return sessions.map((session) => {
+          const stats = statsBySession.get(session.id) ?? {
+            entryCount: 0,
+            lineCount: 0,
+            disputedCount: 0,
+          };
+          return {
+            id: session.id,
+            warehouseId: session.warehouse_id,
+            warehouseName: session.warehouse_name,
+            status: session.status,
+            notes: session.notes,
+            cutoffAt: session.cutoff_at.toISOString(),
+            postedAt: session.posted_at
+              ? session.posted_at.toISOString()
+              : null,
+            createdAt: session.created_at.toISOString(),
+            entryCount: stats.entryCount,
+            lineCount: stats.lineCount,
+            disputedCount: stats.disputedCount,
+          };
+        });
+      },
+    );
+  }
 
   async buildPrintableCountList(
     tenantId: string,

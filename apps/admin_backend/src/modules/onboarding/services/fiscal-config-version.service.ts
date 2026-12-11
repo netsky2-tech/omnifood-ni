@@ -65,6 +65,16 @@ function readDiscountCapParam(
   return typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
 }
 
+function readDgiInitialSequenceParam(
+  paramMap: Map<string, unknown>,
+  paramKey: string,
+): number | null {
+  const raw = paramMap.get(paramKey);
+  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 1
+    ? raw
+    : null;
+}
+
 @Injectable()
 export class FiscalConfigVersionService {
   constructor(
@@ -119,7 +129,9 @@ export class FiscalConfigVersionService {
     const fiscalRegime =
       rawRegime === FiscalRegime.REGIMEN_GENERAL
         ? FiscalRegime.REGIMEN_GENERAL
-        : FiscalRegime.CUOTA_FIJA;
+        : rawRegime === FiscalRegime.CONTROL_INTERNO
+          ? FiscalRegime.CONTROL_INTERNO
+          : FiscalRegime.CUOTA_FIJA;
 
     const rawTaxRate = paramMap.get(FISCAL_PARAM_KEYS.TAX_RATE_IVA);
     const taxRate =
@@ -127,7 +139,9 @@ export class FiscalConfigVersionService {
         ? rawTaxRate
         : fiscalRegime === FiscalRegime.REGIMEN_GENERAL
           ? DGI_NICARAGUA_TAX_RATES.REGIMEN_GENERAL
-          : DGI_NICARAGUA_TAX_RATES.CUOTA_FIJA;
+          : fiscalRegime === FiscalRegime.CONTROL_INTERNO
+            ? DGI_NICARAGUA_TAX_RATES.CONTROL_INTERNO
+            : DGI_NICARAGUA_TAX_RATES.CUOTA_FIJA;
 
     const rawPricesIncludeTax = paramMap.get(
       FISCAL_PARAM_KEYS.PRICES_INCLUDE_TAX,
@@ -165,6 +179,14 @@ export class FiscalConfigVersionService {
     const dgiAuthorizationExpiresAt = readDgiStringParam(
       paramMap,
       FISCAL_PARAM_KEYS.DGI_AUTHORIZATION_EXPIRES_AT,
+    );
+    const dgiPrefix = readDgiStringParam(
+      paramMap,
+      FISCAL_PARAM_KEYS.DGI_PREFIX,
+    );
+    const dgiInitialSequence = readDgiInitialSequenceParam(
+      paramMap,
+      FISCAL_PARAM_KEYS.DGI_INITIAL_SEQUENCE,
     );
 
     // SOHO P3 (D-A): the manual-discount caps read as null when unconfigured
@@ -230,6 +252,8 @@ export class FiscalConfigVersionService {
       dgiAuthorizationCode,
       dgiAuthorizationIssuedAt,
       dgiAuthorizationExpiresAt,
+      dgiPrefix,
+      dgiInitialSequence,
       maxDiscountAmount,
       maxDiscountPercent,
       supervisionPolicy,
@@ -373,6 +397,8 @@ export class FiscalConfigVersionService {
         dgiAuthorizationCode: payload.dgiAuthorizationCode,
         dgiAuthorizationIssuedAt: payload.dgiAuthorizationIssuedAt,
         dgiAuthorizationExpiresAt: payload.dgiAuthorizationExpiresAt,
+        dgiPrefix: payload.dgiPrefix,
+        dgiInitialSequence: payload.dgiInitialSequence,
         maxDiscountAmount: payload.maxDiscountAmount,
         maxDiscountPercent: payload.maxDiscountPercent,
         supervisionPolicy: payload.supervisionPolicy,
@@ -398,6 +424,8 @@ export class FiscalConfigVersionService {
       dgiAuthorizationCode: payload.dgiAuthorizationCode,
       dgiAuthorizationIssuedAt: payload.dgiAuthorizationIssuedAt,
       dgiAuthorizationExpiresAt: payload.dgiAuthorizationExpiresAt,
+      dgiPrefix: payload.dgiPrefix,
+      dgiInitialSequence: payload.dgiInitialSequence,
       maxDiscountAmount: payload.maxDiscountAmount,
       maxDiscountPercent: payload.maxDiscountPercent,
       supervisionPolicy: payload.supervisionPolicy,

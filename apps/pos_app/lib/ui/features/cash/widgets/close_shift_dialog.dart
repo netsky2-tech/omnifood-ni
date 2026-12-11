@@ -17,6 +17,7 @@ import '../../../../domain/repositories/auth_repository.dart';
 import '../../../../domain/repositories/audit_repository.dart';
 import '../../../../domain/models/config/supervision_policy.dart';
 import '../../../../domain/models/user.dart';
+import '../../../../data/database/app_database.dart';
 import '../../identity/supervisor_authorization.dart';
 import '../../identity/supervisor_override_modal.dart';
 
@@ -31,8 +32,9 @@ import '../../identity/supervisor_override_modal.dart';
 /// not as of the last screen load.
 Future<void> showCloseShiftFlow(
   BuildContext context,
-  CashShiftViewModel vm,
-) async {
+  CashShiftViewModel vm, {
+  Map<String, String> usersById = const {},
+}) async {
   await vm.init();
   if (!context.mounted) return;
 
@@ -179,11 +181,29 @@ Future<void> showCloseShiftFlow(
     );
   }
 
+  final resolvedUsersById = Map<String, String>.from(usersById);
+  if (resolvedUsersById.isEmpty) {
+    try {
+      final users = await context.read<AppDatabase>().userDao.findAllUsers();
+      for (final u in users) {
+        if (u.name.trim().isNotEmpty) {
+          resolvedUsersById[u.id] = u.name;
+        }
+      }
+    } catch (_) {
+      // Optional in unit tests where AppDatabase is not mounted.
+    }
+  }
+  if (currentUser != null && currentUser.name.trim().isNotEmpty) {
+    resolvedUsersById.putIfAbsent(currentUser.id, () => currentUser.name);
+  }
+  if (!context.mounted) return;
+
   await showDialog<bool>(
     context: context,
     builder: (_) => ChangeNotifierProvider<CashShiftViewModel>.value(
       value: vm,
-      child: const CloseShiftDialog(),
+      child: CloseShiftDialog(usersById: resolvedUsersById),
     ),
   );
 }
@@ -353,7 +373,10 @@ class _CloseShiftDialogState extends State<CloseShiftDialog> {
             context: context,
             builder: (_) => ZReportDialog(
               shift: closedShift,
-              cashierName: resolveUserName(closedShift.userId, widget.usersById),
+              cashierName: (closedShift.cashierName != null &&
+                      closedShift.cashierName!.trim().isNotEmpty)
+                  ? closedShift.cashierName!
+                  : resolveUserName(closedShift.userId, widget.usersById),
               supervisorName: closedShift.supervisorId == null
                   ? null
                   : resolveUserName(closedShift.supervisorId, widget.usersById),

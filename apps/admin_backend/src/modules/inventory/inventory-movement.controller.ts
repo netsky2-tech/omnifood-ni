@@ -7,11 +7,17 @@ import {
   Body,
   Param,
   Query,
+  StreamableFile,
   UnauthorizedException,
   UseGuards,
   UseInterceptors,
   Req,
 } from '@nestjs/common';
+import {
+  buildTabularExport,
+  parseTabularExportFormat,
+  toExportStreamableFile,
+} from '../../core/reporting/tabular-export';
 import { Request } from 'express';
 import { randomUUID } from 'crypto';
 import { ShrinkageService } from './shrinkage.service';
@@ -41,7 +47,10 @@ import { Roles } from '../../core/decorators/roles.decorator';
 import { UserRole } from '../identity/entities/user.entity';
 import { FxRateResolverService } from './fx-rate-resolver.service';
 import { GetBcnFxRateQueryDto } from './dto/get-bcn-fx-rate-query.dto';
-import { ListPurchasesQueryDto } from './dto/list-purchases-query.dto';
+import {
+  ExportPurchasesQueryDto,
+  ListPurchasesQueryDto,
+} from './dto/list-purchases-query.dto';
 import {
   serializePurchaseDocument,
   serializePurchaseDocuments,
@@ -51,6 +60,8 @@ import { CountSessionService } from './count-session.service';
 import { CountSessionDocumentDto } from './dto/count-session-document.dto';
 import { ProductionOrderDocumentDto } from './dto/production-order-document.dto';
 import { ProductionService } from './production.service';
+import { CapabilitiesGuard } from '../entitlements/guards/capabilities.guard';
+import { RequireCapability } from '../entitlements/decorators/require-capability.decorator';
 
 const TERMINAL_IDEMPOTENCY_PREFIX = 'production';
 
@@ -144,8 +155,10 @@ export class InventoryMovementController {
   // distinct `/inventory/reports/alerts` report surface remains intact.
 
   @Post('purchase')
-  @UseGuards(AuthGuard, RolesGuard)
+  @UseGuards(AuthGuard, RolesGuard, CapabilitiesGuard)
   @Roles(UserRole.OWNER, UserRole.MANAGER)
+  // ENT-03 (issue #984): the purchase CPP preview belongs to the retail pack.
+  @RequireCapability('inventory.retail')
   /**
    * Read-only CPP preview for the owner dashboard's projected-cost card.
    * The DTO is the preview-specific wall WITHOUT `id` (the manual purchase
@@ -175,8 +188,11 @@ export class InventoryMovementController {
   }
 
   @Get('fx/bcn')
-  @UseGuards(AuthGuard, RolesGuard)
+  @UseGuards(AuthGuard, RolesGuard, CapabilitiesGuard)
   @Roles(UserRole.OWNER, UserRole.MANAGER)
+  // ENT-03 (issue #984): the BCN rate exists only to cost purchases → the
+  // retail pack travels with it.
+  @RequireCapability('inventory.retail')
   async getBcnFxRate(@Query() query: GetBcnFxRateQueryDto) {
     return this.fxRateResolverService.getBcnRateByInvoiceDate(
       query.invoiceDate,
@@ -191,8 +207,10 @@ export class InventoryMovementController {
    * exposes history and costs for the office.
    */
   @Get('purchases')
-  @UseGuards(AuthGuard, RolesGuard)
+  @UseGuards(AuthGuard, RolesGuard, CapabilitiesGuard)
   @Roles(UserRole.OWNER, UserRole.MANAGER)
+  // ENT-03 (issue #984): purchase history → `inventory.retail` (catalog §3).
+  @RequireCapability('inventory.retail')
   async listPurchases(
     @Query() query: ListPurchasesQueryDto,
     @GetTenantId() tenantId: string,
@@ -212,6 +230,115 @@ export class InventoryMovementController {
     );
   }
 
+  @Get('purchases/export')
+  @UseGuards(AuthGuard, RolesGuard, CapabilitiesGuard)
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @RequireCapability('inventory.retail')
+  async exportPurchases(
+    @Query() query: ExportPurchasesQueryDto,
+    @GetTenantId() tenantId: string,
+  ): Promise<StreamableFile> {
+    const parsedFormat = parseTabularExportFormat(query.format);
+    const docs = serializePurchaseDocuments(
+      await this.purchaseService.listPurchases({
+        tenantId,
+        startDate: query.startDate,
+        endDate: query.endDate,
+        supplierId: query.supplierId,
+        insumoId: query.insumoId,
+        limit: query.limit ?? 500,
+      }),
+    );
+    type PurchaseExportRow = (typeof docs)[number];
+    const payload = await buildTabularExport<PurchaseExportRow>({
+      format: parsedFormat,
+      filenameBase: 'historial-compras',
+      sheetName: 'Compras',
+      columns: [
+        {
+          key: 'invoiceDate',
+          header: 'Fecha Factura',
+          width: 14,
+          value: (r) => r.invoice_date,
+        },
+        {
+          key: 'invoiceNumber',
+          header: 'No. Factura',
+          width: 18,
+          value: (r) => r.invoice_number,
+        },
+        {
+          key: 'documentType',
+          header: 'Tipo Doc.',
+          width: 14,
+          value: (r) => r.document_type,
+        },
+        {
+          key: 'supplier',
+          header: 'Proveedor',
+          width: 24,
+          value: (r) => r.supplier?.name ?? r.supplier_id,
+        },
+        {
+          key: 'insumo',
+          header: 'Insumo',
+          width: 26,
+          value: (r) => r.insumo?.name ?? r.insumo_id,
+        },
+        {
+          key: 'uom',
+          header: 'UoM',
+          width: 10,
+          value: (r) => r.insumo?.consumptionUom ?? null,
+        },
+        {
+          key: 'quantity',
+          header: 'Cantidad',
+          numFmt: '#,##0.0000',
+          value: (r) => r.quantity,
+        },
+        {
+          key: 'currency',
+          header: 'Moneda',
+          width: 10,
+          value: (r) => r.currency,
+        },
+        {
+          key: 'unitCost',
+          header: 'Costo Unit. Orig.',
+          numFmt: '#,##0.0000',
+          value: (r) => r.unit_cost,
+        },
+        {
+          key: 'unitCostNio',
+          header: 'Costo Unit. (NIO)',
+          numFmt: '#,##0.0000',
+          value: (r) => r.unit_cost_nio,
+        },
+        {
+          key: 'totalNio',
+          header: 'Total (NIO)',
+          numFmt: '#,##0.00',
+          value: (r) => Number((r.quantity * r.unit_cost_nio).toFixed(2)),
+        },
+        {
+          key: 'lotCode',
+          header: 'Lote',
+          width: 16,
+          value: (r) => r.lot_code ?? null,
+        },
+        {
+          key: 'expirationDate',
+          header: 'Vencimiento',
+          width: 14,
+          value: (r) => r.expiration_date ?? null,
+        },
+      ],
+      rows: docs,
+    });
+    return toExportStreamableFile(payload);
+  }
+
   @Post('purchases')
   // Device transport (ST-03, issue #478): this write is transmitted by the POS
   // background sync pass, where no human session is guaranteed. The
@@ -221,8 +348,12 @@ export class InventoryMovementController {
   // 2026-09-21). Device identity alone is not recorded as sufficient
   // authority; authorization is captured at authoring time, not at transmit
   // time.
-  @UseGuards(SyncTransportGuard)
+  @UseGuards(SyncTransportGuard, CapabilitiesGuard)
   @RequireSyncScopes('sync:push')
+  // ENT-03 (issue #984): purchase recording (device sync) → `inventory.retail`.
+  // The tenant comes from the device principal, which the guard reads exactly
+  // like @GetTenantId does.
+  @RequireCapability('inventory.retail')
   async recordPurchase(
     @Body() dto: PurchaseDocumentDto,
     @GetTenantId() tenantId: string,
@@ -262,8 +393,11 @@ export class InventoryMovementController {
    * evidence and `listSuppliers` in the purchase service.
    */
   @Get('suppliers')
-  @UseGuards(AuthGuard, RolesGuard)
+  @UseGuards(AuthGuard, RolesGuard, CapabilitiesGuard)
   @Roles(UserRole.OWNER, UserRole.MANAGER)
+  // ENT-03 (issue #984): suppliers are a `inventory.retail` function
+  // (catalog §3 evidence row).
+  @RequireCapability('inventory.retail')
   async listSuppliers(
     @GetTenantId() tenantId: string,
     @Query() query?: ListSuppliersQueryDto,
@@ -279,8 +413,10 @@ export class InventoryMovementController {
    * tenant comes from the authenticated human session, never from the body.
    */
   @Post('suppliers')
-  @UseGuards(AuthGuard, RolesGuard)
+  @UseGuards(AuthGuard, RolesGuard, CapabilitiesGuard)
   @Roles(UserRole.OWNER, UserRole.MANAGER)
+  // ENT-03 (issue #984): suppliers → `inventory.retail`.
+  @RequireCapability('inventory.retail')
   async createSupplier(
     @Body() dto: CreateSupplierDto,
     @GetTenantId() tenantId: string,
@@ -299,8 +435,10 @@ export class InventoryMovementController {
    * Modifies contact info, credit terms, name, or active status.
    */
   @Put('suppliers/:id')
-  @UseGuards(AuthGuard, RolesGuard)
+  @UseGuards(AuthGuard, RolesGuard, CapabilitiesGuard)
   @Roles(UserRole.OWNER, UserRole.MANAGER)
+  // ENT-03 (issue #984): suppliers → `inventory.retail`.
+  @RequireCapability('inventory.retail')
   async updateSupplier(
     @Param('id') id: string,
     @Body() dto: UpdateSupplierDto,
@@ -331,8 +469,10 @@ export class InventoryMovementController {
    * stays shared with the device path in `recordPurchase`.
    */
   @Post('purchases/manual')
-  @UseGuards(AuthGuard, RolesGuard)
+  @UseGuards(AuthGuard, RolesGuard, CapabilitiesGuard)
   @Roles(UserRole.OWNER, UserRole.MANAGER)
+  // ENT-03 (issue #984): manual purchase entry → `inventory.retail`.
+  @RequireCapability('inventory.retail')
   async recordManualPurchase(
     @Body() dto: ManualPurchaseDto,
     @GetTenantId() tenantId: string,
@@ -365,8 +505,15 @@ export class InventoryMovementController {
   }
 
   @Post('purchases/:id/correction')
-  @UseGuards(AuthGuard, AuthoritativeCurrentUserGuard, RolesGuard)
+  @UseGuards(
+    AuthGuard,
+    AuthoritativeCurrentUserGuard,
+    RolesGuard,
+    CapabilitiesGuard,
+  )
   @Roles(UserRole.OWNER, UserRole.MANAGER)
+  // ENT-03 (issue #984): purchase corrections → `inventory.retail`.
+  @RequireCapability('inventory.retail')
   async correctPurchase(
     @Param('id') id: string,
     @Body() dto: PurchaseCorrectionDto,
@@ -386,8 +533,11 @@ export class InventoryMovementController {
   }
 
   @Post('shrinkage')
-  @UseGuards(SyncTransportGuard)
+  @UseGuards(SyncTransportGuard, CapabilitiesGuard)
   @RequireSyncScopes('sync:push')
+  // ENT-03 (issue #984): waste/shrinkage writes → `inventory.retail`
+  // (catalog §3: mermas).
+  @RequireCapability('inventory.retail')
   async recordShrinkage(
     @Body() dto: CreateShrinkageDto,
     @GetTenantId() tenantId: string | undefined,
@@ -426,8 +576,10 @@ export class InventoryMovementController {
   // 2026-09-21). Device identity alone is not recorded as sufficient
   // authority; authorization is captured at authoring time, not at transmit
   // time.
-  @UseGuards(SyncTransportGuard)
+  @UseGuards(SyncTransportGuard, CapabilitiesGuard)
   @RequireSyncScopes('sync:push')
+  // ENT-03 (issue #984): counts → `inventory.retail` (catalog §3: conteos).
+  @RequireCapability('inventory.retail')
   async recordCountSession(
     @Body() dto: CountSessionDocumentDto,
     @GetTenantId() tenantId: string | undefined,
@@ -447,8 +599,13 @@ export class InventoryMovementController {
   // 2026-09-21). Device identity alone is not recorded as sufficient
   // authority; authorization is captured at authoring time, not at transmit
   // time. The terminal is bound from the authenticated device principal.
-  @UseGuards(SyncTransportGuard)
+  @UseGuards(SyncTransportGuard, CapabilitiesGuard)
   @RequireSyncScopes('sync:push')
+  // ENT-03 (issue #984): production close is a COOKING function (catalog §3
+  // lists producción under `inventory.cooking`, evidence
+  // inventory-movement.controller.ts:441), so it travels with the cooking
+  // pack — NOT with inventory.retail.
+  @RequireCapability('inventory.cooking')
   async closeProductionOrder(
     @Body() dto: ProductionOrderDocumentDto,
     @GetTenantId() tenantId: string,
@@ -469,8 +626,11 @@ export class InventoryMovementController {
   // 2026-09-21). Device identity alone is not recorded as sufficient
   // authority; authorization is captured at authoring time, not at transmit
   // time.
-  @UseGuards(SyncTransportGuard)
+  @UseGuards(SyncTransportGuard, CapabilitiesGuard)
   @RequireSyncScopes('sync:push')
+  // ENT-03 (issue #984): recipe version sync is a COOKING function (catalog
+  // §3: recetas), NOT inventory.retail.
+  @RequireCapability('inventory.cooking')
   async ingestRecipeVersion(
     @Body() dto: SyncRecipeVersionDocumentDto,
     @GetTenantId() tenantId: string,

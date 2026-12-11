@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import '../../../../data/adapters/printer/ipos_printer_adapter.dart';
+import '../../../../data/adapters/printer/sunmi_printer_adapter.dart';
 import '../../../../data/adapters/printer/transports/bluetooth_esc_pos_transport.dart';
 import '../../../../data/services/company_logo_adoption_service.dart';
 import '../../../../domain/models/printer/esc_pos_code_page.dart';
@@ -16,10 +18,15 @@ import '../../../../domain/services/config/printer_config_service.dart';
 import '../../../../domain/services/printer/printer_resolver.dart';
 import '../../../../domain/services/printer/thermal_logo_processor.dart';
 
+typedef DriverHardwareProbe = Future<bool> Function(
+  PrinterDriverType driverType,
+);
+
 class HardwareSettingsViewModel extends ChangeNotifier {
   final PrinterConfigService _configService;
   final PrinterPort? _injectedPrinterPort;
   final CompanyLogoAdoptionService? _companyLogoAdoption;
+  final DriverHardwareProbe? _driverHardwareProbe;
   late PrinterPort _printerPort;
 
   PrinterConfig _config = const PrinterConfig();
@@ -27,6 +34,8 @@ class HardwareSettingsViewModel extends ChangeNotifier {
   bool _isLoading = false;
   bool _isTesting = false;
   String? _statusMessage;
+  bool? _selectedDriverHardwareCompatible;
+  int _probeSeq = 0;
 
   /// Whether the operator has deliberately confirmed a printer profile
   /// (driver + paper width) on this terminal (L1-08b).
@@ -52,9 +61,11 @@ class HardwareSettingsViewModel extends ChangeNotifier {
     required PrinterConfigService configService,
     PrinterPort? printerPort,
     CompanyLogoAdoptionService? companyLogoAdoption,
+    DriverHardwareProbe? driverHardwareProbe,
   })  : _configService = configService,
         _injectedPrinterPort = printerPort,
         _companyLogoAdoption = companyLogoAdoption,
+        _driverHardwareProbe = driverHardwareProbe,
         _printerPort =
             printerPort ?? PrinterResolver.resolve(const PrinterConfig()) {
     loadConfig();
@@ -89,6 +100,27 @@ class HardwareSettingsViewModel extends ChangeNotifier {
   bool get canConfirmPrinterProfile =>
       _pendingDriverType != null && _pendingPaperWidth != null;
 
+  bool? get isSelectedDriverHardwareCompatible =>
+      _selectedDriverHardwareCompatible;
+
+  PrinterDriverType? get _effectiveSelectedDriver =>
+      _isProfileConfigured ? _config.driverType : _pendingDriverType;
+
+  /// Issue #1057: explicit, honest warning when the operator selects a
+  /// manufacturer-specific driver (`iPosQ80` / `sunmiV2s`) on hardware that
+  /// does not expose its native printing service.
+  String? get selectedDriverCompatibilityWarning {
+    if (_selectedDriverHardwareCompatible != false) return null;
+    switch (_effectiveSelectedDriver) {
+      case PrinterDriverType.iPosQ80:
+        return 'El perfil Q80/iPOS requiere el servicio de impresión integrado de terminales MIRAY/iPOS (Nyx), que no está disponible en este dispositivo. No podrás imprimir ni activar con este perfil aquí; si operás desde teléfono/tablet BYOD sin impresora integrada, seleccioná "Sin impresora".';
+      case PrinterDriverType.sunmiV2s:
+        return 'El perfil Sunmi V2s requiere hardware integrado Sunmi OS, que no está disponible en este dispositivo. No podrás imprimir ni activar con este perfil aquí; si operás desde teléfono/tablet BYOD sin impresora integrada, seleccioná "Sin impresora".';
+      default:
+        return null;
+    }
+  }
+
   Future<void> loadConfig() async {
     _isLoading = true;
     notifyListeners();
@@ -103,6 +135,9 @@ class HardwareSettingsViewModel extends ChangeNotifier {
       await _refreshCloudLogoReference();
       _resolvePrinterPort();
       await refreshHardwareStatus();
+      await _probeSelectedDriverCompatibility(
+        _isProfileConfigured ? _config.driverType : null,
+      );
     } catch (e) {
       _statusMessage = 'Error al cargar configuración: $e';
     } finally {
@@ -174,6 +209,7 @@ class HardwareSettingsViewModel extends ChangeNotifier {
   void selectDriverType(PrinterDriverType driverType) {
     _pendingDriverType = driverType;
     notifyListeners();
+    _probeSelectedDriverCompatibility(driverType);
   }
 
   /// Pending (unpersisted) selection of the paper width while the profile is
@@ -203,6 +239,7 @@ class HardwareSettingsViewModel extends ChangeNotifier {
     _resolvePrinterPort();
     await _configService.savePrinterConfig(_config);
     await refreshHardwareStatus();
+    await _probeSelectedDriverCompatibility(driverType);
     notifyListeners();
   }
 
@@ -294,6 +331,57 @@ class HardwareSettingsViewModel extends ChangeNotifier {
     if (_injectedPrinterPort == null) {
       _printerPort = PrinterResolver.resolve(_config);
     }
+  }
+
+  Future<void> _probeSelectedDriverCompatibility(
+    PrinterDriverType? driverType,
+  ) async {
+    final seq = ++_probeSeq;
+    if (driverType == null ||
+        (driverType != PrinterDriverType.iPosQ80 &&
+            driverType != PrinterDriverType.sunmiV2s)) {
+      _selectedDriverHardwareCompatible = null;
+      notifyListeners();
+      return;
+    }
+
+    bool compatible;
+    try {
+      compatible = await (_driverHardwareProbe ?? _defaultDriverHardwareProbe)(
+        driverType,
+      );
+    } catch (_) {
+      compatible = false;
+    }
+
+    if (seq != _probeSeq) return;
+    _selectedDriverHardwareCompatible = compatible;
+    notifyListeners();
+  }
+
+  Future<bool> _defaultDriverHardwareProbe(
+    PrinterDriverType driverType,
+  ) async {
+    if (_injectedPrinterPort != null) {
+      return true;
+    }
+    if (driverType == PrinterDriverType.mock ||
+        driverType == PrinterDriverType.none) {
+      return true;
+    }
+    final port = PrinterResolver.resolve(PrinterConfig(driverType: driverType));
+    final status = await port.checkStatus();
+    if (port is IPosPrinterAdapter) {
+      return port.isHardwareDetected &&
+          status != PrinterStatus.offline &&
+          status != PrinterStatus.error;
+    }
+    if (port is SunmiPrinterAdapter) {
+      return port.isHardwareDetected &&
+          status != PrinterStatus.offline &&
+          status != PrinterStatus.error;
+    }
+    return status != PrinterStatus.offline && status != PrinterStatus.error;
   }
 
   Future<void> toggleAutoPrintInvoice(bool value) async {

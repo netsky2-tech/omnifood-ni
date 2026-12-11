@@ -5,7 +5,7 @@ This document provides essential context and instructions for AI agents working 
 ## 🚀 Project Vision & Core Constraints
 
 - **Offline-First or Muerte**: The system must be fully operational without internet connectivity. Local SQLite is the **Source of Truth**; the cloud is an eventually consistent mirror.
-- **DGI Compliance (Nicaragua)**: Strict adherence to Disposición Técnica 09-2007. Invoices **MUST NOT** be deleted; only cancellations (`is_canceled`) are allowed. Sequential numbering is mandatory.
+- **DGI Compliance (Nicaragua)**: Strict adherence to **Disposición Técnica No. 09-2007** (*La Gaceta No. 134, 2007-07-16* — ordinals SEGUNDO 1.4/1.6/1.7/1.8/1.10, TERCERO 3.3/3.4, CUARTO, QUINTO, SÉPTIMO), **LCT** Arts. 124/143.3/148, **Reglamento LCT** Arts. 100.1/g & 101, **CTr (Ley 562)** Arts. 103/127/129/137, and **Ley Monetaria** Arts. 1 & 3 — see canonical reference **`docs/DGI/dgi_marco_normativo_dt09_2007.md`** (`DGI-01`..`DGI-11`). Invoices **MUST NOT** be deleted; same-day cancellations only (`is_canceled` with `ANULADO` legend); cross-day reversals require a Credit Note reversing inventory discharge; sequential numbering is mandatory and never overwritten on boot; zero hardcoded fiscal literals in print/numbering paths.
 - **Inventory — normative compliance is mandatory**: anything touching supplies, costs, valuation, lots/batches, counts, shrinkage or inventory reporting **MUST comply with** `docs/inventario_marco_normativo.md` (Nicaragua Ley 822 art. 44, its Reglamento art. 33, NIC 2 §23-25). That document separates **NORMA** (binding), **PRACTICE** and **OUR DECISION**, and lists the binding requirements `R-01`..`R-07` with verbatim sources. Any change in those areas **declares which `R-nn` it touches and how it complies**; if it does not comply, it **opens a task** instead of silently ignoring the gap. Notably: valuation must never exceed the **lower of cost or market**, a valuation-method change requires **written DGI authorization recorded as evidence**, and year-end physical inventory must produce **lists signed and dated per page by the people who counted**.
 - **Multi-Tenant Scalability**: Backend data isolation using PostgreSQL Row-Level Security (RLS) based on `tenant_id`.
 
@@ -38,6 +38,10 @@ This document provides essential context and instructions for AI agents working 
 
 - **Conventional Commits**: `feat:`, `fix:`, `docs:`, `chore:`, etc.
 - **Test-First (TDD)**: Meaningful logic changes must include unit/integration tests.
+- **Real Zero-Mock E2E (Mandatory for every `feat:`)**: Every new feature MUST include real end-to-end verification **without mocks** before opening/merging a PR:
+  - **Backend (`apps/admin_backend`)**: real HTTP + PostgreSQL `.db.e2e-spec.ts` using `createMigrationBuiltSchemaFixture()`, a `NOSUPERUSER NOBYPASSRLS` runtime role, real `INestApplication` + `supertest`, real `AuthGuard` / `RolesGuard` / `CapabilitiesGuard` / `EntitlementsService`, `ValidationPipe`, and real RLS multi-tenant isolation. Mocked controller or unit specs alone are NEVER sufficient to close a feature.
+  - **POS (`apps/pos_app`)**: real local SQLite (`Floor`) + real HTTP integration tests, and **execution/verification on a physical device** whenever the feature touches hardware, printing (ESC/POS, Sunmi, Q80/iPOS), Bluetooth/USB, offline sync, activation/onboarding, or platform-specific UI/lifecycle behavior.
+  - **Owner Dashboard (`apps/owner_dashboard`)**: contract + component tests verified against the real backend DTO/route contracts, plus real end-to-end verification against the live/local backend whenever a new surface or binary export is added.
 - **Error Handling**: Differentiate between local persistence errors and synchronization errors.
 - **Validation**: Strict input validation using NestJS Pipes (backend) and robust casting in Flutter `fromJson`.
 
@@ -52,6 +56,16 @@ This document provides essential context and instructions for AI agents working 
 ### NestJS Backend
 - **Development**: `npm run start:dev`
 - **Testing**: `npm test` (Unit) / `npm run test:e2e` (E2E)
+
+### Audio Pipeline (`scripts/audio`)
+- **Install UI cues only (recommended)**: `bash scripts/audio/install_tools.sh --uisfx-only` (uisfx, ~14 MB; reuses the existing ffmpeg), then `source ~/.local/opt/nhilos-audio/env.sh`.
+- **Full toolchain (optional)**: `bash scripts/audio/install_tools.sh` (adds static ffmpeg/ffprobe, ~153 MB; add `--with-real-sfx`/`--with-earshot` only if needed).
+- **Validate / export cues**: `python3 -m scripts.audio.spec <spec> --summary --json` / `... --out work/cues.json`.
+- **Source CC0/PDM assets**: `python3 -m scripts.audio.source_openverse fetch --query "whoosh" --role whoosh --limit 5` (Openverse anonymous limit is 20 req/min, 200/day; writes `assets/sfx/licenses.json` with `sha256`).
+- **Mix + normalize**: `python3 -m scripts.audio.mixer <spec> --out <render>` (target `-14 LUFS / -1 dBTP / LRA <= 6`).
+- **QA**: `python3 -m scripts.audio.qa <render> --json`.
+- **Optional handoffs**: `python3 -m scripts.audio.adapters.real_sfx render <spec> --out <render>` (needs `ffprobe` + a library index) and `python3 -m scripts.audio.adapters.earshot doctor`.
+- **Tests**: `python3 -m unittest discover -s scripts/audio/tests -t .`
 
 ---
 
@@ -83,6 +97,7 @@ harness depends on, which is why runs die mid-session with no useful error.
 - **Product Requirement Document**: `docs/Product_Requirement_Document.md`
 - **Change History & Specs**: `openspec/`
 - **Platform Guidelines**: `GEMINI.md` (root and apps)
+- **Video Production Toolbox**: `docs/nhilos/content/nhilos_video_production_toolbox_v1.0.md` (HyperFrames + GSAP, Three.js, Remotion, audio pipeline, licenses, and WSL2 QA commands)
 
 When proposing code changes, always ask: **"How does this work if the WiFi goes down?"** and **"Does this violate DGI norms?"**
 

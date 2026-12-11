@@ -157,4 +157,86 @@ void main() {
     expect(viewModel.errorMessage, contains('Network timeout'));
     expect(viewModel.alerts, isEmpty);
   });
+
+  group('replenishment cost estimation (Issue #1021)', () {
+    test('calculates unitCostNio, per-item estimate, and total when all alerted insumos have CPP', () async {
+      when(() => repository.getActiveInsumos()).thenAnswer((_) async => testInsumos);
+
+      await viewModel.loadStockAlerts();
+
+      // ins-negative: 22.5 * 25 = 562.5
+      // ins-critical: 100 * 2 = 200
+      // ins-warning: 16 * 35 = 560
+      // total = 1322.5
+      expect(viewModel.itemsWithoutCostCount, 0);
+      expect(viewModel.totalEstimatedReplenishmentCostNio, 1322.5);
+      expect(viewModel.alerts[0].unitCostNio, 25.0);
+      expect(viewModel.alerts[0].estimatedReplenishmentCostNio, 562.5);
+      expect(viewModel.alerts[1].unitCostNio, 2.0);
+      expect(viewModel.alerts[1].estimatedReplenishmentCostNio, 200.0);
+      expect(viewModel.alerts[2].unitCostNio, 35.0);
+      expect(viewModel.alerts[2].estimatedReplenishmentCostNio, 560.0);
+    });
+
+    test('triangulates mixed costed and uncosted (averageCost == 0) insumos without silencing unknown as 0', () async {
+      when(() => repository.getActiveInsumos()).thenAnswer((_) async => const [
+        Insumo(
+          id: 'ins-costed',
+          name: 'Café',
+          consumptionUom: 'kg',
+          stock: 4.0,
+          averageCost: 150.25,
+          stockMin: 5.0,
+          parLevel: 20.0,
+        ),
+        Insumo(
+          id: 'ins-zero-cpp',
+          name: 'Canela',
+          consumptionUom: 'kg',
+          stock: 0.0,
+          averageCost: 0.0,
+          stockMin: 2.0,
+          parLevel: 10.0,
+        ),
+      ]);
+
+      await viewModel.loadStockAlerts();
+
+      expect(viewModel.totalAlertsCount, 2);
+      expect(viewModel.itemsWithoutCostCount, 1);
+      expect(viewModel.totalEstimatedReplenishmentCostNio, 2404.0);
+
+      final costed = viewModel.alerts.firstWhere((a) => a.insumoId == 'ins-costed');
+      expect(costed.unitCostNio, 150.25);
+      expect(costed.estimatedReplenishmentCostNio, 2404.0);
+
+      final uncosted = viewModel.alerts.firstWhere((a) => a.insumoId == 'ins-zero-cpp');
+      expect(uncosted.unitCostNio, isNull);
+      expect(uncosted.estimatedReplenishmentCostNio, isNull);
+    });
+
+    test('returns null total when all alerted insumos lack CPP and 0.0 when no alerts exist', () async {
+      when(() => repository.getActiveInsumos()).thenAnswer((_) async => const [
+        Insumo(
+          id: 'ins-zero',
+          name: 'Sal',
+          consumptionUom: 'kg',
+          stock: 0.0,
+          averageCost: 0.0,
+          stockMin: 5.0,
+          parLevel: 10.0,
+        ),
+      ]);
+
+      await viewModel.loadStockAlerts();
+      expect(viewModel.itemsWithoutCostCount, 1);
+      expect(viewModel.totalEstimatedReplenishmentCostNio, isNull);
+
+      when(() => repository.getActiveInsumos()).thenAnswer((_) async => const []);
+      await viewModel.loadStockAlerts();
+      expect(viewModel.totalAlertsCount, 0);
+      expect(viewModel.itemsWithoutCostCount, 0);
+      expect(viewModel.totalEstimatedReplenishmentCostNio, 0.0);
+    });
+  });
 }

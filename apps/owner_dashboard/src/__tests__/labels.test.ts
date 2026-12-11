@@ -22,6 +22,8 @@ import {
   onboardingWarningLabels,
   supervisionFlowLabels,
   credentialMethodLabels,
+  mermaReasonLabels,
+  lotExpirationStatusLabels,
 } from "@/lib/labels";
 import * as labelsLib from "@/lib/labels";
 import { OnboardingLifecycleState } from "@/features/onboarding/types";
@@ -62,6 +64,8 @@ const families: Record<string, Record<string, string>> = {
   onboardingWarningLabels,
   supervisionFlowLabels,
   credentialMethodLabels,
+  mermaReasonLabels,
+  lotExpirationStatusLabels,
 };
 
 describe("label families — guard coverage", () => {
