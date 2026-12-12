@@ -3,6 +3,7 @@ package com.nhilos.pos_app
 import android.content.Intent
 import android.provider.Settings
 import com.nhilos.pos_app.installer.ApkInstallHandler
+import com.nhilos.pos_app.printer.EscPosBluetoothHandler
 import com.nhilos.pos_app.printer.IPosPrinterHandler
 import com.nhilos.pos_app.printer.SunmiPrinterHandler
 import io.flutter.embedding.android.FlutterActivity
@@ -18,6 +19,7 @@ class MainActivity : FlutterActivity() {
 
     private var sunmiPrinterHandler: SunmiPrinterHandler? = null
     private var iPosPrinterHandler: IPosPrinterHandler? = null
+    private var escPosBluetoothHandler: EscPosBluetoothHandler? = null
     private var apkInstallHandler: ApkInstallHandler? = null
     private var appLinksChannel: MethodChannel? = null
     private var deviceIdentityChannel: MethodChannel? = null
@@ -29,6 +31,9 @@ class MainActivity : FlutterActivity() {
             register(flutterEngine.dartExecutor.binaryMessenger)
         }
         iPosPrinterHandler = IPosPrinterHandler(applicationContext).apply {
+            register(flutterEngine.dartExecutor.binaryMessenger)
+        }
+        escPosBluetoothHandler = EscPosBluetoothHandler(this).apply {
             register(flutterEngine.dartExecutor.binaryMessenger)
         }
         apkInstallHandler = ApkInstallHandler(applicationContext).apply {
@@ -94,11 +99,22 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        escPosBluetoothHandler?.onRequestPermissionsResult(requestCode, grantResults)
+    }
+
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         sunmiPrinterHandler?.unregister()
         sunmiPrinterHandler = null
         iPosPrinterHandler?.unregister()
         iPosPrinterHandler = null
+        escPosBluetoothHandler?.unregister()
+        escPosBluetoothHandler = null
         apkInstallHandler?.unregister()
         apkInstallHandler = null
         appLinksChannel?.setMethodCallHandler(null)

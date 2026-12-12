@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_app/data/adapters/printer/esc_pos_printer_adapter.dart';
 import 'package:pos_app/data/adapters/printer/mock_printer_adapter.dart';
 import 'package:pos_app/domain/models/config/printer_config.dart';
 import 'package:pos_app/domain/models/config/tax_regime.dart';
@@ -66,18 +67,33 @@ void main() {
       expect(port, same(PrinterResolver.sharedIPos));
     });
 
-    test(
-        'escPosNetwork never resolves to the mock that reports false successes',
-        () {
+    test('escPosNetwork resolves to the generic ESC/POS adapter', () {
       final port = PrinterResolver.resolve(
-        const PrinterConfig(driverType: PrinterDriverType.escPosNetwork),
+        const PrinterConfig(
+          driverType: PrinterDriverType.escPosNetwork,
+          networkIp: '192.168.1.50',
+        ),
       );
+      expect(port, isA<EscPosPrinterAdapter>());
       expect(port, isNot(same(PrinterResolver.sharedMock)));
-      expect(port, isNot(isA<MockPrinterAdapter>()));
+    });
+
+    test('escPosBluetooth resolves to the generic ESC/POS adapter', () {
+      final port = PrinterResolver.resolve(
+        const PrinterConfig(
+          driverType: PrinterDriverType.escPosBluetooth,
+          bluetoothAddress: 'AA:BB:CC:DD:EE:FF',
+        ),
+      );
+      expect(port, isA<EscPosPrinterAdapter>());
+      expect(
+        (port as EscPosPrinterAdapter).config.driverType,
+        PrinterDriverType.escPosBluetooth,
+      );
     });
 
     test(
-        'escPosNetwork print fails with the Spanish reason and never a success',
+        'escPosNetwork without an endpoint fails offline with an actionable reason',
         () async {
       final port = PrinterResolver.resolve(
         const PrinterConfig(driverType: PrinterDriverType.escPosNetwork),
@@ -89,21 +105,30 @@ void main() {
         taxRegime: TaxRegime.regimenGeneral,
       );
       expect(result.isSuccess, isFalse);
-      expect(result.status, isNot(PrinterStatus.ready));
-      expect(
-        result.message,
-        contains('no está disponible'),
-      );
-      // The reason must be actionable: it names the real drivers.
-      expect(result.message, contains('Sunmi V2s'));
-      expect(result.message, contains('Q80'));
+      expect(result.status, PrinterStatus.offline);
+      expect(result.message, contains('IP configurada'));
     });
 
-    test('escPosNetwork status check never reports ready', () async {
+    test('escPosBluetooth without an endpoint fails offline', () async {
+      final port = PrinterResolver.resolve(
+        const PrinterConfig(driverType: PrinterDriverType.escPosBluetooth),
+      );
+      final result = await port.printInvoice(
+        _sampleInvoice(),
+        items: _sampleItems(),
+        payments: _samplePayments(),
+        taxRegime: TaxRegime.regimenGeneral,
+      );
+      expect(result.isSuccess, isFalse);
+      expect(result.status, PrinterStatus.offline);
+      expect(result.message, contains('dirección configurada'));
+    });
+
+    test('escPosNetwork status check without an endpoint is offline', () async {
       final port = PrinterResolver.resolve(
         const PrinterConfig(driverType: PrinterDriverType.escPosNetwork),
       );
-      expect(await port.checkStatus(), isNot(PrinterStatus.ready));
+      expect(await port.checkStatus(), PrinterStatus.offline);
     });
   });
 }

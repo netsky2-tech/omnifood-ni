@@ -1,8 +1,11 @@
 import '../../models/config/printer_config.dart';
 import '../../ports/printer_port.dart';
+import '../../../data/adapters/printer/esc_pos_printer_adapter.dart';
 import '../../../data/adapters/printer/ipos_printer_adapter.dart';
 import '../../../data/adapters/printer/mock_printer_adapter.dart';
 import '../../../data/adapters/printer/sunmi_printer_adapter.dart';
+import '../../../data/adapters/printer/transports/bluetooth_esc_pos_transport.dart';
+import '../../../data/adapters/printer/transports/tcp_esc_pos_transport.dart';
 import '../../../data/adapters/printer/unavailable_printer_adapter.dart';
 
 /// Factory and resolver for initializing the active [PrinterPort] based on [PrinterConfig].
@@ -22,11 +25,20 @@ class PrinterResolver {
       case PrinterDriverType.mock:
         return _sharedMock;
       case PrinterDriverType.escPosNetwork:
-        // #70 T1: there is no real ESC/POS network adapter in this version.
-        // Never route this driver to the mock (it reports false successes);
-        // fail honestly instead. The port must not throw: a thrown exception
-        // here would take down the hardware screen and the sale path.
-        return _sharedUnavailable;
+        return EscPosPrinterAdapter(
+          config: config,
+          transport: TcpEscPosTransport(
+            host: config.networkIp ?? '',
+            port: config.networkPort,
+          ),
+        );
+      case PrinterDriverType.escPosBluetooth:
+        return EscPosPrinterAdapter(
+          config: config,
+          transport: BluetoothEscPosTransport(
+            address: config.bluetoothAddress ?? '',
+          ),
+        );
       case PrinterDriverType.none:
         // #1080: explicit BYOD no-printer mode — honest unavailable port,
         // never routed to MockPrinterAdapter.

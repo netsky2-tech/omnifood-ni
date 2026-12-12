@@ -27,6 +27,17 @@ mixin _$PrinterConfig {
   int get paperWidthMm => throw _privateConstructorUsedError;
   String? get networkIp => throw _privateConstructorUsedError;
   int get networkPort => throw _privateConstructorUsedError;
+  String? get bluetoothAddress => throw _privateConstructorUsedError;
+  String? get bluetoothDeviceName => throw _privateConstructorUsedError;
+
+  /// ESC/POS character code table selected on the printer (`ESC t n`).
+  ///
+  /// Only the generic ESC/POS transports send it: Sunmi and iPOS render text
+  /// through their vendor SDK and keep their own encoding. Persisted as the
+  /// `printer_code_page` wire value of [EscPosCodePage]; `CP850` is the
+  /// default because it is the only table that is safe on the low-cost 58 mm
+  /// Bluetooth class (see [EscPosCodePage]).
+  String get codePage => throw _privateConstructorUsedError;
   int get copies => throw _privateConstructorUsedError;
   String get headerBusinessName => throw _privateConstructorUsedError;
   String? get headerLegalName => throw _privateConstructorUsedError;
@@ -88,6 +99,9 @@ abstract class $PrinterConfigCopyWith<$Res> {
       int paperWidthMm,
       String? networkIp,
       int networkPort,
+      String? bluetoothAddress,
+      String? bluetoothDeviceName,
+      String codePage,
       int copies,
       String headerBusinessName,
       String? headerLegalName,
@@ -125,6 +139,9 @@ class _$PrinterConfigCopyWithImpl<$Res, $Val extends PrinterConfig>
     Object? paperWidthMm = null,
     Object? networkIp = freezed,
     Object? networkPort = null,
+    Object? bluetoothAddress = freezed,
+    Object? bluetoothDeviceName = freezed,
+    Object? codePage = null,
     Object? copies = null,
     Object? headerBusinessName = null,
     Object? headerLegalName = freezed,
@@ -170,6 +187,18 @@ class _$PrinterConfigCopyWithImpl<$Res, $Val extends PrinterConfig>
           ? _value.networkPort
           : networkPort // ignore: cast_nullable_to_non_nullable
               as int,
+      bluetoothAddress: freezed == bluetoothAddress
+          ? _value.bluetoothAddress
+          : bluetoothAddress // ignore: cast_nullable_to_non_nullable
+              as String?,
+      bluetoothDeviceName: freezed == bluetoothDeviceName
+          ? _value.bluetoothDeviceName
+          : bluetoothDeviceName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      codePage: null == codePage
+          ? _value.codePage
+          : codePage // ignore: cast_nullable_to_non_nullable
+              as String,
       copies: null == copies
           ? _value.copies
           : copies // ignore: cast_nullable_to_non_nullable
@@ -250,6 +279,9 @@ abstract class _$$PrinterConfigImplCopyWith<$Res>
       int paperWidthMm,
       String? networkIp,
       int networkPort,
+      String? bluetoothAddress,
+      String? bluetoothDeviceName,
+      String codePage,
       int copies,
       String headerBusinessName,
       String? headerLegalName,
@@ -285,6 +317,9 @@ class __$$PrinterConfigImplCopyWithImpl<$Res>
     Object? paperWidthMm = null,
     Object? networkIp = freezed,
     Object? networkPort = null,
+    Object? bluetoothAddress = freezed,
+    Object? bluetoothDeviceName = freezed,
+    Object? codePage = null,
     Object? copies = null,
     Object? headerBusinessName = null,
     Object? headerLegalName = freezed,
@@ -330,6 +365,18 @@ class __$$PrinterConfigImplCopyWithImpl<$Res>
           ? _value.networkPort
           : networkPort // ignore: cast_nullable_to_non_nullable
               as int,
+      bluetoothAddress: freezed == bluetoothAddress
+          ? _value.bluetoothAddress
+          : bluetoothAddress // ignore: cast_nullable_to_non_nullable
+              as String?,
+      bluetoothDeviceName: freezed == bluetoothDeviceName
+          ? _value.bluetoothDeviceName
+          : bluetoothDeviceName // ignore: cast_nullable_to_non_nullable
+              as String?,
+      codePage: null == codePage
+          ? _value.codePage
+          : codePage // ignore: cast_nullable_to_non_nullable
+              as String,
       copies: null == copies
           ? _value.copies
           : copies // ignore: cast_nullable_to_non_nullable
@@ -405,6 +452,9 @@ class _$PrinterConfigImpl implements _PrinterConfig {
       this.paperWidthMm = 58,
       this.networkIp,
       this.networkPort = 9100,
+      this.bluetoothAddress,
+      this.bluetoothDeviceName,
+      this.codePage = 'CP850',
       this.copies = 1,
       this.headerBusinessName = '',
       this.headerLegalName,
@@ -444,6 +494,21 @@ class _$PrinterConfigImpl implements _PrinterConfig {
   @override
   @JsonKey()
   final int networkPort;
+  @override
+  final String? bluetoothAddress;
+  @override
+  final String? bluetoothDeviceName;
+
+  /// ESC/POS character code table selected on the printer (`ESC t n`).
+  ///
+  /// Only the generic ESC/POS transports send it: Sunmi and iPOS render text
+  /// through their vendor SDK and keep their own encoding. Persisted as the
+  /// `printer_code_page` wire value of [EscPosCodePage]; `CP850` is the
+  /// default because it is the only table that is safe on the low-cost 58 mm
+  /// Bluetooth class (see [EscPosCodePage]).
+  @override
+  @JsonKey()
+  final String codePage;
   @override
   @JsonKey()
   final int copies;
@@ -505,7 +570,7 @@ class _$PrinterConfigImpl implements _PrinterConfig {
 
   @override
   String toString() {
-    return 'PrinterConfig(driverType: $driverType, autoPrintInvoice: $autoPrintInvoice, autoPrintKitchen: $autoPrintKitchen, openDrawerOnCash: $openDrawerOnCash, paperWidthMm: $paperWidthMm, networkIp: $networkIp, networkPort: $networkPort, copies: $copies, headerBusinessName: $headerBusinessName, headerLegalName: $headerLegalName, fiscalRuc: $fiscalRuc, dgiAuthorizationCode: $dgiAuthorizationCode, legalFooter: $legalFooter, taxExemptionReason: $taxExemptionReason, headerRuc: $headerRuc, headerAddress: $headerAddress, headerPhone: $headerPhone, taxRegime: $taxRegime, logoBase64: $logoBase64, logoWidth: $logoWidth, logoHeight: $logoHeight, isLogoEnabled: $isLogoEnabled)';
+    return 'PrinterConfig(driverType: $driverType, autoPrintInvoice: $autoPrintInvoice, autoPrintKitchen: $autoPrintKitchen, openDrawerOnCash: $openDrawerOnCash, paperWidthMm: $paperWidthMm, networkIp: $networkIp, networkPort: $networkPort, bluetoothAddress: $bluetoothAddress, bluetoothDeviceName: $bluetoothDeviceName, codePage: $codePage, copies: $copies, headerBusinessName: $headerBusinessName, headerLegalName: $headerLegalName, fiscalRuc: $fiscalRuc, dgiAuthorizationCode: $dgiAuthorizationCode, legalFooter: $legalFooter, taxExemptionReason: $taxExemptionReason, headerRuc: $headerRuc, headerAddress: $headerAddress, headerPhone: $headerPhone, taxRegime: $taxRegime, logoBase64: $logoBase64, logoWidth: $logoWidth, logoHeight: $logoHeight, isLogoEnabled: $isLogoEnabled)';
   }
 
   @override
@@ -527,6 +592,12 @@ class _$PrinterConfigImpl implements _PrinterConfig {
                 other.networkIp == networkIp) &&
             (identical(other.networkPort, networkPort) ||
                 other.networkPort == networkPort) &&
+            (identical(other.bluetoothAddress, bluetoothAddress) ||
+                other.bluetoothAddress == bluetoothAddress) &&
+            (identical(other.bluetoothDeviceName, bluetoothDeviceName) ||
+                other.bluetoothDeviceName == bluetoothDeviceName) &&
+            (identical(other.codePage, codePage) ||
+                other.codePage == codePage) &&
             (identical(other.copies, copies) || other.copies == copies) &&
             (identical(other.headerBusinessName, headerBusinessName) ||
                 other.headerBusinessName == headerBusinessName) &&
@@ -569,6 +640,9 @@ class _$PrinterConfigImpl implements _PrinterConfig {
         paperWidthMm,
         networkIp,
         networkPort,
+        bluetoothAddress,
+        bluetoothDeviceName,
+        codePage,
         copies,
         headerBusinessName,
         headerLegalName,
@@ -609,6 +683,9 @@ abstract class _PrinterConfig implements PrinterConfig {
       final int paperWidthMm,
       final String? networkIp,
       final int networkPort,
+      final String? bluetoothAddress,
+      final String? bluetoothDeviceName,
+      final String codePage,
       final int copies,
       final String headerBusinessName,
       final String? headerLegalName,
@@ -642,6 +719,20 @@ abstract class _PrinterConfig implements PrinterConfig {
   String? get networkIp;
   @override
   int get networkPort;
+  @override
+  String? get bluetoothAddress;
+  @override
+  String? get bluetoothDeviceName;
+  @override
+
+  /// ESC/POS character code table selected on the printer (`ESC t n`).
+  ///
+  /// Only the generic ESC/POS transports send it: Sunmi and iPOS render text
+  /// through their vendor SDK and keep their own encoding. Persisted as the
+  /// `printer_code_page` wire value of [EscPosCodePage]; `CP850` is the
+  /// default because it is the only table that is safe on the low-cost 58 mm
+  /// Bluetooth class (see [EscPosCodePage]).
+  String get codePage;
   @override
   int get copies;
   @override

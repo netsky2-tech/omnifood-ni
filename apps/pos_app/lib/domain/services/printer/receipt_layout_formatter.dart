@@ -6,6 +6,7 @@ import '../../models/sales/invoice.dart';
 import '../../models/sales/invoice_item.dart';
 import '../../models/sales/payment.dart';
 import '../sales/post_paid_feedback_service.dart';
+import '../../models/printer/esc_pos_code_page.dart';
 import 'esc_pos_builder.dart';
 import 'receipt_layout_metrics.dart';
 import 'printable_text_codec.dart';
@@ -67,7 +68,14 @@ class _ReceiptRunBuffer {
 class ReceiptLayoutFormatter {
   final ReceiptLayoutMetrics metrics;
 
-  ReceiptLayoutFormatter(this.metrics);
+  /// Character table written into generated ESC/POS streams.
+  ///
+  /// Null keeps the legacy Latin-1 stream with no `ESC t n` command, which is
+  /// what the vendor-SDK adapters (Sunmi, iPOS) expect. Generic ESC/POS
+  /// transports pass the profile's table explicitly.
+  final EscPosCodePage? codePage;
+
+  ReceiptLayoutFormatter(this.metrics, {this.codePage});
 
   /// Maximum content width in monospaced character columns.
   int get maxCols => metrics.contentWidth;
@@ -83,8 +91,13 @@ class ReceiptLayoutFormatter {
       ReceiptLayoutFormatter(ReceiptLayoutMetrics.mm80());
 
   /// Resolves formatter dynamically based on configured paper width in millimeters.
-  factory ReceiptLayoutFormatter.fromPaperWidth(int paperWidthMm) =>
-      ReceiptLayoutFormatter(ReceiptLayoutMetrics.fromPaperWidth(paperWidthMm));
+  factory ReceiptLayoutFormatter.fromPaperWidth(
+    int paperWidthMm, {
+    EscPosCodePage? codePage,
+  }) => ReceiptLayoutFormatter(
+    ReceiptLayoutMetrics.fromPaperWidth(paperWidthMm),
+    codePage: codePage,
+  );
 
   // ==========================================
   // 1. Column Formatting & Text Helpers
@@ -1117,7 +1130,7 @@ class ReceiptLayoutFormatter {
   /// lines in the same order; the banner is double-width and bold so it
   /// dominates the paper.
   List<int> _formatNonFiscalTestPageEscPos(ReceiptDocument doc) {
-    final builder = EscPosBuilder();
+    final builder = EscPosBuilder(codePage: codePage);
     final dateFormat = DateFormat('dd/MM/yyyy HH:mm');
 
     builder
@@ -1182,7 +1195,7 @@ class ReceiptLayoutFormatter {
     if (!doc.isFiscalDocument) {
       return _formatNonFiscalTestPageEscPos(doc);
     }
-    final builder = EscPosBuilder();
+    final builder = EscPosBuilder(codePage: codePage);
     final dateFormat = DateFormat('dd/MM/yyyy HH:mm');
 
     // 1. Only a validated ESC/POS raster command belongs in this byte stream.

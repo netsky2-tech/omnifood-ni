@@ -5,6 +5,7 @@ import '../../models/printer/receipt_document.dart';
 import '../../models/sales/invoice.dart';
 import '../../models/sales/invoice_item.dart';
 import '../../models/sales/payment.dart';
+import '../../models/printer/esc_pos_code_page.dart';
 import 'esc_pos_builder.dart';
 import 'kitchen_modifier_lines.dart';
 import 'receipt_layout_formatter.dart';
@@ -276,8 +277,9 @@ class Receipt58mmFormatter {
     String? notes,
     int? buzzerNumber,
     String? tableName,
+    EscPosCodePage? codePage,
   }) {
-    final builder = EscPosBuilder();
+    final builder = EscPosBuilder(codePage: codePage);
     final timeFormat = DateFormat('HH:mm:ss');
 
     builder
@@ -512,8 +514,9 @@ class Receipt58mmFormatter {
     required DateTime expirationDate,
     String? operatorName,
     String? storageInstructions,
+    EscPosCodePage? codePage,
   }) {
-    final builder = EscPosBuilder();
+    final builder = EscPosBuilder(codePage: codePage);
     final dateFormat = DateFormat('yyyy-MM-dd HH:mm');
 
     builder

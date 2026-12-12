@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import '../../../../data/adapters/printer/ipos_printer_adapter.dart';
 import '../../../../data/adapters/printer/sunmi_printer_adapter.dart';
+import '../../../../data/adapters/printer/transports/bluetooth_esc_pos_transport.dart';
 import '../../../../data/services/company_logo_adoption_service.dart';
+import '../../../../domain/models/printer/esc_pos_code_page.dart';
 import '../../../../domain/models/config/printer_config.dart';
 import '../../../../domain/models/config/tax_regime.dart';
 import '../../../../domain/models/sales/cashier_session.dart';
@@ -50,6 +53,10 @@ class HardwareSettingsViewModel extends ChangeNotifier {
   /// written: inert by default.
   String? _cloudLogoSha256;
 
+  List<BluetoothPrinterDevice> _bluetoothDevices = const [];
+  bool _isLoadingBluetoothDevices = false;
+  String? _bluetoothMessage;
+
   HardwareSettingsViewModel({
     required PrinterConfigService configService,
     PrinterPort? printerPort,
@@ -85,13 +92,9 @@ class HardwareSettingsViewModel extends ChangeNotifier {
   bool get canAdoptCompanyLogo =>
       _companyLogoAdoption != null && _cloudLogoSha256 != null;
 
-  /// #70 T1: the persisted profile selected a driver that is no longer
-  /// offered in the selector ('Red TCP/IP'). The screen must render it as
-  /// unsupported and force the operator to pick a real driver, instead of
-  /// presenting it as a working printer.
-  bool get isPersistedDriverUnsupported =>
-      _isProfileConfigured &&
-      _config.driverType == PrinterDriverType.escPosNetwork;
+  List<BluetoothPrinterDevice> get bluetoothDevices => _bluetoothDevices;
+  bool get isLoadingBluetoothDevices => _isLoadingBluetoothDevices;
+  String? get bluetoothMessage => _bluetoothMessage;
   PrinterDriverType? get pendingDriverType => _pendingDriverType;
   int? get pendingPaperWidth => _pendingPaperWidth;
   bool get canConfirmPrinterProfile =>
@@ -127,10 +130,10 @@ class HardwareSettingsViewModel extends ChangeNotifier {
       _isProfileConfigured = await _configService.isPrinterProfileConfigured();
       _pendingDriverType = null;
       _pendingPaperWidth = null;
+      _bluetoothDevices = const [];
+      _bluetoothMessage = null;
       await _refreshCloudLogoReference();
-      if (_injectedPrinterPort == null) {
-        _printerPort = PrinterResolver.resolve(_config);
-      }
+      _resolvePrinterPort();
       await refreshHardwareStatus();
       await _probeSelectedDriverCompatibility(
         _isProfileConfigured ? _config.driverType : null,
@@ -233,13 +236,101 @@ class HardwareSettingsViewModel extends ChangeNotifier {
 
   Future<void> setDriverType(PrinterDriverType driverType) async {
     _config = _config.copyWith(driverType: driverType);
-    if (_injectedPrinterPort == null) {
-      _printerPort = PrinterResolver.resolve(_config);
-    }
+    _resolvePrinterPort();
     await _configService.savePrinterConfig(_config);
     await refreshHardwareStatus();
     await _probeSelectedDriverCompatibility(driverType);
     notifyListeners();
+  }
+
+  Future<void> setCodePage(EscPosCodePage page) async {
+    if (_config.codePage == page.wireValue) return;
+    _config = _config.copyWith(codePage: page.wireValue);
+    _resolvePrinterPort();
+    await _configService.savePrinterConfig(_config);
+    notifyListeners();
+  }
+
+  Future<void> updateNetworkConfig({
+    required String ip,
+    required int port,
+  }) async {
+    final trimmedIp = ip.trim();
+    final normalizedPort = port > 0 && port <= 65535 ? port : 9100;
+    _config = _config.copyWith(
+      networkIp: trimmedIp.isEmpty ? null : trimmedIp,
+      networkPort: normalizedPort,
+    );
+    _resolvePrinterPort();
+    await _configService.savePrinterConfig(_config);
+    await refreshHardwareStatus();
+    notifyListeners();
+  }
+
+  Future<void> loadBluetoothDevices() async {
+    _isLoadingBluetoothDevices = true;
+    _bluetoothMessage = null;
+    notifyListeners();
+
+    try {
+      final granted = await BluetoothEscPosTransport.requestPermissions();
+      if (!granted) {
+        _bluetoothDevices = const [];
+        _bluetoothMessage =
+            'Permiso de Bluetooth denegado. Conceda el permiso en Ajustes de Android.';
+        return;
+      }
+
+      final devices = await BluetoothEscPosTransport.pairedDevices();
+      _bluetoothDevices = devices;
+      if (devices.isEmpty) {
+        _bluetoothMessage =
+            'No hay impresoras Bluetooth emparejadas. Empareje una en Ajustes de Android.';
+      }
+    } on MissingPluginException {
+      _bluetoothDevices = const [];
+      _bluetoothMessage =
+          'La búsqueda Bluetooth solo está disponible en Android.';
+    } on PlatformException catch (error) {
+      _bluetoothDevices = const [];
+      _bluetoothMessage =
+          error.message ?? 'No se pudieron leer las impresoras emparejadas.';
+    } catch (error) {
+      _bluetoothDevices = const [];
+      _bluetoothMessage = 'Error al buscar impresoras Bluetooth: $error';
+    } finally {
+      _isLoadingBluetoothDevices = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> setBluetoothDevice(BluetoothPrinterDevice device) async {
+    _config = _config.copyWith(
+      driverType: PrinterDriverType.escPosBluetooth,
+      bluetoothAddress: device.address,
+      bluetoothDeviceName: device.name,
+    );
+    _resolvePrinterPort();
+    await _configService.savePrinterConfig(_config);
+    await refreshHardwareStatus();
+    notifyListeners();
+  }
+
+  Future<void> clearBluetoothDevice() async {
+    _config = _config.copyWith(
+      bluetoothAddress: null,
+      bluetoothDeviceName: null,
+    );
+    _resolvePrinterPort();
+    await _configService.savePrinterConfig(_config);
+    await refreshHardwareStatus();
+    notifyListeners();
+  }
+
+  void _resolvePrinterPort() {
+    if (_injectedPrinterPort == null) {
+      _printerPort = PrinterResolver.resolve(_config);
+    }
   }
 
   Future<void> _probeSelectedDriverCompatibility(
@@ -277,9 +368,6 @@ class HardwareSettingsViewModel extends ChangeNotifier {
     if (driverType == PrinterDriverType.mock ||
         driverType == PrinterDriverType.none) {
       return true;
-    }
-    if (driverType == PrinterDriverType.escPosNetwork) {
-      return false;
     }
     final port = PrinterResolver.resolve(PrinterConfig(driverType: driverType));
     final status = await port.checkStatus();
@@ -539,7 +627,10 @@ class HardwareSettingsViewModel extends ChangeNotifier {
     try {
       final result = await _printerPort.openCashDrawer();
       if (result.isSuccess) {
-        _statusMessage = 'Pulso de apertura de gaveta enviado';
+        // The adapter states what it can actually confirm: on a generic ESC/POS
+        // transport a pulse was written, not that a drawer opened.
+        _statusMessage =
+            result.message ?? 'Pulso de apertura de gaveta enviado';
         _isTesting = false;
         notifyListeners();
         return true;

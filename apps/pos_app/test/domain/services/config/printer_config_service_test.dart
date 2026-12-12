@@ -413,4 +413,151 @@ void main() {
       verifyNever(mockDao.saveConfig(any));
     });
   });
+
+  group('PrinterConfigService — ESC/POS endpoints', () {
+    test('hydrates and trims network/Bluetooth endpoints', () async {
+      when(mockDao.getConfigByKey(any)).thenAnswer((_) async => null);
+      when(mockDao.getConfigByKey(PrinterConfigService.driverTypeKey))
+          .thenAnswer((_) async => LocalConfigEntity(
+              key: PrinterConfigService.driverTypeKey,
+              value: 'ESCPOS_BLUETOOTH'));
+      when(mockDao.getConfigByKey(PrinterConfigService.networkIpKey))
+          .thenAnswer((_) async => LocalConfigEntity(
+              key: PrinterConfigService.networkIpKey,
+              value: ' 192.168.0.10 '));
+      when(mockDao.getConfigByKey(PrinterConfigService.networkPortKey))
+          .thenAnswer((_) async => LocalConfigEntity(
+              key: PrinterConfigService.networkPortKey, value: ' 9101 '));
+      when(mockDao.getConfigByKey(PrinterConfigService.bluetoothAddressKey))
+          .thenAnswer((_) async => LocalConfigEntity(
+              key: PrinterConfigService.bluetoothAddressKey,
+              value: ' AA:BB:CC:DD:EE:FF '));
+      when(mockDao.getConfigByKey(PrinterConfigService.bluetoothDeviceNameKey))
+          .thenAnswer((_) async => LocalConfigEntity(
+              key: PrinterConfigService.bluetoothDeviceNameKey,
+              value: ' Printer 58 '));
+
+      final config = await service.getPrinterConfig();
+
+      expect(config.driverType, PrinterDriverType.escPosBluetooth);
+      expect(config.networkIp, '192.168.0.10');
+      expect(config.networkPort, 9101);
+      expect(config.bluetoothAddress, 'AA:BB:CC:DD:EE:FF');
+      expect(config.bluetoothDeviceName, 'Printer 58');
+    });
+
+    test('treats blank endpoints as absent', () async {
+      when(mockDao.getConfigByKey(any)).thenAnswer((_) async => null);
+      when(mockDao.getConfigByKey(PrinterConfigService.networkIpKey))
+          .thenAnswer((_) async => LocalConfigEntity(
+              key: PrinterConfigService.networkIpKey, value: '   '));
+      when(mockDao.getConfigByKey(PrinterConfigService.bluetoothAddressKey))
+          .thenAnswer((_) async => LocalConfigEntity(
+              key: PrinterConfigService.bluetoothAddressKey, value: '   '));
+      when(mockDao.getConfigByKey(PrinterConfigService.bluetoothDeviceNameKey))
+          .thenAnswer((_) async => LocalConfigEntity(
+              key: PrinterConfigService.bluetoothDeviceNameKey, value: ''));
+
+      final config = await service.getPrinterConfig();
+
+      expect(config.networkIp, isNull);
+      expect(config.bluetoothAddress, isNull);
+      expect(config.bluetoothDeviceName, isNull);
+    });
+
+    test('savePrinterConfig persists endpoints and clears them when null',
+        () async {
+      when(mockDao.getConfigByKey(any)).thenAnswer((_) async => null);
+
+      await service.savePrinterConfig(const PrinterConfig(
+        driverType: PrinterDriverType.escPosNetwork,
+        networkIp: null,
+        networkPort: 9100,
+        bluetoothAddress: null,
+        bluetoothDeviceName: null,
+      ));
+
+      final writes = verify(mockDao.saveConfig(captureAny))
+          .captured
+          .whereType<LocalConfigEntity>()
+          .toList();
+      expect(
+        writes
+            .firstWhere((e) => e.key == PrinterConfigService.networkIpKey)
+            .value,
+        isEmpty,
+      );
+      expect(
+        writes
+            .firstWhere((e) => e.key == PrinterConfigService.networkPortKey)
+            .value,
+        '9100',
+      );
+      expect(
+        writes
+            .firstWhere(
+                (e) => e.key == PrinterConfigService.bluetoothAddressKey)
+            .value,
+        isEmpty,
+      );
+      expect(
+        writes
+            .firstWhere(
+                (e) => e.key == PrinterConfigService.bluetoothDeviceNameKey)
+            .value,
+        isEmpty,
+      );
+    });
+  });
+
+  group('PrinterConfigService — ESC/POS code page (#983)', () {
+    LocalConfigEntity entity(String key, String value) =>
+        LocalConfigEntity(key: key, value: value);
+
+    test('savePrinterConfig persists the normalized wire value under printer_code_page', () async {
+      when(mockDao.getConfigByKey(any)).thenAnswer((_) async => null);
+
+      await service.savePrinterConfig(const PrinterConfig(
+        driverType: PrinterDriverType.escPosBluetooth,
+        codePage: 'cp850',
+      ));
+
+      verify(mockDao.saveConfig(argThat(predicate<LocalConfigEntity>((e) =>
+          e.key == PrinterConfigService.codePageKey &&
+          e.value == 'CP850')))).called(1);
+    });
+
+    test('getPrinterConfig reads a persisted CP437 wire value back as CP437', () async {
+      when(mockDao.getConfigByKey(any)).thenAnswer((_) async => null);
+      when(mockDao.getConfigByKey(PrinterConfigService.codePageKey))
+          .thenAnswer((_) async =>
+              entity(PrinterConfigService.codePageKey, 'CP437'));
+
+      final config = await service.getPrinterConfig();
+
+      expect(config.codePage, 'CP437');
+    });
+
+    test('an absent code page reads back as the CP850 default', () async {
+      when(mockDao.getConfigByKey(any)).thenAnswer((_) async => null);
+
+      final config = await service.getPrinterConfig();
+
+      // Older builds never wrote printer_code_page: the absence must resolve
+      // to a printable table, never null and never an exception. CP850 is the
+      // class-safe default for low-cost 58 mm Bluetooth printers.
+      expect(config.codePage, 'CP850');
+    });
+
+    test('an unknown persisted code page reads back as the CP850 default without failing', () async {
+      when(mockDao.getConfigByKey(any)).thenAnswer((_) async => null);
+      when(mockDao.getConfigByKey(PrinterConfigService.codePageKey))
+          .thenAnswer((_) async =>
+              entity(PrinterConfigService.codePageKey, 'IBM850'));
+
+      final config = await service.getPrinterConfig();
+
+      expect(config.codePage, 'CP850');
+    });
+  });
 }

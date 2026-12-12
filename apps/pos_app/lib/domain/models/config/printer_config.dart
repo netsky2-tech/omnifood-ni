@@ -8,6 +8,8 @@ enum PrinterDriverType {
   sunmiV2s,
   @JsonValue('ESCPOS_NETWORK')
   escPosNetwork,
+  @JsonValue('ESCPOS_BLUETOOTH')
+  escPosBluetooth,
   @JsonValue('MOCK')
   mock,
   @JsonValue('IPOS_Q80')
@@ -26,6 +28,17 @@ class PrinterConfig with _$PrinterConfig {
     @Default(58) int paperWidthMm,
     String? networkIp,
     @Default(9100) int networkPort,
+    String? bluetoothAddress,
+    String? bluetoothDeviceName,
+
+    /// ESC/POS character code table selected on the printer (`ESC t n`).
+    ///
+    /// Only the generic ESC/POS transports send it: Sunmi and iPOS render text
+    /// through their vendor SDK and keep their own encoding. Persisted as the
+    /// `printer_code_page` wire value of [EscPosCodePage]; `CP850` is the
+    /// default because it is the only table that is safe on the low-cost 58 mm
+    /// Bluetooth class (see [EscPosCodePage]).
+    @Default('CP850') String codePage,
     @Default(1) int copies,
     @Default('') String headerBusinessName,
     String? headerLegalName,

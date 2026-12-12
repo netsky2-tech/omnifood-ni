@@ -223,6 +223,8 @@ class TerminalIdentityViewModel extends ChangeNotifier {
         return 'Simulador';
       case PrinterDriverType.escPosNetwork:
         return 'Red TCP/IP';
+      case PrinterDriverType.escPosBluetooth:
+        return 'Bluetooth ESC/POS';
       case PrinterDriverType.iPosQ80:
         return 'Q80 / iPos';
       case PrinterDriverType.none:
