@@ -1,6 +1,8 @@
 import 'dart:developer' as developer;
 import 'package:pos_app/data/services/fiscal_inbox_handler.dart'
     show FiscalProjectionKeys;
+import 'package:pos_app/data/repositories/inventory/theoretical_availability_repository.dart';
+import 'package:pos_app/domain/services/inventory/theoretical_availability_calculator.dart';
 import 'package:pos_app/domain/usecases/inventory/checkout_inventory_preparation_service.dart';
 import 'package:pos_app/domain/usecases/inventory/validated_sale_inventory_authority.dart';
 import 'package:flutter/foundation.dart';
@@ -127,6 +129,9 @@ class SaleViewModel extends ChangeNotifier {
   final LoyaltyRewardInteractionService? _rewardInteraction;
   final LoyaltyEvaluationService? _evaluationService;
   final OfflineLicenseService? _licenseService;
+  final TheoreticalAvailabilityRepository _theoreticalAvailabilityRepository;
+  static const TheoreticalAvailabilityCalculator _availabilityCalculator =
+      TheoreticalAvailabilityCalculator();
   final String _terminalId;
   final bool _hasCustomPrinterPort;
   SyncService? _syncService;
@@ -171,6 +176,8 @@ class SaleViewModel extends ChangeNotifier {
        _rewardInteraction = null,
        _evaluationService = null,
        _licenseService = null,
+       _theoreticalAvailabilityRepository =
+           TheoreticalAvailabilityRepository(_database),
        _terminalId = terminalId {
     _syncService = syncService;
     if (syncService != null) {
@@ -219,6 +226,7 @@ class SaleViewModel extends ChangeNotifier {
     LoyaltyRewardInteractionService? rewardInteractionService,
     LoyaltyEvaluationService? evaluationService,
     OfflineLicenseService? licenseService,
+    TheoreticalAvailabilityRepository? theoreticalAvailabilityRepository,
   }) : _tableOrderService = tableOrderService ?? TableOrderService(_database),
        _tenantConfigService =
            tenantConfigService ?? TenantConfigService(_database.localConfigDao),
@@ -237,6 +245,9 @@ class SaleViewModel extends ChangeNotifier {
        _rewardInteraction = rewardInteractionService,
        _evaluationService = evaluationService,
        _licenseService = licenseService,
+       _theoreticalAvailabilityRepository =
+           theoreticalAvailabilityRepository ??
+           TheoreticalAvailabilityRepository(_database),
        _terminalId = terminalId {
     _syncService = syncService;
     if (syncService != null) {
@@ -1658,6 +1669,55 @@ class SaleViewModel extends ChangeNotifier {
         .firstOrNull;
   }
 
+  MenuAvailabilitySnapshot _availabilitySnapshot =
+      const MenuAvailabilitySnapshot.empty();
+
+  Map<String, ProductTheoreticalAvailability> get productAvailability =>
+      _availabilitySnapshot.byProductId;
+
+  List<CheckoutBottleneckItem> get checkoutBottlenecks {
+    if (_cart.isEmpty ||
+        _availabilitySnapshot.bindingsByProductId.isEmpty ||
+        _availabilitySnapshot.stockByInsumoId.isEmpty) {
+      return const <CheckoutBottleneckItem>[];
+    }
+    final demandLines = _cart
+        .map(
+          (item) => CheckoutDemandLine(
+            productId: item.productId,
+            productName: item.productName,
+            quantity: item.quantity.toDouble(),
+          ),
+        )
+        .toList(growable: false);
+    return _availabilityCalculator.calculateCheckoutBottlenecks(
+      cartLines: demandLines,
+      bindingsByProductId: _availabilitySnapshot.bindingsByProductId,
+      stockByInsumoId: _availabilitySnapshot.stockByInsumoId,
+    );
+  }
+
+  /// #517: Best-effort, 100% read-only refresh of theoretical sellable
+  /// availability from local `insumos.stock` and published recipe BOMs.
+  /// Never sets `_errorMessage` and never blocks checkout.
+  Future<void> refreshTheoreticalAvailability() async {
+    try {
+      if (_products.isEmpty) {
+        if (_availabilitySnapshot.byProductId.isNotEmpty) {
+          _availabilitySnapshot = const MenuAvailabilitySnapshot.empty();
+          notifyListeners();
+        }
+        return;
+      }
+      final snapshot =
+          await _theoreticalAvailabilityRepository.computeForProducts(_products);
+      _availabilitySnapshot = snapshot;
+      notifyListeners();
+    } catch (_) {
+      // Read-only informational signal; never crash or block POS operations.
+    }
+  }
+
   Future<void> loadProducts() async {
     _isLoading = true;
     notifyListeners();
@@ -1667,6 +1727,7 @@ class SaleViewModel extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+    unawaited(refreshTheoreticalAvailability());
   }
 
   void setSearchQuery(String query) {
@@ -2851,6 +2912,7 @@ class SaleViewModel extends ChangeNotifier {
       _pendingLoyaltyWarning = _lastLoyaltyError != null;
       clearCart();
       _consumeOverride();
+      unawaited(refreshTheoreticalAvailability());
     } catch (e, stackTrace) {
       debugPrint('[SaleViewModel] Error al procesar la venta: $e\n$stackTrace');
       // D-16: the fiscal sequence states are configuration states the

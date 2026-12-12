@@ -97,7 +97,7 @@ class CheckoutInventoryPreparationService {
       final productEntity = await _database.productDao.findProductById(
         item.productId,
       );
-      final kind = _inventoryKindOf(productEntity?.productType);
+      final kind = inventoryKindOf(productEntity?.productType);
 
       authorityProductsById.putIfAbsent(
         item.productId,
@@ -184,7 +184,7 @@ class CheckoutInventoryPreparationService {
               tenantId: tenantId,
               recipeId: active.id,
               insumoId: c.insumoId,
-              quantityPerSaleUnit: _netQuantityPerSaleUnit(
+              quantityPerSaleUnit: netQuantityPerSaleUnit(
                 grossQuantity: c.grossQuantity,
                 technicalShrinkPct: c.technicalShrinkPct,
                 yieldQuantity: active.yieldQuantity,
@@ -553,7 +553,7 @@ class CheckoutInventoryPreparationService {
       () => AuthorityProduct(
         id: subRecipeProductId,
         tenantId: tenantId,
-        inventoryKind: _inventoryKindOf(subProduct.productType),
+        inventoryKind: inventoryKindOf(subProduct.productType),
       ),
     );
 
@@ -594,7 +594,7 @@ class CheckoutInventoryPreparationService {
           tenantId: tenantId,
           recipeId: version.id,
           insumoId: c.insumoId,
-          quantityPerSaleUnit: _netQuantityPerSaleUnit(
+          quantityPerSaleUnit: netQuantityPerSaleUnit(
             grossQuantity: c.grossQuantity,
             technicalShrinkPct: c.technicalShrinkPct,
             yieldQuantity: version.yieldQuantity,
@@ -642,7 +642,7 @@ class CheckoutInventoryPreparationService {
   /// (yield > 1) deduct the whole batch per sold unit — a silent
   /// over-deduction the V1 freeze then froze into the kardex.
   /// A non-positive yield fails closed like any other authority gap.
-  static double _netQuantityPerSaleUnit({
+  static double netQuantityPerSaleUnit({
     required double grossQuantity,
     required double technicalShrinkPct,
     required double yieldQuantity,
@@ -654,7 +654,7 @@ class CheckoutInventoryPreparationService {
     );
   }
 
-  static AuthorityInventoryKind _inventoryKindOf(String? productType) =>
+  static AuthorityInventoryKind inventoryKindOf(String? productType) =>
       switch (productType) {
         'PREPARED' => AuthorityInventoryKind.prepared,
         'COMPOUND' => AuthorityInventoryKind.compound,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../presentation/features/sales/view_models/sale_view_model.dart';
 import '../../../domain/models/inventory/product.dart';
+import '../../../domain/services/inventory/theoretical_availability_calculator.dart';
 import '../../../domain/usecases/inventory/authority_sale_time.dart';
 import '../../../domain/usecases/inventory/modifier_effect_preview.dart';
 import '../../../domain/models/config/supervision_policy.dart';
@@ -44,6 +45,7 @@ import 'widgets/split_bill_dialog.dart';
 import 'widgets/cloud_sync_status_badge.dart';
 import 'widgets/fx_rate_block_banner.dart';
 import 'widgets/inventory_enrichment_warning_banner.dart';
+import 'widgets/checkout_availability_banner.dart';
 import 'widgets/inventory_divergence_banner.dart';
 import 'widgets/fiscal_sequence_unconfigured_banner.dart';
 import 'tables/table_layout_view.dart';
@@ -741,6 +743,7 @@ class _SaleViewState extends State<SaleView> with WidgetsBindingObserver, RouteA
       return ProductGrid(
         products: visible,
         promotions: viewModel.promotions,
+        availabilityByProductId: viewModel.productAvailability,
         onProductTap: _openProduct,
       );
     }
@@ -1344,6 +1347,7 @@ class ProductGrid extends StatelessWidget {
     super.key,
     required this.products,
     this.promotions = const [],
+    this.availabilityByProductId = const {},
     this.onProductTap,
   });
 
@@ -1353,6 +1357,9 @@ class ProductGrid extends StatelessWidget {
   /// target a visible product; the label copy is unchanged (2x1 / -10% /
   /// PROMO) so the badge keeps meaning the same thing on every surface.
   final List<Promotion> promotions;
+
+  /// #517: Read-only theoretical availability per productId.
+  final Map<String, ProductTheoreticalAvailability> availabilityByProductId;
 
   /// Catalog tap handler. The grid never adds to the cart by itself: a product
   /// with variants or modifiers has to be configured first.
@@ -1385,6 +1392,7 @@ class ProductGrid extends StatelessWidget {
             return ProductCard(
               product: product,
               promoLabel: promo == null ? null : _promoLabel(promo),
+              availability: availabilityByProductId[product.id],
               onTap: () => onProductTap?.call(product),
             );
           },
@@ -2905,6 +2913,10 @@ class CartSummary extends StatelessWidget {
           onApplyReward: () => _showRewardConfirmationDialog(context, viewModel),
         ),
         const SizedBox(height: 8),
+        // #517: Non-blocking theoretical bottleneck signal for the active cart.
+        CheckoutAvailabilityBanner(
+          bottlenecks: viewModel.checkoutBottlenecks,
+        ),
         // #805 U4: the FX checkout block reason is a persistent banner in
         // the same column as the checkout action, directly above it, so it
         // can never be covered or lost as a transient SnackBar.
