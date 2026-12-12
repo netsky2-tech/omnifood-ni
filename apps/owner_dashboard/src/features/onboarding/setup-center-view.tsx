@@ -148,7 +148,7 @@ function selectClaimableLinkingCodes(
 }
 
 export function SetupCenterView({ onNavigateToTab }: SetupCenterViewProps) {
-  const { session, readiness, progress, isLoading, isError, error, refetch, isFetching } =
+  const { session, readiness, progress, isLoading, isError, error, refetch, invalidate, isFetching } =
     useOnboardingSession();
   const seedCatalogDefaults = useSeedCatalogDefaults();
   const hasActivationPermission = useHasPermission(AppPermission.ONBOARDING_ACTIVATION_MANAGE);
@@ -405,15 +405,16 @@ export function SetupCenterView({ onNavigateToTab }: SetupCenterViewProps) {
             </div>
           </div>
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
-            onClick={() => refetch()}
+            data-testid="setup-center-refresh-btn"
+            onClick={() => invalidate()}
             disabled={isFetching}
             className="flex items-center gap-1.5"
-            title="Sincronizar con backend"
+            title="Sincronizar estado con backend"
           >
             <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
-            <span className="hidden sm:inline">Actualizar</span>
+            <span className="hidden sm:inline">Actualizar estado</span>
           </Button>
         </div>
       </div>
@@ -641,6 +642,12 @@ export function SetupCenterView({ onNavigateToTab }: SetupCenterViewProps) {
           </div>
         </CardContent>
       </Card>
+
+      {/* Zona 2A — Vinculación y activación de terminal */}
+      <div data-testid="setup-zone-terminal" className="space-y-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Vinculación y activación de terminal
+        </h3>
 
       {/* Issue #566 — Tarjeta "Reactivar terminal" when pending/approved
           reactivation challenges exist for this tenant. */}
@@ -888,6 +895,13 @@ export function SetupCenterView({ onNavigateToTab }: SetupCenterViewProps) {
         </CardContent>
       </Card>
 
+      </div>
+
+      {/* Zona 2B — Pasos obligatorios para vender */}
+      <div data-testid="setup-zone-required-steps" className="space-y-3 pt-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Pasos obligatorios para vender
+        </h3>
       {/* Readiness Steps Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {progress.steps.map((step) => {
@@ -1138,6 +1152,14 @@ export function SetupCenterView({ onNavigateToTab }: SetupCenterViewProps) {
         </CardContent>
       </Card>
 
+      </div>
+
+      {/* Zona 3 — Operación continua (opcional) */}
+      <div data-testid="setup-zone-optional" className="space-y-4 border-t border-border/60 pt-6">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Después de activar (opcional)
+        </h3>
+
       {/* ONB1.9G — Activation Sales & First Customer Sale Observation */}
       {session.lifecycleState === OnboardingLifecycleState.ACTIVATED && (
         <Card data-testid="onboarding-activation-sales-card" className="border-border/80 shadow-sm bg-gradient-to-r from-emerald-50/20 via-background to-card">
@@ -1366,6 +1388,7 @@ export function SetupCenterView({ onNavigateToTab }: SetupCenterViewProps) {
           </div>
         </CardContent>
       </Card>
+      </div>
 
       {/* Activation Attempt Management */}
       {activeAttempt && (

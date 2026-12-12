@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchOnboardingSession,
@@ -22,6 +22,7 @@ import {
 } from "./onboarding-api";
 import {
   OnboardingLifecycleState,
+  ActivationAttemptStatus,
   type OnboardingSession,
   type OnboardingReadinessSnapshot,
   type OnboardingStep,
@@ -179,6 +180,11 @@ export function useOnboardingSession() {
     queryKey: onboardingKeys.session(),
     queryFn: fetchOnboardingSession,
     staleTime: 10_000,
+    refetchInterval: (q) =>
+      q.state.data?.session?.lifecycleState ===
+      OnboardingLifecycleState.ACTIVATION_IN_PROGRESS
+        ? 5000
+        : false,
   });
 
   const progress = calculateSetupCenterProgress(
@@ -255,11 +261,39 @@ function generateActivationIdempotencyKey(): string {
 }
 
 export function useActiveActivationAttempt() {
-  return useQuery({
+  const queryClient = useQueryClient();
+  const prevStatusRef = useRef<ActivationAttemptStatus | undefined>(undefined);
+
+  const query = useQuery({
     queryKey: onboardingKeys.activationAttempt(),
     queryFn: fetchActiveActivationAttempt,
     staleTime: 10_000,
+    refetchInterval: (q) => {
+      const status = q.state.data?.status;
+      return status === ActivationAttemptStatus.CREATED ||
+        status === ActivationAttemptStatus.IN_PROGRESS
+        ? 5000
+        : false;
+    },
   });
+
+  const currentStatus = query.data?.status;
+  useEffect(() => {
+    const prev = prevStatusRef.current;
+    prevStatusRef.current = currentStatus;
+    const wasActive =
+      prev === ActivationAttemptStatus.CREATED ||
+      prev === ActivationAttemptStatus.IN_PROGRESS;
+    const isNowFinished =
+      currentStatus !== undefined &&
+      currentStatus !== ActivationAttemptStatus.CREATED &&
+      currentStatus !== ActivationAttemptStatus.IN_PROGRESS;
+    if (wasActive && isNowFinished) {
+      queryClient.invalidateQueries({ queryKey: onboardingKeys.all });
+    }
+  }, [currentStatus, queryClient]);
+
+  return query;
 }
 
 /**
@@ -312,9 +346,7 @@ export function useStartActivationAttempt() {
       // lifecycle state is stale and must be refetched.
       idempotencyKeyRef.current = null;
       idempotencyTerminalIdRef.current = null;
-      queryClient.invalidateQueries({ queryKey: onboardingKeys.session() });
-      queryClient.invalidateQueries({ queryKey: onboardingKeys.readiness() });
-      queryClient.invalidateQueries({ queryKey: onboardingKeys.activationAttempt() });
+      queryClient.invalidateQueries({ queryKey: onboardingKeys.all });
     },
   });
 }
@@ -326,8 +358,15 @@ export function useStartActivationAttempt() {
  * ephemeral display-only data owned by the calling component.
  */
 export function useGenerateLinkingCode() {
+  const queryClient = useQueryClient();
+  const tenantId = useTenantId();
   return useMutation({
     mutationFn: () => generateLinkingCode(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: onboardingKeys.linkingCodes(tenantId),
+      });
+    },
   });
 }
 

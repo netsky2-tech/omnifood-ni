@@ -25,6 +25,7 @@ import type {
 import { useToast } from "@/hooks/use-toast";
 import { useTenantId } from "@/lib/tenant";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { onboardingKeys } from "@/features/onboarding/use-onboarding";
 
 export const SETTINGS_QUERY_KEYS = {
   fiscalSetup: (tenantId?: string | null) => ["settings", tenantId ?? "unknown", "fiscal-setup"] as const,
@@ -52,7 +53,7 @@ export function useUpdateFiscalSetup() {
     mutationFn: (payload: FiscalSetupFormValues) => updateFiscalSetup(payload),
     onSuccess: (data) => {
       queryClient.setQueryData(SETTINGS_QUERY_KEYS.fiscalSetup(tenantId), data);
-      queryClient.invalidateQueries({ queryKey: ["onboarding", tenantId] });
+      queryClient.invalidateQueries({ queryKey: onboardingKeys.all });
       toast({
         variant: "success",
         title: "Configuración fiscal guardada",
@@ -90,6 +91,7 @@ export function useUploadCompanyLogo() {
       uploadCompanyLogo(payload),
     onSuccess: (data) => {
       queryClient.setQueryData(SETTINGS_QUERY_KEYS.companyLogo(tenantId), data);
+      queryClient.invalidateQueries({ queryKey: onboardingKeys.all });
       toast({
         variant: "success",
         title: "Logo de la empresa actualizado",
@@ -135,7 +137,7 @@ export function useApplyIndustryTemplate() {
       queryClient.invalidateQueries({ queryKey: ["catalog", tenantId] });
       queryClient.invalidateQueries({ queryKey: ["recipes", tenantId] });
       queryClient.invalidateQueries({ queryKey: ["inventory", tenantId] });
-      queryClient.invalidateQueries({ queryKey: ["onboarding", tenantId] });
+      queryClient.invalidateQueries({ queryKey: onboardingKeys.all });
       toast({
         variant: "success",
         title: "Plantilla aplicada con éxito",
@@ -182,7 +184,7 @@ export function useCommitImport() {
       queryClient.invalidateQueries({ queryKey: ["catalog", tenantId] });
       queryClient.invalidateQueries({ queryKey: ["recipes", tenantId] });
       queryClient.invalidateQueries({ queryKey: ["inventory", tenantId] });
-      queryClient.invalidateQueries({ queryKey: ["onboarding", tenantId] });
+      queryClient.invalidateQueries({ queryKey: onboardingKeys.all });
       toast({
         variant: "success",
         title: "Importación completada",
@@ -228,7 +230,10 @@ export function useMenuImportCommit() {
       // (insumosQueryKey / suggestionsQueryKey), so invalidating that root
       // covers all three caches.
       queryClient.invalidateQueries({ queryKey: ["products", tenantId] });
+      queryClient.invalidateQueries({ queryKey: ["catalog", tenantId] });
       queryClient.invalidateQueries({ queryKey: ["recipes", tenantId] });
+      queryClient.invalidateQueries({ queryKey: ["inventory", tenantId] });
+      queryClient.invalidateQueries({ queryKey: onboardingKeys.all });
       toast({
         variant: "success",
         title: "Importación de menú completada",
