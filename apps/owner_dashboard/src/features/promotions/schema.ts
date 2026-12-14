@@ -39,9 +39,10 @@ export const promotionFormSchema = z.object({
   // Código corto de referencia interna del convenio (ej. "CONV-A"). Único
   // por tenant. Opcional: si se envía, no debe quedar vacío.
   code: z.string().trim().min(1, 'El código no puede quedar vacío').optional().or(z.literal('')),
-  // 'global' (aplica a cualquier cliente) o 'customer' (solo al
-  // target_customer_id). Default 'global'.
-  restriction_type: z.enum(['global', 'customer']).optional().nullable(),
+  // 'global' (aplica a cualquier cliente), 'customer' (solo al
+  // target_customer_id) o 'bearer' (issue #946: el código es el portador y
+  // se canjea en caja sin cliente vinculado). Default 'global'.
+  restriction_type: z.enum(['global', 'customer', 'bearer']).optional().nullable(),
   buy_quantity: z.coerce.number().int().min(0).optional(),
   get_quantity: z.coerce.number().int().min(0).optional(),
   discount_value: z.coerce.number().min(0).optional(),
@@ -74,14 +75,37 @@ export const promotionFormSchema = z.object({
   // percentageDiscount with restriction_type='customer' and no customer pass
   // the form and be rejected later by the backend.
   (data) => {
+    const isBearer = data.restriction_type === 'bearer';
     const needsCustomer =
-      data.type === PromotionType.CONVENIO || data.restriction_type === 'customer';
+      !isBearer &&
+      (data.type === PromotionType.CONVENIO || data.restriction_type === 'customer');
     if (!needsCustomer) return true;
     return Boolean(data.target_customer_id && data.target_customer_id !== '');
   },
   {
     message: 'Seleccione el cliente o empresa del convenio',
     path: ['target_customer_id'],
+  }
+).refine(
+  // Issue #946: el alcance bearer necesita el código (es lo único que el
+  // cliente presenta en caja) y no puede fijar un cliente: una promoción
+  // "cualquiera con el código" y "solo este cliente" no define regla usable.
+  (data) => {
+    if (data.restriction_type !== 'bearer') return true;
+    return !data.target_customer_id;
+  },
+  {
+    message: 'Una promoción de código portador no puede tener un cliente asignado',
+    path: ['target_customer_id'],
+  }
+).refine(
+  (data) => {
+    if (data.restriction_type !== 'bearer') return true;
+    return Boolean(data.code && data.code.trim() !== '');
+  },
+  {
+    message: 'El código es requerido para una promoción de código portador',
+    path: ['code'],
   }
 ).refine(
   (data) => {

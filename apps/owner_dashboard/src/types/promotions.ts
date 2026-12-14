@@ -17,7 +17,7 @@ export interface Promotion {
   target_category_id?: string | null;
   target_customer_id?: string | null;
   code?: string | null;
-  restriction_type?: 'global' | 'customer' | null;
+  restriction_type?: 'global' | 'customer' | 'bearer' | null;
   used_count?: number;
   buy_quantity: number;
   get_quantity: number;
@@ -51,7 +51,7 @@ export interface CreatePromotionDto {
   code?: string | null;
   // 'global' (aplica a cualquier cliente) o 'customer' (solo al
   // target_customer_id). Default 'global'.
-  restriction_type?: 'global' | 'customer' | null;
+  restriction_type?: 'global' | 'customer' | 'bearer' | null;
   buy_quantity?: number;
   get_quantity?: number;
   discount_value?: number;
@@ -75,7 +75,7 @@ export interface UpdatePromotionDto {
   // §17.6: the customer target comes from a governed selector.
   target_customer_id?: string | null;
   code?: string | null;
-  restriction_type?: 'global' | 'customer' | null;
+  restriction_type?: 'global' | 'customer' | 'bearer' | null;
   buy_quantity?: number;
   get_quantity?: number;
   discount_value?: number;
