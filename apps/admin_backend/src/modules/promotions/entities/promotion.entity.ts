@@ -137,8 +137,12 @@ export class Promotion {
   @Column({ type: 'uuid', nullable: true })
   target_customer_id?: string | null;
 
+  // 'bearer' (issue #946): el `code` es el portador — se canjea en caja sin
+  // cliente vinculado, así que `target_customer_id` queda prohibido y el
+  // código pasa a ser obligatorio. La columna es varchar sin CHECK, por lo
+  // que el valor nuevo no necesita migración.
   @Column({ type: 'varchar', nullable: true })
-  restriction_type?: 'global' | 'customer' | null;
+  restriction_type?: 'global' | 'customer' | 'bearer' | null;
 
   // Contador de usos consumidos del convenio (para trazabilidad y límites futuros).
   @Column({ type: 'int', default: 0 })

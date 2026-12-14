@@ -95,9 +95,11 @@ export class CreatePromotionDto {
   @IsUUID()
   target_customer_id?: string | null;
 
-  // Tipo de restricción: 'global' (aplica a cualquier cliente) o 'customer'
-  // (aplica solo al target_customer_id). Opcional, default 'global'.
+  // Tipo de restricción: 'global' (aplica a cualquier cliente), 'customer'
+  // (aplica solo al target_customer_id) o 'bearer' (issue #946: el propio
+  // `code` es el portador; se canjea en caja sin cliente vinculado).
+  // Opcional, default 'global'.
   @IsOptional()
   @IsString()
-  restriction_type?: 'global' | 'customer' | null;
+  restriction_type?: 'global' | 'customer' | 'bearer' | null;
 }

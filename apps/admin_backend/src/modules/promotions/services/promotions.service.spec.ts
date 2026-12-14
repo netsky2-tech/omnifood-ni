@@ -541,6 +541,109 @@ describe('PromotionsService', () => {
     });
   });
 
+  // Issue #946: bearer scope — the code itself is the carrier, so the
+  // promotion needs no target_customer_id and any customer can redeem it.
+  describe('BEARER scope (code carrier without a linked customer)', () => {
+    it('creates a bearer promotion without any target_customer_id', async () => {
+      await service.create('tenant-1', {
+        name: 'Campana VERANO25',
+        type: PromotionType.PERCENTAGE_DISCOUNT,
+        code: 'VERANO25',
+        restriction_type: 'bearer',
+        discount_value: 20,
+      });
+
+      // No customer lookup at all: bearer never resolves a customer.
+      expect(customerRepo.findOne).not.toHaveBeenCalled();
+      expect(repo.save).toHaveBeenCalled();
+    });
+
+    it('accepts a convenio whose scope is bearer (target_customer_id stays optional)', async () => {
+      await service.create('tenant-1', {
+        name: 'Convenio abierto',
+        type: PromotionType.CONVENIO,
+        code: 'ABIERTO10',
+        restriction_type: 'bearer',
+        discount_value: 10,
+      });
+
+      expect(customerRepo.findOne).not.toHaveBeenCalled();
+      expect(repo.save).toHaveBeenCalled();
+    });
+
+    it('rejects a bearer promotion without a code (nothing to present at the till)', async () => {
+      await expect(
+        service.create('tenant-1', {
+          name: 'Campana sin codigo',
+          type: PromotionType.PERCENTAGE_DISCOUNT,
+          restriction_type: 'bearer',
+          discount_value: 20,
+        }),
+      ).rejects.toThrow(/requires a code/);
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects a bearer promotion that also pins a target_customer_id', async () => {
+      // The customer exists, so the rejection is the bearer coherence rule and
+      // not the unknown-customer guard.
+      customerRepo.findOne.mockResolvedValueOnce({
+        id: '88888888-8888-4888-8888-888888888888',
+        tenant_id: 'tenant-1',
+        is_active: true,
+      });
+
+      await expect(
+        service.create('tenant-1', {
+          name: 'Campana contradictoria',
+          type: PromotionType.PERCENTAGE_DISCOUNT,
+          code: 'VERANO25',
+          restriction_type: 'bearer',
+          target_customer_id: '88888888-8888-4888-8888-888888888888',
+          discount_value: 20,
+        }),
+      ).rejects.toThrow(/must not set a target_customer_id/);
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects a bearer promotion with a zero discount (the POS engine skips those)', async () => {
+      await expect(
+        service.create('tenant-1', {
+          name: 'Campana sin descuento',
+          type: PromotionType.PERCENTAGE_DISCOUNT,
+          code: 'CERO',
+          restriction_type: 'bearer',
+          discount_value: 0,
+        }),
+      ).rejects.toThrow(/discount_value greater than 0/);
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+
+    it('lets an update switch an existing coded promotion to bearer', async () => {
+      repo.findOne.mockResolvedValueOnce(
+        mockPromotion({ code: 'VERANO25', restriction_type: 'global' }),
+      );
+
+      await service.update('tenant-1', 'promo-uuid-1', {
+        restriction_type: 'bearer',
+      });
+
+      expect(repo.save).toHaveBeenCalled();
+    });
+
+    it('rejects an update that switches to bearer when the promotion has no code', async () => {
+      repo.findOne.mockResolvedValueOnce(
+        mockPromotion({ code: null, restriction_type: 'global' }),
+      );
+
+      await expect(
+        service.update('tenant-1', 'promo-uuid-1', {
+          restriction_type: 'bearer',
+        }),
+      ).rejects.toThrow(/requires a code/);
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+  });
+
   // ENT-03 (issue #984): the B2B convenio gate. The controller decorator
   // covers `promotions`; THIS service check adds `promotions.convenio` when
   // the payload IS a convenio, with the same 403 copy as the guard.

@@ -283,6 +283,11 @@ export function PromotionsList() {
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
                     {promotion.code && <span>{promotion.code}</span>}
+                    {promotion.restriction_type === 'bearer' && (
+                      <Badge variant="outline" className="text-xs">
+                        Código portador
+                      </Badge>
+                    )}
                     {promotion.target_customer_id && <CustomerTargetLabel id={promotion.target_customer_id} />}
                     {!promotion.code && !promotion.target_customer_id ? '—' : ''}
                   </TableCell>
@@ -445,6 +450,15 @@ export function PromotionsList() {
                   <div className="col-span-2">
                     <p className="text-muted-foreground">Código del Convenio</p>
                     <p className="font-medium">{viewingPromotion.code}</p>
+                  </div>
+                )}
+                {viewingPromotion.restriction_type === 'bearer' && (
+                  <div className="col-span-2">
+                    <p className="text-muted-foreground">Alcance</p>
+                    <p className="font-medium">
+                      Código portador: lo canjea cualquiera que presente el
+                      código, sin cliente vinculado.
+                    </p>
                   </div>
                 )}
                 {viewingPromotion.target_customer_id && (

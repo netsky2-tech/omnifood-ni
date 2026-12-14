@@ -390,7 +390,11 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <Label htmlFor="code">Código del Convenio (opcional)</Label>
+            <Label htmlFor="code">
+              {watchedRestrictionType === 'bearer'
+                ? 'Código del Convenio (obligatorio)'
+                : 'Código del Convenio (opcional)'}
+            </Label>
             <Input
               id="code"
               placeholder="Ej: CONV-A"
@@ -399,6 +403,8 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
             <p className="text-xs text-muted-foreground">
               Código corto de referencia interna del convenio. Único por
               negocio.
+              {watchedRestrictionType === 'bearer' &&
+                ' En el alcance de código portador es lo que el cliente presenta en caja, así que es obligatorio.'}
             </p>
             {form.formState.errors.code && (
               <p className="text-sm text-destructive mt-1">
@@ -411,10 +417,11 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
             <Select
               onValueChange={(value) => {
                 if (!value) return;
-                const restriction = value as 'global' | 'customer';
+                const restriction = value as 'global' | 'customer' | 'bearer';
                 form.setValue('restriction_type', restriction, { shouldValidate: true });
-                // Al cambiar a global, limpiar el cliente seleccionado
-                if (restriction === 'global') {
+                // Al cambiar a global o a código portador, limpiar el cliente
+                // seleccionado: ninguno de los dos lo usa.
+                if (restriction === 'global' || restriction === 'bearer') {
                   form.setValue('target_customer_id', '', { shouldValidate: true });
                 }
               }}
@@ -426,6 +433,9 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
               <SelectContent>
                 <SelectItem value="global">Global (todos los clientes)</SelectItem>
                 <SelectItem value="customer">Cliente / Empresa específica</SelectItem>
+                <SelectItem value="bearer">
+                  Código portador (cualquiera con el código)
+                </SelectItem>
               </SelectContent>
             </Select>
             {form.formState.errors.restriction_type && (

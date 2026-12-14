@@ -211,6 +211,42 @@ describe('promotionFormSchema CONVENIO scope', () => {
   });
 });
 
+describe('promotionFormSchema BEARER scope (issue #946)', () => {
+  it('accepts a bearer promotion with a code and no customer', () => {
+    const result = promotionFormSchema.safeParse({
+      name: 'Campana VERANO25',
+      type: 'percentageDiscount',
+      code: 'VERANO25',
+      restriction_type: 'bearer',
+      discount_value: 20,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects a bearer promotion without a code (nothing to present at the till)', () => {
+    const result = promotionFormSchema.safeParse({
+      name: 'Campana sin codigo',
+      type: 'percentageDiscount',
+      code: '',
+      restriction_type: 'bearer',
+      discount_value: 20,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects a bearer promotion that also pins a customer', () => {
+    const result = promotionFormSchema.safeParse({
+      name: 'Campana contradictoria',
+      type: 'percentageDiscount',
+      code: 'VERANO25',
+      restriction_type: 'bearer',
+      target_customer_id: '88888888-8888-4888-8888-888888888888',
+      discount_value: 20,
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
 describe('PromotionForm', () => {
   const mockCreatePromotion = { mutateAsync: vi.fn() };
   const mockUpdatePromotion = { mutateAsync: vi.fn() };
@@ -332,6 +368,29 @@ describe('PromotionForm', () => {
     expect(
       screen.getByRole('combobox', { name: 'Alcance del Descuento' }),
     ).toBeInTheDocument();
+  });
+
+  it('shows the BEARER scope and hides the customer selector when editing', async () => {
+    renderForm({
+      ...mockPromotion,
+      type: PromotionType.PERCENTAGE_DISCOUNT,
+      restriction_type: 'bearer',
+      code: 'VERANO25',
+      discount_value: 20,
+      target_customer_id: null,
+    });
+
+    const scopeTrigger = screen.getByRole('combobox', {
+      name: 'Alcance del Descuento',
+    });
+    await waitFor(() => {
+      expect(scopeTrigger).toHaveTextContent('Código portador');
+    });
+    // A bearer code has no customer to select: the governed customer
+    // selector must not render at all.
+    expect(
+      screen.queryByLabelText(/Cliente \/ Empresa del Convenio/),
+    ).not.toBeInTheDocument();
   });
 
   it('locks the convenio fields with the upgrade copy when promotions.convenio is missing (ENT-05b)', async () => {
