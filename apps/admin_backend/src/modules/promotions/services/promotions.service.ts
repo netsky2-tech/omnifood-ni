@@ -102,7 +102,7 @@ export class PromotionsService {
         await this.assertValidTargetCategory(manager, tenantId, dto);
         await this.assertValidTargetCustomer(manager, tenantId, dto);
         await this.assertUniqueCode(manager, tenantId, dto, id);
-        this.assertConvenioIsCoherent(dto);
+        this.assertConvenioIsCoherent(dto, promotion);
         Object.assign(promotion, dto);
         return manager.getRepository(Promotion).save(promotion);
       },
@@ -284,16 +284,58 @@ export class PromotionsService {
    *   a percentage and SKIPS it when the value is 0. Creating an active
    *   convenio with a zero value would promise a discount that never
    *   materialises — false certainty about money.
+   *
+   * Issue #946 (bearer scope): `restriction_type = 'bearer'` replaces the
+   * customer link with the `code` as the carrier, so the same incoherence
+   * check runs against the CODE instead of the customer:
+   * - the code is required and non-blank, because without it there is nothing
+   *   for the customer to present at the till;
+   * - a target_customer_id is REJECTED, because a promotion that is both
+   *   "anyone with the code" and "only this customer" defines no usable rule;
+   * - the discount_value must still be > 0 (same false-certainty reason).
+   *
+   * `existing` is only consulted for the bearer rules (a PATCH may switch the
+   * scope without resending the code, or add a customer to a bearer row). The
+   * convenio/customer rules stay evaluated on the PAYLOAD, exactly as before.
    */
   private assertConvenioIsCoherent(
     dto: CreatePromotionDto | UpdatePromotionDto,
+    existing?: Promotion,
   ): void {
+    const effectiveRestriction =
+      dto.restriction_type !== undefined
+        ? dto.restriction_type
+        : existing?.restriction_type;
+    const isBearer = effectiveRestriction === 'bearer';
+    if (isBearer) {
+      const effectiveCode = dto.code !== undefined ? dto.code : existing?.code;
+      if (!effectiveCode || effectiveCode.trim() === '') {
+        throw new BadRequestException(
+          'A bearer promotion requires a code: the code is what the customer presents at the till',
+        );
+      }
+      const effectiveCustomerId =
+        dto.target_customer_id !== undefined
+          ? dto.target_customer_id
+          : existing?.target_customer_id;
+      if (effectiveCustomerId) {
+        throw new BadRequestException(
+          'A bearer promotion must not set a target_customer_id: the code alone defines who can redeem it',
+        );
+      }
+      if (dto.discount_value !== undefined && dto.discount_value <= 0) {
+        throw new BadRequestException(
+          'A bearer promotion requires a discount_value greater than 0',
+        );
+      }
+    }
     const isConvenio = dto.type === PromotionType.CONVENIO;
     const isCustomerRestricted = dto.restriction_type === 'customer';
     if (!isConvenio && !isCustomerRestricted) {
       return;
     }
-    if (!dto.target_customer_id) {
+    // A bearer convenio has no customer by design: the code is the carrier.
+    if (!isBearer && !dto.target_customer_id) {
       throw new BadRequestException(
         'A convenio/customer-restricted promotion requires a target_customer_id',
       );

@@ -96,8 +96,8 @@ export class UpdatePromotionDto {
   @IsUUID()
   target_customer_id?: string | null;
 
-  // Tipo de restricción: 'global' o 'customer'.
+  // Tipo de restricción: 'global', 'customer' o 'bearer' (issue #946).
   @IsOptional()
   @IsString()
-  restriction_type?: 'global' | 'customer' | null;
+  restriction_type?: 'global' | 'customer' | 'bearer' | null;
 }
