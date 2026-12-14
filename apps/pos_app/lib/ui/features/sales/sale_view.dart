@@ -3622,7 +3622,10 @@ class _PromotionCodeEntryState extends State<_PromotionCodeEntry> {
             TextButton(
               key: const Key('cart_apply_promotion_code'),
               onPressed: _apply,
-              child: const Text('Aplicar'),
+              // Etiqueta propia: "Aplicar" a secas choca con el botón del
+              // diálogo de descuento manual y vuelve ambiguo cualquier
+              // finder por texto en los tests de flujo de caja.
+              child: const Text('Canjear código'),
             ),
           ],
         ),
