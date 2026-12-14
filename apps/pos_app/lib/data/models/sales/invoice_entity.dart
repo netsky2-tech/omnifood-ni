@@ -192,6 +192,10 @@ class InvoiceEntity {
   final String? contingencyManualNumber;
   @ColumnInfo(name: 'contingency_manual_issued_at')
   final String? contingencyManualIssuedAt;
+  /// Issue #946: códigos portadores canjeados, separados por coma (null =
+  /// ninguno: la venta no canjeó ningún código).
+  @ColumnInfo(name: 'applied_promotion_codes')
+  final String? appliedPromotionCodes;
 
   InvoiceEntity({
     required this.id,
@@ -238,5 +242,6 @@ class InvoiceEntity {
     this.contingencyManualSeries,
     this.contingencyManualNumber,
     this.contingencyManualIssuedAt,
+    this.appliedPromotionCodes,
   });
 }

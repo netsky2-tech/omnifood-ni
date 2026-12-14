@@ -2693,6 +2693,9 @@ class CartSummary extends StatelessWidget {
               ),
             ],
           ),
+        // Issue #946: cupón abierto (código portador). Se canjea aquí,
+        // sin exigir un cliente seleccionado.
+        _PromotionCodeEntry(viewModel: viewModel),
         if (viewModel.promoDiscounts > 0)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3554,6 +3557,105 @@ class PromotionsManagerDialog extends StatelessWidget {
           onPressed: () => Navigator.pop(context),
           child: const Text('CERRAR'),
         ),
+      ],
+    );
+  }
+}
+
+
+/// Issue #946: entrada del código portador en el resumen del carrito. El
+/// operador dicta el código que el cliente presenta (WhatsApp, folleto, SMS)
+/// y el descuento se suma al carrito. El rechazo se muestra con el mensaje
+/// operativo que devolvió el view model (no existe / inactivo / vencido...).
+class _PromotionCodeEntry extends StatefulWidget {
+  const _PromotionCodeEntry({required this.viewModel});
+
+  final SaleViewModel viewModel;
+
+  @override
+  State<_PromotionCodeEntry> createState() => _PromotionCodeEntryState();
+}
+
+class _PromotionCodeEntryState extends State<_PromotionCodeEntry> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final code = _controller.text.trim();
+    if (code.isEmpty) return;
+    final error = widget.viewModel.applyPromotionCode(code);
+    if (error == null) {
+      _controller.clear();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final viewModel = widget.viewModel;
+    final colorScheme = Theme.of(context).colorScheme;
+    final applied = viewModel.presentedPromotionCodes.toList(growable: false);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                key: const Key('cart_promotion_code_field'),
+                controller: _controller,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  labelText: 'Código de promoción',
+                  hintText: 'Ej: VERANO25',
+                ),
+                onSubmitted: (_) => _apply(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              key: const Key('cart_apply_promotion_code'),
+              onPressed: _apply,
+              // Etiqueta propia: "Aplicar" a secas choca con el botón del
+              // diálogo de descuento manual y vuelve ambiguo cualquier
+              // finder por texto en los tests de flujo de caja.
+              child: const Text('Canjear código'),
+            ),
+          ],
+        ),
+        if (viewModel.promotionCodeError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              viewModel.promotionCodeError!,
+              key: const Key('cart_promotion_code_error'),
+              style: TextStyle(color: colorScheme.error, fontSize: 12),
+            ),
+          ),
+        for (final code in applied)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Código $code',
+                style: const TextStyle(color: NhilosColors.success),
+              ),
+              IconButton(
+                key: Key('cart_remove_promotion_code_$code'),
+                onPressed: () => viewModel.removePromotionCode(code),
+                icon: const Icon(Icons.undo, size: 18),
+                color: NhilosColors.success,
+                tooltip: 'Quitar código $code',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              ),
+            ],
+          ),
       ],
     );
   }

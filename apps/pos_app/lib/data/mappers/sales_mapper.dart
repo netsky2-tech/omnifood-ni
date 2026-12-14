@@ -361,6 +361,7 @@ class SalesMapper {
       contingencyManualSeries: entity.contingencyManualSeries,
       contingencyManualNumber: entity.contingencyManualNumber,
       contingencyManualIssuedAt: entity.contingencyManualIssuedAt,
+      appliedPromotionCodes: _parseCodeList(entity.appliedPromotionCodes),
     );
   }
 
@@ -410,6 +411,9 @@ class SalesMapper {
       contingencyManualSeries: domain.contingencyManualSeries,
       contingencyManualNumber: domain.contingencyManualNumber,
       contingencyManualIssuedAt: domain.contingencyManualIssuedAt,
+      appliedPromotionCodes: domain.appliedPromotionCodes.isEmpty
+          ? null
+          : domain.appliedPromotionCodes.join(','),
     );
   }
 
@@ -759,6 +763,12 @@ class SalesMapper {
         'contingencyManualNumber': invoice.contingencyManualNumber!.trim(),
       if (invoice.contingencyManualIssuedAt?.trim().isNotEmpty ?? false)
         'contingencyManualIssuedAt': invoice.contingencyManualIssuedAt!.trim(),
+      // Issue #946: códigos portadores canjeados. Se emite SOLO cuando hay
+      // alguno, por el mismo contrato hash-safe que customerName: un payload
+      // de venta sin códigos debe quedar byte-idéntico al de antes de la
+      // feature, o un evento reintentado respondería IDEMPOTENCY_MISMATCH.
+      if (invoice.appliedPromotionCodes.isNotEmpty)
+        'appliedPromotionCodes': invoice.appliedPromotionCodes,
       'terminalId': invoice.terminalId ?? 'term-main',
       'documentType': invoice.type == InvoiceType.creditNote
           ? 'CREDIT_NOTE'
@@ -884,4 +894,15 @@ class SalesMapper {
       }).toList(),
     };
   }
+}
+
+/// Issue #946: la entidad persiste los códigos canjeados como lista separada
+/// por coma; null/'' significa "esta venta no canjeó ningún código".
+List<String> _parseCodeList(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return const <String>[];
+  return raw
+      .split(',')
+      .map((code) => code.trim())
+      .where((code) => code.isNotEmpty)
+      .toList(growable: false);
 }

@@ -55,6 +55,10 @@ _$InvoiceImpl _$$InvoiceImplFromJson(Map<String, dynamic> json) =>
       contingencyManualSeries: json['contingencyManualSeries'] as String?,
       contingencyManualNumber: json['contingencyManualNumber'] as String?,
       contingencyManualIssuedAt: json['contingencyManualIssuedAt'] as String?,
+      appliedPromotionCodes: (json['appliedPromotionCodes'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const [],
     );
 
 Map<String, dynamic> _$$InvoiceImplToJson(_$InvoiceImpl instance) =>
@@ -101,6 +105,7 @@ Map<String, dynamic> _$$InvoiceImplToJson(_$InvoiceImpl instance) =>
       'contingencyManualSeries': instance.contingencyManualSeries,
       'contingencyManualNumber': instance.contingencyManualNumber,
       'contingencyManualIssuedAt': instance.contingencyManualIssuedAt,
+      'appliedPromotionCodes': instance.appliedPromotionCodes,
     };
 
 const _$SyncStatusEnumMap = {

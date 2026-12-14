@@ -32,6 +32,7 @@ import { mirrorManagedResaleProductStock } from '../../inventory/services/produc
 import { InventorySyncReceipt } from '../../inventory/entities/inventory-sync-receipt.entity';
 import { InventorySyncOutbox } from '../../inventory/entities/inventory-sync-outbox.entity';
 import { SyncBatchRecordDto } from '../dto/sync-batch.dto';
+import { Promotion } from '../../promotions/entities/promotion.entity';
 import { RecipeService } from '../../inventory/recipe.service';
 import {
   BomExplosionService,
@@ -1703,6 +1704,38 @@ export class InvoicesService {
     );
   }
 
+  /**
+   * Issue #946: un código portador canjeado en caja no tiene customer que lo
+   * respalde, así que su trazabilidad es el contador `used_count` del código.
+   *
+   * Se incrementa DENTRO de la misma transacción SERIALIZABLE que aplica la
+   * factura y solo en el camino de aplicación (los duplicados y replays salen
+   * antes, por idempotency key o por secuencia), así que un reintento del
+   * outbox no suma dos veces. Solo toca promociones con alcance 'bearer' del
+   * mismo tenant: un código que el terminal reportó pero que el negocio ya
+   * cambió a alcance de cliente no mueve su contador.
+   */
+  private async recordBearerPromotionRedemptions(
+    tenantId: string,
+    invoice: SyncInvoiceDto,
+    manager: EntityManager,
+  ): Promise<void> {
+    const codes = (invoice.appliedPromotionCodes ?? [])
+      .map((code) => (typeof code === 'string' ? code.trim() : ''))
+      .filter((code) => code.length > 0);
+    if (codes.length === 0) {
+      return;
+    }
+    await manager
+      .createQueryBuilder()
+      .update(Promotion)
+      .set({ used_count: () => 'used_count + 1' })
+      .where('tenant_id = :tenantId', { tenantId })
+      .andWhere('code IN (:...codes)', { codes })
+      .andWhere("restriction_type = 'bearer'")
+      .execute();
+  }
+
   private async applyExpectedRecord(
     tenantId: string,
     record: SyncBatchRecordDto,
@@ -1781,6 +1814,11 @@ export class InvoicesService {
           await this.syncInvoices(tenantId, [invoiceToSync], manager, {
             allowCreditNotes: record.documentType === 'CREDIT_NOTE',
           });
+          await this.recordBearerPromotionRedemptions(
+            tenantId,
+            invoiceToSync,
+            manager,
+          );
         }
         // FD-01: the differences declared while applying the inventory of
         // this sale. They are collected HERE (the movements are applied after

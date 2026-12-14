@@ -376,4 +376,144 @@ void main() {
       expect(totalInvoice, equals(345.0));
     });
   });
+
+  // Issue #946: bearer scope — the code is the carrier. A bearer promotion
+  // must NEVER auto-apply: it applies only when its code was presented at the
+  // till, and it never asks for a customer.
+  group('PromotionsEngine - alcance bearer (codigo portador)', () {
+    final promoBearer = Promotion(
+      id: 'promo-bearer-verano',
+      name: 'Campana VERANO25',
+      type: PromotionType.percentageDiscount,
+      code: 'VERANO25',
+      restrictionType: 'bearer',
+      discountValue: 20.0,
+    );
+
+    test('no se aplica sola cuando el codigo no fue presentado', () {
+      final cart = [item(pBurger, 1)];
+      final result = engine.evaluate(cart: cart, promotions: [promoBearer]);
+
+      expect(result.totalDiscount, equals(0.0));
+      expect(result.appliedPromotions, isEmpty);
+    });
+
+    test('aplica el 20% cuando el codigo fue presentado', () {
+      final cart = [item(pBurger, 1)]; // 150 C$ -> 30 C$ de descuento
+      final result = engine.evaluate(
+        cart: cart,
+        promotions: [promoBearer],
+        presentedCodes: {'VERANO25'},
+      );
+
+      expect(result.totalDiscount, equals(30.0));
+      expect(result.appliedPromotions.length, equals(1));
+      expect(result.appliedPromotions.first.code, equals('VERANO25'));
+    });
+
+    test('el codigo presentado se normaliza (espacios y mayusculas)', () {
+      final cart = [item(pBurger, 1)];
+      final result = engine.evaluate(
+        cart: cart,
+        promotions: [promoBearer],
+        presentedCodes: {'  verano25 '},
+      );
+
+      expect(result.totalDiscount, equals(30.0));
+    });
+
+    test('un convenio bearer se aplica sin cliente seleccionado', () {
+      final promoConvenioBearer = Promotion(
+        id: 'promo-convenio-abierto',
+        name: 'Convenio abierto',
+        type: PromotionType.convenio,
+        code: 'ABIERTO10',
+        restrictionType: 'bearer',
+        discountValue: 10.0,
+      );
+      final cart = [item(pBurger, 1)]; // 150 C$ -> 15 C$
+      final result = engine.evaluate(
+        cart: cart,
+        promotions: [promoConvenioBearer],
+        presentedCodes: {'ABIERTO10'},
+      );
+
+      expect(result.totalDiscount, equals(15.0));
+    });
+
+    test('validateCode reporta la existencia, el estado activo y la vigencia', () {
+      final now = DateTime(2026, 12, 14, 12);
+
+      expect(
+        engine
+            .validateCode(
+              code: 'VERANO25',
+              promotions: [promoBearer],
+              currentTime: now,
+            )
+            .isValid,
+        isTrue,
+      );
+      expect(
+        engine
+            .validateCode(code: 'NOEXISTE', promotions: [promoBearer], currentTime: now)
+            .rejection,
+        equals(PromotionCodeRejection.notFound),
+      );
+      expect(
+        engine
+            .validateCode(
+              code: 'VERANO25',
+              promotions: [promoBearer.copyWith(isActive: false)],
+              currentTime: now,
+            )
+            .rejection,
+        equals(PromotionCodeRejection.inactive),
+      );
+      expect(
+        engine
+            .validateCode(
+              code: 'VERANO25',
+              promotions: [
+                promoBearer.copyWith(
+                  startDate: now.add(const Duration(days: 1)).millisecondsSinceEpoch,
+                ),
+              ],
+              currentTime: now,
+            )
+            .rejection,
+        equals(PromotionCodeRejection.notStarted),
+      );
+      expect(
+        engine
+            .validateCode(
+              code: 'VERANO25',
+              promotions: [
+                promoBearer.copyWith(
+                  endDate: now.subtract(const Duration(days: 1)).millisecondsSinceEpoch,
+                ),
+              ],
+              currentTime: now,
+            )
+            .rejection,
+        equals(PromotionCodeRejection.expired),
+      );
+      // Un código de una promoción global/customer no es canjeable en caja.
+      expect(
+        engine
+            .validateCode(
+              code: 'SOLO-CLIENTE',
+              promotions: [
+                promoBearer.copyWith(
+                  code: 'SOLO-CLIENTE',
+                  restrictionType: 'customer',
+                ),
+              ],
+              currentTime: now,
+            )
+            .rejection,
+        equals(PromotionCodeRejection.notBearer),
+      );
+    });
+  });
 }

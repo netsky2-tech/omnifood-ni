@@ -932,6 +932,9 @@ class SalesRepositoryImpl
       contingencyManualSeries: entity.contingencyManualSeries,
       contingencyManualNumber: entity.contingencyManualNumber,
       contingencyManualIssuedAt: entity.contingencyManualIssuedAt,
+      // Issue #946: una reescritura (void, markAsFailed) tampoco puede borrar
+      // los códigos portadores canjeados en la venta original.
+      appliedPromotionCodes: entity.appliedPromotionCodes,
     );
   }
 
