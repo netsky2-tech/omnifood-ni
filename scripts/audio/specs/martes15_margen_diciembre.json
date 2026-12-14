@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "fps": 30,
+  "video": "apps/showcase_video/out/martes15_margen_diciembre_raw.mp4",
+  "voice_track": "@video",
+  "music_bed": {
+    "path": "assets/sfx/music/112bpm-catchy-reverb-synth-loop-wav-1b9408c7.mp3",
+    "gain_db": -20,
+    "loop": true
+  },
+  "ducking": {
+    "threshold_db": -30,
+    "ratio": 5.0,
+    "attack_ms": 20,
+    "release_ms": 260
+  },
+  "output": "apps/showcase_video/out/martes15_margen_diciembre_final.mp4",
+  "loudness": {
+    "target_lufs": -14,
+    "true_peak_db": -1,
+    "lra": 6
+  },
+  "sfx_cues": [
+    {
+      "cue_id": "hook-impact-hit",
+      "frame": 4,
+      "kind": "hit",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 110,
+        "duration_s": 0.12
+      },
+      "gain_db": -16
+    },
+    {
+      "cue_id": "fuga1-hit",
+      "frame": 136,
+      "kind": "hit",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 140,
+        "duration_s": 0.10
+      },
+      "gain_db": -17
+    },
+    {
+      "cue_id": "fuga2-hit",
+      "frame": 185,
+      "kind": "hit",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 160,
+        "duration_s": 0.10
+      },
+      "gain_db": -17
+    },
+    {
+      "cue_id": "fuga3-hit",
+      "frame": 238,
+      "kind": "hit",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 180,
+        "duration_s": 0.12
+      },
+      "gain_db": -16
+    },
+    {
+      "cue_id": "to-prueba-whoosh",
+      "frame": 325,
+      "kind": "whoosh",
+      "source": {
+        "type": "openverse",
+        "query": "whoosh",
+        "role": "whoosh"
+      },
+      "gain_db": -18,
+      "length_s": 0.40
+    },
+    {
+      "cue_id": "to-cta-whoosh",
+      "frame": 414,
+      "kind": "whoosh",
+      "source": {
+        "type": "openverse",
+        "query": "whoosh",
+        "role": "whoosh"
+      },
+      "gain_db": -18,
+      "length_s": 0.40
+    }
+  ],
+  "license_manifest": "assets/sfx/licenses.json"
+}

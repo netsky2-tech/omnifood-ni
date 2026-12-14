@@ -249,4 +249,25 @@ export const COMPOSITION_PRESETS = {
     fps: VIDEO_FPS,
     durationInFrames: 981, // Pieza 3 S7 · D11 · G1 · T1→T2→Cierre · Cuaderno a POS (32.70s @ 30fps)
   },
+  martes15MargenDiciembreReel: {
+    id: 'Martes15MargenDiciembreReel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 527, // Pieza 1 S8 · D7×T2 · G3 · Margen real diciembre (17.57s @ 30fps)
+  },
+  jueves17Carrusel4Preguntas: {
+    id: 'Jueves17Carrusel4Preguntas',
+    width: 1080,
+    height: 1350,
+    fps: VIDEO_FPS,
+    durationInFrames: 7, // Pieza 2 S8 · D10×T4 · 7 láminas 4:5 IG/FB
+  },
+  jueves17Carrusel4PreguntasVertical: {
+    id: 'Jueves17Carrusel4PreguntasVertical',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 7, // Pieza 2 S8 · D10×T4 · 7 láminas 9:16 TikTok Modo Foto
+  },
 } as const;

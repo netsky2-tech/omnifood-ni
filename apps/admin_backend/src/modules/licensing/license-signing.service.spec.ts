@@ -15,7 +15,9 @@ import {
   type LicenseLeasePayload,
 } from './licensing.types';
 
-function makeTestConfigService(overrides: Record<string, string | undefined> = {}): ConfigService {
+function makeTestConfigService(
+  overrides: Record<string, string | undefined> = {},
+): ConfigService {
   const { privateKey } = generateKeyPairSync('ed25519');
   const defaultPem = privateKey
     .export({ type: 'pkcs8', format: 'pem' })
@@ -164,9 +166,7 @@ describe('LicenseSigningService & LicensingConfig (issue #1008)', () => {
 
   it('derives public key matching independent createPublicKey(privateKey)', () => {
     const { privateKey } = generateKeyPairSync('ed25519');
-    const pem = privateKey
-      .export({ type: 'pkcs8', format: 'pem' })
-      .toString();
+    const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
     const config = getLicensingConfig(
       makeTestConfigService({ LICENSE_SIGNING_PRIVATE_KEY_PEM: pem }),
     );

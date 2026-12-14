@@ -88,8 +88,16 @@ export class LicensingService {
     const cleanTenantId = this.requireNonEmpty(tenantId, 'tenantId');
     const cleanTerminalId = this.requireNonEmpty(terminalId, 'terminalId');
 
-    const { licenseStatus, graceDays, graceOverrideUntil, leaseVersion, ownershipMode } =
-      await runInTenantTransaction(this.dataSource, cleanTenantId, async (manager) => {
+    const {
+      licenseStatus,
+      graceDays,
+      graceOverrideUntil,
+      leaseVersion,
+      ownershipMode,
+    } = await runInTenantTransaction(
+      this.dataSource,
+      cleanTenantId,
+      async (manager) => {
         const state = await manager.findOne(TenantLicenseState, {
           where: { tenantId: cleanTenantId },
         });
@@ -98,13 +106,14 @@ export class LicensingService {
         });
 
         return {
-          licenseStatus: state?.licenseStatus ?? ('ACTIVE' as LicenseStatus),
+          licenseStatus: state?.licenseStatus ?? 'ACTIVE',
           graceDays: state?.graceDays ?? this.config.defaultGraceDays,
           graceOverrideUntil: state?.graceOverrideUntil ?? null,
           leaseVersion: state?.leaseVersion ?? 1,
-          ownershipMode: custody?.ownershipMode ?? ('BYOD' as HardwareOwnershipMode),
+          ownershipMode: custody?.ownershipMode ?? 'BYOD',
         };
-      });
+      },
+    );
 
     const graceUntil = this.computeGraceUntil(
       now,
@@ -230,7 +239,8 @@ export class LicensingService {
 
         const nextLeaseVersion = existing ? existing.leaseVersion + 1 : 2;
 
-        const entity = existing ?? manager.create(TenantLicenseState, { tenantId });
+        const entity =
+          existing ?? manager.create(TenantLicenseState, { tenantId });
         entity.licenseStatus = input.licenseStatus;
         entity.graceDays = nextGraceDays;
         entity.graceOverrideUntil = nextGraceOverride;
@@ -302,62 +312,66 @@ export class LicensingService {
       );
     }
 
-    return runInTenantTransaction(this.dataSource, tenantId, async (manager) => {
-      const existing = await manager.findOne(TerminalHardwareCustody, {
-        where: { tenantId, terminalId },
-      });
+    return runInTenantTransaction(
+      this.dataSource,
+      tenantId,
+      async (manager) => {
+        const existing = await manager.findOne(TerminalHardwareCustody, {
+          where: { tenantId, terminalId },
+        });
 
-      const previousMode = existing?.ownershipMode ?? null;
-      const entity =
-        existing ??
-        manager.create(TerminalHardwareCustody, { tenantId, terminalId });
+        const previousMode = existing?.ownershipMode ?? null;
+        const entity =
+          existing ??
+          manager.create(TerminalHardwareCustody, { tenantId, terminalId });
 
-      entity.ownershipMode = input.ownershipMode;
-      if (input.serialNumber !== undefined) {
-        entity.serialNumber = input.serialNumber?.trim() || null;
-      }
-      if (input.hardwareModel !== undefined) {
-        entity.hardwareModel = input.hardwareModel?.trim() || null;
-      }
-      if (input.deliveredAt !== undefined) {
-        entity.deliveredAt = input.deliveredAt;
-      }
-      if (input.returnedAt !== undefined) {
-        entity.returnedAt = input.returnedAt;
-      }
-      if (input.financingBalanceNio !== undefined) {
-        entity.financingBalanceNio =
-          input.financingBalanceNio === null
-            ? null
-            : input.financingBalanceNio.toFixed(2);
-      }
-      if (input.notes !== undefined) {
-        entity.notes = input.notes?.trim() || null;
-      }
-      entity.updatedBy = actor;
+        entity.ownershipMode = input.ownershipMode;
+        if (input.serialNumber !== undefined) {
+          entity.serialNumber = input.serialNumber?.trim() || null;
+        }
+        if (input.hardwareModel !== undefined) {
+          entity.hardwareModel = input.hardwareModel?.trim() || null;
+        }
+        if (input.deliveredAt !== undefined) {
+          entity.deliveredAt = input.deliveredAt;
+        }
+        if (input.returnedAt !== undefined) {
+          entity.returnedAt = input.returnedAt;
+        }
+        if (input.financingBalanceNio !== undefined) {
+          entity.financingBalanceNio =
+            input.financingBalanceNio === null
+              ? null
+              : input.financingBalanceNio.toFixed(2);
+        }
+        if (input.notes !== undefined) {
+          entity.notes = input.notes?.trim() || null;
+        }
+        entity.updatedBy = actor;
 
-      const persisted = await manager.save(TerminalHardwareCustody, entity);
+        const persisted = await manager.save(TerminalHardwareCustody, entity);
 
-      const event = manager.create(TenantLicenseEvent, {
-        tenantId,
-        eventType: 'CUSTODY_UPDATED',
-        previousStatus: null,
-        newStatus: null,
-        terminalId,
-        actor,
-        reason,
-        metadataJson: {
-          previousOwnershipMode: previousMode,
-          ownershipMode: persisted.ownershipMode,
-          serialNumber: persisted.serialNumber,
-          hardwareModel: persisted.hardwareModel,
-          financingBalanceNio: persisted.financingBalanceNio,
-        },
-      });
-      await manager.save(TenantLicenseEvent, event);
+        const event = manager.create(TenantLicenseEvent, {
+          tenantId,
+          eventType: 'CUSTODY_UPDATED',
+          previousStatus: null,
+          newStatus: null,
+          terminalId,
+          actor,
+          reason,
+          metadataJson: {
+            previousOwnershipMode: previousMode,
+            ownershipMode: persisted.ownershipMode,
+            serialNumber: persisted.serialNumber,
+            hardwareModel: persisted.hardwareModel,
+            financingBalanceNio: persisted.financingBalanceNio,
+          },
+        });
+        await manager.save(TenantLicenseEvent, event);
 
-      return persisted;
-    });
+        return persisted;
+      },
+    );
   }
 
   async listTerminalCustody(

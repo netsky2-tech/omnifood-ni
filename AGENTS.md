@@ -109,3 +109,13 @@ For **any UI/UX or design-related change** in this monorepo, apply the following
 - **Module Audit Template**: `@docs/nhilos/nhilos_backoffice_module_audit_template_v2.1.md`
 
 These documents define the required design language, interaction rules, accessibility, and audit criteria for backoffice modules, dashboards, and any user-facing components in OmniFood NI. Agents must reference and adhere to them without needing explicit reminders.
+
+## 📱 Social & Content Production Standards (Mandatory)
+
+For **any social media, video, carousel, script, brief, or marketing strategy task**, any agent MUST read and align its decisions with both the master 2026 strategy and the active weekly plan before creating or editing content:
+
+- **Master 2026 Strategy**: `@docs/nhilos/content/estrategia_integral_marketing_digital_2026_v1.0.md` (algorithms, 0–2s anti-doomscrolling, TikTok SEO, IG carousel specs, Remotion/Three.js/FFmpeg retention rules, and SEO/GEO alignment)
+- **Content System (5 Axes & Matrix)**: `@docs/nhilos/content/nhilos_content_system_v1.0.md`
+- **Creative Intelligence Topology**: `@docs/nhilos/content/creative_marketing_intelligence_system_v1.0.md`
+- **Active Weekly Plan**: the latest `docs/nhilos/content/plan_semana_*.md` (currently `docs/nhilos/content/plan_semana_14_al_20_dic_2026_v1.0.md`)
+- **Production Toolbox (Never lock into Remotion alone)**: `@docs/nhilos/content/nhilos_video_production_toolbox_v1.0.md` — evaluate and leverage **all** available production tools per piece without forcing any tool that adds no value: **HyperFrames + GSAP** (UI highlights, kinetic cards, web overlays), **Three.js** (only when passing the 4 Isometric/3D tests), **Remotion** (batch video/still rendering), **FFmpeg** (direct cuts, native platform variants), **`image-generator` (Nano Banana)** (editorial backgrounds/props), **physical multi-device footage**, and **`scripts/audio`** (`edge-tts` + loudnorm mixer/QA).

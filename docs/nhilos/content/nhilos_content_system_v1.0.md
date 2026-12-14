@@ -156,10 +156,29 @@ personas ni dispositivos, cifras iguales a las del material.
 - Cuando se muestre una pantalla de ejemplo, se dice. Una referencia lo etiqueta
   como "pantalla real · negocio de ejemplo" y ese gesto da credibilidad.
 
+## Lineamientos de distribución y producción multicanal 2026
+
+Todo contenido nuevo debe cumplir, además de los 5 Ejes y las 6 compuertas, los estándares operativos definidos en [estrategia_integral_marketing_digital_2026_v1.0.md](./estrategia_integral_marketing_digital_2026_v1.0.md):
+
+- **Señales prioritarias sobre métricas de vanidad:** Priorizar tiempo de visualización, finalización de pieza, repeticiones/bucles, **compartidos por DM (`Shares`)** y **guardados (`Saves`)** por encima de vistas totales o conteo de seguidores.
+- **TikTok SEO y metadatos (`0–3 s`):** Colocar la palabra clave objetivo en el **audio de los primeros 3 segundos**, en el **texto del primer cuadro (`frame === 0`)** y al **inicio de la descripción**, usando solo **3–5 hashtags específicos** y cero marcas de agua externas.
+- **Instagram (Carruseles + Stories/DM):** Proporción `4:5` (`1080×1350 px`), titulares de `48–64 px`, cuerpo de `28–36 px`, `10–20` palabras máx. por lámina, contraste mínimo `4.5:1` (estándar WCAG AA), capa oscura `40–60%` sobre fotografía y primera frase del caption sin hashtags; usar Stories y DM como canal de respuesta y conversión. *(Baseline NHILOS validado: 3–4 láminas por carrusel; escalar a 6–8+ solo en guías profundas donde cada lámina añada una idea nueva).*
+- **Psicología anti-doomscrolling (`0–2 s`):** Prohibido abrir con saludos, presentaciones, tomas ambientales lentas o *fade-in*. Abrir con una de las 6 mecánicas validadas: ruptura de patrón, inicio en plena acción (*mid-action open*), resultado primero (*reverse storytelling*), pregunta directa de brecha, POV inmersivo o promesa directa SEO.
+- **5 reglas de arquitectura en Remotion / Three.js / FFmpeg:**
+  1. **Acción y conflicto en `frame === 0`:** Eliminar todo *fade-in* de entrada; el dato, acción o anomalía visual ya ocurre en el cuadro 0.
+  2. **Cambio de estímulo cada `3–4 s` (`90–120` cuadros a `30 fps`):** Cortes de cámara, cambio de ángulo, acercamiento o reactividad sincronizada al audio.
+  3. **Subtítulos quemados de alto contraste (`>= 4.5:1`):** ~70% consume sin sonido; renderizar con contorno grueso fuera del tercio inferior y de la esquina superior derecha.
+  4. **Bucle matemático continuo:** Interpolar coordenadas finales, iluminación y frase de cierre para enlazar sin salto visual ni semántico con el cuadro `0`.
+  5. **Exportación nativa limpia vía FFmpeg:** `1080×1920`, `30 fps`, `H.264`, sin marcas de agua; generar variantes nativas por plataforma (en YouTube Shorts, recortar los primeros 2 s si el arranque tarda).
+- **Conversión y escala:** Validar primero el rendimiento creativo en orgánico (retención + compartidos/guardados) e inyectar pauta pagada **únicamente sobre ganadores orgánicos**; alinear la demanda social con el sitio web SEO/GEO (estructura BLUF de 30–60 palabras en bloques de 130–170 palabras, SSR y bots de IA habilitados).
+- **Selección multi-herramienta (no encasillarse solo en Remotion):** Consultar [nhilos_video_production_toolbox_v1.0.md](./nhilos_video_production_toolbox_v1.0.md) antes de producir y elegir la combinación que más sume sin forzar ninguna: **HyperFrames + GSAP** (highlights sobre capturas web, tarjetas cinéticas, *overlays*), **Three.js** (solo si pasa las 4 pruebas 3D/Isométricas), **Remotion** (composición y renderizado en lote), **FFmpeg** (cortes directos y variantes nativas limpias), **`image-generator` (Nano Banana)** (fondos editoriales o props), **rodaje físico multi-dispositivo** y **`scripts/audio`** (`edge-tts` + mezcla `-14 LUFS` + QA).
+
 ## Cómo se mantiene vivo
 
+- [estrategia_integral_marketing_digital_2026_v1.0.md](./estrategia_integral_marketing_digital_2026_v1.0.md) fija el marco estratégico multicanal 2026 (algoritmos, SEO/GEO, ganchos `0–2 s` y arquitectura programática).
+- El plan semanal activo (`docs/nhilos/content/plan_semana_*.md`) fija la terna de la semana, sus 5 Ejes, horarios y experimentos vigentes.
 - `docs/nhilos/content/registro_publicaciones.md` guarda cada publicación con su
-  copy verbatim, su gancho y sus métricas.
+  copy verbatim, hora, su gancho y sus métricas.
 - `docs/nhilos/manuals/nhilos_video_playbook_retencion_v1.0.md` guarda las reglas
   de retención derivadas de los datos.
 - Este documento guarda el método y la matriz. Se actualiza al publicar: una fila

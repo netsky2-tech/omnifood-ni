@@ -29,7 +29,9 @@ function createMockDataSource(options: {
     query: jest.fn().mockResolvedValue(undefined),
     findOne: jest.fn(async (entityClass: unknown) => {
       if (entityClass === TenantLicenseState) {
-        return options.state ? ({ ...options.state } as TenantLicenseState) : null;
+        return options.state
+          ? ({ ...options.state } as TenantLicenseState)
+          : null;
       }
       if (entityClass === TerminalHardwareCustody) {
         return options.custody
