@@ -28,5 +28,6 @@ This document provides specific instructions for AI agents working on the **Omni
 - `npm run start:dev` - Local development.
 - `npm test` - Unit tests for domain logic.
 - `npm run test:e2e` - Integration tests for API endpoints.
+- `npx jest --config ./test/jest-e2e.json --runInBand test/<area>/<spec>.db.e2e-spec.ts` - **Real** E2E: HTTP + PostgreSQL via `createMigrationBuiltSchemaFixture()` and a `NOSUPERUSER NOBYPASSRLS` runtime role. Mandatory for every `feat:` (root `AGENTS.md` → "Real Zero-Mock E2E"); unit specs never replace it. Never pass `--maxWorkers` together with `--runInBand`.
 
 Refer to the root [AGENTS.md](../../AGENTS.md) for global project principles.

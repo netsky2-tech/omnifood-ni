@@ -34,6 +34,15 @@ modifier groups) only exists in `soho`. Environment variables:
 | `MANUAL_E2E_EMAIL` | Optional login email; default `admin@soho.com` |
 | `MANUAL_E2E_PASS` | **Required** — the tenant credential, read from the environment only; unset/blank fails before the first navigation |
 
+**Live E2E is mandatory for every `feat:` that touches the dashboard** (root
+`AGENTS.md` → "Real Zero-Mock E2E"): a mocked Vitest suite never replaces it.
+The live specs live in `e2e/*.live.spec.ts` and run with
+`npx playwright test -c playwright.live.config.ts <spec>` against a real
+backend + real PostgreSQL + a seeded tenant (opt-in `NHILOS_LIVE_E2E=1`,
+`NHILOS_LIVE_BASE`, `NHILOS_LIVE_API`, `NHILOS_LIVE_EMAIL`,
+`NHILOS_LIVE_PASSWORD`). The PR body must carry the E2E matrix
+(`.github/PULL_REQUEST_TEMPLATE.md`).
+
 **No network suite runs in `npm test`**: the default unit run excludes every
 `*.live.test.ts` file (see `vitest.config.ts`), and the guard
 `src/__tests__/suite-layout.test.ts` fails if a live suite is added without
