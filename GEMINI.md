@@ -115,6 +115,16 @@ Usamos **Aggregates** (ej: Venta + Items), **Value Objects** y **Entities** para
 
 ---
 
+## 🧪 E2E real obligatorio (leer antes de dar una feature por terminada)
+
+Regla completa y vigente en **`AGENTS.md` → "Real Zero-Mock E2E (Mandatory for every `feat:` — 100% layer coverage)"**. En corto:
+- Tres capas, todas con evidencia real: **backend** (`.db.e2e-spec.ts` con PostgreSQL real y rol `NOSUPERUSER NOBYPASSRLS`), **Owner Dashboard** (navegador vivo con `e2e/*.live.spec.ts` + `playwright.live.config.ts` contra backend + PostgreSQL reales) y **POS** (instalación en el S23 físico + taps reales de UI con `integration_test/*_s23_hardware_e2e_test.dart`).
+- Unitarios, componentes, SQLite en memoria o specs mockeados **no reemplazan** ninguna capa real.
+- La matriz E2E va en el documento de la feature (`odd/tasks/<feature>.md`, plantilla `odd/tasks/_TEMPLATE.md`) **y** en el cuerpo del PR (`.github/PULL_REQUEST_TEMPLATE.md`). Una fila `no` deja la tarea abierta y se declara; no se omite.
+- Dispositivo: S23 `SM-S918B` serial `R5CWB2LQJDJ` vía `/mnt/c/Android/Sdk/platform-tools/adb.exe` con `ADB_MDNS=0`. Si `adb devices` sale vacío, la depuración USB está apagada o falta aceptar el diálogo RSA: pedile al operador, nunca reemplaces la corrida en dispositivo.
+
+---
+
 ## 📚 Referencias
 - [Product Requirement Document](docs/Product_Requirement_Document.md)
 - [SDD Specs (Source of Truth)](openspec/specs/)

@@ -34,7 +34,8 @@ Seguimos **Clean Architecture** a rajatabla en la carpeta `lib/`:
 
 ## ⚙️ Comandos del Frente
 - **Generar Código**: `flutter pub run build_runner build --delete-conflicting-outputs` (Mandatorio después de tocar Entidades o DAOs).
-- **Tests**: `flutter test` (Testeá tus ViewModels, loco, no me falles).
+- **Tests**: `flutter test --concurrency=2` (Testeá tus ViewModels, loco, no me falles).
+- **E2E en dispositivo (obligatorio para cada `feat:`)**: `flutter test integration_test/<spec>_s23_hardware_e2e_test.dart -d R5CWB2LQJDJ` (S23 físico, SQLite real de Floor, taps reales). `flutter test` con mocks NO reemplaza esta capa; ver `AGENTS.md` → "Real Zero-Mock E2E".
 - **Run**: `flutter run`
 
 ---
