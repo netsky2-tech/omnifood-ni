@@ -1,0 +1,96 @@
+{
+  "fps": 30,
+  "chunks": [
+    {
+      "text": "Control de caja en diciembre:",
+      "start_s": 0.1,
+      "end_s": 1.82,
+      "start_frame": 3,
+      "end_frame": 55,
+      "words": [
+        { "word": "Control", "start_s": 0.1, "end_s": 0.45, "start_frame": 3, "end_frame": 14 },
+        { "word": "de", "start_s": 0.45, "end_s": 0.6, "start_frame": 14, "end_frame": 18 },
+        { "word": "caja", "start_s": 0.6, "end_s": 0.95, "start_frame": 18, "end_frame": 29 },
+        { "word": "en", "start_s": 0.95, "end_s": 1.15, "start_frame": 29, "end_frame": 35 },
+        { "word": "diciembre:", "start_s": 1.15, "end_s": 1.82, "start_frame": 35, "end_frame": 55 }
+      ]
+    },
+    {
+      "text": "vendiste C$45,000… ¿cuánto quedó libre?",
+      "start_s": 1.82,
+      "end_s": 4.52,
+      "start_frame": 55,
+      "end_frame": 136,
+      "words": [
+        { "word": "vendiste", "start_s": 1.82, "end_s": 2.32, "start_frame": 55, "end_frame": 70 },
+        { "word": "C$45,000…", "start_s": 2.32, "end_s": 3.1, "start_frame": 70, "end_frame": 93 },
+        { "word": "¿cuánto", "start_s": 3.1, "end_s": 3.6, "start_frame": 93, "end_frame": 108 },
+        { "word": "quedó", "start_s": 3.6, "end_s": 4.0, "start_frame": 108, "end_frame": 120 },
+        { "word": "libre?", "start_s": 4.0, "end_s": 4.52, "start_frame": 120, "end_frame": 136 }
+      ]
+    },
+    {
+      "text": "C$1,200 anulados, C$650 en vueltos",
+      "start_s": 4.52,
+      "end_s": 7.9,
+      "start_frame": 136,
+      "end_frame": 237,
+      "words": [
+        { "word": "C$1,200", "start_s": 4.52, "end_s": 5.2, "start_frame": 136, "end_frame": 156 },
+        { "word": "anulados,", "start_s": 5.2, "end_s": 6.0, "start_frame": 156, "end_frame": 180 },
+        { "word": "C$650", "start_s": 6.0, "end_s": 6.8, "start_frame": 180, "end_frame": 204 },
+        { "word": "en", "start_s": 6.8, "end_s": 7.05, "start_frame": 204, "end_frame": 212 },
+        { "word": "vueltos", "start_s": 7.05, "end_s": 7.9, "start_frame": 212, "end_frame": 237 }
+      ]
+    },
+    {
+      "text": "y C$1,800 sin registro: C$3,650 fugados.",
+      "start_s": 7.9,
+      "end_s": 10.95,
+      "start_frame": 237,
+      "end_frame": 329,
+      "words": [
+        { "word": "y", "start_s": 7.9, "end_s": 8.05, "start_frame": 237, "end_frame": 242 },
+        { "word": "C$1,800", "start_s": 8.05, "end_s": 8.75, "start_frame": 242, "end_frame": 263 },
+        { "word": "sin", "start_s": 8.75, "end_s": 9.0, "start_frame": 263, "end_frame": 270 },
+        { "word": "registro:", "start_s": 9.0, "end_s": 9.5, "start_frame": 270, "end_frame": 285 },
+        { "word": "C$3,650", "start_s": 9.5, "end_s": 10.3, "start_frame": 285, "end_frame": 309 },
+        { "word": "fugados.", "start_s": 10.3, "end_s": 10.95, "start_frame": 309, "end_frame": 329 }
+      ]
+    },
+    {
+      "text": "Con NHILOS POS ves ventas, cierres e inventario.",
+      "start_s": 10.95,
+      "end_s": 13.94,
+      "start_frame": 329,
+      "end_frame": 418,
+      "words": [
+        { "word": "Con", "start_s": 10.95, "end_s": 11.2, "start_frame": 329, "end_frame": 336 },
+        { "word": "NHILOS", "start_s": 11.2, "end_s": 11.65, "start_frame": 336, "end_frame": 350 },
+        { "word": "POS", "start_s": 11.65, "end_s": 12.0, "start_frame": 350, "end_frame": 360 },
+        { "word": "ves", "start_s": 12.0, "end_s": 12.25, "start_frame": 360, "end_frame": 368 },
+        { "word": "ventas,", "start_s": 12.25, "end_s": 12.75, "start_frame": 368, "end_frame": 383 },
+        { "word": "cierres", "start_s": 12.75, "end_s": 13.25, "start_frame": 383, "end_frame": 398 },
+        { "word": "e", "start_s": 13.25, "end_s": 13.35, "start_frame": 398, "end_frame": 401 },
+        { "word": "inventario.", "start_s": 13.35, "end_s": 13.94, "start_frame": 401, "end_frame": 418 }
+      ]
+    },
+    {
+      "text": "Escribí Margen al 8194 8526 y asegurá tu…",
+      "start_s": 13.94,
+      "end_s": 18.07,
+      "start_frame": 418,
+      "end_frame": 542,
+      "words": [
+        { "word": "Escribí", "start_s": 13.94, "end_s": 14.55, "start_frame": 418, "end_frame": 437 },
+        { "word": "Margen", "start_s": 14.55, "end_s": 15.15, "start_frame": 437, "end_frame": 455 },
+        { "word": "al", "start_s": 15.15, "end_s": 15.4, "start_frame": 455, "end_frame": 462 },
+        { "word": "8194", "start_s": 15.4, "end_s": 16.4, "start_frame": 462, "end_frame": 492 },
+        { "word": "8526", "start_s": 16.4, "end_s": 17.25, "start_frame": 492, "end_frame": 518 },
+        { "word": "y", "start_s": 17.25, "end_s": 17.4, "start_frame": 518, "end_frame": 522 },
+        { "word": "asegurá", "start_s": 17.4, "end_s": 17.85, "start_frame": 522, "end_frame": 536 },
+        { "word": "tu…", "start_s": 17.85, "end_s": 18.07, "start_frame": 536, "end_frame": 542 }
+      ]
+    }
+  ]
+}

@@ -28,6 +28,9 @@ import { Martes08CelularIpadReel } from './compositions/Martes08CelularIpadReel'
 import { Jueves10CarruselCierreAnio } from './compositions/Jueves10CarruselCierreAnio';
 import { Jueves10CarruselCierreAnioVertical } from './compositions/Jueves10CarruselCierreAnioVertical';
 import { Sabado12CuadernoAPosReel } from './compositions/Sabado12CuadernoAPosReel';
+import { Martes15MargenDiciembreReel } from './compositions/Martes15MargenDiciembreReel';
+import { Jueves17Carrusel4Preguntas } from './compositions/Jueves17Carrusel4Preguntas';
+import { Jueves17Carrusel4PreguntasVertical } from './compositions/Jueves17Carrusel4PreguntasVertical';
 import { MetricsShowcase } from './compositions/MetricsShowcase';
 import { COMPOSITION_PRESETS } from './tokens/brand';
 import './styles/global.css';
@@ -349,6 +352,36 @@ export const RemotionRoot: React.FC = () => {
         fps={COMPOSITION_PRESETS.sabado12CuadernoAPosReel.fps}
         width={COMPOSITION_PRESETS.sabado12CuadernoAPosReel.width}
         height={COMPOSITION_PRESETS.sabado12CuadernoAPosReel.height}
+      />
+
+      {/* 31. Video 9:16 - Pieza 1 S8: Margen real en diciembre (18.00s @ 30fps) */}
+      <Composition
+        id={COMPOSITION_PRESETS.martes15MargenDiciembreReel.id}
+        component={Martes15MargenDiciembreReel}
+        durationInFrames={COMPOSITION_PRESETS.martes15MargenDiciembreReel.durationInFrames}
+        fps={COMPOSITION_PRESETS.martes15MargenDiciembreReel.fps}
+        width={COMPOSITION_PRESETS.martes15MargenDiciembreReel.width}
+        height={COMPOSITION_PRESETS.martes15MargenDiciembreReel.height}
+      />
+
+      {/* 32. Carrusel 4:5 - Pieza 2 S8: 4 preguntas antes de pagar un POS (6 láminas IG/FB) */}
+      <Composition
+        id={COMPOSITION_PRESETS.jueves17Carrusel4Preguntas.id}
+        component={Jueves17Carrusel4Preguntas}
+        durationInFrames={COMPOSITION_PRESETS.jueves17Carrusel4Preguntas.durationInFrames}
+        fps={COMPOSITION_PRESETS.jueves17Carrusel4Preguntas.fps}
+        width={COMPOSITION_PRESETS.jueves17Carrusel4Preguntas.width}
+        height={COMPOSITION_PRESETS.jueves17Carrusel4Preguntas.height}
+      />
+
+      {/* 33. Carrusel 9:16 - Pieza 2 S8: 4 preguntas antes de pagar un POS (6 láminas TikTok Modo Foto) */}
+      <Composition
+        id={COMPOSITION_PRESETS.jueves17Carrusel4PreguntasVertical.id}
+        component={Jueves17Carrusel4PreguntasVertical}
+        durationInFrames={COMPOSITION_PRESETS.jueves17Carrusel4PreguntasVertical.durationInFrames}
+        fps={COMPOSITION_PRESETS.jueves17Carrusel4PreguntasVertical.fps}
+        width={COMPOSITION_PRESETS.jueves17Carrusel4PreguntasVertical.width}
+        height={COMPOSITION_PRESETS.jueves17Carrusel4PreguntasVertical.height}
       />
     </>
   );
