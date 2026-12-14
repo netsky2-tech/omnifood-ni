@@ -102,4 +102,12 @@ export class CreatePromotionDto {
   @IsOptional()
   @IsString()
   restriction_type?: 'global' | 'customer' | 'bearer' | null;
+
+  // Cupo máximo de usos del convenio/promoción (issue #947): un entero
+  // positivo. Un JSON null (u omitirlo) significa ilimitado. La autoridad
+  // del tope es el UPDATE condicional del backend en la sincronización.
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  max_uses?: number | null;
 }

@@ -327,6 +327,10 @@ export interface InboundSyncPromotionDto {
   code: string | null;
   restrictionType: string | null;
   usedCount: number;
+  // Cupo máximo del convenio (issue #947): null = ilimitado. Sin esto el
+  // POS no puede bloquear la aplicación del código al agotarse el cupo;
+  // la autoridad del tope sigue siendo el UPDATE condicional del backend.
+  maxUses: number | null;
   buyQuantity: number;
   getQuantity: number;
   discountValue: number;
