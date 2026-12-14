@@ -6,10 +6,7 @@ import { Invoice } from '../../src/modules/sales/entities/invoice.entity';
 import { InvoiceItem } from '../../src/modules/sales/entities/invoice-item.entity';
 import { InvoiceItemModifier } from '../../src/modules/sales/entities/invoice-item-modifier.entity';
 import { Payment } from '../../src/modules/sales/entities/payment.entity';
-import {
-  InventoryMovement,
-  MovementType,
-} from '../../src/modules/inventory/entities/inventory-movement.entity';
+import { InventoryMovement } from '../../src/modules/inventory/entities/inventory-movement.entity';
 import { InventorySyncReceipt } from '../../src/modules/inventory/entities/inventory-sync-receipt.entity';
 import { InventorySyncOutbox } from '../../src/modules/inventory/entities/inventory-sync-outbox.entity';
 import { Insumo } from '../../src/modules/inventory/entities/insumo.entity';
@@ -19,7 +16,7 @@ import { ProductInventoryMappingVersion } from '../../src/modules/inventory/enti
 import { Batch } from '../../src/modules/inventory/entities/batch.entity';
 import { BatchOutflowTrace } from '../../src/modules/inventory/entities/batch-outflow-trace.entity';
 import { AuditLog } from '../../src/modules/identity/entities/audit-log.entity';
-import { User, UserRole } from '../../src/modules/identity/entities/user.entity';
+import { User } from '../../src/modules/identity/entities/user.entity';
 import { SecurityProfile } from '../../src/modules/identity/entities/security-profile.entity';
 import { Tenant } from '../../src/modules/tenant/entities/tenant.entity';
 import { Promotion } from '../../src/modules/promotions/entities/promotion.entity';
@@ -376,12 +373,15 @@ describe('bearer promotion used_count traceability on the real sale-apply sync p
     const result = await invoicesService.syncBatch(tenantAId, [legacySale]);
 
     expect(result.results?.[0]?.status).toBe('ACCEPTED');
-    const rows = (await admin.query(
+    const rows = await admin.query(
       `SELECT used_count FROM promotions WHERE tenant_id = $1`,
       [tenantAId],
-    )) as Array<{ used_count: number | string }>;
+    );
     const counts = rows.map((r) => Number(r.used_count)).sort((a, b) => a - b);
     // bearer = 5 (one redemption from test 1), customer = 4 (untouched).
-    expect(counts).toEqual([BEARER_SEED_USED_COUNT, BEARER_SEED_USED_COUNT + 1]);
+    expect(counts).toEqual([
+      BEARER_SEED_USED_COUNT,
+      BEARER_SEED_USED_COUNT + 1,
+    ]);
   });
 });
