@@ -32,6 +32,9 @@ describe('Slice 7B: Backend sale ACK, idempotency, and legacy classification', (
   const mappingVersionId = '22222222-2222-2222-2222-222222222222',
     recipeVersionId = '33333333-3333-3333-3333-333333333333';
   let savedReceipts: any[] = [],
+    // Issue #1124: what the apply path actually PERSISTED for the sale lines
+    // (the resolved legacy snapshot lives there, never on the caller's record).
+    savedInvoiceItems: any[] = [],
     savedMovements: any[] = [],
     existingReceipts: any[] = [],
     existingMovements: any[] = [],
@@ -109,6 +112,7 @@ describe('Slice 7B: Backend sale ACK, idempotency, and legacy classification', (
 
   beforeEach(() => {
     savedReceipts = [];
+    savedInvoiceItems = [];
     savedMovements = [];
     existingReceipts = [];
     existingMovements = [];
@@ -237,7 +241,15 @@ describe('Slice 7B: Backend sale ACK, idempotency, and legacy classification', (
       [RecipeDetail, { find: jest.fn(async () => mockDetails) }],
       [Insumo, { findOne: jest.fn(async () => mockInsumo) }],
       [Invoice, { upsert: jest.fn(), findOne: jest.fn(async () => null) }],
-      [InvoiceItem, { find: jest.fn(async () => []), upsert: jest.fn() }],
+      [
+        InvoiceItem,
+        {
+          find: jest.fn(async () => []),
+          upsert: jest.fn(async (items: any) => {
+            savedInvoiceItems.push(...(Array.isArray(items) ? items : [items]));
+          }),
+        },
+      ],
       [InventorySyncReceipt, receiptRepoMock],
       [
         InventorySyncOutbox,
@@ -550,14 +562,21 @@ describe('Slice 7B: Backend sale ACK, idempotency, and legacy classification', (
       snapNat.bindings[1].saleCorrelationId,
     );
   });
-  it('R3-003: exact transaction-selected acceptedAt is frozen into legacy snapshots and sync receipt', async () => {
+  it('R3-003: exact transaction-selected acceptedAt is frozen into the persisted legacy snapshot and sync receipt', async () => {
     const rec = makeRecord('r3-003-accepted', [
       makeLegItem('item-1', 'prod-direct-1', 1),
     ]);
     const before = new Date();
     await service.syncBatch(tenantId, [rec]);
     const after = new Date();
-    const snap = (rec.invoice.items[0] as any).inventorySnapshot;
+    // Issue #1124: the snapshot is read from the line the apply path
+    // PERSISTED, never from the caller's object — the receipt hashed the
+    // record as received, so rewriting it would break replay.
+    const persisted = savedInvoiceItems.find(
+      (item) => item.inventorySnapshot !== undefined,
+    );
+    expect(persisted).toBeDefined();
+    const snap = persisted.inventorySnapshot;
     expect(snap.acceptedAt).toBeDefined();
     const snapTime = new Date(snap.acceptedAt).getTime();
     expect(snapTime).toBeGreaterThanOrEqual(before.getTime());
@@ -567,5 +586,75 @@ describe('Slice 7B: Backend sale ACK, idempotency, and legacy classification', (
     );
     expect(savedReceipt.acceptedAt).toBeDefined();
     expect(new Date(savedReceipt.acceptedAt).getTime()).toBe(snapTime);
+    // Issue #1124: the caller's payload stays byte-identical to what it sent,
+    // so replaying the SAME object is a plain duplicate, not a hash mismatch.
+    expect((rec.invoice.items[0] as any).inventorySnapshot).toBeUndefined();
+    const replay = await service.syncBatch(tenantId, [rec]);
+    expect(replay.results[0].status).toBe('DUPLICATE');
+  });
+
+  // Issue #1124: the apply path stamps the resolved inventory snapshot so it
+  // is PERSISTED, but it must never rewrite what the caller sent — the
+  // receipt hashed that original payload, so a rewritten record turns a
+  // plain outbox retry into IDEMPOTENCY_MISMATCH.
+  it('issue #1124: no muta el record del llamador (con campos anidados) y el replay del mismo objeto es duplicado', async () => {
+    const rec = makeRecord('immut-1124-nested', [
+      {
+        ...makeLegItem('item-1', 'prod-direct-1', 1),
+        discountOrigin: { manual: 5 },
+        modifiers: [
+          {
+            name: 'extra',
+            extraPrice: 1,
+            quantity: 1,
+            optionId: 'opt-1',
+            inventoryEffect: 'NONE',
+          },
+        ],
+      },
+    ]);
+    const before = JSON.stringify(rec);
+    const expectedHash = calculateSyncPayloadHash(rec);
+
+    const first = await service.syncBatch(tenantId, [rec]);
+    expect(first.processed).toBe(1);
+    expect(JSON.stringify(rec)).toBe(before);
+    expect((rec.invoice.items[0] as any).inventorySnapshot).toBeUndefined();
+
+    const persisted = savedInvoiceItems.find(
+      (item) => item.inventorySnapshot !== undefined,
+    );
+    expect(persisted.inventorySnapshotVersion).toBe('LEGACY_SYNC_TIME_V1');
+
+    const receipt = savedReceipts.find(
+      (r) => r.idempotency_key === 'immut-1124-nested',
+    );
+    expect(receipt.payload_hash).toBe(expectedHash);
+
+    const replay = await service.syncBatch(tenantId, [rec]);
+    expect(replay.results[0].status).toBe('DUPLICATE');
+    expect(replay.duplicates).toBe(1);
+  });
+
+  it('issue #1124: un SALE_CANCEL legacy tampoco muta el record y persiste su snapshot NO_IMPACT', async () => {
+    const rec = makeRecord(
+      'immut-1124-cancel',
+      [makeLegItem('item-1', 'prod-simple-1', 1)],
+      { documentType: 'SALE_CANCEL' },
+    );
+    const before = JSON.stringify(rec);
+
+    const res = await service.syncBatch(tenantId, [rec]);
+    expect(res.processed).toBe(1);
+    expect(JSON.stringify(rec)).toBe(before);
+    expect((rec.invoice.items[0] as any).inventorySnapshot).toBeUndefined();
+
+    const persisted = savedInvoiceItems.find(
+      (item) => item.inventorySnapshot !== undefined,
+    );
+    expect(persisted.inventorySnapshot.disposition).toBe('NO_IMPACT');
+    expect(persisted.inventorySnapshot.reasonCode).toBe(
+      'NO_EXPLICIT_INSUMO_MAPPING',
+    );
   });
 });

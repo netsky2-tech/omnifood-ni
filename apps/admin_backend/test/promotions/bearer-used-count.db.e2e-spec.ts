@@ -114,8 +114,6 @@ describe('bearer promotion used_count traceability on the real sale-apply sync p
   // payload bytes, which is what the receipt's stored hash was computed
   // from. Replaying those original bytes is the honest duplicate scenario.
   let bearerSaleRecord: SyncBatchRecordDto;
-  let bearerReplayRecord: SyncBatchRecordDto;
-
   function buildSaleRecord(options: {
     deviceId: string;
     invoiceId: string;
@@ -282,9 +280,6 @@ describe('bearer promotion used_count traceability on the real sale-apply sync p
       number: '001-001-01-00001001',
       appliedPromotionCodes: ['VERANO25'],
     });
-    bearerReplayRecord = JSON.parse(
-      JSON.stringify(bearerSaleRecord),
-    ) as SyncBatchRecordDto;
   });
 
   afterAll(async () => {
@@ -306,6 +301,14 @@ describe('bearer promotion used_count traceability on the real sale-apply sync p
       [bearerSaleId, tenantAId],
     );
     expect(invoice).toHaveLength(1);
+    // Issue #1124 (S3): copying the payload must NOT drop the snapshot the
+    // legacy classifier resolved — it is still stamped on the persisted line.
+    const items = await admin.query(
+      `SELECT inventory_snapshot_version FROM invoice_items WHERE invoice_id = $1 AND tenant_id = $2`,
+      [bearerSaleId, tenantAId],
+    );
+    expect(items).toHaveLength(1);
+    expect(items[0].inventory_snapshot_version).toBe('LEGACY_SYNC_TIME_V1');
 
     const after = await readUsedCount(bearerPromotionId, admin);
     expect(after).toBe(before + 1);
@@ -315,12 +318,15 @@ describe('bearer promotion used_count traceability on the real sale-apply sync p
     const before = await readUsedCount(bearerPromotionId, admin);
     expect(before).toBe(BEARER_SEED_USED_COUNT + 1);
 
-    // THE replay: the pristine original payload bytes a real outbox retry
-    // resends after an ack-loss — same idempotencyKey, same hash the receipt
-    // stored. The duplicate must be recognized BEFORE the redemption step
-    // runs, so a second increment never happens.
+    // Issue #1124: the replay resends the SAME record object the previous
+    // sync handed to the service (what any in-process retry does). The apply
+    // path may stamp the resolved inventory snapshot for persistence, but it
+    // must never rewrite the caller's payload: the receipt hashed the record
+    // as received, so a mutated one answers IDEMPOTENCY_MISMATCH instead of
+    // DUPLICATE_REPLAY. The duplicate must be recognized BEFORE the
+    // redemption step runs, so a second increment never happens either.
     const result = await invoicesService.syncBatch(tenantAId, [
-      bearerReplayRecord,
+      bearerSaleRecord,
     ]);
 
     expect(result.results?.[0]?.status).toBe('DUPLICATE');

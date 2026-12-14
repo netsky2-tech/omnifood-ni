@@ -184,6 +184,25 @@ const stableStringify = (value: unknown): string => {
   return JSON.stringify(value);
 };
 
+/**
+ * Issue #1124: a copy of the record whose invoice — and each of its items —
+ * are fresh objects. The apply path stamps the resolved inventory snapshot
+ * onto the items and persists it; doing that on the CALLER's object made its
+ * payload hash drift away from the receipt's, so re-syncing the same record
+ * in-process answered IDEMPOTENCY_MISMATCH. The apply path only writes those
+ * two item fields, so one level of copying is enough.
+ */
+function withCopiedInvoice(record: SyncBatchRecordDto): SyncBatchRecordDto {
+  if (!record.invoice) return record;
+  return {
+    ...record,
+    invoice: {
+      ...record.invoice,
+      items: record.invoice.items.map((item) => ({ ...item })),
+    },
+  };
+}
+
 export const calculateSyncPayloadHash = (record: SyncBatchRecordDto): string =>
   createHash('sha256')
     .update(
@@ -1738,9 +1757,17 @@ export class InvoicesService {
 
   private async applyExpectedRecord(
     tenantId: string,
-    record: SyncBatchRecordDto,
+    receivedRecord: SyncBatchRecordDto,
     payloadHash: string,
   ): Promise<{ accepted: boolean; result: SyncBatchResultItem }> {
+    // Issue #1124: the legacy classifier stamps the resolved inventory
+    // snapshot onto `invoice.items` so that the snapshot is PERSISTED, but
+    // stamping the CALLER's object left it different from the payload the
+    // receipt hashed (`payloadHash`), so an in-process re-sync of the same
+    // record answered IDEMPOTENCY_MISMATCH instead of DUPLICATE_REPLAY. From
+    // here on the apply path works on a copy of the invoice and of each
+    // item: the caller's record stays byte-identical to what it sent.
+    const record = withCopiedInvoice(receivedRecord);
     try {
       let v1Outcome: SaleTimeSnapshotValidationResult | null = null;
       // FD-01: the differences declared while applying the inventory. They
