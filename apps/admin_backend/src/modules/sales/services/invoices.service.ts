@@ -1733,6 +1733,15 @@ export class InvoicesService {
    * outbox no suma dos veces. Solo toca promociones con alcance 'bearer' del
    * mismo tenant: un código que el terminal reportó pero que el negocio ya
    * cambió a alcance de cliente no mueve su contador.
+   *
+   * Issue #947 (S4/S5): el cupo `max_uses` vive DENTRO del mismo UPDATE
+   * condicional — "chequear y luego incrementar" como una sola sentencia
+   * atómica, nunca un SELECT previo: dos sincronizaciones concurrentes no
+   * pueden pasar del tope. Un código en/encima del tope no se incrementa y
+   * NO hace fallar el sync (offline-first: la venta ya quedó receipted en el
+   * terminal; el backend simplemente se niega a contar más allá del cupo).
+   * Con `max_uses IS NULL` el comportamiento es el mismo de siempre
+   * (ilimitado). La observabilidad (conteo de filas afectadas) nunca lanza.
    */
   private async recordBearerPromotionRedemptions(
     tenantId: string,
@@ -1745,14 +1754,27 @@ export class InvoicesService {
     if (codes.length === 0) {
       return;
     }
-    await manager
+    const result = await manager
       .createQueryBuilder()
       .update(Promotion)
       .set({ used_count: () => 'used_count + 1' })
       .where('tenant_id = :tenantId', { tenantId })
       .andWhere('code IN (:...codes)', { codes })
       .andWhere("restriction_type = 'bearer'")
+      // Issue #947: the cap gate, INSIDE the same conditional statement so
+      // check-and-increment is one atomic UPDATE (S5).
+      .andWhere('(max_uses IS NULL OR used_count < max_uses)')
       .execute();
+    if (result.affected === 0) {
+      // Observability only — never a throw: stale codes, codes whose scope
+      // changed to non-bearer, and codes AT their max_uses cap all land
+      // here, and none of them may fail a sale that already synced.
+      this.logger.warn(
+        `Bearer promotion redemption did not increment any used_count ` +
+          `(tenant ${tenantId}, codes: ${codes.join(', ')}): unknown code, ` +
+          `non-bearer scope, or max_uses cap reached`,
+      );
+    }
   }
 
   private async applyExpectedRecord(
