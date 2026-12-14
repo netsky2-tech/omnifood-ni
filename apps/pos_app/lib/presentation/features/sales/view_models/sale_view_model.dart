@@ -1727,6 +1727,10 @@ class SaleViewModel extends ChangeNotifier {
         return 'El código «$code» requiere un monto mínimo de compra';
       case PromotionCodeRejection.notBearer:
         return 'El código «$code» no es un código portador';
+      case PromotionCodeRejection.usageLimitReached:
+        // Issue #947: el cupo del convenio está agotado; el admin debe
+        // renovarlo desde el dashboard.
+        return 'El código «$code» agotó su cupo de usos';
     }
   }
 

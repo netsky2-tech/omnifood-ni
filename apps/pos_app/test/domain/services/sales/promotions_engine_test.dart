@@ -516,4 +516,161 @@ void main() {
       );
     });
   });
+
+  // Issue #947: cupo máximo de usos (max_uses). Un convenio con el cupo
+  // agotado (usedCount >= maxUses) deja de aplicarse; null = ilimitado y se
+  // comporta exactamente como hoy.
+  group('PromotionsEngine - cupo max_uses (issue #947)', () {
+    Promotion bearerWithCap({required int usedCount, int? maxUses}) =>
+        Promotion(
+          id: 'promo-cupo-1',
+          name: 'Convenio Corporativo 50',
+          type: PromotionType.percentageDiscount,
+          code: 'CORPO10',
+          restrictionType: 'bearer',
+          usedCount: usedCount,
+          maxUses: maxUses,
+          discountValue: 10.0,
+        );
+
+    test('maxUses null aplica sin límite (comportamiento actual intacto)', () {
+      final promo = bearerWithCap(usedCount: 999999, maxUses: null);
+      final cart = [item(pBurger, 1)]; // 150 C$ -> 15 C$
+
+      final result = engine.evaluate(
+        cart: cart,
+        promotions: [promo],
+        presentedCodes: {'CORPO10'},
+      );
+
+      expect(result.totalDiscount, equals(15.0));
+      expect(result.appliedPromotions, hasLength(1));
+    });
+
+    test('usedCount < maxUses todavía aplica', () {
+      final promo = bearerWithCap(usedCount: 49, maxUses: 50);
+      final cart = [item(pBurger, 1)];
+
+      final result = engine.evaluate(
+        cart: cart,
+        promotions: [promo],
+        presentedCodes: {'CORPO10'},
+      );
+
+      expect(result.totalDiscount, equals(15.0));
+      expect(result.appliedPromotions, hasLength(1));
+    });
+
+    test('usedCount == maxUses: validateCode rechaza con usageLimitReached y evaluate no descuenta', () {
+      final promo = bearerWithCap(usedCount: 50, maxUses: 50);
+      final cart = [item(pBurger, 1)];
+
+      final validation = engine.validateCode(
+        code: 'CORPO10',
+        promotions: [promo],
+      );
+      expect(validation.isValid, isFalse);
+      expect(validation.rejection, equals(PromotionCodeRejection.usageLimitReached));
+      expect(validation.promotion, isNull);
+
+      final result = engine.evaluate(
+        cart: cart,
+        promotions: [promo],
+        presentedCodes: {'CORPO10'},
+      );
+      expect(result.totalDiscount, equals(0.0));
+      expect(result.appliedPromotions, isEmpty);
+      expect(result.itemDiscounts, isEmpty);
+    });
+
+    test('usedCount > maxUses: igual rechazo y cero descuento', () {
+      final promo = bearerWithCap(usedCount: 51, maxUses: 50);
+      final cart = [item(pBurger, 1)];
+
+      final validation = engine.validateCode(
+        code: 'CORPO10',
+        promotions: [promo],
+      );
+      expect(validation.rejection, equals(PromotionCodeRejection.usageLimitReached));
+
+      final result = engine.evaluate(
+        cart: cart,
+        promotions: [promo],
+        presentedCodes: {'CORPO10'},
+      );
+      expect(result.totalDiscount, equals(0.0));
+      expect(result.appliedPromotions, isEmpty);
+    });
+
+    test('un convenio agotado no bloquea otras promociones válidas del mismo carrito', () {
+      final agotado = bearerWithCap(usedCount: 50, maxUses: 50);
+      final vigente = const Promotion(
+        id: 'promo-categoria-10',
+        name: '10% en Comida',
+        type: PromotionType.percentageDiscount,
+        targetCategoryId: 'cat-comida-uuid',
+        discountValue: 10.0,
+      );
+      final cart = [item(pBurger, 1)]; // 150 C$: vigente da 15 C$
+
+      final result = engine.evaluate(
+        cart: cart,
+        promotions: [agotado, vigente],
+        presentedCodes: {'CORPO10'},
+      );
+
+      expect(result.totalDiscount, equals(15.0));
+      expect(result.appliedPromotions.map((p) => p.promotionId), ['promo-categoria-10']);
+    });
+
+    test('cupo agotado excluye también promociones globales y de convenio customer', () {
+      final globalAgotada = const Promotion(
+        id: 'promo-global-agotada',
+        name: '10% global agotada',
+        type: PromotionType.percentageDiscount,
+        usedCount: 3,
+        maxUses: 3,
+        discountValue: 10.0,
+      );
+      final convenioCustomerAgotado = const Promotion(
+        id: 'promo-conv-customer-agotado',
+        name: 'Convenio ACME agotado',
+        type: PromotionType.convenio,
+        targetCustomerId: 'cust-acme',
+        restrictionType: 'customer',
+        usedCount: 10,
+        maxUses: 10,
+        discountValue: 50.0,
+      );
+      final cart = [item(pBurger, 1)];
+
+      final result = engine.evaluate(
+        cart: cart,
+        promotions: [globalAgotada, convenioCustomerAgotado],
+        selectedCustomerId: 'cust-acme',
+      );
+
+      expect(result.totalDiscount, equals(0.0));
+      expect(result.appliedPromotions, isEmpty);
+    });
+
+    test('bearer presentado con cupo agotado: rechazo y cero descuento', () {
+      final promo = bearerWithCap(usedCount: 50, maxUses: 50);
+      final cart = [item(pBurger, 1)];
+
+      final validation = engine.validateCode(
+        code: 'corpo10', // normalizado
+        promotions: [promo],
+      );
+      expect(validation.rejection, equals(PromotionCodeRejection.usageLimitReached));
+
+      final result = engine.evaluate(
+        cart: cart,
+        promotions: [promo],
+        presentedCodes: {'corpo10'},
+      );
+      expect(result.totalDiscount, equals(0.0));
+      expect(result.appliedPromotions, isEmpty);
+    });
+  });
 }

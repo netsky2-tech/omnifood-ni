@@ -749,4 +749,125 @@ void main() {
 
     await db.close();
   });
+
+  // Issue #947: el cupo de usos (max_uses) llega a la base local como columna
+  // aditiva y nullable: una promoción anterior no fijaba cupo (null =
+  // ilimitado, comportamiento idéntico al actual), así que nada se backfilla.
+  /// Shape v87 de `promotions`: columnas exactas que el esquema 87 creaba
+  /// (ver `app_database.g.dart`), con una fila legada representativa.
+  Future<dynamic> openV87PromotionsDatabase() async {
+    final path = '${dbPath}_promotions_87';
+    await databaseFactory.deleteDatabase(path);
+    final db = await databaseFactory.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 87,
+        onCreate: (database, version) async {
+          await database.execute('''
+            CREATE TABLE promotions (
+              id TEXT NOT NULL PRIMARY KEY,
+              name TEXT NOT NULL,
+              type TEXT NOT NULL,
+              target_product_id TEXT,
+              target_category_id TEXT,
+              target_customer_id TEXT,
+              code TEXT,
+              restriction_type TEXT,
+              used_count INTEGER NOT NULL,
+              buy_quantity INTEGER NOT NULL,
+              get_quantity INTEGER NOT NULL,
+              discount_value REAL NOT NULL,
+              min_order_amount REAL NOT NULL,
+              days_of_week TEXT,
+              start_time TEXT,
+              end_time TEXT,
+              start_date INTEGER,
+              end_date INTEGER,
+              priority INTEGER NOT NULL,
+              is_stackable INTEGER NOT NULL,
+              is_active INTEGER NOT NULL
+            )
+          ''');
+        },
+      ),
+    );
+    await db.insert('promotions', {
+      'id': 'promo-legacy-87',
+      'name': 'Convenio legado',
+      'type': 'percentageDiscount',
+      'used_count': 4,
+      'buy_quantity': 0,
+      'get_quantity': 0,
+      'discount_value': 10.0,
+      'min_order_amount': 0.0,
+      'priority': 5,
+      'is_stackable': 1,
+      'is_active': 1,
+    });
+    return db;
+  }
+
+  test('migration87_88 adds a nullable max_uses column to promotions (#947)',
+      () async {
+    final db = await openV87PromotionsDatabase();
+
+    await migration87_88.migrate(db);
+
+    final columns = await db.rawQuery('PRAGMA table_info(promotions)');
+    final byName = {for (final c in columns) c['name']: c};
+
+    expect(byName['max_uses'], isNotNull);
+    // Nullable y sin default: null significa "cupo no fijado = ilimitado".
+    expect(byName['max_uses']['notnull'], 0);
+    expect(byName['max_uses']['dflt_value'], isNull);
+
+    await db.close();
+    await databaseFactory.deleteDatabase('${dbPath}_promotions_87');
+  });
+
+  test('migration87_88 preserves pre-existing promotion rows (#947)', () async {
+    final db = await openV87PromotionsDatabase();
+
+    await migration87_88.migrate(db);
+
+    final rows = await db.query(
+      'promotions',
+      where: 'id = ?',
+      whereArgs: ['promo-legacy-87'],
+    );
+    expect(rows, hasLength(1));
+    expect(rows.first['name'], 'Convenio legado');
+    expect(rows.first['used_count'], 4);
+    // La fila legada no fijaba cupo: se lee como null (ilimitada).
+    expect(rows.first['max_uses'], isNull);
+
+    await db.close();
+    await databaseFactory.deleteDatabase('${dbPath}_promotions_87');
+  });
+
+  test('migration87_88 is safe to re-run (guarded ADD COLUMN)', () async {
+    final db = await openV87PromotionsDatabase();
+
+    await migration87_88.migrate(db);
+    await migration87_88.migrate(db);
+
+    final columns = await db.rawQuery('PRAGMA table_info(promotions)');
+    final matches = columns.where((c) => c['name'] == 'max_uses').toList();
+    expect(matches, hasLength(1), reason: 'max_uses duplicada');
+
+    await db.close();
+    await databaseFactory.deleteDatabase('${dbPath}_promotions_87');
+  });
+
+  // Mismo sentido de guardia que migration73_74: sin la tabla `promotions`
+  // (fixtures legacy previos al mirror) la migración sale en silencio.
+  test(
+      'migration87_88 completes without throwing when promotions does not exist',
+      () async {
+    final db = await openV60Database();
+
+    await expectLater(migration87_88.migrate(db), completes);
+
+    await db.close();
+  });
 }

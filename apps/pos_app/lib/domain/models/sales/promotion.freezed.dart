@@ -33,6 +33,8 @@ mixin _$Promotion {
       throw _privateConstructorUsedError; // 'global' | 'customer' | 'bearer' (#946)
   int get usedCount =>
       throw _privateConstructorUsedError; // usos consumidos del convenio
+  int? get maxUses =>
+      throw _privateConstructorUsedError; // cupo máximo de usos (#947); null = ilimitado
   int get buyQuantity => throw _privateConstructorUsedError;
   int get getQuantity => throw _privateConstructorUsedError;
   double get discountValue => throw _privateConstructorUsedError;
@@ -70,6 +72,7 @@ abstract class $PromotionCopyWith<$Res> {
       String? code,
       String? restrictionType,
       int usedCount,
+      int? maxUses,
       int buyQuantity,
       int getQuantity,
       double discountValue,
@@ -106,6 +109,7 @@ class _$PromotionCopyWithImpl<$Res, $Val extends Promotion>
     Object? code = freezed,
     Object? restrictionType = freezed,
     Object? usedCount = null,
+    Object? maxUses = freezed,
     Object? buyQuantity = null,
     Object? getQuantity = null,
     Object? discountValue = null,
@@ -156,6 +160,10 @@ class _$PromotionCopyWithImpl<$Res, $Val extends Promotion>
           ? _value.usedCount
           : usedCount // ignore: cast_nullable_to_non_nullable
               as int,
+      maxUses: freezed == maxUses
+          ? _value.maxUses
+          : maxUses // ignore: cast_nullable_to_non_nullable
+              as int?,
       buyQuantity: null == buyQuantity
           ? _value.buyQuantity
           : buyQuantity // ignore: cast_nullable_to_non_nullable
@@ -226,6 +234,7 @@ abstract class _$$PromotionImplCopyWith<$Res>
       String? code,
       String? restrictionType,
       int usedCount,
+      int? maxUses,
       int buyQuantity,
       int getQuantity,
       double discountValue,
@@ -260,6 +269,7 @@ class __$$PromotionImplCopyWithImpl<$Res>
     Object? code = freezed,
     Object? restrictionType = freezed,
     Object? usedCount = null,
+    Object? maxUses = freezed,
     Object? buyQuantity = null,
     Object? getQuantity = null,
     Object? discountValue = null,
@@ -310,6 +320,10 @@ class __$$PromotionImplCopyWithImpl<$Res>
           ? _value.usedCount
           : usedCount // ignore: cast_nullable_to_non_nullable
               as int,
+      maxUses: freezed == maxUses
+          ? _value.maxUses
+          : maxUses // ignore: cast_nullable_to_non_nullable
+              as int?,
       buyQuantity: null == buyQuantity
           ? _value.buyQuantity
           : buyQuantity // ignore: cast_nullable_to_non_nullable
@@ -375,6 +389,7 @@ class _$PromotionImpl implements _Promotion {
       this.code,
       this.restrictionType,
       this.usedCount = 0,
+      this.maxUses,
       this.buyQuantity = 0,
       this.getQuantity = 0,
       this.discountValue = 0.0,
@@ -415,6 +430,9 @@ class _$PromotionImpl implements _Promotion {
   @JsonKey()
   final int usedCount;
 // usos consumidos del convenio
+  @override
+  final int? maxUses;
+// cupo máximo de usos (#947); null = ilimitado
   @override
   @JsonKey()
   final int buyQuantity;
@@ -461,7 +479,7 @@ class _$PromotionImpl implements _Promotion {
 
   @override
   String toString() {
-    return 'Promotion(id: $id, name: $name, type: $type, targetProductId: $targetProductId, targetCategoryId: $targetCategoryId, targetCustomerId: $targetCustomerId, code: $code, restrictionType: $restrictionType, usedCount: $usedCount, buyQuantity: $buyQuantity, getQuantity: $getQuantity, discountValue: $discountValue, minOrderAmount: $minOrderAmount, daysOfWeek: $daysOfWeek, startTime: $startTime, endTime: $endTime, startDate: $startDate, endDate: $endDate, priority: $priority, isStackable: $isStackable, isActive: $isActive)';
+    return 'Promotion(id: $id, name: $name, type: $type, targetProductId: $targetProductId, targetCategoryId: $targetCategoryId, targetCustomerId: $targetCustomerId, code: $code, restrictionType: $restrictionType, usedCount: $usedCount, maxUses: $maxUses, buyQuantity: $buyQuantity, getQuantity: $getQuantity, discountValue: $discountValue, minOrderAmount: $minOrderAmount, daysOfWeek: $daysOfWeek, startTime: $startTime, endTime: $endTime, startDate: $startDate, endDate: $endDate, priority: $priority, isStackable: $isStackable, isActive: $isActive)';
   }
 
   @override
@@ -483,6 +501,7 @@ class _$PromotionImpl implements _Promotion {
                 other.restrictionType == restrictionType) &&
             (identical(other.usedCount, usedCount) ||
                 other.usedCount == usedCount) &&
+            (identical(other.maxUses, maxUses) || other.maxUses == maxUses) &&
             (identical(other.buyQuantity, buyQuantity) ||
                 other.buyQuantity == buyQuantity) &&
             (identical(other.getQuantity, getQuantity) ||
@@ -520,6 +539,7 @@ class _$PromotionImpl implements _Promotion {
         code,
         restrictionType,
         usedCount,
+        maxUses,
         buyQuantity,
         getQuantity,
         discountValue,
@@ -559,6 +579,7 @@ abstract class _Promotion implements Promotion {
       final String? code,
       final String? restrictionType,
       final int usedCount,
+      final int? maxUses,
       final int buyQuantity,
       final int getQuantity,
       final double discountValue,
@@ -594,6 +615,8 @@ abstract class _Promotion implements Promotion {
   @override // 'global' | 'customer' | 'bearer' (#946)
   int get usedCount;
   @override // usos consumidos del convenio
+  int? get maxUses;
+  @override // cupo máximo de usos (#947); null = ilimitado
   int get buyQuantity;
   @override
   int get getQuantity;

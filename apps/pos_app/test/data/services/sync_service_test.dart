@@ -9173,6 +9173,9 @@ void main() {
                   'code': 'CONV-ACME',
                   'restrictionType': 'customer',
                   'usedCount': 3,
+                  // Issue #947: el cupo del convenio llega del cloud (null
+                  // sería ilimitado; el backend lo manda solo si lo fijó).
+                  'maxUses': 50,
                   'discountValue': 15.0,
                   'priority': 9,
                   'isStackable': false,
@@ -9242,6 +9245,10 @@ void main() {
           expect(convenio.code, 'CONV-ACME');
           expect(convenio.restrictionType, 'customer');
           expect(convenio.usedCount, 3);
+          // Issue #947: el cupo cruza cloud -> SQLite intacto, y una promo
+          // sin maxUses en el delta queda ilimitada (null).
+          expect(convenio.maxUses, 50);
+          expect(promo2x1.maxUses, isNull);
           expect(convenio.discountValue, 15.0);
           // Y sobreviven el mapper entity -> dominio que consume el engine.
           final convenioDomain = SalesMapper.toPromotionDomain(convenio);
