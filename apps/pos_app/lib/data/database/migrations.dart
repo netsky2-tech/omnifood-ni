@@ -3719,6 +3719,23 @@ final migration85_86 = Migration(85, 86, (database) async {
     );
   }
 });
+/// Issue #946: códigos portadores canjeados en la venta. Aditiva y nullable:
+/// las ventas anteriores quedan con NULL (no canjearon ningún código).
+final migration86_87 = Migration(86, 87, (database) async {
+  final columns = await database.rawQuery('PRAGMA table_info(invoices)');
+  if (columns.isEmpty) {
+    return;
+  }
+  final existing = columns
+      .map((column) => column['name'] as String?)
+      .whereType<String>()
+      .toSet();
+  if (!existing.contains('applied_promotion_codes')) {
+    await database.execute(
+      'ALTER TABLE invoices ADD COLUMN applied_promotion_codes TEXT',
+    );
+  }
+});
 final allMigrations = [
   migration10_11,
   migration11_12,
@@ -3796,6 +3813,7 @@ final allMigrations = [
   migration83_84,
   migration84_85,
   migration85_86,
+  migration86_87,
 ];
 
 /// B2e D-3 — reconciliation of rows invented at 15% by the old fail-open

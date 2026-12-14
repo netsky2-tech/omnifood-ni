@@ -84,6 +84,13 @@ class Invoice with _$Invoice {
     String? contingencyManualSeries,
     String? contingencyManualNumber,
     String? contingencyManualIssuedAt,
+
+    /// Issue #946: códigos portadores (bearer) realmente canjeados en esta
+    /// venta. Vacío = ninguno. Viaja al backend (solo cuando no está vacío,
+    /// para no mover el hash de los payloads ya receipted) para que el
+    /// contador `used_count` del código se incremente sin necesitar un
+    /// customer vinculado.
+    @Default([]) List<String> appliedPromotionCodes,
   }) = _Invoice;
 
   factory Invoice.fromJson(Map<String, dynamic> json) =>

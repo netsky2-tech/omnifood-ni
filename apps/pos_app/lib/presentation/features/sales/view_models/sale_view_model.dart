@@ -1521,6 +1521,10 @@ class SaleViewModel extends ChangeNotifier {
   /// Issue #946: último rechazo al canjear un código (null = sin rechazo).
   String? _promotionCodeError;
   String? get promotionCodeError => _promotionCodeError;
+  /// Issue #946: códigos portadores que EFECTIVAMENTE descontaron en esta
+  /// venta (presentados + aplicados). Viajan en la factura para que el
+  /// backend sume su `used_count`.
+  Set<String> _appliedBearerCodes = const <String>{};
   double _manualDiscount = 0.0;
   double get totalDiscounts =>
       _promotionDiscount + _manualDiscount + loyaltyDiscount;
@@ -1740,6 +1744,11 @@ class SaleViewModel extends ChangeNotifier {
         .where((p) => p.targetCustomerId != null)
         .map((p) => p.promotionId)
         .firstOrNull;
+    // #946: solo los códigos presentados que de verdad descontaron.
+    _appliedBearerCodes = result.appliedPromotions
+        .map((p) => PromotionsEngine.normalizeCode(p.code))
+        .where(_presentedPromotionCodes.contains)
+        .toSet();
   }
 
   MenuAvailabilitySnapshot _availabilitySnapshot =
@@ -2297,6 +2306,7 @@ class SaleViewModel extends ChangeNotifier {
     // #946: los códigos presentados son de este carrito y de nadie más.
     _presentedPromotionCodes.clear();
     _promotionCodeError = null;
+    _appliedBearerCodes = const <String>{};
     _manualDiscount = 0.0;
     _pointsToRedeem = 0.0;
     _activeLoadedHoldTicket = null;
@@ -2566,6 +2576,10 @@ class SaleViewModel extends ChangeNotifier {
       contingencyManualIssuedAt: hasContingencyManualReference
           ? _contingencyManualIssuedAt!.trim()
           : null,
+      // Issue #946: códigos portadores realmente aplicados a esta venta. Es
+      // lo que el backend consume para incrementar `used_count` del código
+      // sin necesitar un customer vinculado.
+      appliedPromotionCodes: _appliedBearerCodes.toList(growable: false),
     );
 
     final payments = customPayments != null && customPayments.isNotEmpty

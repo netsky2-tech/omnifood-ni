@@ -94,6 +94,13 @@ mixin _$Invoice {
   String? get contingencyManualNumber => throw _privateConstructorUsedError;
   String? get contingencyManualIssuedAt => throw _privateConstructorUsedError;
 
+  /// Issue #946: códigos portadores (bearer) realmente canjeados en esta
+  /// venta. Vacío = ninguno. Viaja al backend (solo cuando no está vacío,
+  /// para no mover el hash de los payloads ya receipted) para que el
+  /// contador `used_count` del código se incremente sin necesitar un
+  /// customer vinculado.
+  List<String> get appliedPromotionCodes => throw _privateConstructorUsedError;
+
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
   @JsonKey(ignore: true)
   $InvoiceCopyWith<Invoice> get copyWith => throw _privateConstructorUsedError;
@@ -146,7 +153,8 @@ abstract class $InvoiceCopyWith<$Res> {
       double totalUsd,
       String? contingencyManualSeries,
       String? contingencyManualNumber,
-      String? contingencyManualIssuedAt});
+      String? contingencyManualIssuedAt,
+      List<String> appliedPromotionCodes});
 }
 
 /// @nodoc
@@ -204,6 +212,7 @@ class _$InvoiceCopyWithImpl<$Res, $Val extends Invoice>
     Object? contingencyManualSeries = freezed,
     Object? contingencyManualNumber = freezed,
     Object? contingencyManualIssuedAt = freezed,
+    Object? appliedPromotionCodes = null,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -374,6 +383,10 @@ class _$InvoiceCopyWithImpl<$Res, $Val extends Invoice>
           ? _value.contingencyManualIssuedAt
           : contingencyManualIssuedAt // ignore: cast_nullable_to_non_nullable
               as String?,
+      appliedPromotionCodes: null == appliedPromotionCodes
+          ? _value.appliedPromotionCodes
+          : appliedPromotionCodes // ignore: cast_nullable_to_non_nullable
+              as List<String>,
     ) as $Val);
   }
 }
@@ -427,7 +440,8 @@ abstract class _$$InvoiceImplCopyWith<$Res> implements $InvoiceCopyWith<$Res> {
       double totalUsd,
       String? contingencyManualSeries,
       String? contingencyManualNumber,
-      String? contingencyManualIssuedAt});
+      String? contingencyManualIssuedAt,
+      List<String> appliedPromotionCodes});
 }
 
 /// @nodoc
@@ -483,6 +497,7 @@ class __$$InvoiceImplCopyWithImpl<$Res>
     Object? contingencyManualSeries = freezed,
     Object? contingencyManualNumber = freezed,
     Object? contingencyManualIssuedAt = freezed,
+    Object? appliedPromotionCodes = null,
   }) {
     return _then(_$InvoiceImpl(
       id: null == id
@@ -653,6 +668,10 @@ class __$$InvoiceImplCopyWithImpl<$Res>
           ? _value.contingencyManualIssuedAt
           : contingencyManualIssuedAt // ignore: cast_nullable_to_non_nullable
               as String?,
+      appliedPromotionCodes: null == appliedPromotionCodes
+          ? _value._appliedPromotionCodes
+          : appliedPromotionCodes // ignore: cast_nullable_to_non_nullable
+              as List<String>,
     ));
   }
 }
@@ -702,7 +721,9 @@ class _$InvoiceImpl implements _Invoice {
       this.totalUsd = 0.0,
       this.contingencyManualSeries,
       this.contingencyManualNumber,
-      this.contingencyManualIssuedAt});
+      this.contingencyManualIssuedAt,
+      final List<String> appliedPromotionCodes = const []})
+      : _appliedPromotionCodes = appliedPromotionCodes;
 
   factory _$InvoiceImpl.fromJson(Map<String, dynamic> json) =>
       _$$InvoiceImplFromJson(json);
@@ -833,9 +854,30 @@ class _$InvoiceImpl implements _Invoice {
   @override
   final String? contingencyManualIssuedAt;
 
+  /// Issue #946: códigos portadores (bearer) realmente canjeados en esta
+  /// venta. Vacío = ninguno. Viaja al backend (solo cuando no está vacío,
+  /// para no mover el hash de los payloads ya receipted) para que el
+  /// contador `used_count` del código se incremente sin necesitar un
+  /// customer vinculado.
+  final List<String> _appliedPromotionCodes;
+
+  /// Issue #946: códigos portadores (bearer) realmente canjeados en esta
+  /// venta. Vacío = ninguno. Viaja al backend (solo cuando no está vacío,
+  /// para no mover el hash de los payloads ya receipted) para que el
+  /// contador `used_count` del código se incremente sin necesitar un
+  /// customer vinculado.
+  @override
+  @JsonKey()
+  List<String> get appliedPromotionCodes {
+    if (_appliedPromotionCodes is EqualUnmodifiableListView)
+      return _appliedPromotionCodes;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_appliedPromotionCodes);
+  }
+
   @override
   String toString() {
-    return 'Invoice(id: $id, number: $number, createdAt: $createdAt, userId: $userId, subtotal: $subtotal, totalTax: $totalTax, total: $total, isCanceled: $isCanceled, voidReason: $voidReason, syncStatus: $syncStatus, paymentStatus: $paymentStatus, paymentCondition: $paymentCondition, type: $type, customerId: $customerId, customerName: $customerName, customerTaxId: $customerTaxId, globalTaxOverride: $globalTaxOverride, relatedInvoiceId: $relatedInvoiceId, originInvoiceId: $originInvoiceId, refundReasonPolicy: $refundReasonPolicy, refundReasonCode: $refundReasonCode, authorizedByUserId: $authorizedByUserId, authorizedByRole: $authorizedByRole, terminalId: $terminalId, shiftId: $shiftId, localIssueDate: $localIssueDate, tipAmountNio: $tipAmountNio, tipAmountUsd: $tipAmountUsd, tipPercentage: $tipPercentage, tipEligibleBaseNio: $tipEligibleBaseNio, sourceSequence: $sourceSequence, idempotencyKey: $idempotencyKey, payloadHash: $payloadHash, inventoryPolicyVersion: $inventoryPolicyVersion, inventoryOutcome: $inventoryOutcome, inventoryOutcomeReason: $inventoryOutcomeReason, bcnOfficialRate: $bcnOfficialRate, commercialRate: $commercialRate, totalUsd: $totalUsd, contingencyManualSeries: $contingencyManualSeries, contingencyManualNumber: $contingencyManualNumber, contingencyManualIssuedAt: $contingencyManualIssuedAt)';
+    return 'Invoice(id: $id, number: $number, createdAt: $createdAt, userId: $userId, subtotal: $subtotal, totalTax: $totalTax, total: $total, isCanceled: $isCanceled, voidReason: $voidReason, syncStatus: $syncStatus, paymentStatus: $paymentStatus, paymentCondition: $paymentCondition, type: $type, customerId: $customerId, customerName: $customerName, customerTaxId: $customerTaxId, globalTaxOverride: $globalTaxOverride, relatedInvoiceId: $relatedInvoiceId, originInvoiceId: $originInvoiceId, refundReasonPolicy: $refundReasonPolicy, refundReasonCode: $refundReasonCode, authorizedByUserId: $authorizedByUserId, authorizedByRole: $authorizedByRole, terminalId: $terminalId, shiftId: $shiftId, localIssueDate: $localIssueDate, tipAmountNio: $tipAmountNio, tipAmountUsd: $tipAmountUsd, tipPercentage: $tipPercentage, tipEligibleBaseNio: $tipEligibleBaseNio, sourceSequence: $sourceSequence, idempotencyKey: $idempotencyKey, payloadHash: $payloadHash, inventoryPolicyVersion: $inventoryPolicyVersion, inventoryOutcome: $inventoryOutcome, inventoryOutcomeReason: $inventoryOutcomeReason, bcnOfficialRate: $bcnOfficialRate, commercialRate: $commercialRate, totalUsd: $totalUsd, contingencyManualSeries: $contingencyManualSeries, contingencyManualNumber: $contingencyManualNumber, contingencyManualIssuedAt: $contingencyManualIssuedAt, appliedPromotionCodes: $appliedPromotionCodes)';
   }
 
   @override
@@ -923,7 +965,9 @@ class _$InvoiceImpl implements _Invoice {
                 other.contingencyManualNumber == contingencyManualNumber) &&
             (identical(other.contingencyManualIssuedAt,
                     contingencyManualIssuedAt) ||
-                other.contingencyManualIssuedAt == contingencyManualIssuedAt));
+                other.contingencyManualIssuedAt == contingencyManualIssuedAt) &&
+            const DeepCollectionEquality()
+                .equals(other._appliedPromotionCodes, _appliedPromotionCodes));
   }
 
   @JsonKey(ignore: true)
@@ -971,7 +1015,8 @@ class _$InvoiceImpl implements _Invoice {
         totalUsd,
         contingencyManualSeries,
         contingencyManualNumber,
-        contingencyManualIssuedAt
+        contingencyManualIssuedAt,
+        const DeepCollectionEquality().hash(_appliedPromotionCodes)
       ]);
 
   @JsonKey(ignore: true)
@@ -1031,7 +1076,8 @@ abstract class _Invoice implements Invoice {
       final double totalUsd,
       final String? contingencyManualSeries,
       final String? contingencyManualNumber,
-      final String? contingencyManualIssuedAt}) = _$InvoiceImpl;
+      final String? contingencyManualIssuedAt,
+      final List<String> appliedPromotionCodes}) = _$InvoiceImpl;
 
   factory _Invoice.fromJson(Map<String, dynamic> json) = _$InvoiceImpl.fromJson;
 
@@ -1148,6 +1194,14 @@ abstract class _Invoice implements Invoice {
   String? get contingencyManualNumber;
   @override
   String? get contingencyManualIssuedAt;
+  @override
+
+  /// Issue #946: códigos portadores (bearer) realmente canjeados en esta
+  /// venta. Vacío = ninguno. Viaja al backend (solo cuando no está vacío,
+  /// para no mover el hash de los payloads ya receipted) para que el
+  /// contador `used_count` del código se incremente sin necesitar un
+  /// customer vinculado.
+  List<String> get appliedPromotionCodes;
   @override
   @JsonKey(ignore: true)
   _$$InvoiceImplCopyWith<_$InvoiceImpl> get copyWith =>

@@ -625,4 +625,13 @@ export class SyncInvoiceDto {
   @IsDateString()
   @IsOptional()
   contingencyManualIssuedAt?: string | null;
+
+  // Issue #946: códigos portadores (bearer) que la venta canjeó. Opcional y
+  // omitido por el POS cuando no canjeó ninguno, así que los payloads ya
+  // receipted conservan su hash. Es la única trazabilidad de un código sin
+  // customer vinculado: el backend suma `used_count` del código.
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  appliedPromotionCodes?: string[];
 }
