@@ -2535,6 +2535,9 @@ void main() {
       'contingency_manual_series': 'MAN-001',
       'contingency_manual_number': '000042',
       'contingency_manual_issued_at': '2026-09-22',
+      // Issue #946: los códigos portadores canjeados también son dato de la
+      // factura y deben sobrevivir a cualquier reescritura.
+      'applied_promotion_codes': 'VERANO25',
     };
 
     late AppDatabase preservationDatabase;
