@@ -359,4 +359,110 @@ void main() {
       expect(viewModel.subtotal, equals(100.0));
     });
   });
+
+  // Issue #946: alcance bearer — el código es el portador. Cualquier cliente
+  // que lo presente en caja obtiene el descuento, sin cliente seleccionado.
+  group('SaleViewModel - codigo portador (bearer)', () {
+    PromotionEntity bearer({
+      String code = 'VERANO25',
+      bool isActive = true,
+      int? startDate,
+      int? endDate,
+      double discountValue = 20.0,
+    }) =>
+        PromotionEntity(
+          id: 'promo-bearer-$code',
+          name: 'Campana $code',
+          type: 'percentageDiscount',
+          code: code,
+          restrictionType: 'bearer',
+          discountValue: discountValue,
+          startDate: startDate,
+          endDate: endDate,
+          priority: 10,
+          isActive: isActive,
+        );
+
+    test('el codigo portador aplica el 20% sin cliente seleccionado', () async {
+      await database.promotionDao.savePromotion(bearer());
+      await viewModel.loadPromotions();
+
+      viewModel.addToCart(pBurger); // 120 C$ -> 24 C$
+      // Sin el codigo presentado la promocion bearer no existe para la venta.
+      expect(viewModel.totalDiscounts, equals(0.0));
+
+      final error = viewModel.applyPromotionCode('verano25');
+
+      expect(error, isNull);
+      expect(viewModel.promotionCodeError, isNull);
+      expect(viewModel.totalDiscounts, equals(24.0));
+      expect(viewModel.subtotal, equals(96.0));
+    });
+
+    test('un codigo inexistente se rechaza con su mensaje y no descuenta', () async {
+      await database.promotionDao.savePromotion(bearer());
+      await viewModel.loadPromotions();
+      viewModel.addToCart(pBurger);
+
+      final error = viewModel.applyPromotionCode('NOEXISTE');
+
+      expect(error, equals('El código «NOEXISTE» no existe'));
+      expect(viewModel.promotionCodeError, equals('El código «NOEXISTE» no existe'));
+      expect(viewModel.totalDiscounts, equals(0.0));
+    });
+
+    test('un codigo inactivo se rechaza', () async {
+      await database.promotionDao.savePromotion(bearer(code: 'APAGADO', isActive: false));
+      await viewModel.loadPromotions();
+      viewModel.addToCart(pBurger);
+
+      expect(
+        viewModel.applyPromotionCode('APAGADO'),
+        equals('El código «APAGADO» está inactivo'),
+      );
+      expect(viewModel.totalDiscounts, equals(0.0));
+    });
+
+    test('un codigo vencido se rechaza', () async {
+      final yesterday = DateTime.now()
+          .subtract(const Duration(days: 1))
+          .millisecondsSinceEpoch;
+      await database.promotionDao.savePromotion(bearer(code: 'VIEJO', endDate: yesterday));
+      await viewModel.loadPromotions();
+      viewModel.addToCart(pBurger);
+
+      expect(
+        viewModel.applyPromotionCode('VIEJO'),
+        equals('El código «VIEJO» está vencido'),
+      );
+      expect(viewModel.totalDiscounts, equals(0.0));
+    });
+
+    test('el codigo presentado no sobrevive al cierre del carrito', () async {
+      await database.promotionDao.savePromotion(bearer());
+      await viewModel.loadPromotions();
+      viewModel.addToCart(pBurger);
+      expect(viewModel.applyPromotionCode('VERANO25'), isNull);
+      expect(viewModel.totalDiscounts, equals(24.0));
+
+      viewModel.clearCart();
+      viewModel.addToCart(pBurger);
+
+      expect(viewModel.presentedPromotionCodes, isEmpty);
+      expect(viewModel.totalDiscounts, equals(0.0));
+    });
+
+    test('quitar el codigo presentado retira el descuento', () async {
+      await database.promotionDao.savePromotion(bearer());
+      await viewModel.loadPromotions();
+      viewModel.addToCart(pBurger);
+      viewModel.applyPromotionCode('VERANO25');
+      expect(viewModel.totalDiscounts, equals(24.0));
+
+      viewModel.removePromotionCode('  verano25 ');
+
+      expect(viewModel.totalDiscounts, equals(0.0));
+      expect(viewModel.presentedPromotionCodes, isEmpty);
+    });
+  });
 }

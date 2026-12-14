@@ -1512,6 +1512,15 @@ class SaleViewModel extends ChangeNotifier {
   /// de "qué empresas compran mediante convenio"). Null si no se aplicó
   /// ningún convenio.
   String? _appliedConvenioPromotionId;
+  /// Issue #946: códigos portadores presentados en caja para ESTA venta. Igual
+  /// que el convenio aplicado, pertenece a un solo carrito: [clearCart] lo
+  /// limpia para que el descuento de un cliente no se le regale al siguiente.
+  final Set<String> _presentedPromotionCodes = <String>{};
+  Set<String> get presentedPromotionCodes =>
+      Set<String>.unmodifiable(_presentedPromotionCodes);
+  /// Issue #946: último rechazo al canjear un código (null = sin rechazo).
+  String? _promotionCodeError;
+  String? get promotionCodeError => _promotionCodeError;
   double _manualDiscount = 0.0;
   double get totalDiscounts =>
       _promotionDiscount + _manualDiscount + loyaltyDiscount;
@@ -1654,11 +1663,75 @@ class SaleViewModel extends ChangeNotifier {
   // that never stuck. Activation/deactivation happens ONLY in the business
   // panel (web); the POS renders promotion state read-only.
 
+  /// Issue #946: canjea un código portador en el carrito actual. Valida
+  /// existencia, estado activo y vigencia SIN exigir un cliente seleccionado
+  /// (es justamente el caso de un cupón abierto de WhatsApp o folleto).
+  /// Devuelve null cuando el código quedó aplicado, o el mensaje operativo
+  /// del rechazo cuando no.
+  String? applyPromotionCode(String rawCode) {
+    final code = PromotionsEngine.normalizeCode(rawCode);
+    final gross = _cart.fold<double>(
+      0.0,
+      (sum, i) => sum + (i.unitPrice * i.quantity),
+    );
+    final validation = _promotionsEngine.validateCode(
+      code: code,
+      promotions: _allPromotions,
+      orderTotal: gross,
+    );
+    if (!validation.isValid) {
+      final message = _promotionCodeRejectionMessage(
+        code,
+        validation.rejection!,
+      );
+      _promotionCodeError = message;
+      notifyListeners();
+      return message;
+    }
+    _presentedPromotionCodes.add(code);
+    _promotionCodeError = null;
+    _applyPromotions();
+    notifyListeners();
+    return null;
+  }
+
+  /// Issue #946: quita un código presentado y reevalúa el carrito.
+  void removePromotionCode(String rawCode) {
+    final code = PromotionsEngine.normalizeCode(rawCode);
+    if (!_presentedPromotionCodes.remove(code)) return;
+    _promotionCodeError = null;
+    _applyPromotions();
+    notifyListeners();
+  }
+
+  String _promotionCodeRejectionMessage(
+    String code,
+    PromotionCodeRejection rejection,
+  ) {
+    switch (rejection) {
+      case PromotionCodeRejection.notFound:
+        return 'El código «$code» no existe';
+      case PromotionCodeRejection.inactive:
+        return 'El código «$code» está inactivo';
+      case PromotionCodeRejection.notStarted:
+        return 'El código «$code» todavía no está vigente';
+      case PromotionCodeRejection.expired:
+        return 'El código «$code» está vencido';
+      case PromotionCodeRejection.outOfSchedule:
+        return 'El código «$code» no aplica a esta hora';
+      case PromotionCodeRejection.minOrderNotMet:
+        return 'El código «$code» requiere un monto mínimo de compra';
+      case PromotionCodeRejection.notBearer:
+        return 'El código «$code» no es un código portador';
+    }
+  }
+
   void _applyPromotions() {
     final result = _promotionsEngine.evaluate(
       cart: _cart,
       promotions: _promotions,
       selectedCustomerId: _selectedCustomer?.id,
+      presentedCodes: _presentedPromotionCodes,
     );
     _promotionDiscount = result.totalDiscount;
     _promotionItemDiscounts = result.itemDiscounts;
@@ -2221,6 +2294,9 @@ class SaleViewModel extends ChangeNotifier {
     // next sale.
     _promotionItemDiscounts = const {};
     _appliedConvenioPromotionId = null;
+    // #946: los códigos presentados son de este carrito y de nadie más.
+    _presentedPromotionCodes.clear();
+    _promotionCodeError = null;
     _manualDiscount = 0.0;
     _pointsToRedeem = 0.0;
     _activeLoadedHoldTicket = null;

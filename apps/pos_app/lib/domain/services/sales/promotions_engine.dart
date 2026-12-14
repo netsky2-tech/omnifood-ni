@@ -1,6 +1,36 @@
 import '../../models/sales/cart_item.dart';
 import '../../models/sales/promotion.dart';
 
+/// Issue #946: por qué un código presentado en caja NO se puede canjear. Cada
+/// motivo tiene su propio mensaje operativo en el POS: "no existe", "está
+/// inactivo" y "no está vigente" no son la misma conversación con el cliente.
+enum PromotionCodeRejection {
+  notFound,
+  inactive,
+  notStarted,
+  expired,
+  outOfSchedule,
+  minOrderNotMet,
+  notBearer,
+}
+
+/// Resultado de validar un código de promoción en caja. [promotion] viene
+/// poblada solo cuando el código es canjeable.
+class PromotionCodeValidation {
+  final Promotion? promotion;
+  final PromotionCodeRejection? rejection;
+
+  const PromotionCodeValidation._(this.promotion, this.rejection);
+
+  const PromotionCodeValidation.valid(Promotion promotion)
+      : this._(promotion, null);
+
+  const PromotionCodeValidation.rejected(PromotionCodeRejection rejection)
+      : this._(null, rejection);
+
+  bool get isValid => promotion != null && rejection == null;
+}
+
 class AppliedPromotionInfo {
   final String promotionId;
   final String promotionName;
@@ -42,16 +72,97 @@ class PromotionEvaluationResult {
 class PromotionsEngine {
   const PromotionsEngine();
 
+  /// Issue #946: el código portador se compara normalizado (sin espacios en
+  /// los extremos y sin distinguir mayúsculas/minúsculas): el cliente dicta
+  /// "verano25" en caja y el cupón dice "VERANO25".
+  static String normalizeCode(String? code) =>
+      (code ?? '').trim().toUpperCase();
+
+  /// Valida un código presentado en caja sin exigir un cliente seleccionado
+  /// (issue #946): existencia, estado activo, vigencia (fechas y horario) y
+  /// monto mínimo de la promoción que lo porta.
+  PromotionCodeValidation validateCode({
+    required String code,
+    required List<Promotion> promotions,
+    DateTime? currentTime,
+    double? orderTotal,
+  }) {
+    final normalized = normalizeCode(code);
+    if (normalized.isEmpty) {
+      return const PromotionCodeValidation.rejected(
+        PromotionCodeRejection.notFound,
+      );
+    }
+
+    Promotion? match;
+    for (final promo in promotions) {
+      if (normalizeCode(promo.code) == normalized) {
+        match = promo;
+        break;
+      }
+    }
+    if (match == null) {
+      return const PromotionCodeValidation.rejected(
+        PromotionCodeRejection.notFound,
+      );
+    }
+    // Un código colgado de una promoción global o de cliente no es un código
+    // portador: no se canjea en caja sin cliente.
+    if (match.restrictionType != 'bearer') {
+      return const PromotionCodeValidation.rejected(
+        PromotionCodeRejection.notBearer,
+      );
+    }
+    if (!match.isActive) {
+      return const PromotionCodeValidation.rejected(
+        PromotionCodeRejection.inactive,
+      );
+    }
+
+    final now = currentTime ?? DateTime.now();
+    final nowMillis = now.millisecondsSinceEpoch;
+    if (match.startDate != null && nowMillis < match.startDate!) {
+      return const PromotionCodeValidation.rejected(
+        PromotionCodeRejection.notStarted,
+      );
+    }
+    if (match.endDate != null && nowMillis > match.endDate!) {
+      return const PromotionCodeValidation.rejected(
+        PromotionCodeRejection.expired,
+      );
+    }
+    if (!_isWithinSchedule(match, now)) {
+      return const PromotionCodeValidation.rejected(
+        PromotionCodeRejection.outOfSchedule,
+      );
+    }
+    if (orderTotal != null &&
+        match.minOrderAmount > 0 &&
+        orderTotal < match.minOrderAmount) {
+      return const PromotionCodeValidation.rejected(
+        PromotionCodeRejection.minOrderNotMet,
+      );
+    }
+
+    return PromotionCodeValidation.valid(match);
+  }
+
   PromotionEvaluationResult evaluate({
     required List<CartItem> cart,
     required List<Promotion> promotions,
     DateTime? currentTime,
     String? selectedCustomerId, // cliente/empresa seleccionado en la venta
+    // Issue #946: códigos que el cliente presentó en caja. Una promoción con
+    // restrictionType == 'bearer' se aplica SOLO si su código está aquí; el
+    // resto de promociones se evalúa igual que siempre.
+    Set<String> presentedCodes = const <String>{},
   }) {
     if (cart.isEmpty || promotions.isEmpty) {
       return PromotionEvaluationResult.empty;
     }
 
+    final normalizedPresented =
+        presentedCodes.map(normalizeCode).where((c) => c.isNotEmpty).toSet();
     final now = currentTime ?? DateTime.now();
     final grossOrderTotal = cart.fold(
       0.0,
@@ -76,6 +187,14 @@ class PromotionsEngine {
     final List<AppliedPromotionInfo> appliedList = [];
 
     for (final promo in eligiblePromotions) {
+      final isBearer = promo.restrictionType == 'bearer';
+      // #946: un código portador nunca se aplica solo. Sin el código
+      // presentado la promoción no existe para esta venta, sea cual sea su
+      // tipo (un percentageDiscount bearer no es un descuento global).
+      if (isBearer &&
+          !normalizedPresented.contains(normalizeCode(promo.code))) {
+        continue;
+      }
       double discountForThisPromo = 0.0;
 
       switch (promo.type) {
@@ -160,9 +279,16 @@ class PromotionsEngine {
           // Convenio individual: solo aplica si el cliente seleccionado en
           // la venta es el target del convenio. El descuento se aplica como
           // porcentaje (discountValue = 0..100) sobre las líneas del carrito.
-          final targetCustomerId = promo.targetCustomerId;
-          if (targetCustomerId == null || targetCustomerId.isEmpty) break;
-          if (selectedCustomerId == null || selectedCustomerId != targetCustomerId) break;
+          // #946: un convenio con alcance bearer no tiene cliente: lo canjea
+          // cualquiera que presente el código.
+          if (!isBearer) {
+            final targetCustomerId = promo.targetCustomerId;
+            if (targetCustomerId == null || targetCustomerId.isEmpty) break;
+            if (selectedCustomerId == null ||
+                selectedCustomerId != targetCustomerId) {
+              break;
+            }
+          }
           if (promo.discountValue <= 0 || promo.discountValue > 100) break;
 
           final pct = (promo.discountValue / 100.0).clamp(0.0, 1.0);

@@ -21,7 +21,7 @@ class Promotion with _$Promotion {
     String? targetCategoryId,
     String? targetCustomerId, // FK a customer cuando es convenio individual
     String? code, // código corto de referencia interna del convenio
-    String? restrictionType, // 'global' | 'customer'
+    String? restrictionType, // 'global' | 'customer' | 'bearer' (#946)
     @Default(0) int usedCount, // usos consumidos del convenio
     @Default(0) int buyQuantity,
     @Default(0) int getQuantity,
