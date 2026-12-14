@@ -19,6 +19,9 @@ export interface Promotion {
   code?: string | null;
   restriction_type?: 'global' | 'customer' | 'bearer' | null;
   used_count?: number;
+  // Issue #947: cap of uses per promotion. null = ilimitado (the column is
+  // nullable and absent means the same on the wire).
+  max_uses?: number | null;
   buy_quantity: number;
   get_quantity: number;
   discount_value: number;
@@ -52,6 +55,9 @@ export interface CreatePromotionDto {
   // 'global' (aplica a cualquier cliente) o 'customer' (solo al
   // target_customer_id). Default 'global'.
   restriction_type?: 'global' | 'customer' | 'bearer' | null;
+  // Issue #947: cap of uses per promotion (null = ilimitado). Mirrors the
+  // backend DTO (@IsOptional @IsInt @Min(1)); the backend column is nullable.
+  max_uses?: number | null;
   buy_quantity?: number;
   get_quantity?: number;
   discount_value?: number;
@@ -76,6 +82,9 @@ export interface UpdatePromotionDto {
   target_customer_id?: string | null;
   code?: string | null;
   restriction_type?: 'global' | 'customer' | 'bearer' | null;
+  // Issue #947: cap of uses. An explicit null on a partial patch clears the
+  // cap (unlimited), same "clear" contract as start_date/end_date.
+  max_uses?: number | null;
   buy_quantity?: number;
   get_quantity?: number;
   discount_value?: number;
