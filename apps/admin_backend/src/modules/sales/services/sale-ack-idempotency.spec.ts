@@ -592,4 +592,69 @@ describe('Slice 7B: Backend sale ACK, idempotency, and legacy classification', (
     const replay = await service.syncBatch(tenantId, [rec]);
     expect(replay.results[0].status).toBe('DUPLICATE');
   });
+
+  // Issue #1124: the apply path stamps the resolved inventory snapshot so it
+  // is PERSISTED, but it must never rewrite what the caller sent — the
+  // receipt hashed that original payload, so a rewritten record turns a
+  // plain outbox retry into IDEMPOTENCY_MISMATCH.
+  it('issue #1124: no muta el record del llamador (con campos anidados) y el replay del mismo objeto es duplicado', async () => {
+    const rec = makeRecord('immut-1124-nested', [
+      {
+        ...makeLegItem('item-1', 'prod-direct-1', 1),
+        discountOrigin: { manual: 5 },
+        modifiers: [
+          {
+            name: 'extra',
+            extraPrice: 1,
+            quantity: 1,
+            optionId: 'opt-1',
+            inventoryEffect: 'NONE',
+          },
+        ],
+      },
+    ]);
+    const before = JSON.stringify(rec);
+    const expectedHash = calculateSyncPayloadHash(rec);
+
+    const first = await service.syncBatch(tenantId, [rec]);
+    expect(first.processed).toBe(1);
+    expect(JSON.stringify(rec)).toBe(before);
+    expect((rec.invoice.items[0] as any).inventorySnapshot).toBeUndefined();
+
+    const persisted = savedInvoiceItems.find(
+      (item) => item.inventorySnapshot !== undefined,
+    );
+    expect(persisted.inventorySnapshotVersion).toBe('LEGACY_SYNC_TIME_V1');
+
+    const receipt = savedReceipts.find(
+      (r) => r.idempotency_key === 'immut-1124-nested',
+    );
+    expect(receipt.payload_hash).toBe(expectedHash);
+
+    const replay = await service.syncBatch(tenantId, [rec]);
+    expect(replay.results[0].status).toBe('DUPLICATE');
+    expect(replay.duplicates).toBe(1);
+  });
+
+  it('issue #1124: un SALE_CANCEL legacy tampoco muta el record y persiste su snapshot NO_IMPACT', async () => {
+    const rec = makeRecord(
+      'immut-1124-cancel',
+      [makeLegItem('item-1', 'prod-simple-1', 1)],
+      { documentType: 'SALE_CANCEL' },
+    );
+    const before = JSON.stringify(rec);
+
+    const res = await service.syncBatch(tenantId, [rec]);
+    expect(res.processed).toBe(1);
+    expect(JSON.stringify(rec)).toBe(before);
+    expect((rec.invoice.items[0] as any).inventorySnapshot).toBeUndefined();
+
+    const persisted = savedInvoiceItems.find(
+      (item) => item.inventorySnapshot !== undefined,
+    );
+    expect(persisted.inventorySnapshot.disposition).toBe('NO_IMPACT');
+    expect(persisted.inventorySnapshot.reasonCode).toBe(
+      'NO_EXPLICIT_INSUMO_MAPPING',
+    );
+  });
 });
