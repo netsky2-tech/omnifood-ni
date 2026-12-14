@@ -7,6 +7,8 @@ Versión 1.4 · 18/11/2026
 Separar explícitamente **investigación, estrategia, definición del brief, creación, crítica adversarial, dirección de arte, entregable estandarizado pre-render (CREATIVE PRODUCTION BRIEF en 6 secciones), ejecución programática (Remotion + Three.js), revisión comercial y analítica post-publicación en bucle cerrado**, operando mediante **cuatro roles agénticos separados** en lugar de un único agente creativo monolítico. Ninguna pieza entra a guion sin un **Creative Brief** de 9 puntos, ninguna activa **Remotion** o **Three.js** sin emitir el **CREATIVE PRODUCTION BRIEF** firmado por los 4 roles, ninguna entra a render sin pasar al **Creative Critic**, y ninguna publicación se juzga exitosa por reproducciones vanidosas.
 
 Conecta directamente con:
+- [Estrategia Integral de Marketing Digital 2026](./estrategia_integral_marketing_digital_2026_v1.0.md) *(referencia maestra obligatoria de algoritmos, retención 0–2s, SEO/GEO y arquitectura programática)*
+- [Plan semanal activo (Semana 8 · 14–20/12)](./plan_semana_14_al_20_dic_2026_v1.0.md) *(terna semanal, experimentos y restricciones vigentes)*
 - [Sistema de producción de contenido (5 Ejes y Matriz)](./nhilos_content_system_v1.0.md)
 - [Principios de experiencia de marca](../nhilos_brand_experience_principles_v1.0.md)
 - [Auditoría de claims OD-02](../branding/claims/product_claim_audit_od02_v1.3.md)
@@ -28,6 +30,8 @@ Un único agente creativo tiende a justificar sus propias ideas, diluir el porqu
 | **Creative Critic** (`creative-critic`) | **Cuestiona y valida antes de producir.** | Compuerta 1 (post-FASE 03), Compuerta 2 (post-FASE 04) y FASE 05 · CREATIVE REVIEW (`PRE-RENDER` + `POST-RENDER`) | `creative-critic`, `creative-content-review`, `video-understand` | **6. Validación** (veredicto y lista de correcciones) | **Prohibido crear conceptos, guiones o escenas de reemplazo.** Solo interroga, veta (`KILL_OR_CUT` / `CORRECTION_LIST`) o aprueba (`PASS_TO_PRODUCTION` / `APPROVED`). |
 
 ### Secuencia obligatoria de relevo y veto entre los 4 roles
+
+> **Regla previa obligatoria:** Antes de iniciar cualquier pieza para redes, los 4 roles (`Marketing Strategist`, `Creative Strategist`, `Art Director`, `Creative Critic`) deben consultar y alinear sus decisiones con [estrategia_integral_marketing_digital_2026_v1.0.md](./estrategia_integral_marketing_digital_2026_v1.0.md) y con el plan semanal activo (`docs/nhilos/content/plan_semana_*.md`), complementando las reglas de retención/algoritmo del informe con la terna y experimentos de la semana.
 
 1. **`Marketing Strategist`** investiga (`FASE 01`), fija estrategia/rotación (`FASE 02`), cierra los 9 puntos en `creative-brief-director` y bloquea la **Sección 1 (`1. Estrategia`)** del **CREATIVE PRODUCTION BRIEF**.
 2. **`Creative Strategist`** recibe la Sección 1 cerrada, diseña conceptos, 3 pares `[Hook Verbal + Hook Visual]` y el guion en 3 pistas + storyboard agnóstico, entregando las **Secciones 2 (`Concepto creativo`) y 3 (`Guion`)**.

@@ -4,7 +4,11 @@ Una línea por publicación. Existe porque las métricas llegan como "Video 1, V
 Video 3" y sin este registro no se pueden pegar a un tema, y entonces la semana no
 enseña nada.
 
-Campos: fecha · red · archivo · gancho visible en el primer segundo · CTA · métricas.
+Campos: fecha · **hora** · red · archivo · gancho visible en el primer segundo · CTA · métricas.
+
+La **hora** es la de publicación en zona de Nicaragua (CST, UTC−6) y es obligatoria desde
+el 12/12/2026: sin ella no se puede atribuir el engagement al horario. Ver
+[Prueba controlada · horario IG/FB (2 semanas)](#prueba-controlada--horario-igfb-2-semanas).
 
 ## Semana del 16 al 22 de noviembre
 
@@ -461,3 +465,30 @@ Medición orgánica Google (GSC API vía `C:\work\gsc-local-mcp\service-account.
 | **Acumulado 28 días (09/11–06/12)** | **3 clics, 57 impresiones** · CTR `5.3%` · posición media `6.7` (`9` URLs con visibilidad) |
 
 - **Hallazgo clave:** Primeras 4 consultas comerciales legibles en GSC (superando el umbral de privacidad), todas en Página 1 (`pos 8–10`) para restaurante/facturación; `soho.nhilospos.com` apareció con `7i` en 28 días, motivando `noindex` en `owner_dashboard` y mejora de `<title>`/`meta description` en `/inventario/`, `/facturacion-dgi/` y `/software-pos/restaurantes/`.
+
+## Prueba controlada · horario IG/FB (2 semanas)
+
+Objetivo: decidir con datos si Instagram y Facebook rinden más publicando **6:30–7:00 PM**
+(la ventana en que hoy trabaja TikTok) que en el horario histórico **9–11 AM**.
+
+Motivo: el registro no guardaba hora y todo el baseline de IG/FB es de mañana
+(alcance IG promedio `13,7`, `0` guardados, `0` comentarios en la Semana 6). El bloque
+nocturno no existe todavía; sin medirlo, la intuición no se puede sostener.
+
+| Elemento | Definición |
+|---|---|
+| **Variable** | Hora de publicación: `6:30–7:00 PM` (tratamiento) vs. `9–11 AM` (baseline histórico) |
+| **Constante** | Misma pieza al mismo tiempo en TikTok, IG y FB; mismo formato y CTA por día |
+| **Duración** | 2 semanas de tratamiento: Semana 7 (`15–21/12`) y Semana 8 (`22–28/12`) |
+| **Métrica primaria** | Alcance promedio por pieza en IG (baseline `13,7`) |
+| **Secundarias** | Guardados/comentarios IG (baseline `0/0`), reacciones FB, % de vistas por Historias, seguidores |
+| **Registro** | Campo `hora` obligatorio en cada línea; sin hora, la pieza no entra al análisis |
+
+- **Regla de decisión (direccional, no significancia):** con ~9 seguidores y alcance de
+  `10–30`, la muestra es ruidosa y no se exige test estadístico. Se mantiene el horario
+  nocturno si al cierre de la Semana 8 el alcance promedio de IG sube **≥20%** sobre `13,7`
+  **y** guardados/comentarios no caen. Si no hay cambio, se concluye que la hora no es el
+  lever y se ataca distribución/formato (carrusel de 3 láminas + Historias).
+- **Confound declarado:** si el bloque nocturno coincide con un cambio de formato, de
+  audiencia o con temporada navideña, la comparación se rompe; se anota en la línea de la
+  pieza y se ajusta la lectura.
