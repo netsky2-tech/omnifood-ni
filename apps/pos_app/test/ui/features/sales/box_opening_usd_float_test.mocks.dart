@@ -3,38 +3,43 @@
 // Do not manually edit this file.
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-import 'dart:async' as _i17;
-import 'dart:ui' as _i22;
+import 'dart:async' as _i19;
+import 'dart:ui' as _i26;
 
 import 'package:mockito/mockito.dart' as _i1;
-import 'package:mockito/src/dummies.dart' as _i12;
-import 'package:pos_app/data/daos/sales/cash_movement_dao.dart' as _i9;
-import 'package:pos_app/data/daos/sales/cashier_session_dao.dart' as _i8;
-import 'package:pos_app/data/models/sales/cash_movement_entity.dart' as _i25;
-import 'package:pos_app/data/models/sales/cashier_session_entity.dart' as _i24;
-import 'package:pos_app/domain/models/config/tax_regime.dart' as _i18;
+import 'package:mockito/src/dummies.dart' as _i14;
+import 'package:pos_app/data/daos/sales/cash_movement_dao.dart' as _i11;
+import 'package:pos_app/data/daos/sales/cashier_session_dao.dart' as _i10;
+import 'package:pos_app/data/models/sales/cash_movement_entity.dart' as _i29;
+import 'package:pos_app/data/models/sales/cashier_session_entity.dart' as _i28;
+import 'package:pos_app/data/models/sales/restaurant_table_entity.dart' as _i21;
+import 'package:pos_app/data/models/user_entity.dart' as _i22;
+import 'package:pos_app/domain/models/config/tax_regime.dart' as _i20;
 import 'package:pos_app/domain/models/config/tenant_operation_mode.dart'
-    as _i11;
+    as _i13;
 import 'package:pos_app/domain/models/customer/customer.dart' as _i6;
-import 'package:pos_app/domain/models/inventory/product.dart' as _i14;
-import 'package:pos_app/domain/models/sales/cart_item.dart' as _i13;
-import 'package:pos_app/domain/models/sales/cashier_session.dart' as _i19;
-import 'package:pos_app/domain/models/sales/hold_ticket.dart' as _i16;
-import 'package:pos_app/domain/models/sales/payment.dart' as _i20;
-import 'package:pos_app/domain/models/sales/promotion.dart' as _i15;
-import 'package:pos_app/domain/models/user.dart' as _i26;
+import 'package:pos_app/domain/models/inventory/product.dart' as _i16;
+import 'package:pos_app/domain/models/sales/cart_item.dart' as _i15;
+import 'package:pos_app/domain/models/sales/cashier_session.dart' as _i23;
+import 'package:pos_app/domain/models/sales/hold_ticket.dart' as _i8;
+import 'package:pos_app/domain/models/sales/payment.dart' as _i24;
+import 'package:pos_app/domain/models/sales/promotion.dart' as _i17;
+import 'package:pos_app/domain/models/user.dart' as _i30;
 import 'package:pos_app/domain/repositories/sales/sales_repository.dart'
-    as _i21;
+    as _i25;
 import 'package:pos_app/domain/services/config/business_mode_evaluator.dart'
     as _i3;
+import 'package:pos_app/domain/services/inventory/theoretical_availability_calculator.dart'
+    as _i18;
 import 'package:pos_app/domain/services/sales/invoice_fiscal_calculator.dart'
     as _i2;
 import 'package:pos_app/domain/services/sales/loyalty_service.dart' as _i5;
 import 'package:pos_app/domain/services/sales/split_bill_engine.dart' as _i7;
+import 'package:pos_app/domain/services/sales/table_order_service.dart' as _i9;
 import 'package:pos_app/domain/services/sales/tip_engine.dart' as _i4;
 import 'package:pos_app/presentation/features/sales/view_models/sale_view_model.dart'
-    as _i10;
-import 'package:pos_app/ui/features/cash/cash_shift_view_model.dart' as _i23;
+    as _i12;
+import 'package:pos_app/ui/features/cash/cash_shift_view_model.dart' as _i27;
 
 // ignore_for_file: type=lint
 // ignore_for_file: avoid_redundant_argument_values
@@ -114,9 +119,8 @@ class _FakeSplitBillResult_5 extends _i1.SmartFake
         );
 }
 
-class _FakeCashierSessionDao_6 extends _i1.SmartFake
-    implements _i8.CashierSessionDao {
-  _FakeCashierSessionDao_6(
+class _FakeHoldTicket_6 extends _i1.SmartFake implements _i8.HoldTicket {
+  _FakeHoldTicket_6(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -125,9 +129,31 @@ class _FakeCashierSessionDao_6 extends _i1.SmartFake
         );
 }
 
-class _FakeCashMovementDao_7 extends _i1.SmartFake
-    implements _i9.CashMovementDao {
-  _FakeCashMovementDao_7(
+class _FakeSplitOrderResult_7 extends _i1.SmartFake
+    implements _i9.SplitOrderResult {
+  _FakeSplitOrderResult_7(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
+class _FakeCashierSessionDao_8 extends _i1.SmartFake
+    implements _i10.CashierSessionDao {
+  _FakeCashierSessionDao_8(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
+class _FakeCashMovementDao_9 extends _i1.SmartFake
+    implements _i11.CashMovementDao {
+  _FakeCashMovementDao_9(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -139,7 +165,7 @@ class _FakeCashMovementDao_7 extends _i1.SmartFake
 /// A class which mocks [SaleViewModel].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
+class MockSaleViewModel extends _i1.Mock implements _i12.SaleViewModel {
   @override
   bool get lastVoidPrintSucceeded => (super.noSuchMethod(
         Invocation.getter(#lastVoidPrintSucceeded),
@@ -148,11 +174,11 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       ) as bool);
 
   @override
-  _i10.VoidCopyPrintOutcome get lastVoidCopyPrintOutcome => (super.noSuchMethod(
+  _i12.VoidCopyPrintOutcome get lastVoidCopyPrintOutcome => (super.noSuchMethod(
         Invocation.getter(#lastVoidCopyPrintOutcome),
-        returnValue: _i10.VoidCopyPrintOutcome.printed,
-        returnValueForMissingStub: _i10.VoidCopyPrintOutcome.printed,
-      ) as _i10.VoidCopyPrintOutcome);
+        returnValue: _i12.VoidCopyPrintOutcome.printed,
+        returnValueForMissingStub: _i12.VoidCopyPrintOutcome.printed,
+      ) as _i12.VoidCopyPrintOutcome);
 
   @override
   bool get lastReprintPrintSucceeded => (super.noSuchMethod(
@@ -183,11 +209,11 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       ) as double);
 
   @override
-  _i11.TenantOperationMode get operationMode => (super.noSuchMethod(
+  _i13.TenantOperationMode get operationMode => (super.noSuchMethod(
         Invocation.getter(#operationMode),
-        returnValue: _i11.TenantOperationMode.foodparkQsr,
-        returnValueForMissingStub: _i11.TenantOperationMode.foodparkQsr,
-      ) as _i11.TenantOperationMode);
+        returnValue: _i13.TenantOperationMode.foodparkQsr,
+        returnValueForMissingStub: _i13.TenantOperationMode.foodparkQsr,
+      ) as _i13.TenantOperationMode);
 
   @override
   bool get isFoodParkQsr => (super.noSuchMethod(
@@ -276,11 +302,11 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
   @override
   String get checkoutFxMode => (super.noSuchMethod(
         Invocation.getter(#checkoutFxMode),
-        returnValue: _i12.dummyValue<String>(
+        returnValue: _i14.dummyValue<String>(
           this,
           Invocation.getter(#checkoutFxMode),
         ),
-        returnValueForMissingStub: _i12.dummyValue<String>(
+        returnValueForMissingStub: _i14.dummyValue<String>(
           this,
           Invocation.getter(#checkoutFxMode),
         ),
@@ -296,50 +322,50 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
   @override
   String get activeCheckoutRateLabel => (super.noSuchMethod(
         Invocation.getter(#activeCheckoutRateLabel),
-        returnValue: _i12.dummyValue<String>(
+        returnValue: _i14.dummyValue<String>(
           this,
           Invocation.getter(#activeCheckoutRateLabel),
         ),
-        returnValueForMissingStub: _i12.dummyValue<String>(
+        returnValueForMissingStub: _i14.dummyValue<String>(
           this,
           Invocation.getter(#activeCheckoutRateLabel),
         ),
       ) as String);
 
   @override
-  List<_i13.CartItem> get cart => (super.noSuchMethod(
+  List<_i15.CartItem> get cart => (super.noSuchMethod(
         Invocation.getter(#cart),
-        returnValue: <_i13.CartItem>[],
-        returnValueForMissingStub: <_i13.CartItem>[],
-      ) as List<_i13.CartItem>);
+        returnValue: <_i15.CartItem>[],
+        returnValueForMissingStub: <_i15.CartItem>[],
+      ) as List<_i15.CartItem>);
 
   @override
-  List<_i14.Product> get products => (super.noSuchMethod(
+  List<_i16.Product> get products => (super.noSuchMethod(
         Invocation.getter(#products),
-        returnValue: <_i14.Product>[],
-        returnValueForMissingStub: <_i14.Product>[],
-      ) as List<_i14.Product>);
+        returnValue: <_i16.Product>[],
+        returnValueForMissingStub: <_i16.Product>[],
+      ) as List<_i16.Product>);
 
   @override
-  List<_i15.Promotion> get promotions => (super.noSuchMethod(
+  List<_i17.Promotion> get promotions => (super.noSuchMethod(
         Invocation.getter(#promotions),
-        returnValue: <_i15.Promotion>[],
-        returnValueForMissingStub: <_i15.Promotion>[],
-      ) as List<_i15.Promotion>);
+        returnValue: <_i17.Promotion>[],
+        returnValueForMissingStub: <_i17.Promotion>[],
+      ) as List<_i17.Promotion>);
 
   @override
-  List<_i15.Promotion> get allPromotions => (super.noSuchMethod(
+  List<_i17.Promotion> get allPromotions => (super.noSuchMethod(
         Invocation.getter(#allPromotions),
-        returnValue: <_i15.Promotion>[],
-        returnValueForMissingStub: <_i15.Promotion>[],
-      ) as List<_i15.Promotion>);
+        returnValue: <_i17.Promotion>[],
+        returnValueForMissingStub: <_i17.Promotion>[],
+      ) as List<_i17.Promotion>);
 
   @override
-  List<_i16.HoldTicket> get holdTickets => (super.noSuchMethod(
+  List<_i8.HoldTicket> get holdTickets => (super.noSuchMethod(
         Invocation.getter(#holdTickets),
-        returnValue: <_i16.HoldTicket>[],
-        returnValueForMissingStub: <_i16.HoldTicket>[],
-      ) as List<_i16.HoldTicket>);
+        returnValue: <_i8.HoldTicket>[],
+        returnValueForMissingStub: <_i8.HoldTicket>[],
+      ) as List<_i8.HoldTicket>);
 
   @override
   bool get isGlobalTaxExempt => (super.noSuchMethod(
@@ -358,11 +384,11 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
   @override
   String get searchQuery => (super.noSuchMethod(
         Invocation.getter(#searchQuery),
-        returnValue: _i12.dummyValue<String>(
+        returnValue: _i14.dummyValue<String>(
           this,
           Invocation.getter(#searchQuery),
         ),
-        returnValueForMissingStub: _i12.dummyValue<String>(
+        returnValueForMissingStub: _i14.dummyValue<String>(
           this,
           Invocation.getter(#searchQuery),
         ),
@@ -474,6 +500,13 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       ) as double);
 
   @override
+  Set<String> get presentedPromotionCodes => (super.noSuchMethod(
+        Invocation.getter(#presentedPromotionCodes),
+        returnValue: <String>{},
+        returnValueForMissingStub: <String>{},
+      ) as Set<String>);
+
+  @override
   double get totalDiscounts => (super.noSuchMethod(
         Invocation.getter(#totalDiscounts),
         returnValue: 0.0,
@@ -549,11 +582,28 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       ) as double);
 
   @override
-  List<_i14.Product> get filteredProducts => (super.noSuchMethod(
+  Map<String, _i18.ProductTheoreticalAvailability> get productAvailability =>
+      (super.noSuchMethod(
+        Invocation.getter(#productAvailability),
+        returnValue: <String, _i18.ProductTheoreticalAvailability>{},
+        returnValueForMissingStub: <String,
+            _i18.ProductTheoreticalAvailability>{},
+      ) as Map<String, _i18.ProductTheoreticalAvailability>);
+
+  @override
+  List<_i18.CheckoutBottleneckItem> get checkoutBottlenecks =>
+      (super.noSuchMethod(
+        Invocation.getter(#checkoutBottlenecks),
+        returnValue: <_i18.CheckoutBottleneckItem>[],
+        returnValueForMissingStub: <_i18.CheckoutBottleneckItem>[],
+      ) as List<_i18.CheckoutBottleneckItem>);
+
+  @override
+  List<_i16.Product> get filteredProducts => (super.noSuchMethod(
         Invocation.getter(#filteredProducts),
-        returnValue: <_i14.Product>[],
-        returnValueForMissingStub: <_i14.Product>[],
-      ) as List<_i14.Product>);
+        returnValue: <_i16.Product>[],
+        returnValueForMissingStub: <_i16.Product>[],
+      ) as List<_i16.Product>);
 
   @override
   bool get isProcessingSale => (super.noSuchMethod(
@@ -588,15 +638,15 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       );
 
   @override
-  _i17.Future<_i6.Customer?> identifyCustomer(String? input) =>
+  _i19.Future<_i6.Customer?> identifyCustomer(String? input) =>
       (super.noSuchMethod(
         Invocation.method(
           #identifyCustomer,
           [input],
         ),
-        returnValue: _i17.Future<_i6.Customer?>.value(),
-        returnValueForMissingStub: _i17.Future<_i6.Customer?>.value(),
-      ) as _i17.Future<_i6.Customer?>);
+        returnValue: _i19.Future<_i6.Customer?>.value(),
+        returnValueForMissingStub: _i19.Future<_i6.Customer?>.value(),
+      ) as _i19.Future<_i6.Customer?>);
 
   @override
   void selectReward(String? rewardId) => super.noSuchMethod(
@@ -654,15 +704,15 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       );
 
   @override
-  _i17.Future<void> selectCustomer(_i6.Customer? customer) =>
+  _i19.Future<void> selectCustomer(_i6.Customer? customer) =>
       (super.noSuchMethod(
         Invocation.method(
           #selectCustomer,
           [customer],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
   void clearCustomer() => super.noSuchMethod(
@@ -724,19 +774,19 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       );
 
   @override
-  _i17.Future<List<_i6.Customer>> searchCustomers(String? query) =>
+  _i19.Future<List<_i6.Customer>> searchCustomers(String? query) =>
       (super.noSuchMethod(
         Invocation.method(
           #searchCustomers,
           [query],
         ),
-        returnValue: _i17.Future<List<_i6.Customer>>.value(<_i6.Customer>[]),
+        returnValue: _i19.Future<List<_i6.Customer>>.value(<_i6.Customer>[]),
         returnValueForMissingStub:
-            _i17.Future<List<_i6.Customer>>.value(<_i6.Customer>[]),
-      ) as _i17.Future<List<_i6.Customer>>);
+            _i19.Future<List<_i6.Customer>>.value(<_i6.Customer>[]),
+      ) as _i19.Future<List<_i6.Customer>>);
 
   @override
-  _i17.Future<List<_i6.Customer>> loadMoreCustomers({
+  _i19.Future<List<_i6.Customer>> loadMoreCustomers({
     required int? offset,
     int? limit = 50,
   }) =>
@@ -749,13 +799,13 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
             #limit: limit,
           },
         ),
-        returnValue: _i17.Future<List<_i6.Customer>>.value(<_i6.Customer>[]),
+        returnValue: _i19.Future<List<_i6.Customer>>.value(<_i6.Customer>[]),
         returnValueForMissingStub:
-            _i17.Future<List<_i6.Customer>>.value(<_i6.Customer>[]),
-      ) as _i17.Future<List<_i6.Customer>>);
+            _i19.Future<List<_i6.Customer>>.value(<_i6.Customer>[]),
+      ) as _i19.Future<List<_i6.Customer>>);
 
   @override
-  _i17.Future<_i6.Customer> createExpressCustomer({
+  _i19.Future<_i6.Customer> createExpressCustomer({
     required String? name,
     String? taxId,
     String? phone,
@@ -776,7 +826,7 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
             #customerType: customerType,
           },
         ),
-        returnValue: _i17.Future<_i6.Customer>.value(_FakeCustomer_4(
+        returnValue: _i19.Future<_i6.Customer>.value(_FakeCustomer_4(
           this,
           Invocation.method(
             #createExpressCustomer,
@@ -792,7 +842,7 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
           ),
         )),
         returnValueForMissingStub:
-            _i17.Future<_i6.Customer>.value(_FakeCustomer_4(
+            _i19.Future<_i6.Customer>.value(_FakeCustomer_4(
           this,
           Invocation.method(
             #createExpressCustomer,
@@ -807,40 +857,40 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
             },
           ),
         )),
-      ) as _i17.Future<_i6.Customer>);
+      ) as _i19.Future<_i6.Customer>);
 
   @override
-  _i17.Future<void> loadTenantConfig() => (super.noSuchMethod(
+  _i19.Future<void> loadTenantConfig() => (super.noSuchMethod(
         Invocation.method(
           #loadTenantConfig,
           [],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  _i17.Future<void> loadDiscountCaps() => (super.noSuchMethod(
+  _i19.Future<void> loadDiscountCaps() => (super.noSuchMethod(
         Invocation.method(
           #loadDiscountCaps,
           [],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  _i17.Future<void> refreshTerminalCajaLabel() => (super.noSuchMethod(
+  _i19.Future<void> refreshTerminalCajaLabel() => (super.noSuchMethod(
         Invocation.method(
           #refreshTerminalCajaLabel,
           [],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  void setCompanyTaxRegime(_i18.TaxRegime? regime) => super.noSuchMethod(
+  void setCompanyTaxRegime(_i20.TaxRegime? regime) => super.noSuchMethod(
         Invocation.method(
           #setCompanyTaxRegime,
           [regime],
@@ -849,24 +899,24 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       );
 
   @override
-  _i17.Future<void> loadCompanyTaxRegime() => (super.noSuchMethod(
+  _i19.Future<void> loadCompanyTaxRegime() => (super.noSuchMethod(
         Invocation.method(
           #loadCompanyTaxRegime,
           [],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  _i17.Future<void> loadExchangeRates() => (super.noSuchMethod(
+  _i19.Future<void> loadExchangeRates() => (super.noSuchMethod(
         Invocation.method(
           #loadExchangeRates,
           [],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
   void clearCheckoutError() => super.noSuchMethod(
@@ -905,17 +955,17 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       );
 
   @override
-  _i17.Future<void> reloadOperatorContext() => (super.noSuchMethod(
+  _i19.Future<void> reloadOperatorContext() => (super.noSuchMethod(
         Invocation.method(
           #reloadOperatorContext,
           [],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  double getCartItemLineAmount(_i13.CartItem? item) => (super.noSuchMethod(
+  double getCartItemLineAmount(_i15.CartItem? item) => (super.noSuchMethod(
         Invocation.method(
           #getCartItemLineAmount,
           [item],
@@ -1009,24 +1059,52 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       );
 
   @override
-  _i17.Future<void> loadPromotions() => (super.noSuchMethod(
+  _i19.Future<void> loadPromotions() => (super.noSuchMethod(
         Invocation.method(
           #loadPromotions,
           [],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  _i17.Future<void> loadProducts() => (super.noSuchMethod(
+  String? applyPromotionCode(String? rawCode) => (super.noSuchMethod(
+        Invocation.method(
+          #applyPromotionCode,
+          [rawCode],
+        ),
+        returnValueForMissingStub: null,
+      ) as String?);
+
+  @override
+  void removePromotionCode(String? rawCode) => super.noSuchMethod(
+        Invocation.method(
+          #removePromotionCode,
+          [rawCode],
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  _i19.Future<void> refreshTheoreticalAvailability() => (super.noSuchMethod(
+        Invocation.method(
+          #refreshTheoreticalAvailability,
+          [],
+        ),
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
+
+  @override
+  _i19.Future<void> loadProducts() => (super.noSuchMethod(
         Invocation.method(
           #loadProducts,
           [],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
   void setSearchQuery(String? query) => super.noSuchMethod(
@@ -1038,27 +1116,27 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       );
 
   @override
-  _i17.Future<void> searchAndAddToCart(String? code) => (super.noSuchMethod(
+  _i19.Future<void> searchAndAddToCart(String? code) => (super.noSuchMethod(
         Invocation.method(
           #searchAndAddToCart,
           [code],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  _i17.Future<void> loadHoldTickets() => (super.noSuchMethod(
+  _i19.Future<void> loadHoldTickets() => (super.noSuchMethod(
         Invocation.method(
           #loadHoldTickets,
           [],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  _i17.Future<void> holdCurrentTicket(
+  _i19.Future<void> holdCurrentTicket(
     String? name, {
     String? tableId,
     String? areaId,
@@ -1078,20 +1156,19 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
             #guestCount: guestCount,
           },
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  _i17.Future<void> recallTicket(_i16.HoldTicket? ticket) =>
-      (super.noSuchMethod(
+  _i19.Future<void> recallTicket(_i8.HoldTicket? ticket) => (super.noSuchMethod(
         Invocation.method(
           #recallTicket,
           [ticket],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
   void cancelLoadedHoldTicket() => super.noSuchMethod(
@@ -1103,31 +1180,201 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       );
 
   @override
-  _i17.Future<void> abandonHoldTicket(_i16.HoldTicket? ticket) =>
+  _i19.Future<void> abandonHoldTicket(_i8.HoldTicket? ticket) =>
       (super.noSuchMethod(
         Invocation.method(
           #abandonHoldTicket,
           [ticket],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  _i17.Future<void> checkActiveSession() => (super.noSuchMethod(
+  _i19.Future<_i8.HoldTicket> mergeHoldTickets({
+    required _i8.HoldTicket? targetTicket,
+    required List<_i8.HoldTicket>? sourceTickets,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #mergeHoldTickets,
+          [],
+          {
+            #targetTicket: targetTicket,
+            #sourceTickets: sourceTickets,
+          },
+        ),
+        returnValue: _i19.Future<_i8.HoldTicket>.value(_FakeHoldTicket_6(
+          this,
+          Invocation.method(
+            #mergeHoldTickets,
+            [],
+            {
+              #targetTicket: targetTicket,
+              #sourceTickets: sourceTickets,
+            },
+          ),
+        )),
+        returnValueForMissingStub:
+            _i19.Future<_i8.HoldTicket>.value(_FakeHoldTicket_6(
+          this,
+          Invocation.method(
+            #mergeHoldTickets,
+            [],
+            {
+              #targetTicket: targetTicket,
+              #sourceTickets: sourceTickets,
+            },
+          ),
+        )),
+      ) as _i19.Future<_i8.HoldTicket>);
+
+  @override
+  _i19.Future<_i8.HoldTicket> transferHoldTicket({
+    required _i8.HoldTicket? ticket,
+    String? targetTableId,
+    bool? clearTable = false,
+    String? waiterId,
+    String? waiterName,
+    bool? clearWaiter = false,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #transferHoldTicket,
+          [],
+          {
+            #ticket: ticket,
+            #targetTableId: targetTableId,
+            #clearTable: clearTable,
+            #waiterId: waiterId,
+            #waiterName: waiterName,
+            #clearWaiter: clearWaiter,
+          },
+        ),
+        returnValue: _i19.Future<_i8.HoldTicket>.value(_FakeHoldTicket_6(
+          this,
+          Invocation.method(
+            #transferHoldTicket,
+            [],
+            {
+              #ticket: ticket,
+              #targetTableId: targetTableId,
+              #clearTable: clearTable,
+              #waiterId: waiterId,
+              #waiterName: waiterName,
+              #clearWaiter: clearWaiter,
+            },
+          ),
+        )),
+        returnValueForMissingStub:
+            _i19.Future<_i8.HoldTicket>.value(_FakeHoldTicket_6(
+          this,
+          Invocation.method(
+            #transferHoldTicket,
+            [],
+            {
+              #ticket: ticket,
+              #targetTableId: targetTableId,
+              #clearTable: clearTable,
+              #waiterId: waiterId,
+              #waiterName: waiterName,
+              #clearWaiter: clearWaiter,
+            },
+          ),
+        )),
+      ) as _i19.Future<_i8.HoldTicket>);
+
+  @override
+  _i19.Future<_i9.SplitOrderResult> splitHoldTicket({
+    required _i8.HoldTicket? ticket,
+    required Set<int>? selectedIndices,
+    required String? firstAccountName,
+    required String? secondAccountName,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #splitHoldTicket,
+          [],
+          {
+            #ticket: ticket,
+            #selectedIndices: selectedIndices,
+            #firstAccountName: firstAccountName,
+            #secondAccountName: secondAccountName,
+          },
+        ),
+        returnValue:
+            _i19.Future<_i9.SplitOrderResult>.value(_FakeSplitOrderResult_7(
+          this,
+          Invocation.method(
+            #splitHoldTicket,
+            [],
+            {
+              #ticket: ticket,
+              #selectedIndices: selectedIndices,
+              #firstAccountName: firstAccountName,
+              #secondAccountName: secondAccountName,
+            },
+          ),
+        )),
+        returnValueForMissingStub:
+            _i19.Future<_i9.SplitOrderResult>.value(_FakeSplitOrderResult_7(
+          this,
+          Invocation.method(
+            #splitHoldTicket,
+            [],
+            {
+              #ticket: ticket,
+              #selectedIndices: selectedIndices,
+              #firstAccountName: firstAccountName,
+              #secondAccountName: secondAccountName,
+            },
+          ),
+        )),
+      ) as _i19.Future<_i9.SplitOrderResult>);
+
+  @override
+  _i19.Future<List<_i21.RestaurantTableEntity>> getTransferableTables(
+          String? currentTableId) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getTransferableTables,
+          [currentTableId],
+        ),
+        returnValue: _i19.Future<List<_i21.RestaurantTableEntity>>.value(
+            <_i21.RestaurantTableEntity>[]),
+        returnValueForMissingStub:
+            _i19.Future<List<_i21.RestaurantTableEntity>>.value(
+                <_i21.RestaurantTableEntity>[]),
+      ) as _i19.Future<List<_i21.RestaurantTableEntity>>);
+
+  @override
+  _i19.Future<List<_i22.UserEntity>> getActiveWaitersForTransfer() =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getActiveWaitersForTransfer,
+          [],
+        ),
+        returnValue:
+            _i19.Future<List<_i22.UserEntity>>.value(<_i22.UserEntity>[]),
+        returnValueForMissingStub:
+            _i19.Future<List<_i22.UserEntity>>.value(<_i22.UserEntity>[]),
+      ) as _i19.Future<List<_i22.UserEntity>>);
+
+  @override
+  _i19.Future<void> checkActiveSession() => (super.noSuchMethod(
         Invocation.method(
           #checkActiveSession,
           [],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  _i17.Future<void> openSession(
+  _i19.Future<void> openSession(
     double? balance, {
     double? balanceUsd = 0.0,
-    _i19.CashSessionModel? tipoModelo = _i19.CashSessionModel.cajaCentral,
+    _i23.CashSessionModel? tipoModelo = _i23.CashSessionModel.cajaCentral,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -1138,16 +1385,16 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
             #tipoModelo: tipoModelo,
           },
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
   void addToCart(
-    _i14.Product? product, {
+    _i16.Product? product, {
     double? quantity = 1.0,
     String? variantId,
-    List<_i14.Modifier>? modifiers = const [],
+    List<_i16.Modifier>? modifiers = const [],
   }) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1166,7 +1413,7 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
   void removeFromCart(
     String? productId, {
     String? variantId,
-    List<_i14.Modifier>? modifiers,
+    List<_i16.Modifier>? modifiers,
   }) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1185,7 +1432,7 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
     String? productId,
     double? quantity, {
     String? variantId,
-    List<_i14.Modifier>? modifiers,
+    List<_i16.Modifier>? modifiers,
   }) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1221,20 +1468,20 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       );
 
   @override
-  _i17.Future<void> finalizeSale(List<_i20.PaymentMethod>? methods) =>
+  _i19.Future<void> finalizeSale(List<_i24.PaymentMethod>? methods) =>
       (super.noSuchMethod(
         Invocation.method(
           #finalizeSale,
           [methods],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  _i17.Future<void> processSale(
-    List<_i20.PaymentMethod>? methods, {
-    List<_i20.Payment>? customPayments,
+  _i19.Future<void> processSale(
+    List<_i24.PaymentMethod>? methods, {
+    List<_i24.Payment>? customPayments,
     String? buzzerNumber,
     String? customerName,
     String? customerTaxId,
@@ -1250,12 +1497,12 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
             #customerTaxId: customerTaxId,
           },
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  _i17.Future<bool> reprintInvoice(
+  _i19.Future<bool> reprintInvoice(
     String? invoiceId,
     String? reasonCode, {
     String? reasonDetail,
@@ -1269,17 +1516,17 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
           ],
           {#reasonDetail: reasonDetail},
         ),
-        returnValue: _i17.Future<bool>.value(false),
-        returnValueForMissingStub: _i17.Future<bool>.value(false),
-      ) as _i17.Future<bool>);
+        returnValue: _i19.Future<bool>.value(false),
+        returnValueForMissingStub: _i19.Future<bool>.value(false),
+      ) as _i19.Future<bool>);
 
   @override
-  _i17.Future<String?> processReturn(
+  _i19.Future<String?> processReturn(
     String? invoiceNumber,
     String? reason, {
-    _i21.RefundReasonPolicy? refundReasonPolicy =
-        _i21.RefundReasonPolicy.restockOriginalBom,
-    List<_i21.CreditNoteRefundLine>? lines,
+    _i25.RefundReasonPolicy? refundReasonPolicy =
+        _i25.RefundReasonPolicy.restockOriginalBom,
+    List<_i25.CreditNoteRefundLine>? lines,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -1293,12 +1540,12 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
             #lines: lines,
           },
         ),
-        returnValue: _i17.Future<String?>.value(),
-        returnValueForMissingStub: _i17.Future<String?>.value(),
-      ) as _i17.Future<String?>);
+        returnValue: _i19.Future<String?>.value(),
+        returnValueForMissingStub: _i19.Future<String?>.value(),
+      ) as _i19.Future<String?>);
 
   @override
-  _i17.Future<bool> voidInvoice(
+  _i19.Future<bool> voidInvoice(
     String? invoiceId,
     String? reasonCode, {
     String? reasonDetail,
@@ -1318,9 +1565,9 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
             #authMethod: authMethod,
           },
         ),
-        returnValue: _i17.Future<bool>.value(false),
-        returnValueForMissingStub: _i17.Future<bool>.value(false),
-      ) as _i17.Future<bool>);
+        returnValue: _i19.Future<bool>.value(false),
+        returnValueForMissingStub: _i19.Future<bool>.value(false),
+      ) as _i19.Future<bool>);
 
   @override
   void dispose() => super.noSuchMethod(
@@ -1332,7 +1579,7 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       );
 
   @override
-  void addListener(_i22.VoidCallback? listener) => super.noSuchMethod(
+  void addListener(_i26.VoidCallback? listener) => super.noSuchMethod(
         Invocation.method(
           #addListener,
           [listener],
@@ -1341,7 +1588,7 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
       );
 
   @override
-  void removeListener(_i22.VoidCallback? listener) => super.noSuchMethod(
+  void removeListener(_i26.VoidCallback? listener) => super.noSuchMethod(
         Invocation.method(
           #removeListener,
           [listener],
@@ -1363,41 +1610,41 @@ class MockSaleViewModel extends _i1.Mock implements _i10.SaleViewModel {
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockCashShiftViewModel extends _i1.Mock
-    implements _i23.CashShiftViewModel {
+    implements _i27.CashShiftViewModel {
   @override
-  _i8.CashierSessionDao get sessionDao => (super.noSuchMethod(
+  _i10.CashierSessionDao get sessionDao => (super.noSuchMethod(
         Invocation.getter(#sessionDao),
-        returnValue: _FakeCashierSessionDao_6(
+        returnValue: _FakeCashierSessionDao_8(
           this,
           Invocation.getter(#sessionDao),
         ),
-        returnValueForMissingStub: _FakeCashierSessionDao_6(
+        returnValueForMissingStub: _FakeCashierSessionDao_8(
           this,
           Invocation.getter(#sessionDao),
         ),
-      ) as _i8.CashierSessionDao);
+      ) as _i10.CashierSessionDao);
 
   @override
-  _i9.CashMovementDao get movementDao => (super.noSuchMethod(
+  _i11.CashMovementDao get movementDao => (super.noSuchMethod(
         Invocation.getter(#movementDao),
-        returnValue: _FakeCashMovementDao_7(
+        returnValue: _FakeCashMovementDao_9(
           this,
           Invocation.getter(#movementDao),
         ),
-        returnValueForMissingStub: _FakeCashMovementDao_7(
+        returnValueForMissingStub: _FakeCashMovementDao_9(
           this,
           Invocation.getter(#movementDao),
         ),
-      ) as _i9.CashMovementDao);
+      ) as _i11.CashMovementDao);
 
   @override
   String get currentUserId => (super.noSuchMethod(
         Invocation.getter(#currentUserId),
-        returnValue: _i12.dummyValue<String>(
+        returnValue: _i14.dummyValue<String>(
           this,
           Invocation.getter(#currentUserId),
         ),
-        returnValueForMissingStub: _i12.dummyValue<String>(
+        returnValueForMissingStub: _i14.dummyValue<String>(
           this,
           Invocation.getter(#currentUserId),
         ),
@@ -1406,11 +1653,11 @@ class MockCashShiftViewModel extends _i1.Mock
   @override
   String get currentUserName => (super.noSuchMethod(
         Invocation.getter(#currentUserName),
-        returnValue: _i12.dummyValue<String>(
+        returnValue: _i14.dummyValue<String>(
           this,
           Invocation.getter(#currentUserName),
         ),
-        returnValueForMissingStub: _i12.dummyValue<String>(
+        returnValueForMissingStub: _i14.dummyValue<String>(
           this,
           Invocation.getter(#currentUserName),
         ),
@@ -1419,22 +1666,22 @@ class MockCashShiftViewModel extends _i1.Mock
   @override
   String get currentTerminalId => (super.noSuchMethod(
         Invocation.getter(#currentTerminalId),
-        returnValue: _i12.dummyValue<String>(
+        returnValue: _i14.dummyValue<String>(
           this,
           Invocation.getter(#currentTerminalId),
         ),
-        returnValueForMissingStub: _i12.dummyValue<String>(
+        returnValueForMissingStub: _i14.dummyValue<String>(
           this,
           Invocation.getter(#currentTerminalId),
         ),
       ) as String);
 
   @override
-  List<_i24.CashierSessionEntity> get openTerminalShifts => (super.noSuchMethod(
+  List<_i28.CashierSessionEntity> get openTerminalShifts => (super.noSuchMethod(
         Invocation.getter(#openTerminalShifts),
-        returnValue: <_i24.CashierSessionEntity>[],
-        returnValueForMissingStub: <_i24.CashierSessionEntity>[],
-      ) as List<_i24.CashierSessionEntity>);
+        returnValue: <_i28.CashierSessionEntity>[],
+        returnValueForMissingStub: <_i28.CashierSessionEntity>[],
+      ) as List<_i28.CashierSessionEntity>);
 
   @override
   bool get hasOrphanShifts => (super.noSuchMethod(
@@ -1444,11 +1691,11 @@ class MockCashShiftViewModel extends _i1.Mock
       ) as bool);
 
   @override
-  List<_i24.CashierSessionEntity> get orphanShifts => (super.noSuchMethod(
+  List<_i28.CashierSessionEntity> get orphanShifts => (super.noSuchMethod(
         Invocation.getter(#orphanShifts),
-        returnValue: <_i24.CashierSessionEntity>[],
-        returnValueForMissingStub: <_i24.CashierSessionEntity>[],
-      ) as List<_i24.CashierSessionEntity>);
+        returnValue: <_i28.CashierSessionEntity>[],
+        returnValueForMissingStub: <_i28.CashierSessionEntity>[],
+      ) as List<_i28.CashierSessionEntity>);
 
   @override
   double get effectiveExpectedNio => (super.noSuchMethod(
@@ -1472,11 +1719,11 @@ class MockCashShiftViewModel extends _i1.Mock
       ) as bool);
 
   @override
-  List<_i25.CashMovementEntity> get movements => (super.noSuchMethod(
+  List<_i29.CashMovementEntity> get movements => (super.noSuchMethod(
         Invocation.getter(#movements),
-        returnValue: <_i25.CashMovementEntity>[],
-        returnValueForMissingStub: <_i25.CashMovementEntity>[],
-      ) as List<_i25.CashMovementEntity>);
+        returnValue: <_i29.CashMovementEntity>[],
+        returnValueForMissingStub: <_i29.CashMovementEntity>[],
+      ) as List<_i29.CashMovementEntity>);
 
   @override
   int get pendingVouchersCount => (super.noSuchMethod(
@@ -1493,11 +1740,11 @@ class MockCashShiftViewModel extends _i1.Mock
       ) as bool);
 
   @override
-  List<_i16.HoldTicket> get openAccounts => (super.noSuchMethod(
+  List<_i8.HoldTicket> get openAccounts => (super.noSuchMethod(
         Invocation.getter(#openAccounts),
-        returnValue: <_i16.HoldTicket>[],
-        returnValueForMissingStub: <_i16.HoldTicket>[],
-      ) as List<_i16.HoldTicket>);
+        returnValue: <_i8.HoldTicket>[],
+        returnValueForMissingStub: <_i8.HoldTicket>[],
+      ) as List<_i8.HoldTicket>);
 
   @override
   int get openAccountsCount => (super.noSuchMethod(
@@ -1542,17 +1789,17 @@ class MockCashShiftViewModel extends _i1.Mock
       ) as bool);
 
   @override
-  _i17.Future<String?> resolveActingUserId() => (super.noSuchMethod(
+  _i19.Future<String?> resolveActingUserId() => (super.noSuchMethod(
         Invocation.method(
           #resolveActingUserId,
           [],
         ),
-        returnValue: _i17.Future<String?>.value(),
-        returnValueForMissingStub: _i17.Future<String?>.value(),
-      ) as _i17.Future<String?>);
+        returnValue: _i19.Future<String?>.value(),
+        returnValueForMissingStub: _i19.Future<String?>.value(),
+      ) as _i19.Future<String?>);
 
   @override
-  void setUserRole(_i26.UserRole? role) => super.noSuchMethod(
+  void setUserRole(_i30.UserRole? role) => super.noSuchMethod(
         Invocation.method(
           #setUserRole,
           [role],
@@ -1561,37 +1808,37 @@ class MockCashShiftViewModel extends _i1.Mock
       );
 
   @override
-  _i17.Future<void> refreshSalesCash() => (super.noSuchMethod(
+  _i19.Future<void> refreshSalesCash() => (super.noSuchMethod(
         Invocation.method(
           #refreshSalesCash,
           [],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  _i17.Future<void> init() => (super.noSuchMethod(
+  _i19.Future<void> init() => (super.noSuchMethod(
         Invocation.method(
           #init,
           [],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  _i17.Future<void> refreshPendingVouchersCount() => (super.noSuchMethod(
+  _i19.Future<void> refreshPendingVouchersCount() => (super.noSuchMethod(
         Invocation.method(
           #refreshPendingVouchersCount,
           [],
         ),
-        returnValue: _i17.Future<void>.value(),
-        returnValueForMissingStub: _i17.Future<void>.value(),
-      ) as _i17.Future<void>);
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
 
   @override
-  _i17.Future<bool> openShift({
+  _i19.Future<bool> openShift({
     required double? initialFloatNio,
     required double? initialFloatUsd,
     String? notes,
@@ -1606,12 +1853,12 @@ class MockCashShiftViewModel extends _i1.Mock
             #notes: notes,
           },
         ),
-        returnValue: _i17.Future<bool>.value(false),
-        returnValueForMissingStub: _i17.Future<bool>.value(false),
-      ) as _i17.Future<bool>);
+        returnValue: _i19.Future<bool>.value(false),
+        returnValueForMissingStub: _i19.Future<bool>.value(false),
+      ) as _i19.Future<bool>);
 
   @override
-  _i17.Future<bool> recordMovement({
+  _i19.Future<bool> recordMovement({
     required String? type,
     required double? amountNio,
     required double? amountUsd,
@@ -1630,12 +1877,12 @@ class MockCashShiftViewModel extends _i1.Mock
             #authorizedByUserId: authorizedByUserId,
           },
         ),
-        returnValue: _i17.Future<bool>.value(false),
-        returnValueForMissingStub: _i17.Future<bool>.value(false),
-      ) as _i17.Future<bool>);
+        returnValue: _i19.Future<bool>.value(false),
+        returnValueForMissingStub: _i19.Future<bool>.value(false),
+      ) as _i19.Future<bool>);
 
   @override
-  _i17.Future<bool> closeShiftWithBlindCount({
+  _i19.Future<bool> closeShiftWithBlindCount({
     required double? countedNio,
     required double? countedUsd,
     String? notes,
@@ -1652,12 +1899,12 @@ class MockCashShiftViewModel extends _i1.Mock
             #supervisorId: supervisorId,
           },
         ),
-        returnValue: _i17.Future<bool>.value(false),
-        returnValueForMissingStub: _i17.Future<bool>.value(false),
-      ) as _i17.Future<bool>);
+        returnValue: _i19.Future<bool>.value(false),
+        returnValueForMissingStub: _i19.Future<bool>.value(false),
+      ) as _i19.Future<bool>);
 
   @override
-  _i17.Future<bool> closeOrphanShift({
+  _i19.Future<bool> closeOrphanShift({
     required String? shiftId,
     required String? reason,
     required double? countedNio,
@@ -1678,12 +1925,12 @@ class MockCashShiftViewModel extends _i1.Mock
             #supervisorId: supervisorId,
           },
         ),
-        returnValue: _i17.Future<bool>.value(false),
-        returnValueForMissingStub: _i17.Future<bool>.value(false),
-      ) as _i17.Future<bool>);
+        returnValue: _i19.Future<bool>.value(false),
+        returnValueForMissingStub: _i19.Future<bool>.value(false),
+      ) as _i19.Future<bool>);
 
   @override
-  _i17.Future<int> sanitizeAllOrphanShifts({
+  _i19.Future<int> sanitizeAllOrphanShifts({
     required String? reason,
     String? supervisorId,
   }) =>
@@ -1696,12 +1943,12 @@ class MockCashShiftViewModel extends _i1.Mock
             #supervisorId: supervisorId,
           },
         ),
-        returnValue: _i17.Future<int>.value(0),
-        returnValueForMissingStub: _i17.Future<int>.value(0),
-      ) as _i17.Future<int>);
+        returnValue: _i19.Future<int>.value(0),
+        returnValueForMissingStub: _i19.Future<int>.value(0),
+      ) as _i19.Future<int>);
 
   @override
-  void addListener(_i22.VoidCallback? listener) => super.noSuchMethod(
+  void addListener(_i26.VoidCallback? listener) => super.noSuchMethod(
         Invocation.method(
           #addListener,
           [listener],
@@ -1710,7 +1957,7 @@ class MockCashShiftViewModel extends _i1.Mock
       );
 
   @override
-  void removeListener(_i22.VoidCallback? listener) => super.noSuchMethod(
+  void removeListener(_i26.VoidCallback? listener) => super.noSuchMethod(
         Invocation.method(
           #removeListener,
           [listener],

@@ -30,7 +30,7 @@ mixin _$Promotion {
   String? get code =>
       throw _privateConstructorUsedError; // código corto de referencia interna del convenio
   String? get restrictionType =>
-      throw _privateConstructorUsedError; // 'global' | 'customer'
+      throw _privateConstructorUsedError; // 'global' | 'customer' | 'bearer' (#946)
   int get usedCount =>
       throw _privateConstructorUsedError; // usos consumidos del convenio
   int get buyQuantity => throw _privateConstructorUsedError;
@@ -410,7 +410,7 @@ class _$PromotionImpl implements _Promotion {
 // código corto de referencia interna del convenio
   @override
   final String? restrictionType;
-// 'global' | 'customer'
+// 'global' | 'customer' | 'bearer' (#946)
   @override
   @JsonKey()
   final int usedCount;
@@ -591,7 +591,7 @@ abstract class _Promotion implements Promotion {
   String? get code;
   @override // código corto de referencia interna del convenio
   String? get restrictionType;
-  @override // 'global' | 'customer'
+  @override // 'global' | 'customer' | 'bearer' (#946)
   int get usedCount;
   @override // usos consumidos del convenio
   int get buyQuantity;
