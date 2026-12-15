@@ -29,8 +29,10 @@ export interface LoyaltyPointTransactionSyncResult {
  * without one.
  *
  * - `resolved`: exactly one candidate program — the record joins it.
- * - `none`: the tenant has no ACTIVE program — the legacy H2 path applies
- *   (the movement is recorded program-less, touching no projection).
+ * - `none`: the tenant has no ACTIVE program — a program-less EARN fails
+ *   closed (PROGRAM_UNRESOLVED, the schema rejects it by design); a
+ *   program-less REDEEM/ADJUST/REVERSAL keeps the legacy H2 path (the movement
+ *   is recorded program-less, touching no projection).
  * - `ambiguous`: several programs exist and the customer's own projection
  *   rows cannot disambiguate — the record FAILS instead of silently
  *   deepening the projection drift.
@@ -98,6 +100,32 @@ export class LoyaltySyncIngestionService {
               code: 'PROGRAM_UNRESOLVED',
               message:
                 'Several ACTIVE loyalty programs and no customer attribution; ' +
+                'the record was NOT written to the ledger.',
+            });
+            continue;
+          }
+          // The migrated ledger contract (ck_loyalty_tx_type_semantics,
+          // migration 1809650000000) rejects a program-less EARN by design, so
+          // a tenant with no ACTIVE program cannot attribute one: fail the
+          // record explicitly (same code as the ambiguous case) instead of
+          // attempting a row the schema forbids. Program-less REDEEM/ADJUST/
+          // REVERSAL records keep the legacy H2 path.
+          if (
+            resolution.outcome === 'none' &&
+            record.transactionType?.trim().toUpperCase() === 'EARN'
+          ) {
+            failed += 1;
+            this.logger.warn(
+              `[LOYALTY-SYNC] record key=${record.idempotencyKey} tenant=${tenantId} ` +
+                `status=FAILED code=PROGRAM_UNRESOLVED: the tenant has no ACTIVE ` +
+                `loyalty program to attribute the EARN record`,
+            );
+            results.push({
+              idempotencyKey: record.idempotencyKey,
+              status: 'FAILED',
+              code: 'PROGRAM_UNRESOLVED',
+              message:
+                'No ACTIVE loyalty program to attribute the EARN record; ' +
                 'the record was NOT written to the ledger.',
             });
             continue;

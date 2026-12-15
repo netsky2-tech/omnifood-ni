@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { DataSource } from 'typeorm';
+import { createMigrationBuiltSchemaFixture } from '../../../../test/support/migration-built-schema.helper';
 import {
   LoyaltyLedgerService,
   AppendLoyaltyTxDto,
@@ -24,74 +25,54 @@ const postgresConnection = {
   database: process.env.DB_DATABASE ?? 'omnifood',
 };
 
+const TENANT_ID = randomUUID();
+
 async function createTestHarness() {
-  const schema = `loyalty_ledger_test_${randomUUID().replace(/-/g, '')}`;
-  const bootstrap = new DataSource({ type: 'postgres', ...postgresConnection });
+  // Schema comes from the real migration set (issue #955): no hand-copied
+  // CREATE TABLE. The suite names the tables it depends on and the helper fails
+  // in setup if a migration stops creating them.
+  const fixture = await createMigrationBuiltSchemaFixture({
+    requiredTables: [
+      'tenants',
+      'customers',
+      'loyalty_programs',
+      'loyalty_rewards',
+      'customer_point_transactions',
+      'customer_loyalty_account_projection',
+    ],
+  });
+  const schema = fixture.schema;
+  const bootstrap = new DataSource({
+    type: 'postgres',
+    ...postgresConnection,
+    schema,
+    extra: {
+      max: 2,
+      allowExitOnIdle: true,
+      options: `-c search_path=${schema},public`,
+    },
+  });
   await bootstrap.initialize();
-  await bootstrap.query(`CREATE SCHEMA "${schema}"`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".tenants (
-    id text PRIMARY KEY, name text NOT NULL, is_active boolean DEFAULT true,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".customers (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-    tax_id text, phone text, email text, customer_type text, address text,
-    points_balance numeric(12,2) DEFAULT 0.0, is_active boolean DEFAULT true,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".loyalty_programs (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-    program_type text NOT NULL, status text NOT NULL DEFAULT 'DRAFT',
-    starts_at timestamptz, ends_at timestamptz,
-    earning_rule jsonb NOT NULL DEFAULT '{}', eligibility_rule jsonb NOT NULL DEFAULT '{}',
-    config_version int NOT NULL DEFAULT 1,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".customer_point_transactions (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, customer_id uuid NOT NULL,
-    loyalty_program_id uuid, ticket_id text, invoice_id text, reward_id uuid,
-    transaction_type text, units int, reversal_of_transaction_id uuid,
-    idempotency_key text, source_event_id text, actor_user_id uuid,
-    branch_id text, terminal_id text, program_version int, reward_version int,
-    commercial_snapshot jsonb, origin text, occurred_at timestamptz, recorded_at timestamptz,
-    legacy_imported boolean DEFAULT false,
-    type text DEFAULT 'earn', points numeric(12,2) DEFAULT 0.0,
-    balance_after numeric(12,2) DEFAULT 0.0, conversion_rate numeric(8,4) DEFAULT 0.1,
-    reason text, created_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".customer_loyalty_account_projection (
-    tenant_id text NOT NULL, customer_id uuid NOT NULL, loyalty_program_id uuid NOT NULL,
-    balance_units int NOT NULL DEFAULT 0, last_transaction_id uuid,
-    projection_version int NOT NULL DEFAULT 0, recomputed_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (tenant_id, customer_id, loyalty_program_id)
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".reward_definitions (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), loyalty_program_id uuid NOT NULL,
-    tenant_id text NOT NULL, name text NOT NULL, reward_type text NOT NULL,
-    points_required int NOT NULL, status text NOT NULL DEFAULT 'DRAFT',
-    config_version int NOT NULL DEFAULT 1, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
 
   await bootstrap.query(
-    `INSERT INTO "${schema}".tenants (id, name) VALUES ($1, $2)`,
-    ['tenant-1', 'Test Tenant'],
+    `INSERT INTO "${schema}".tenants (id, name, slug) VALUES ($1, $2, $3)`,
+    [TENANT_ID, 'Test Tenant', 'test-tenant'],
   );
 
   await bootstrap.query(
     `INSERT INTO "${schema}".customers (id, tenant_id, name, points_balance) VALUES ($1, $2, $3, $4)`,
-    [randomUUID(), 'tenant-1', 'Test Customer', 0],
+    [randomUUID(), TENANT_ID, 'Test Customer', 0],
   );
 
   const dataSource = new DataSource({
     type: 'postgres',
     ...postgresConnection,
     schema,
+    extra: {
+      max: 2,
+      allowExitOnIdle: true,
+      options: `-c search_path=${schema},public`,
+    },
     entities: [
       CustomerPointTransaction,
       CustomerLoyaltyAccountProjection,
@@ -130,13 +111,15 @@ async function createTestHarness() {
     schema,
     destroy: async () => {
       await dataSource.destroy();
-      await bootstrap.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       await bootstrap.destroy();
+      await fixture.close();
     },
   };
 }
 
 describe('LoyaltyLedgerService (db)', () => {
+  jest.setTimeout(180000);
+
   let harness: Awaited<ReturnType<typeof createTestHarness>>;
   let customerId: string;
   let programId: string;
@@ -145,13 +128,13 @@ describe('LoyaltyLedgerService (db)', () => {
     harness = await createTestHarness();
 
     const customer = await harness.customerRepo.findOne({
-      where: { tenant_id: 'tenant-1' },
+      where: { tenant_id: TENANT_ID },
     });
     customerId = customer.id;
 
     const program = await harness.programRepo.save(
       harness.programRepo.create({
-        tenant_id: 'tenant-1',
+        tenant_id: TENANT_ID,
         name: 'Puntos NIO',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         status: LoyaltyProgramStatus.ACTIVE,
@@ -170,7 +153,7 @@ describe('LoyaltyLedgerService (db)', () => {
   describe('appendTransaction', () => {
     it('creates a loyalty transaction and updates projection', async () => {
       const dto: AppendLoyaltyTxDto = {
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId,
         loyaltyProgramId: programId,
         ticketId: 'ticket-001',
@@ -192,7 +175,7 @@ describe('LoyaltyLedgerService (db)', () => {
 
       const projection = await harness.projectionRepo.findOne({
         where: {
-          tenant_id: 'tenant-1',
+          tenant_id: TENANT_ID,
           customer_id: customerId,
           loyalty_program_id: programId,
         },
@@ -204,7 +187,7 @@ describe('LoyaltyLedgerService (db)', () => {
 
     it('accumulates units across multiple transactions', async () => {
       await harness.ledgerService.appendTransaction({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId,
         loyaltyProgramId: programId,
         ticketId: 'ticket-002',
@@ -217,7 +200,7 @@ describe('LoyaltyLedgerService (db)', () => {
 
       const projection = await harness.projectionRepo.findOne({
         where: {
-          tenant_id: 'tenant-1',
+          tenant_id: TENANT_ID,
           customer_id: customerId,
           loyalty_program_id: programId,
         },
@@ -228,7 +211,7 @@ describe('LoyaltyLedgerService (db)', () => {
 
     it('is idempotent: same idempotency key returns existing transaction', async () => {
       const dto: AppendLoyaltyTxDto = {
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId,
         loyaltyProgramId: programId,
         ticketId: 'ticket-003',
@@ -247,7 +230,7 @@ describe('LoyaltyLedgerService (db)', () => {
 
       const projection = await harness.projectionRepo.findOne({
         where: {
-          tenant_id: 'tenant-1',
+          tenant_id: TENANT_ID,
           customer_id: customerId,
           loyalty_program_id: programId,
         },
@@ -258,13 +241,13 @@ describe('LoyaltyLedgerService (db)', () => {
     it('duplicate insert does not alter balance or increment projection_version', async () => {
       const before = await harness.projectionRepo.findOne({
         where: {
-          tenant_id: 'tenant-1',
+          tenant_id: TENANT_ID,
           customer_id: customerId,
           loyalty_program_id: programId,
         },
       });
       const dto: AppendLoyaltyTxDto = {
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId,
         loyaltyProgramId: programId,
         ticketId: 'ticket-001',
@@ -279,7 +262,7 @@ describe('LoyaltyLedgerService (db)', () => {
 
       const after = await harness.projectionRepo.findOne({
         where: {
-          tenant_id: 'tenant-1',
+          tenant_id: TENANT_ID,
           customer_id: customerId,
           loyalty_program_id: programId,
         },
@@ -290,7 +273,7 @@ describe('LoyaltyLedgerService (db)', () => {
 
     it('same idempotencyKey + different payload throws ConflictException (AV-13 integrity conflict)', async () => {
       const conflictDto: AppendLoyaltyTxDto = {
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId,
         loyaltyProgramId: programId,
         ticketId: 'ticket-001',
@@ -307,13 +290,21 @@ describe('LoyaltyLedgerService (db)', () => {
     });
 
     it('handles negative units for REVERSAL', async () => {
+      // The migrated schema requires a REVERSAL row to name the transaction it
+      // reverses (ck_loyalty_tx_type_semantics).
+      const original = await harness.txRepo.findOne({
+        where: { tenant_id: TENANT_ID, ticket_id: 'ticket-001' },
+      });
+      expect(original).toBeDefined();
+
       await harness.ledgerService.appendTransaction({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId,
         loyaltyProgramId: programId,
         ticketId: 'ticket-004',
         transactionType: 'REVERSAL',
         units: -5,
+        reversalOfTransactionId: original.id,
         idempotencyKey: 'loyalty:reversal:tenant-1:ticket-004:' + programId,
         origin: 'POS',
         occurredAt: new Date(),
@@ -321,7 +312,7 @@ describe('LoyaltyLedgerService (db)', () => {
 
       const projection = await harness.projectionRepo.findOne({
         where: {
-          tenant_id: 'tenant-1',
+          tenant_id: TENANT_ID,
           customer_id: customerId,
           loyalty_program_id: programId,
         },
@@ -329,32 +320,29 @@ describe('LoyaltyLedgerService (db)', () => {
       expect(projection.balance_units).toBe(18);
     });
 
-    // Batch 5 slice 5b (finding H2): legacy POS rows pushed by the new
-    // outbound sync carry no program attribution. The ledger must record
-    // them (offline rows are the source of truth) without creating a
-    // projection row, because the projection is keyed by NOT NULL
-    // loyalty_program_id.
-    it('records a program-less legacy POS transaction without a projection row', async () => {
-      const tx = await harness.ledgerService.appendTransaction({
-        tenantId: 'tenant-1',
-        customerId,
-        loyaltyProgramId: undefined,
-        ticketId: 'ticket-901',
-        transactionType: 'EARN',
-        units: 12,
-        idempotencyKey: 'loyalty:sync:tenant-1:legacy-row-901',
-        origin: 'POS',
-        occurredAt: new Date(),
-      });
-
-      expect(tx.id).toBeDefined();
-      expect(tx.loyalty_program_id).toBeNull();
-      expect(tx.units).toBe(12);
+    // The migrated schema rejects a program-less EARN by design
+    // (ck_loyalty_tx_type_semantics, migration 1809650000000: an earn row needs
+    // ticket_id AND loyalty_program_id). The ledger fails closed on the same
+    // contract instead of letting the row reach the database.
+    it('rejects a program-less EARN instead of writing a row the schema forbids', async () => {
+      await expect(
+        harness.ledgerService.appendTransaction({
+          tenantId: TENANT_ID,
+          customerId,
+          loyaltyProgramId: undefined,
+          ticketId: 'ticket-901',
+          transactionType: 'EARN',
+          units: 12,
+          idempotencyKey: 'loyalty:sync:tenant-1:legacy-row-901',
+          origin: 'POS',
+          occurredAt: new Date(),
+        }),
+      ).rejects.toThrow(/LOYALTY_EARN_REQUIRES_PROGRAM/);
 
       const stored = await harness.txRepo.findOne({
         where: { idempotency_key: 'loyalty:sync:tenant-1:legacy-row-901' },
       });
-      expect(stored).toBeDefined();
+      expect(stored).toBeNull();
 
       const projections = await harness.projectionRepo.find({
         where: { customer_id: customerId },
@@ -367,7 +355,7 @@ describe('LoyaltyLedgerService (db)', () => {
   describe('rebuildProjection', () => {
     it('recomputes projection from ledger SUM(units)', async () => {
       const projection = await harness.ledgerService.rebuildProjection(
-        'tenant-1',
+        TENANT_ID,
         customerId,
         programId,
       );
@@ -386,7 +374,7 @@ describe('LoyaltyLedgerService (db)', () => {
     const createCustomer = async (name: string): Promise<string> => {
       const customer = await harness.customerRepo.save(
         harness.customerRepo.create({
-          tenant_id: 'tenant-1',
+          tenant_id: TENANT_ID,
           name,
           points_balance: 0,
           is_active: true,
@@ -399,7 +387,7 @@ describe('LoyaltyLedgerService (db)', () => {
       const id = await createCustomer('Balance Writeback Earn');
 
       await harness.ledgerService.appendTransaction({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: id,
         loyaltyProgramId: programId,
         ticketId: 'ticket-b11a-1',
@@ -416,7 +404,7 @@ describe('LoyaltyLedgerService (db)', () => {
     it('does not double-count the balance when the idempotency key repeats', async () => {
       const id = await createCustomer('Balance Writeback Duplicate');
       const dto = {
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: id,
         loyaltyProgramId: programId,
         ticketId: 'ticket-b11a-2',
@@ -437,7 +425,7 @@ describe('LoyaltyLedgerService (db)', () => {
     it('accumulates a second different transaction into the same balance', async () => {
       const id = await createCustomer('Balance Writeback Accumulate');
       const base = {
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: id,
         loyaltyProgramId: programId,
         origin: 'POS',
@@ -465,14 +453,14 @@ describe('LoyaltyLedgerService (db)', () => {
     it('decreases the balance for negative units (REVERSAL)', async () => {
       const id = await createCustomer('Balance Writeback Reversal');
       const base = {
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: id,
         loyaltyProgramId: programId,
         origin: 'POS',
         occurredAt: new Date(),
       };
 
-      await harness.ledgerService.appendTransaction({
+      const earn = await harness.ledgerService.appendTransaction({
         ...base,
         ticketId: 'ticket-b11a-4a',
         transactionType: 'EARN',
@@ -484,6 +472,7 @@ describe('LoyaltyLedgerService (db)', () => {
         ticketId: 'ticket-b11a-4b',
         transactionType: 'REVERSAL',
         units: -4,
+        reversalOfTransactionId: earn.id,
         idempotencyKey: `b11a:reversal:4b:${id}`,
       });
 
@@ -493,18 +482,21 @@ describe('LoyaltyLedgerService (db)', () => {
     it('keeps a cloud ADJUST and a POS append consistent on one SUM(points) semantic', async () => {
       const id = await createCustomer('Balance Writeback Coexistence');
 
-      // Backoffice path: inserts the ADJUST ledger row and recomputes.
+      // Backoffice path: inserts the ADJUST ledger row and recomputes. The
+      // migrated schema requires the acting user on every ADJUST row
+      // (ck_loyalty_tx_v1_shape_residual), exactly as the controller sends it.
       const adjust = await harness.customersService.adjustPoints(
-        'tenant-1',
+        TENANT_ID,
         id,
         { points_delta: -6, reason: 'Batch 11a cloud adjust' },
+        randomUUID(),
       );
       await expect(balanceOf(id)).resolves.toBe(-6);
       expect(adjust.transaction.type).toBe('adjust');
 
       // POS path: appends through the idempotent ledger ingestion point.
       await harness.ledgerService.appendTransaction({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: id,
         loyaltyProgramId: programId,
         ticketId: 'ticket-b11a-5',
@@ -516,6 +508,30 @@ describe('LoyaltyLedgerService (db)', () => {
       });
 
       await expect(balanceOf(id)).resolves.toBe(-2);
+    });
+  });
+
+  // Durable schema contract (issue #955/T6, spec S6): the schema is built by
+  // the real migration set, so the migration — not the entity's nullable
+  // mapping — must keep creating this column. Deleting `customer_type` from
+  // migration 1810200000000 makes the migrated schema lack it, and this guard
+  // fails in-suite (the equivalent entity-side deletion is invisible to the
+  // schema because the column is nullable and TypeORM omits it).
+  describe('migration-built schema contract', () => {
+    it('the migrated customers table carries customer_type (migration 1810200000000)', async () => {
+      const columns = await harness.bootstrap.query<
+        Array<{ column_name: string }>
+      >(
+        `SELECT column_name
+           FROM information_schema.columns
+          WHERE table_schema = $1
+            AND table_name = 'customers'
+            AND column_name = 'customer_type'`,
+        [harness.schema],
+      );
+
+      expect(columns).toHaveLength(1);
+      expect(columns[0].column_name).toBe('customer_type');
     });
   });
 });
