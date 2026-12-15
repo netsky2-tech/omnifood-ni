@@ -1724,141 +1724,199 @@ export class InvoicesService {
   }
 
   /**
-   * Issue #946: un código portador canjeado en caja no tiene customer que lo
-   * respalde, así que su trazabilidad es el contador `used_count` del código.
+   * Issue #1136 (S1/S6): per-invoice promotion redemption ledger.
    *
-   * Se incrementa DENTRO de la misma transacción SERIALIZABLE que aplica la
-   * factura y solo en el camino de aplicación (los duplicados y replays salen
-   * antes, por idempotency key o por secuencia), así que un reintento del
-   * outbox no suma dos veces. Solo toca promociones con alcance 'bearer' del
-   * mismo tenant: un código que el terminal reportó pero que el negocio ya
-   * cambió a alcance de cliente no mueve su contador.
+   * Replaces the two aggregate-only `used_count` UPDATEs of #946/#947 (codes)
+   * and #1132 (`appliedPromotionIds`) with one flow that writes
+   * `promotion_redemptions` AND keeps the counter in lockstep, DENTRO de la
+   * misma transacción SERIALIZABLE que aplica la factura (los duplicados y
+   * replays salen antes, por idempotency key o por secuencia).
    *
-   * Issue #947 (S4/S5): el cupo `max_uses` vive DENTRO del mismo UPDATE
-   * condicional — "chequear y luego incrementar" como una sola sentencia
-   * atómica, nunca un SELECT previo: dos sincronizaciones concurrentes no
-   * pueden pasar del tope. Un código en/encima del tope no se incrementa y
-   * NO hace fallar el sync (offline-first: la venta ya quedó receipted en el
-   * terminal; el backend simplemente se niega a contar más allá del cupo).
-   * Con `max_uses IS NULL` el comportamiento es el mismo de siempre
-   * (ilimitado). La observabilidad (conteo de filas afectadas) nunca lanza.
+   * Matching contract, unchanged where #946/#947/#1132 already decided it:
+   *  - bearer promotions by `code` with `restriction_type = 'bearer'`;
+   *  - everything else by `appliedPromotionIds` (UUID-shaped only — junk ids
+   *    are dropped with a warning so they never poison an already-receipted
+   *    sale), tenant-scoped, no restriction_type filter, and excluding any
+   *    promotion the bearer path of the SAME invoice already counts
+   *    (anti-double-count D1 of #1132).
+   *
+   * Cap gate: `(max_uses IS NULL OR used_count < max_uses)` sits inside the
+   * INSERT and again inside the UPDATE. A promotion at its cap records NO
+   * redemption and NO increment and the sale is still accepted (offline-first,
+   * S12 of #1136: "aplicado en terminal pero rechazado en backend por cupo"
+   * is simply not counted).
+   *
+   * Ordering (S6): the ledger row is inserted first with
+   * `INSERT ... ON CONFLICT DO NOTHING RETURNING promotion_id` — the two
+   * UNIQUE constraints `(tenant_id, invoice_id, promotion_id)` and
+   * `(tenant_id, idempotency_key, promotion_id)` make a replay or a second
+   * path over the same promotion a clean no-op — and ONLY the ids the INSERT
+   * actually inserted are incremented in `used_count`:
+   *   inserted row  <-> used_count + 1
+   *   conflict / at cap / unknown id  <-> nothing.
+   * The INSERT requires the invoice row to exist for this tenant, so a record
+   * that does not persist an invoice (e.g. a void touching only the original
+   * invoice) never trips the composite FK and never records a redemption.
+   *
+   * Observability never throws, same as before: unknown codes/ids, excluded
+   * duplicates and cap-reached promotions only log a warning.
    */
-  private async recordBearerPromotionRedemptions(
+  private async recordPromotionRedemptions(
     tenantId: string,
+    record: SyncBatchRecordDto,
     invoice: SyncInvoiceDto,
     manager: EntityManager,
   ): Promise<void> {
     const codes = (invoice.appliedPromotionCodes ?? [])
       .map((code) => (typeof code === 'string' ? code.trim() : ''))
       .filter((code) => code.length > 0);
-    if (codes.length === 0) {
-      return;
-    }
-    const result = await manager
-      .createQueryBuilder()
-      .update(Promotion)
-      .set({ used_count: () => 'used_count + 1' })
-      .where('tenant_id = :tenantId', { tenantId })
-      .andWhere('code IN (:...codes)', { codes })
-      .andWhere("restriction_type = 'bearer'")
-      // Issue #947: the cap gate, INSIDE the same conditional statement so
-      // check-and-increment is one atomic UPDATE (S5).
-      .andWhere('(max_uses IS NULL OR used_count < max_uses)')
-      .execute();
-    if (result.affected === 0) {
-      // Observability only — never a throw: stale codes, codes whose scope
-      // changed to non-bearer, and codes AT their max_uses cap all land
-      // here, and none of them may fail a sale that already synced.
-      this.logger.warn(
-        `Bearer promotion redemption did not increment any used_count ` +
-          `(tenant ${tenantId}, codes: ${codes.join(', ')}): unknown code, ` +
-          `non-bearer scope, or max_uses cap reached`,
-      );
-    }
-  }
-
-  /**
-   * Issue #1132 (opción B, S2): los convenios `customer` y las promociones
-   * `global` aplican el descuento sin un código portador, así que su
-   * trazabilidad de uso llega por `appliedPromotionIds` (el POS solo envía
-   * las NO-bearer; los códigos portadores siguen por
-   * `appliedPromotionCodes`, camino #946/#947 intacto).
-   *
-   * Mismo contrato que el UPDATE de códigos: DENTRO de la misma
-   * transacción SERIALIZABLE, tenant-scoped, SIN filtro de
-   * `restriction_type` (debe contar cualquier promoción) y con el gate de
-   * cupo `max_uses` DENTRO del UPDATE — una promoción en/encima del tope
-   * no se incrementa y NO hace fallar el sync (offline-first, S5),
-   * consistente con el camino de códigos.
-   *
-   * Anti-doble-conteo (D1): cuando la misma factura también trae
-   * `appliedPromotionCodes`, toda promoción ya alcanzada por el UPDATE de
-   * códigos queda excluida aquí (`code NOT IN (…)`), así que un cliente
-   * nuevo que envíe ambos campos no suma dos veces. Dos sentencias, sin
-   * SELECT previo.
-   *
-   * Observabilidad igual que el camino de códigos: cero filas afectadas
-   * solo registra un warning, nunca lanza (ids desconocidos, ids ya
-   * contados por códigos, o cupo alcanzado).
-   */
-  private async recordAppliedPromotionUsageByIds(
-    tenantId: string,
-    invoice: SyncInvoiceDto,
-    manager: EntityManager,
-  ): Promise<void> {
     const rawIds = (invoice.appliedPromotionIds ?? [])
       .map((id) => (typeof id === 'string' ? id.trim() : ''))
       .filter((id) => id.length > 0);
     // Promotion ids are backend-generated UUIDs (Promotion.id is
-    // `@PrimaryGeneratedColumn('uuid')`). A junk id from an old/buggy
-    // client must NOT poison the sale sync: casting a non-uuid to the uuid
-    // column throws and would leave the already-receipted sale stuck in a
-    // retryable rejection forever, so junk ids are dropped with a warning.
+    // `@PrimaryGeneratedColumn('uuid')`). A junk id from an old/buggy client
+    // must NOT poison the sale sync: casting a non-uuid to the uuid column
+    // throws and would leave the already-receipted sale stuck in a retryable
+    // rejection forever, so junk ids are dropped with a warning.
     const uuidShape =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const ids = rawIds.filter((id) => uuidShape.test(id));
-    if (ids.length === 0) {
-      if (rawIds.length > 0) {
-        this.logger.warn(
-          `Ignoring \${rawIds.length} appliedPromotionIds value(s) that are not ` +
-            `promotion UUIDs (tenant \${tenantId})`,
-        );
-      }
+    if (rawIds.length > 0 && ids.length === 0) {
+      this.logger.warn(
+        `Ignoring ${rawIds.length} appliedPromotionIds value(s) that are not ` +
+          `promotion UUIDs (tenant ${tenantId})`,
+      );
+    }
+    if (codes.length === 0 && ids.length === 0) {
       return;
     }
-    const codes = (invoice.appliedPromotionCodes ?? [])
-      .map((code) => (typeof code === 'string' ? code.trim() : ''))
-      .filter((code) => code.length > 0);
-    let query = manager
+
+    const invoiceId = typeof invoice.id === 'string' ? invoice.id.trim() : '';
+    if (!uuidShape.test(invoiceId)) {
+      this.logger.warn(
+        `Skipping promotion redemption recording: invoice id is not a UUID ` +
+          `(tenant ${tenantId})`,
+      );
+      return;
+    }
+
+    // Resolve which promotions this invoice actually consumed. Two queries
+    // mirror the two historical paths, so the matching stays identical.
+    const appliedIds = new Set<string>();
+    if (codes.length > 0) {
+      const bearerRows = await manager
+        .createQueryBuilder(Promotion, 'p')
+        .select('p.id', 'id')
+        .where('p.tenant_id = :tenantId', { tenantId })
+        .andWhere('p.code IN (:...codes)', { codes })
+        .andWhere("p.restriction_type = 'bearer'")
+        .getRawMany<{ id: string }>();
+      for (const row of bearerRows) {
+        appliedIds.add(row.id);
+      }
+    }
+    if (ids.length > 0) {
+      let byId = manager
+        .createQueryBuilder(Promotion, 'p')
+        .select('p.id', 'id')
+        .where('p.tenant_id = :tenantId', { tenantId })
+        .andWhere('p.id IN (:...ids)', { ids });
+      if (codes.length > 0) {
+        // D1 (#1132 verifier advisory): exclude only bearer promotions from
+        // the id path; a customer/global convenio whose operational `code`
+        // also travelled in appliedPromotionCodes was NOT counted by the
+        // bearer path and must count here.
+        byId = byId.andWhere(
+          "(p.restriction_type IS DISTINCT FROM 'bearer' OR p.code IS NULL OR p.code NOT IN (:...codes))",
+          { codes },
+        );
+      }
+      const idRows = await byId.getRawMany<{ id: string }>();
+      for (const row of idRows) {
+        appliedIds.add(row.id);
+      }
+    }
+
+    if (appliedIds.size === 0) {
+      this.logger.warn(
+        `Promotion redemption did not match any promotion ` +
+          `(tenant ${tenantId}` +
+          `${codes.length > 0 ? `, codes: ${codes.join(', ')}` : ''}` +
+          `${ids.length > 0 ? `, ids: ${ids.join(', ')}` : ''}): unknown ` +
+          `code/id or non-bearer scope`,
+      );
+      return;
+    }
+
+    const idempotencyKey =
+      (typeof record.idempotencyKey === 'string' &&
+        record.idempotencyKey.trim()) ||
+      `${record.sourceDeviceId}:${record.sourceSequence}`;
+    const deviceId =
+      typeof record.sourceDeviceId === 'string' &&
+      record.sourceDeviceId.trim().length > 0
+        ? record.sourceDeviceId.trim()
+        : null;
+    const sourceSequence =
+      typeof record.sourceSequence === 'number' &&
+      Number.isFinite(record.sourceSequence)
+        ? record.sourceSequence
+        : null;
+
+    // One gated INSERT for every resolved promotion, in the same SERIALIZABLE
+    // transaction. `ON CONFLICT DO NOTHING` absorbs replay and the two-path
+    // overlap; the `EXISTS` on the invoice keeps the composite FK from ever
+    // throwing mid-sync.
+    const insertedRows: unknown = await manager.query(
+      `INSERT INTO promotion_redemptions
+         (tenant_id, promotion_id, invoice_id, source_device_id,
+          source_sequence, idempotency_key)
+       SELECT p.tenant_id, p.id, $2::uuid, $3::varchar, $4::bigint, $5::varchar
+         FROM promotions p
+        WHERE p.tenant_id = $1
+          AND p.id = ANY($6::uuid[])
+          AND (p.max_uses IS NULL OR p.used_count < p.max_uses)
+          AND EXISTS (
+            SELECT 1 FROM invoices i
+             WHERE i.id = $2::uuid AND i.tenant_id = $1
+          )
+       ON CONFLICT DO NOTHING
+       RETURNING promotion_id`,
+      [
+        tenantId,
+        invoiceId,
+        deviceId,
+        sourceSequence,
+        idempotencyKey,
+        [...appliedIds],
+      ],
+    );
+    const inserted: Array<{ promotion_id: string }> = Array.isArray(
+      insertedRows,
+    )
+      ? (insertedRows as Array<{ promotion_id: string }>)
+      : [];
+
+    const insertedIds = inserted.map((row) => row.promotion_id);
+    if (insertedIds.length === 0) {
+      this.logger.warn(
+        `Promotion redemption inserted no row (tenant ${tenantId}, ids: ` +
+          `${[...appliedIds].join(', ')}): replay, already counted, or ` +
+          `max_uses cap reached`,
+      );
+      return;
+    }
+
+    // S6: used_count moves ONLY for the promotions whose ledger row was
+    // actually inserted, and the atomic cap gate stays inside the UPDATE.
+    await manager
       .createQueryBuilder()
       .update(Promotion)
       .set({ used_count: () => 'used_count + 1' })
       .where('tenant_id = :tenantId', { tenantId })
-      .andWhere('id IN (:...ids)', { ids })
-      // Issue #1132: SIN filtro de restriction_type — cuenta
-      // customer/global/legacy por igual (la brecha S2).
-      .andWhere('(max_uses IS NULL OR used_count < max_uses)');
-    if (codes.length > 0) {
-      // D1: no recontar lo que el UPDATE de códigos de esta misma factura
-      // ya incrementó. La exclusión aplica SOLO a promociones bearer: un
-      // convenio customer/global con `code` (referencia operativa) que un
-      // cliente mande también en appliedPromotionCodes NO fue tocado por el
-      // UPDATE bearer (que filtra restriction_type='bearer'), así que debe
-      // contar por id (verifier advisory #1132).
-      query = query.andWhere(
-        "(restriction_type IS DISTINCT FROM 'bearer' OR code IS NULL OR code NOT IN (:...codes))",
-        { codes },
-      );
-    }
-    const result = await query.execute();
-    if (result.affected === 0) {
-      this.logger.warn(
-        `Applied promotion usage by ids did not increment any used_count ` +
-          `(tenant ${tenantId}, ids: ${ids.join(', ')}): unknown id, ` +
-          `already counted via appliedPromotionCodes, or max_uses cap ` +
-          `reached`,
-      );
-    }
+      .andWhere('id IN (:...insertedIds)', { insertedIds })
+      .andWhere('(max_uses IS NULL OR used_count < max_uses)')
+      .execute();
   }
 
   private async applyExpectedRecord(
@@ -1947,13 +2005,9 @@ export class InvoicesService {
           await this.syncInvoices(tenantId, [invoiceToSync], manager, {
             allowCreditNotes: record.documentType === 'CREDIT_NOTE',
           });
-          await this.recordBearerPromotionRedemptions(
+          await this.recordPromotionRedemptions(
             tenantId,
-            invoiceToSync,
-            manager,
-          );
-          await this.recordAppliedPromotionUsageByIds(
-            tenantId,
+            record,
             invoiceToSync,
             manager,
           );
