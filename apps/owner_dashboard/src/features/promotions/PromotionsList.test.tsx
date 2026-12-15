@@ -2,7 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { PromotionsList } from './PromotionsList';
 import { PromotionType, type Promotion } from '@/types/promotions';
-import { usePromotions, useTogglePromotion, useDeletePromotion, useCreatePromotion, useUpdatePromotion } from '@/hooks/use-promotions';
+import {
+  usePromotions,
+  useTogglePromotion,
+  useDeletePromotion,
+  useCreatePromotion,
+  useUpdatePromotion,
+  useRenewPromotionWindow,
+  usePromotionUsage,
+} from '@/hooks/use-promotions';
 import { useCatalogValues } from '@/features/catalog/use-catalog';
 import { useProductById } from '@/features/catalog/use-product-search';
 import { toast } from '@/hooks/use-toast';
@@ -45,6 +53,11 @@ const mockPromotions: Promotion[] = [
     priority: 10,
     is_stackable: true,
     is_active: true,
+    // Issue #1136: the cap/window fields the backend now exposes.
+    used_count: 12,
+    max_uses: null,
+    max_uses_period: null,
+    max_uses_window_started_at: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   },
@@ -67,6 +80,10 @@ const mockPromotions: Promotion[] = [
     priority: 5,
     is_stackable: false,
     is_active: false,
+    used_count: 12,
+    max_uses: 50,
+    max_uses_period: 'month' as const,
+    max_uses_window_started_at: new Date().toISOString(),
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   },
@@ -113,6 +130,20 @@ describe('PromotionsList', () => {
     });
     (useTogglePromotion as any).mockReturnValue(mockTogglePromotion);
     (useDeletePromotion as any).mockReturnValue(mockDeletePromotion);
+    // Issue #1136 (S9/S10): the cap actions are part of every render now —
+    // default to an idle renew mutation and a usage query that never loads
+    // (no dialog open) so the pre-existing tests keep their baseline.
+    (useRenewPromotionWindow as any).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    });
+    (usePromotionUsage as any).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+      isRefetching: false,
+    });
     (useCreatePromotion as any).mockReturnValue(mockCreatePromotion);
     (useUpdatePromotion as any).mockReturnValue(mockUpdatePromotion);
     (useCatalogValues as any).mockReturnValue({ data: mockCatalogCategories });
@@ -331,6 +362,189 @@ describe('PromotionsList', () => {
       fireEvent.click(screen.getAllByRole('button', { name: 'Ver detalles' })[1]!);
       expect(screen.getByText('Pizzas')).toBeInTheDocument();
       expect(screen.queryByText('cat-pizza')).not.toBeInTheDocument();
+    });
+  });
+
+  // ---------------------------------------------------------------------
+  // Issue #1136 (S9/S10, T6): consumo vs cupo, renovación auditable con
+  // confirmación y reporte de canjes contra el endpoint real.
+  // ---------------------------------------------------------------------
+  describe('cupo de usos, renovación y reporte (issue #1136)', () => {
+    const mockRenewPromotionWindow = { mutateAsync: vi.fn(), isPending: false };
+    const usageReport = {
+      promotion: {
+        id: 'promo-2',
+        name: 'Descuento 15% Lunes',
+        max_uses: 50,
+        max_uses_period: 'month' as const,
+        max_uses_window_started_at: new Date().toISOString(),
+        used_count: 12,
+      },
+      window: { period: 'month' as const, started_at: new Date().toISOString() },
+      consumption: {
+        current_window_redemptions: 12,
+        max_uses: 50,
+        remaining: 38,
+        used_count: 12,
+      },
+      total_redemptions: 12,
+      buckets: [{ period_start: '2026-12', count: 12 }],
+      redemptions: [
+        {
+          invoice_id: 'inv-1',
+          invoice_number: 'FACT-0000042',
+          redeemed_at: new Date().toISOString(),
+          source_device_id: 'POS-01',
+          source_sequence: 7,
+        },
+      ],
+    };
+
+    beforeEach(() => {
+      (useRenewPromotionWindow as any).mockReturnValue(mockRenewPromotionWindow);
+      (usePromotionUsage as any).mockReturnValue({
+        data: usageReport,
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+        isRefetching: false,
+      });
+      mockRenewPromotionWindow.mutateAsync.mockReset();
+    });
+
+    it('shows the consumption-vs-cap label per period mode', () => {
+      render(<PromotionsList />);
+
+      // promo-2: capped 50, monthly window, 12 used.
+      expect(screen.getByText('12 / 50 este mes')).toBeInTheDocument();
+      // promo-1: unlimited.
+      expect(screen.getByText('12 / ∞')).toBeInTheDocument();
+    });
+
+    it('shows the accumulated label when the cap has no window', () => {
+      (usePromotions as any).mockReturnValue({
+        data: [
+          { ...mockPromotions[1], max_uses_period: null, max_uses_window_started_at: null },
+        ],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      render(<PromotionsList />);
+
+      expect(screen.getByText('12 / 50')).toBeInTheDocument();
+      expect(screen.queryByText('12 / 50 este mes')).not.toBeInTheDocument();
+    });
+
+    it('offers the renew action only for capped promotions (coherent with the state)', () => {
+      render(<PromotionsList />);
+
+      expect(screen.getAllByRole('button', { name: 'Renovar cupo' })).toHaveLength(1);
+    });
+
+    it('renewing asks for explicit confirmation before hitting the backend', async () => {
+      mockRenewPromotionWindow.mutateAsync.mockResolvedValue({});
+      render(<PromotionsList />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Renovar cupo' }));
+      // Nothing has been sent yet: the confirm dialog is up.
+      expect(mockRenewPromotionWindow.mutateAsync).not.toHaveBeenCalled();
+      const dialog = screen.getByRole('dialog');
+      expect(
+        within(dialog).getByText(/Renovar cupo de usos/),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByText(/registrada en la auditoría/),
+      ).toBeInTheDocument();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: /renovar cupo/i }));
+      await waitFor(() => {
+        expect(mockRenewPromotionWindow.mutateAsync).toHaveBeenCalledWith('promo-2');
+      });
+    });
+
+    it('a failed renewal shows the error toast and keeps the dialog usable', async () => {
+      mockRenewPromotionWindow.mutateAsync.mockRejectedValue(new Error('boom'));
+      render(<PromotionsList />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Renovar cupo' }));
+      const dialog = screen.getByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: /renovar cupo/i }));
+
+      await waitFor(() => {
+        expect(mockRenewPromotionWindow.mutateAsync).toHaveBeenCalled();
+      });
+      await waitFor(() => {
+        expect(toast).toHaveBeenCalledWith(
+          expect.objectContaining({ title: 'Error al renovar el cupo' }),
+        );
+      });
+    });
+
+    it('the report dialog queries the usage endpoint and renders consumption, buckets and sales', async () => {
+      render(<PromotionsList />);
+
+      fireEvent.click(
+        screen.getAllByRole('button', { name: 'Ver reporte de canjes' })[1]!,
+      );
+      await waitFor(() => {
+        expect(usePromotionUsage).toHaveBeenCalledWith(
+          'promo-2',
+          expect.objectContaining({ groupBy: 'month' }),
+        );
+      });
+
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByTestId('usage-consumption')).toHaveTextContent('12 / 50 este mes');
+      expect(within(dialog).getByTestId('usage-remaining')).toHaveTextContent('Quedan 38 canjes');
+      expect(within(dialog).getByText('Total histórico de canjes: 12')).toBeInTheDocument();
+      expect(within(dialog).getByText('2026-12')).toBeInTheDocument();
+      expect(within(dialog).getByText('FACT-0000042')).toBeInTheDocument();
+      expect(within(dialog).getByText('POS-01')).toBeInTheDocument();
+    });
+
+    it('the report dialog shows the empty state when nothing has been redeemed', async () => {
+      (usePromotionUsage as any).mockReturnValue({
+        data: {
+          ...usageReport,
+          total_redemptions: 0,
+          consumption: { ...usageReport.consumption, current_window_redemptions: 0, remaining: 50, used_count: 0 },
+          buckets: [],
+          redemptions: [],
+        },
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+        isRefetching: false,
+      });
+      render(<PromotionsList />);
+
+      fireEvent.click(
+        screen.getAllByRole('button', { name: 'Ver reporte de canjes' })[0]!,
+      );
+
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByTestId('usage-buckets-empty')).toBeInTheDocument();
+      expect(within(dialog).getByTestId('usage-redemptions-empty')).toBeInTheDocument();
+    });
+
+    it('the report dialog shows its error state with a retry action', async () => {
+      (usePromotionUsage as any).mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error('network down'),
+        refetch: vi.fn(),
+        isRefetching: false,
+      });
+      render(<PromotionsList />);
+
+      fireEvent.click(
+        screen.getAllByRole('button', { name: 'Ver reporte de canjes' })[1]!,
+      );
+
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByText(/Error al cargar el reporte: network down/)).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
     });
   });
 });

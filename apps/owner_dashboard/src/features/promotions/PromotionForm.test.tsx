@@ -2,7 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { useQuery } from '@tanstack/react-query';
 import { PromotionForm } from './PromotionForm';
-import { promotionFormSchema } from './schema';
+import {
+  promotionFormSchema,
+  maxUsesPeriodFormValueToDto,
+  maxUsesPeriodDtoToFormValue,
+} from './schema';
 import { PromotionType, type Promotion } from '@/types/promotions';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useCreatePromotion, useUpdatePromotion } from '@/hooks/use-promotions';
@@ -713,6 +717,9 @@ describe('PromotionForm', () => {
       // Issue #947: the cap of uses travels on every create (null =
       // ilimitado) — the field is nullable in CreatePromotionDto.
       'max_uses',
+      // Issue #1136 (S8): the cap window travels on every create too
+      // (null = acumulado) — nullable in CreatePromotionDto.
+      'max_uses_period',
       // The convenio scope. 'restriction_type' is always sent (the form's
       // default is 'global'); 'code' and 'target_customer_id' are omitted
       // when empty, exactly like target_product_id / target_category_id.
@@ -1066,6 +1073,178 @@ describe('PromotionForm', () => {
       renderForm({ ...mockPromotion, used_count: undefined, max_uses: 50 });
 
       expect(screen.queryByText(/Usos registrados/)).not.toBeInTheDocument();
+    });
+  });
+});
+// ---------------------------------------------------------------------------
+// Issue #1136 (S8): the usage-cap window — max_uses_period. The form carries
+// the UI value ('none' = acumulado); the wire receives 'day'/'month' or a
+// real JSON null, and ANY other value is rejected by the strict zod enum
+// before it can leave the form (the backend's @IsIn would 400 it).
+// ---------------------------------------------------------------------------
+describe('max_uses_period — ventana del cupo (issue #1136, S8)', () => {
+  const base = { name: 'Promo', type: 'percentageDiscount', discount_value: 20 };
+
+  describe('schema (zod estricto)', () => {
+    it('absent defaults to none (acumulado, sin período)', () => {
+      const result = promotionFormSchema.safeParse(base);
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.max_uses_period).toBe('none');
+      }
+    });
+
+    it('accepts the three form values', () => {
+      for (const value of ['none', 'day', 'month'] as const) {
+        const result = promotionFormSchema.safeParse({ ...base, max_uses_period: value });
+        expect(result.success, `value=${value}`).toBe(true);
+        if (result.success) {
+          expect(result.data.max_uses_period).toBe(value);
+        }
+      }
+    });
+
+    it('rejects any value outside day/month/none with a Spanish message', () => {
+      for (const invalid of ['weekly', 'YEAR', '', ' mes ', null]) {
+        const result = promotionFormSchema.safeParse({ ...base, max_uses_period: invalid });
+        expect(result.success, `invalid=${String(invalid)}`).toBe(false);
+        if (!result.success) {
+          const fieldError = result.error.issues.find(
+            (issue) => issue.path[0] === 'max_uses_period',
+          );
+          expect(fieldError).toBeDefined();
+          expect(fieldError!.message).toMatch(/ventana de cupo/i);
+        }
+      }
+    });
+
+    it('maxUsesPeriodFormValueToDto: none -> null (acumulado, D3), day/month unchanged', () => {
+      expect(maxUsesPeriodFormValueToDto('none')).toBe(null);
+      expect(maxUsesPeriodFormValueToDto('day')).toBe('day');
+      expect(maxUsesPeriodFormValueToDto('month')).toBe('month');
+    });
+
+    it('maxUsesPeriodDtoToFormValue: null/undefined/unknown -> none', () => {
+      expect(maxUsesPeriodDtoToFormValue(null)).toBe('none');
+      expect(maxUsesPeriodDtoToFormValue(undefined)).toBe('none');
+      expect(maxUsesPeriodDtoToFormValue('weekly')).toBe('none');
+      expect(maxUsesPeriodDtoToFormValue('day')).toBe('day');
+      expect(maxUsesPeriodDtoToFormValue('month')).toBe('month');
+    });
+  });
+
+  describe('campo de la ventana en el formulario', () => {
+    const mockCreatePromotion = { mutateAsync: vi.fn() };
+    const mockUpdatePromotion = { mutateAsync: vi.fn() };
+
+    const fillName = () => {
+      fireEvent.change(screen.getByLabelText('Nombre *'), {
+        target: { value: 'Promo Ventana' },
+      });
+    };
+
+    beforeEach(() => {
+      vi.clearAllMocks();
+      (useCreatePromotion as any).mockReturnValue(mockCreatePromotion);
+      (useUpdatePromotion as any).mockReturnValue(mockUpdatePromotion);
+      (useCatalogValues as any).mockReturnValue({ data: mockCatalogCategories });
+      (useProductSearch as any).mockReturnValue({ data: { data: [], total: 0 } });
+      (useProductById as any).mockReturnValue({ data: undefined });
+      (useCustomerSearch as any).mockReturnValue({ data: { data: [], total: 0 } });
+      (useCustomerById as any).mockReturnValue({ data: undefined });
+      (toast as any).mockImplementation(vi.fn());
+      (useQuery as any).mockReturnValue(undefined);
+    });
+
+    it('renders the window select with its visible help line (acumulado por defecto)', () => {
+      renderForm(null);
+
+      expect(screen.getByRole('combobox', { name: 'Ventana del Cupo' })).toBeInTheDocument();
+      expect(screen.getByText(/El tope cuenta TODOS los usos históricos/)).toBeInTheDocument();
+    });
+
+    it('the help line follows the selected window (Por mes)', async () => {
+      renderForm(null);
+
+      fireEvent.click(screen.getByRole('combobox', { name: 'Ventana del Cupo' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Por mes' }));
+
+      await waitFor(() => {
+        expect(screen.getByText(/El tope cuenta los usos del mes en curso/)).toBeInTheDocument();
+      });
+    });
+
+    it('creating with Por mes submits max_uses_period: "month" and the cap', async () => {
+      renderForm(null);
+      fillName();
+
+      fireEvent.change(screen.getByLabelText('Máximo de Usos (opcional)'), {
+        target: { value: '50' },
+      });
+      fireEvent.click(screen.getByRole('combobox', { name: 'Ventana del Cupo' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Por mes' }));
+      fireEvent.click(screen.getByRole('button', { name: /crear/i }));
+
+      await waitFor(() => {
+        expect(mockCreatePromotion.mutateAsync).toHaveBeenCalled();
+      });
+      const payload = mockCreatePromotion.mutateAsync.mock.calls[0]![0];
+      expect(payload.max_uses).toBe(50);
+      expect(payload.max_uses_period).toBe('month');
+    });
+
+    it('creating with Por día submits max_uses_period: "day"', async () => {
+      renderForm(null);
+      fillName();
+
+      fireEvent.click(screen.getByRole('combobox', { name: 'Ventana del Cupo' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Por día' }));
+      fireEvent.click(screen.getByRole('button', { name: /crear/i }));
+
+      await waitFor(() => {
+        expect(mockCreatePromotion.mutateAsync).toHaveBeenCalled();
+      });
+      const payload = mockCreatePromotion.mutateAsync.mock.calls[0]![0];
+      expect(payload.max_uses_period).toBe('day');
+    });
+
+    it('leaving the default submits max_uses_period: null (acumulado, D3)', async () => {
+      renderForm(null);
+      fillName();
+      fireEvent.click(screen.getByRole('button', { name: /crear/i }));
+
+      await waitFor(() => {
+        expect(mockCreatePromotion.mutateAsync).toHaveBeenCalled();
+      });
+      const payload = mockCreatePromotion.mutateAsync.mock.calls[0]![0];
+      expect(payload.max_uses_period).toBe(null);
+    });
+
+    it('editing a persisted promotion with a monthly window shows Por mes selected', () => {
+      renderForm({
+        ...mockPromotion,
+        max_uses: 50,
+        max_uses_period: 'month',
+        max_uses_window_started_at: new Date().toISOString(),
+      });
+
+      const trigger = screen.getByRole('combobox', { name: 'Ventana del Cupo' });
+      expect(trigger).toHaveTextContent('Por mes');
+      expect(screen.getByText(/El tope cuenta los usos del mes en curso/)).toBeInTheDocument();
+    });
+
+    it('editing a persisted promotion without a window shows Acumulado (sin período)', () => {
+      renderForm({ ...mockPromotion, max_uses_period: null });
+
+      const trigger = screen.getByRole('combobox', { name: 'Ventana del Cupo' });
+      expect(trigger).toHaveTextContent('Acumulado (sin período)');
+    });
+
+    it('an unexpected wire value reads as acumulado, never enters the form', () => {
+      renderForm({ ...mockPromotion, max_uses_period: 'weekly' as any });
+
+      const trigger = screen.getByRole('combobox', { name: 'Ventana del Cupo' });
+      expect(trigger).toHaveTextContent('Acumulado (sin período)');
     });
   });
 });

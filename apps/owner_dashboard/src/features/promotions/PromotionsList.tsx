@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Search, Eye, Edit, Trash2 } from 'lucide-react';
+import { Plus, Search, Eye, Edit, Trash2, BarChart3, RefreshCw } from 'lucide-react';
 import { useSafeSearchParams } from '@/lib/safe-search-params';
-import { usePromotions, useTogglePromotion, useDeletePromotion } from '@/hooks/use-promotions';
+import { usePromotions, useTogglePromotion, useDeletePromotion, useRenewPromotionWindow } from '@/hooks/use-promotions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -35,6 +35,10 @@ import { useCatalogValues } from '@/features/catalog/use-catalog';
 import { useProductById } from '@/features/catalog/use-product-search';
 import { useCustomerById } from '@/features/customers/use-customer-search';
 import { PromotionForm } from './PromotionForm';
+import {
+  PromotionUsageReportDialog,
+} from './PromotionUsageReport';
+import { formatPromotionCapLabel } from './cap-label';
 import { type Promotion, PromotionType, PROMOTION_TYPE_LABELS } from '@/types/promotions';
 import { formatCurrency, formatDate, DAYS_OF_WEEK } from '@/lib/utils';
 import { toast } from '@/hooks/use-toast';
@@ -65,6 +69,9 @@ export function PromotionsList() {
   const { data: promotions, isLoading, error, refetch } = usePromotions();
   const togglePromotion = useTogglePromotion();
   const deletePromotion = useDeletePromotion();
+  // Issue #1136 (S9): the auditable renewal of the usage cap, with its own
+  // confirmation dialog (below) and success/error toast feedback.
+  const renewWindow = useRenewPromotionWindow();
   // T0.5'd: target_category_id is a uuid — resolve it to the category NAME
   // with the same synced-catalog query the form uses, including inactive
   // rows so an inactive target still renders as itself.
@@ -83,6 +90,10 @@ export function PromotionsList() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPromotion, setEditingPromotion] = useState<Promotion | null>(null);
   const [viewingPromotion, setViewingPromotion] = useState<Promotion | null>(null);
+  // Issue #1136 (S9): the promotion whose cap the operator is about to
+  // renew (confirm dialog) and the one whose usage report is open.
+  const [renewingPromotion, setRenewingPromotion] = useState<Promotion | null>(null);
+  const [reportingPromotion, setReportingPromotion] = useState<Promotion | null>(null);
 
   useEffect(() => {
     const isNewConvenio = searchParams.get('new') === 'convenio';
@@ -156,6 +167,28 @@ export function PromotionsList() {
 
   const handleView = (promotion: Promotion) => {
     setViewingPromotion(promotion);
+  };
+
+  const handleRenewConfirm = async () => {
+    if (!renewingPromotion) return;
+    try {
+      await renewWindow.mutateAsync(renewingPromotion.id);
+      toast({
+        variant: 'success',
+        title: 'Cupo renovado',
+        description:
+          'El contador volvió a 0 y la ventana se movió a ahora. La acción quedó registrada en la auditoría.',
+      });
+    } catch (err) {
+      toast({
+        title: 'Error al renovar el cupo',
+        description: getApiErrorMessage(err, 'No se pudo renovar el cupo de la promoción'),
+        variant: 'destructive',
+      });
+    } finally {
+      setRenewingPromotion(null);
+      refetch();
+    }
   };
 
   const handleFormClose = () => {
@@ -253,6 +286,7 @@ export function PromotionsList() {
               <TableHead>Programación</TableHead>
               <TableHead className="text-right">Valor</TableHead>
               <TableHead>Prioridad</TableHead>
+              <TableHead className="text-right">Cupo de usos</TableHead>
               <TableHead className="w-[80px]">Estado</TableHead>
               <TableHead className="w-[100px] text-right">Acciones</TableHead>
             </TableRow>
@@ -260,7 +294,7 @@ export function PromotionsList() {
           <TableBody>
             {filteredPromotions.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
                   No se encontraron promociones
                 </TableCell>
               </TableRow>
@@ -333,6 +367,36 @@ export function PromotionsList() {
                     )}
                   </TableCell>
                   <TableCell className="tabular-nums">{promotion.priority}</TableCell>
+                  <TableCell className="text-right">
+                    {/* Issue #1136 (S9): consumption vs cap, with the period
+                        label when the cap has a window and ∞ when unlimited. */}
+                    <span className="tabular-nums text-sm">
+                      {formatPromotionCapLabel(promotion)}
+                    </span>
+                    <div className="flex items-center justify-end gap-1 mt-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        onClick={() => setReportingPromotion(promotion)}
+                        aria-label="Ver reporte de canjes"
+                      >
+                        <BarChart3 className="h-4 w-4" />
+                      </Button>
+                      {canWrite && promotion.max_uses != null && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => setRenewingPromotion(promotion)}
+                          disabled={renewWindow.isPending}
+                          aria-label="Renovar cupo"
+                        >
+                          <RefreshCw className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
                   <TableCell>
                     {canWrite ? (
                       <Switch
@@ -512,6 +576,50 @@ export function PromotionsList() {
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Issue #1136 (S9): the auditable renewal ALWAYS asks for explicit
+          confirmation — it zeroes a business counter and is written to the
+          audit trail, so an accidental click must never reach the backend. */}
+      <Dialog
+        open={!!renewingPromotion}
+        onOpenChange={(open) => !open && setRenewingPromotion(null)}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Renovar cupo de usos</DialogTitle>
+            <DialogDescription>
+              {renewingPromotion
+                ? `La promoción «${renewingPromotion.name}» volverá a tener ${renewingPromotion.max_uses} usos disponibles: el contador se pone en 0 y la ventana se mueve a ahora. El historial de canjes no se borra y la acción queda registrada en la auditoría.`
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setRenewingPromotion(null)}
+              disabled={renewWindow.isPending}
+            >
+              Cancelar
+            </Button>
+            <Button
+              onClick={() => void handleRenewConfirm()}
+              disabled={renewWindow.isPending}
+            >
+              {renewWindow.isPending ? 'Renovando...' : 'Renovar cupo'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Issue #1136 (S10): the per-promotion usage report — consumo vs cupo,
+          canjes por período y ventas que usaron la promoción. */}
+      <PromotionUsageReportDialog
+        promotion={reportingPromotion}
+        open={!!reportingPromotion}
+        onOpenChange={(open) => {
+          if (!open) setReportingPromotion(null);
+        }}
+      />
     </div>
   );
 }
