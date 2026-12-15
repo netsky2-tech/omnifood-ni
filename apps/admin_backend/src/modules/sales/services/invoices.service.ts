@@ -682,6 +682,19 @@ export class InvoicesService {
       invoice.voidReason = effectiveReason;
       await this.invoiceRepoFor(manager).save(invoice);
 
+      // Issue #1136 (S17/D10): the administrative void is the OTHER entry path
+      // that transitions an invoice to canceled (the sync SALE_CANCEL is the
+      // first one), so it must release the usage quota the same way: period
+      // mode re-derives `used_count` from the live (non-canceled) ledger
+      // count and accumulated mode decrements by this invoice's own ledger
+      // rows. The book stays append-only and untouched; a promotion this
+      // invoice never redeemed is a clean no-op.
+      await this.rewindPromotionQuotaForVoidedInvoice(
+        tenantId,
+        invoice.id,
+        manager,
+      );
+
       // Inventory compensation: if sale movements exist in Kardex, reverse them
       const movRepo = manager.getRepository(InventoryMovement);
       const existingMovements = await movRepo.find({
