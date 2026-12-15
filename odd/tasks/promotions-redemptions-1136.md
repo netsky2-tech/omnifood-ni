@@ -248,3 +248,11 @@ PRs encadenados por slice) queda a decisión del humano.
   tabla y UNIQUE de padres y `up()` es replayable; `tenant-rls-coverage.db.spec.ts` 5/5 con la entrada
   nueva del manifiesto; regresión `max-uses-947.db.e2e-spec.ts` 8/8 con la migración nueva en el
   schema; `tsc --noEmit` limpio; eslint limpio en los archivos tocados.
+
+## PRs (cadena stacked-to-main, sin mergear — decisión del humano)
+
+1. #1137 — `feat/1136-1-backend-redemptions` → `main` (T1+T2+T3) — https://github.com/netsky2-tech/omnifood-ni/pull/1137
+2. #1138 — `feat/1136-2-usage-report` → `feat/1136-1-backend-redemptions` (T4) — https://github.com/netsky2-tech/omnifood-ni/pull/1138
+3. #1139 — `feat/1136-3-pos-cap-window` → `feat/1136-2-usage-report` (T5) — https://github.com/netsky2-tech/omnifood-ni/pull/1139
+4. #1140 — `feat/1136-4-dashboard-usage` → `feat/1136-3-pos-cap-window` (T6) — https://github.com/netsky2-tech/omnifood-ni/pull/1140
+5. #1141 — `feat/1136-5-e2e-matrix` → `feat/1136-4-dashboard-usage` (fix `f63ece0d` + S23 `346a1b83` + este doc, `Closes #1136`) — https://github.com/netsky2-tech/omnifood-ni/pull/1141
