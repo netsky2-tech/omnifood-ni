@@ -2062,6 +2062,7 @@ describe('InboundSyncService', () => {
           code: 'CONV-ACME',
           restriction_type: 'customer',
           used_count: 4,
+          max_uses: 50,
           buy_quantity: 0,
           get_quantity: 0,
           discount_value: '15.00',
@@ -2096,6 +2097,7 @@ describe('InboundSyncService', () => {
         code: 'CONV-ACME',
         restrictionType: 'customer',
         usedCount: 4,
+        maxUses: 50,
         discountValue: 15,
       });
     });

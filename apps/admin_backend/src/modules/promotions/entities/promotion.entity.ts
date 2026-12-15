@@ -148,6 +148,13 @@ export class Promotion {
   @Column({ type: 'int', default: 0 })
   used_count: number;
 
+  // Cupo máximo de usos del convenio/promoción (issue #947). NULL = ilimitado.
+  // La autoridad del tope es el UPDATE condicional del backend durante la
+  // sincronización de ventas (`used_count < max_uses`), no un chequeo previo
+  // del POS (el espejo local puede estar desactualizado offline).
+  @Column({ type: 'int', nullable: true })
+  max_uses?: number | null;
+
   @ManyToOne(() => Customer, { createForeignKeyConstraints: false })
   @JoinColumn({ name: 'target_customer_id' })
   target_customer?: Customer;

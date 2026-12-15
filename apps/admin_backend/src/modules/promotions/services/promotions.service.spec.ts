@@ -1,11 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { validate, type ValidationError } from 'class-validator';
+import { plainToInstance } from 'class-transformer';
 import {
   BadRequestException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { CreatePromotionDto } from '../dto/create-promotion.dto';
+import { UpdatePromotionDto } from '../dto/update-promotion.dto';
 import { TENANT_CONTEXT_SET_CONFIG_SQL } from '../../../core/database/tenant-transaction';
 import { PromotionsService } from './promotions.service';
 import { Promotion, PromotionType } from '../entities/promotion.entity';
@@ -722,6 +726,103 @@ describe('PromotionsService', () => {
         type: PromotionType.BUY_X_GET_Y_FREE,
       });
       expect(entitlements.snapshot).not.toHaveBeenCalled();
+    });
+  });
+
+  // Issue #947 (S3): the usage cap `max_uses`. Nullable — an explicit JSON
+  // null or omission means UNLIMITED — and always a positive integer. The
+  // service must persist/pass it through without new rules: create spreads
+  // the DTO and update Object.assigns it, so the cap reaches the column
+  // exactly as sent, including the null that clears it.
+  describe('max_uses cap (issue #947, S3)', () => {
+    it('persists max_uses on create', async () => {
+      const created = await service.create('tenant-1', {
+        name: 'Convenio 50 usos',
+        type: PromotionType.PERCENTAGE_DISCOUNT,
+        max_uses: 50,
+      });
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ max_uses: 50 }),
+      );
+      expect(created.max_uses).toBe(50);
+    });
+
+    it('leaves max_uses unset when omitted (unlimited)', async () => {
+      const created = await service.create('tenant-1', {
+        name: 'Ilimitada',
+        type: PromotionType.PERCENTAGE_DISCOUNT,
+      });
+      const createArg = repo.create.mock.calls[0][0] as Record<
+        string,
+        unknown
+      >;
+      expect('max_uses' in createArg).toBe(false);
+      expect(created.max_uses).toBeUndefined();
+    });
+
+    it('persists an update of max_uses', async () => {
+      repo.findOne.mockResolvedValue(mockPromotion());
+      const updated = await service.update('tenant-1', 'promo-uuid-1', {
+        max_uses: 10,
+      });
+      expect(updated.max_uses).toBe(10);
+      expect(repo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ max_uses: 10 }),
+      );
+    });
+
+    it('clears max_uses back to unlimited with an explicit null', async () => {
+      repo.findOne.mockResolvedValue(mockPromotion({ max_uses: 10 }));
+      const updated = await service.update('tenant-1', 'promo-uuid-1', {
+        max_uses: null,
+      });
+      expect(updated.max_uses).toBeNull();
+      expect(repo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ max_uses: null }),
+      );
+    });
+  });
+
+  // Issue #947 (S3): DTO-level validation of the cap, checked through the
+  // same class-validator surface the global ValidationPipe runs. A cap is
+  // only meaningful as a positive integer; null and absence mean unlimited
+  // and must stay accepted.
+  describe('max_uses DTO validation (issue #947)', () => {
+    const base = { name: 'Promo', type: 'percentageDiscount' };
+
+    async function maxUsesErrors(
+      dtoClass: new () => CreatePromotionDto | UpdatePromotionDto,
+      maxUses: unknown,
+    ): Promise<ValidationError[]> {
+      const dto = plainToInstance(dtoClass as never, {
+        ...base,
+        max_uses: maxUses,
+      });
+      return validate(dto as never);
+    }
+
+    it.each([0, -1, 'abc', 1.5])(
+      'rejects max_uses %p on create and update',
+      async (bad) => {
+        const createErrors = await maxUsesErrors(CreatePromotionDto, bad);
+        expect(createErrors.some((e) => e.property === 'max_uses')).toBe(true);
+        const updateErrors = await maxUsesErrors(UpdatePromotionDto, bad);
+        expect(updateErrors.some((e) => e.property === 'max_uses')).toBe(true);
+      },
+    );
+
+    it('accepts a positive integer cap on create and update', async () => {
+      expect(await maxUsesErrors(CreatePromotionDto, 50)).toHaveLength(0);
+      expect(await maxUsesErrors(UpdatePromotionDto, 50)).toHaveLength(0);
+    });
+
+    it('accepts null and absence as unlimited on create and update', async () => {
+      expect(await maxUsesErrors(CreatePromotionDto, null)).toHaveLength(0);
+      expect(await maxUsesErrors(UpdatePromotionDto, null)).toHaveLength(0);
+      const absentCreate = await validate(plainToInstance(CreatePromotionDto, base));
+      expect(absentCreate).toHaveLength(0);
+      const absentUpdate = await validate(plainToInstance(UpdatePromotionDto, base));
+      expect(absentUpdate).toHaveLength(0);
     });
   });
 });

@@ -1764,6 +1764,10 @@ export class InboundSyncService {
       code: p.code ?? null,
       restrictionType: p.restriction_type ?? null,
       usedCount: p.used_count ?? 0,
+      // Issue #947: without the cap the device cannot stop applying an
+      // exhausted code; the backend's conditional UPDATE stays the
+      // authority.
+      maxUses: p.max_uses ?? null,
       buyQuantity: p.buy_quantity,
       getQuantity: p.get_quantity,
       discountValue: Number(p.discount_value),
