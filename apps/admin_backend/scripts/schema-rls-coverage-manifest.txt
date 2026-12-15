@@ -41,7 +41,7 @@
 #   direct:SIUD (60) — ordinary business tables whose lifecycle reads, inserts,
 #                   updates AND deletes rows; their write paths mutate and
 #                   remove state as part of normal operation.
-#   direct:SI    (14) — append-only ledgers (sync credential events, human-auth
+#   direct:SI    (15) — append-only ledgers (sync credential events, human-auth
 #                   epochs/snapshots/recovery events/terminal ack history/
 #                   verification events, remediation receipts, topology
 #                   revisions, kardex_correction and sys_parametros_config
@@ -65,7 +65,7 @@
 
 # ---------------------------------------------------------------------------
 # direct — tenant_id + ENABLE + FORCE + a declared per-command policy set
-# (81 entries: 60 direct:SIUD + 14 direct:SI + 7 direct:SIU; entry ORDER is
+# (82 entries: 60 direct:SIUD + 15 direct:SI + 7 direct:SIU; entry ORDER is
 # unchanged from the pre-slice-10 manifest for pre-existing entries)
 # ---------------------------------------------------------------------------
 batch_outflow_traces|direct:SI
@@ -135,6 +135,8 @@ suppliers|direct:SIUD
 product_import_sessions|direct:SIUD
 legacy_import_integrity_reports|direct:SIUD
 promotions|direct:SIUD
+# #1136: per-invoice redemption ledger — append-only (SELECT/INSERT only, no U/D policy).
+promotion_redemptions|direct:SI
 tenant_capability_event|direct:SIUD
 # ENT-01 (#984): plan/override change audit trail — append-only, no U/D policy.
 tenant_entitlement_change_history|direct:SI

@@ -19,6 +19,7 @@ import { AuthGuard } from '../../identity/guards/auth.guard';
 import { RolesGuard } from '../../identity/guards/roles.guard';
 import { Roles } from '../../../core/decorators/roles.decorator';
 import { UserRole } from '../../identity/entities/user.entity';
+import { CurrentUser } from '../../../core/decorators/current-user.decorator';
 import { CapabilitiesGuard } from '../../entitlements/guards/capabilities.guard';
 import { RequireCapability } from '../../entitlements/decorators/require-capability.decorator';
 
@@ -75,5 +76,23 @@ export class PromotionsController {
   async remove(@Param('id') id: string, @GetTenantId() tenantId?: string) {
     await this.promotionsService.remove(this.requireTenant(tenantId), id);
     return { success: true };
+  }
+
+  // Issue #1136 (S2/S8, T3): auditable renewal of the usage cap — the same
+  // write permission and tenant context as the update route above, and the
+  // repo's `:id/<action>` POST convention (cash-shift close, recipe publish).
+  // The actor travels in the JWT (`sub`) so the audit row is attributed.
+  @Post(':id/renew-window')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  async renewWindow(
+    @Param('id') id: string,
+    @GetTenantId() tenantId?: string,
+    @CurrentUser('sub') actorUserId?: string,
+  ) {
+    return this.promotionsService.renewWindow(
+      this.requireTenant(tenantId),
+      id,
+      actorUserId,
+    );
   }
 }

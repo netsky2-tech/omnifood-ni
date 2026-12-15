@@ -155,6 +155,25 @@ export class Promotion {
   @Column({ type: 'int', nullable: true })
   max_uses?: number | null;
 
+  // Ventana del cupo (issue #1136, S8/T3): NULL = el tope acumulado de
+  // #947/#1132 (D3); 'day'/'month' = el tope cuenta los canjes DENTRO de la
+  // ventana de calendario vigente (evaluada en hora de America/Managua). La
+  // autoridad de la ventana es el gate del backend durante la sincronización
+  // (recordPromotionRedemptions), nunca un chequeo previo del POS offline.
+  // La migración 1811900000000 agrega la columna y su CHECK nombrado.
+  @Column({ type: 'varchar', length: 8, nullable: true })
+  max_uses_period?: 'day' | 'month' | null;
+
+  // Inicio de la ventana vigente. NULL = la ventana de calendario misma;
+  // la renovación auditable (endpoint renew-window) la mueve a now() para
+  // reabrir el cupo sin perder el libro promotion_redemptions.
+  @Column({
+    name: 'max_uses_window_started_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  max_uses_window_started_at?: Date | null;
+
   @ManyToOne(() => Customer, { createForeignKeyConstraints: false })
   @JoinColumn({ name: 'target_customer_id' })
   target_customer?: Customer;

@@ -2,11 +2,13 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { runInTenantTransaction } from '../../../core/database/tenant-transaction';
 import { Promotion, PromotionType } from '../entities/promotion.entity';
+import { AuditLog } from '../../identity/entities/audit-log.entity';
 import { CatalogValue } from '../../catalog/entities/catalog-value.entity';
 import { CATALOG_TYPE } from '../../catalog/catalog-type';
 import { Customer } from '../../customers/entities/customer.entity';
@@ -134,6 +136,105 @@ export class PromotionsService {
         await manager.getRepository(Promotion).save(promotion);
       },
     );
+  }
+
+  /**
+   * Issue #1136 (S2/S8, T3): auditable renewal of the usage cap.
+   *
+   * The original issue case: "hasta 50 descuentos por mes; una vez alcanzado
+   * el cupo, el administrador lo renueva". Today that means resetting
+   * `used_count` by hand with no trace; this endpoint does it with one:
+   *
+   * - `used_count` resets to 0 in BOTH modes — period ('day'/'month') and
+   *   the accumulated #947 cap (period NULL), where the manual reset was
+   *   the only mechanism before;
+   * - `max_uses_window_started_at` moves to now(), so the period gate
+   *   (recordPromotionRedemptions) counts the ledger from the new start and
+   *   the promotion can redeem N times again;
+   * - the ledger `promotion_redemptions` is NEVER touched (append-only,
+   *   D6): history stays intact, the renewal only moves the window.
+   *
+   * The reset, the window move and the audit row share the SAME tenant-bound
+   * transaction: a renewal without its audit trail can never commit. The
+   * audit row follows the existing AuditLog mechanism (same minimal shape
+   * and stream-sequence allocation as the loyalty backfill commit;
+   * `hash columns carry DB defaults`, no new table, no RLS manifest touch).
+   *
+   * Fails closed BEFORE any mutation when the actor cannot be attributed:
+   * audit_logs.user_id is NOT NULL, and an unattributed renewal would be
+   * exactly the un-traceable manual reset this endpoint replaces.
+   */
+  async renewWindow(
+    tenantId: string,
+    id: string,
+    actorUserId?: string,
+  ): Promise<Promotion> {
+    if (!actorUserId?.trim()) {
+      throw new UnauthorizedException(
+        'Actor user id is required to renew a promotion usage cap',
+      );
+    }
+    return runInTenantTransaction(
+      this.dataSource,
+      tenantId,
+      async (manager) => {
+        const promotion = await this.findPromotionById(manager, tenantId, id);
+        const previousUsedCount = promotion.used_count;
+        const previousWindowStartedAt = promotion.max_uses_window_started_at;
+        const renewedAt = new Date();
+        promotion.used_count = 0;
+        promotion.max_uses_window_started_at = renewedAt;
+        await manager.getRepository(Promotion).save(promotion);
+        await this.writeRenewalAuditLog(manager, tenantId, actorUserId, {
+          promotion_id: promotion.id,
+          promotion_name: promotion.name,
+          max_uses: promotion.max_uses ?? null,
+          max_uses_period: promotion.max_uses_period ?? null,
+          previous_used_count: previousUsedCount,
+          previous_window_started_at:
+            previousWindowStartedAt?.toISOString() ?? null,
+          renewed_window_started_at: renewedAt.toISOString(),
+        });
+        return promotion;
+      },
+    );
+  }
+
+  /**
+   * ONE audit row for the renewal (same minimal shape as the loyalty
+   * backfill commit; hash columns carry DB defaults). The stream sequence is
+   * allocated like `audit-trail.service` does — the partial unique index
+   * uq_audit_stream_sequence_active rejects a SECOND row with the sequence
+   * default in the same (tenant, BACKOFFICE, actor) stream.
+   */
+  private async writeRenewalAuditLog(
+    manager: EntityManager,
+    tenantId: string,
+    actorUserId: string,
+    metadata: Record<string, unknown>,
+  ): Promise<void> {
+    const lastLog = await manager.findOne(AuditLog, {
+      where: {
+        tenant_id: tenantId,
+        device_id: 'BACKOFFICE',
+        user_id: actorUserId,
+        forensic_status: 'ACTIVE',
+      },
+      order: { sequence_no: 'DESC' },
+    });
+    const sequenceNo = lastLog ? Number(lastLog.sequence_no) + 1 : 1;
+    const auditLog = manager.create(AuditLog, {
+      tenant_id: tenantId,
+      user_id: actorUserId,
+      device_id: 'BACKOFFICE',
+      sequence_no: sequenceNo,
+      action: 'PROMOTION_CAP_WINDOW_RENEWED',
+      target_type: 'promotion',
+      target_id: (metadata['promotion_id'] as string) ?? null,
+      metadata,
+      timestamp: new Date(),
+    });
+    await manager.save(AuditLog, auditLog);
   }
 
   /**
