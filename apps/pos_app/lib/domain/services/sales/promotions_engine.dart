@@ -12,6 +12,9 @@ enum PromotionCodeRejection {
   outOfSchedule,
   minOrderNotMet,
   notBearer,
+  // Issue #947: el cupo de usos del convenio está agotado
+  // (usedCount >= maxUses). Valores previos intactos.
+  usageLimitReached,
 }
 
 /// Resultado de validar un código de promoción en caja. [promotion] viene
@@ -144,6 +147,16 @@ class PromotionsEngine {
       );
     }
 
+    // Issue #947: precedencia del rechazo, sin alterar los pares previos:
+    // existencia -> portador -> activo -> vigencia (fechas) -> horario ->
+    // monto mínimo -> cupo agotado. Un código agotado no se canjea aunque el
+    // resto de las condiciones se cumpla: el admin debe renovarlo.
+    if (match.maxUses != null && match.usedCount >= match.maxUses!) {
+      return const PromotionCodeValidation.rejected(
+        PromotionCodeRejection.usageLimitReached,
+      );
+    }
+
     return PromotionCodeValidation.valid(match);
   }
 
@@ -174,6 +187,10 @@ class PromotionsEngine {
         .where((p) => p.isActive)
         .where((p) => _isWithinDateRange(p, now))
         .where((p) => _isWithinSchedule(p, now))
+        // Issue #947: un convenio con el cupo agotado no aplica a NINGUNA
+        // venta, sea bearer, customer o global/targeted; null = ilimitado
+        // (comportamiento exactamente igual al de antes del cupo).
+        .where((p) => p.maxUses == null || p.usedCount < p.maxUses!)
         .where((p) => p.minOrderAmount <= 0 || grossOrderTotal >= p.minOrderAmount)
         .toList()
       ..sort((a, b) => b.priority.compareTo(a.priority));

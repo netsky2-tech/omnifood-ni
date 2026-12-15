@@ -3736,6 +3736,26 @@ final migration86_87 = Migration(86, 87, (database) async {
     );
   }
 });
+/// Issue #947: cupo máximo de usos del convenio. Aditiva y nullable: una
+/// promoción anterior no fijaba cupo (null = ilimitado, el comportamiento
+/// idéntico al actual), así que nada se backfilla.
+final migration87_88 = Migration(87, 88, (database) async {
+  final columns = await database.rawQuery('PRAGMA table_info(promotions)');
+  // Legacy fixtures pueden preceder la tabla `promotions` completa; onCreate
+  // la crea con todas las columnas. PRAGMA no devuelve filas si falta.
+  if (columns.isEmpty) {
+    return;
+  }
+  final existing = columns
+      .map((column) => column['name'] as String?)
+      .whereType<String>()
+      .toSet();
+  if (!existing.contains('max_uses')) {
+    await database.execute(
+      'ALTER TABLE promotions ADD COLUMN max_uses INTEGER NULL',
+    );
+  }
+});
 final allMigrations = [
   migration10_11,
   migration11_12,
@@ -3814,6 +3834,7 @@ final allMigrations = [
   migration84_85,
   migration85_86,
   migration86_87,
+  migration87_88,
 ];
 
 /// B2e D-3 — reconciliation of rows invented at 15% by the old fail-open

@@ -465,4 +465,50 @@ void main() {
       expect(viewModel.presentedPromotionCodes, isEmpty);
     });
   });
+
+  // Issue #947: el cupo (max_uses) persistido en SQLite bloquea la promo en
+  // el flujo real de venta; la misma promo con max_uses null sigue aplicando.
+  group('SaleViewModel - cupo max_uses (issue #947)', () {
+    PromotionEntity bearerConCupo({required int usedCount, int? maxUses}) =>
+        PromotionEntity(
+          id: 'promo-cupo-flow',
+          name: 'Convenio Corporativo',
+          type: 'percentageDiscount',
+          code: 'CORPO10',
+          restrictionType: 'bearer',
+          usedCount: usedCount,
+          maxUses: maxUses,
+          discountValue: 10.0,
+          priority: 10,
+          isActive: true,
+        );
+
+    test('una promo agotada (used_count == max_uses) se bloquea en la venta',
+        () async {
+      await database.promotionDao.savePromotion(bearerConCupo(usedCount: 2, maxUses: 2));
+      await viewModel.loadPromotions();
+      viewModel.addToCart(pBurger); // 120 C$ -> sin descuento esperado
+
+      final error = viewModel.applyPromotionCode('CORPO10');
+
+      expect(error, equals('El código «CORPO10» agotó su cupo de usos'));
+      expect(viewModel.promotionCodeError,
+          equals('El código «CORPO10» agotó su cupo de usos'));
+      expect(viewModel.totalDiscounts, equals(0.0));
+      expect(viewModel.subtotal, equals(120.0));
+    });
+
+    test('la misma promo con max_uses null sigue aplicando (ilimitada)',
+        () async {
+      await database.promotionDao.savePromotion(bearerConCupo(usedCount: 2, maxUses: null));
+      await viewModel.loadPromotions();
+      viewModel.addToCart(pBurger); // 120 C$ -> 12 C$
+
+      final error = viewModel.applyPromotionCode('CORPO10');
+
+      expect(error, isNull);
+      expect(viewModel.totalDiscounts, equals(12.0));
+      expect(viewModel.subtotal, equals(108.0));
+    });
+  });
 }

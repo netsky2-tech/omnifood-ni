@@ -20,6 +20,10 @@ class PromotionEntity {
   final String? restrictionType;
   @ColumnInfo(name: 'used_count')
   final int usedCount;
+  /// Cupo máximo de usos del convenio (#947). Null = ilimitado: la promo
+  /// anterior no fijaba cupo, así que la columna es aditiva y nullable.
+  @ColumnInfo(name: 'max_uses')
+  final int? maxUses;
   @ColumnInfo(name: 'buy_quantity')
   final int buyQuantity;
   @ColumnInfo(name: 'get_quantity')
@@ -55,6 +59,7 @@ class PromotionEntity {
     this.code,
     this.restrictionType,
     this.usedCount = 0,
+    this.maxUses,
     this.buyQuantity = 0,
     this.getQuantity = 0,
     this.discountValue = 0.0,

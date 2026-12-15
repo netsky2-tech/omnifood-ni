@@ -5099,6 +5099,9 @@ class SyncService {
                 map['restrictionType']?.toString(),
               ),
               usedCount: asInt(map['usedCount']) ?? 0,
+              // Issue #947: el cupo llega del backend tal cual (ausente =
+              // null = ilimitado); no se inventa un default local.
+              maxUses: asInt(map['maxUses']),
               buyQuantity: asInt(map['buyQuantity']) ?? 0,
               getQuantity: asInt(map['getQuantity']) ?? 0,
               discountValue: asDouble(map['discountValue']) ?? 0.0,

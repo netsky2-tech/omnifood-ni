@@ -213,5 +213,69 @@ void main() {
       expect(saved.first.restrictionType, 'customer');
       expect(saved.first.usedCount, 2);
     });
+
+    // Issue #947: el cupo (max_uses) debe sobrevivir el round-trip SQLite con
+    // valor y con null (null = ilimitado), en la entidad y en el mapper.
+    test('round-trip de max_uses con valor y con null (#947)', () async {
+      final conCupo = PromotionEntity(
+        id: 'promo-cupo-50',
+        name: 'Convenio 50 usos',
+        type: 'percentageDiscount',
+        code: 'CORPO10',
+        restrictionType: 'bearer',
+        usedCount: 12,
+        maxUses: 50,
+        discountValue: 10.0,
+        isActive: true,
+      );
+      final sinCupo = PromotionEntity(
+        id: 'promo-sin-cupo',
+        name: 'Promo ilimitada',
+        type: 'percentageDiscount',
+        discountValue: 5.0,
+        isActive: true,
+      );
+
+      await database.promotionDao.savePromotions([conCupo, sinCupo]);
+      final saved = await database.promotionDao.getAllPromotions();
+
+      expect(saved, hasLength(2));
+      final recuperadoConCupo = saved.firstWhere((p) => p.id == 'promo-cupo-50');
+      expect(recuperadoConCupo.maxUses, 50);
+      expect(recuperadoConCupo.usedCount, 12);
+
+      final recuperadoSinCupo = saved.firstWhere((p) => p.id == 'promo-sin-cupo');
+      expect(recuperadoSinCupo.maxUses, isNull);
+    });
+
+    test('SalesMapper preserva maxUses en ambas direcciones (#947)', () {
+      const domain = Promotion(
+        id: 'promo-cupo-mapper',
+        name: 'Convenio 50 usos',
+        type: PromotionType.convenio,
+        targetCustomerId: 'cust-acme',
+        code: 'CORPO10',
+        restrictionType: 'bearer',
+        usedCount: 12,
+        maxUses: 50,
+        discountValue: 10.0,
+        isActive: true,
+      );
+
+      final entity = SalesMapper.toPromotionEntity(domain);
+      expect(entity.maxUses, 50);
+
+      final roundtrip = SalesMapper.toPromotionDomain(entity);
+      expect(roundtrip, equals(domain));
+
+      // Y sin cupo: null debe llegar como null a la entidad.
+      const sinCupo = Promotion(
+        id: 'promo-sin-cupo-mapper',
+        name: 'Ilimitada',
+        type: PromotionType.percentageDiscount,
+        discountValue: 5.0,
+      );
+      expect(SalesMapper.toPromotionEntity(sinCupo).maxUses, isNull);
+    });
   });
 }

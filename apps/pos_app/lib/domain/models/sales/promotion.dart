@@ -23,6 +23,7 @@ class Promotion with _$Promotion {
     String? code, // código corto de referencia interna del convenio
     String? restrictionType, // 'global' | 'customer' | 'bearer' (#946)
     @Default(0) int usedCount, // usos consumidos del convenio
+    int? maxUses, // cupo máximo de usos (#947); null = ilimitado
     @Default(0) int buyQuantity,
     @Default(0) int getQuantity,
     @Default(0.0) double discountValue,
