@@ -56,6 +56,10 @@ class SalesMapper {
       restrictionType: entity.restrictionType,
       usedCount: entity.usedCount,
       maxUses: entity.maxUses,
+      // Issue #1136 (S8/T5): la ventana del cupo cruza SQLite -> dominio
+      // tal cual (string ISO-8601, nullable); el engine la interpreta.
+      maxUsesPeriod: entity.maxUsesPeriod,
+      maxUsesWindowStartedAt: entity.maxUsesWindowStartedAt,
       buyQuantity: entity.buyQuantity,
       getQuantity: entity.getQuantity,
       discountValue: entity.discountValue,
@@ -83,6 +87,8 @@ class SalesMapper {
       restrictionType: domain.restrictionType,
       usedCount: domain.usedCount,
       maxUses: domain.maxUses,
+      maxUsesPeriod: domain.maxUsesPeriod,
+      maxUsesWindowStartedAt: domain.maxUsesWindowStartedAt,
       buyQuantity: domain.buyQuantity,
       getQuantity: domain.getQuantity,
       discountValue: domain.discountValue,

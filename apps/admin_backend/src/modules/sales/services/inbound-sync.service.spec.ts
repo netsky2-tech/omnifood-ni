@@ -2102,6 +2102,86 @@ describe('InboundSyncService', () => {
       });
     });
 
+    it('emits maxUsesPeriod and maxUsesWindowStartedAt for a windowed promotion (issue #1136 S8/T5)', async () => {
+      promotionQb.getMany.mockResolvedValue([
+        {
+          id: 'promo-window-1',
+          tenant_id: 'tenant-abc',
+          name: 'Convenio mensual ACME',
+          type: 'percentageDiscount',
+          target_customer_id: 'cust-acme',
+          restriction_type: 'customer',
+          used_count: 12,
+          max_uses: 50,
+          max_uses_period: 'month',
+          max_uses_window_started_at: new Date('2026-08-01T06:00:00Z'),
+          discount_value: '10.00',
+          min_order_amount: '0.00',
+          is_active: true,
+          created_at: new Date('2026-08-01T00:00:00Z'),
+          updated_at: new Date('2026-08-02T00:00:00Z'),
+        } as unknown as Promotion,
+      ]);
+
+      const response = await service.getInboundDeltas(
+        'tenant-abc',
+        { types: 'promotions' },
+        undefined,
+        buildDefaultBoundManager(),
+      );
+
+      // Sin la ventana el espejo del POS evaluaría el tope acumulado y
+      // bloquearía un cupo ya renovado (o permitiría de más tras el
+      // rollover); el backend sigue siendo la autoridad del tope (S12).
+      expect(response.deltas.promotions).toHaveLength(1);
+      expect(response.deltas.promotions[0]).toMatchObject({
+        id: 'promo-window-1',
+        maxUses: 50,
+        maxUsesPeriod: 'month',
+        maxUsesWindowStartedAt: '2026-08-01T06:00:00.000Z',
+      });
+    });
+
+    it('emits maxUsesPeriod: null for an accumulated promotion (D3 semantics preserved)', async () => {
+      promotionQb.getMany.mockResolvedValue([
+        {
+          id: 'promo-accumulated-1',
+          tenant_id: 'tenant-abc',
+          name: 'Convenio acumulado',
+          type: 'percentageDiscount',
+          restriction_type: 'bearer',
+          code: 'CONV-ACC',
+          used_count: 4,
+          max_uses: 10,
+          // Columns absent (legacy row): accumulated cap, no window.
+          max_uses_period: null,
+          max_uses_window_started_at: null,
+          discount_value: '10.00',
+          min_order_amount: '0.00',
+          is_active: true,
+          created_at: new Date('2026-08-01T00:00:00Z'),
+          updated_at: new Date('2026-08-02T00:00:00Z'),
+        } as unknown as Promotion,
+      ]);
+
+      const response = await service.getInboundDeltas(
+        'tenant-abc',
+        { types: 'promotions' },
+        undefined,
+        buildDefaultBoundManager(),
+      );
+
+      // D3: una promoción acumulada existente NO cambia de semántica —
+      // sale con maxUsesPeriod null y sin inicio de ventana.
+      expect(response.deltas.promotions).toHaveLength(1);
+      expect(response.deltas.promotions[0]).toMatchObject({
+        id: 'promo-accumulated-1',
+        maxUses: 10,
+        maxUsesPeriod: null,
+        maxUsesWindowStartedAt: null,
+      });
+    });
+
     it('projects loyalty programs with their embedded reward closure', async () => {
       loyaltyProgramQb.getMany.mockResolvedValue([
         {

@@ -5102,6 +5102,16 @@ class SyncService {
               // Issue #947: el cupo llega del backend tal cual (ausente =
               // null = ilimitado); no se inventa un default local.
               maxUses: asInt(map['maxUses']),
+              // Issue #1136 (S8/T5): la ventana del cupo llega del delta
+              // tal cual (tolerante: campo ausente/null = acumulado, D3;
+              // un valor desconocido lo trata el engine como acumulado —
+              // nunca se inventa una ventana local).
+              maxUsesPeriod: _nonBlankOrNull(
+                map['maxUsesPeriod']?.toString(),
+              ),
+              maxUsesWindowStartedAt: _nonBlankOrNull(
+                map['maxUsesWindowStartedAt']?.toString(),
+              ),
               buyQuantity: asInt(map['buyQuantity']) ?? 0,
               getQuantity: asInt(map['getQuantity']) ?? 0,
               discountValue: asDouble(map['discountValue']) ?? 0.0,

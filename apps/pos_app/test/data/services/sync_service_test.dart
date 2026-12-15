@@ -9176,6 +9176,11 @@ void main() {
                   // Issue #947: el cupo del convenio llega del cloud (null
                   // sería ilimitado; el backend lo manda solo si lo fijó).
                   'maxUses': 50,
+                  // Issue #1136 (S8/T5): la ventana del cupo cruza el delta
+                  // intacta para que el POS evalúe el conteo dentro de la
+                  // ventana vigente (D7).
+                  'maxUsesPeriod': 'month',
+                  'maxUsesWindowStartedAt': '2026-08-01T06:00:00.000Z',
                   'discountValue': 15.0,
                   'priority': 9,
                   'isStackable': false,
@@ -9249,11 +9254,21 @@ void main() {
           // sin maxUses en el delta queda ilimitada (null).
           expect(convenio.maxUses, 50);
           expect(promo2x1.maxUses, isNull);
+          // Issue #1136 (S8/T5): la ventana del cupo cruza cloud -> SQLite
+          // intacta; una promo sin los campos en el delta queda acumulada
+          // (tolerancia: campo ausente/null = acumulado, D3).
+          expect(convenio.maxUsesPeriod, 'month');
+          expect(convenio.maxUsesWindowStartedAt, '2026-08-01T06:00:00.000Z');
+          expect(promo2x1.maxUsesPeriod, isNull);
+          expect(promo2x1.maxUsesWindowStartedAt, isNull);
           expect(convenio.discountValue, 15.0);
           // Y sobreviven el mapper entity -> dominio que consume el engine.
           final convenioDomain = SalesMapper.toPromotionDomain(convenio);
           expect(convenioDomain.type, PromotionType.convenio);
           expect(convenioDomain.targetCustomerId, 'cust-101');
+          expect(convenioDomain.maxUsesPeriod, 'month');
+          expect(convenioDomain.maxUsesWindowStartedAt,
+              '2026-08-01T06:00:00.000Z');
 
           // Customer hydrated.
           final savedCustomer = await database.customerDao.getCustomerById(

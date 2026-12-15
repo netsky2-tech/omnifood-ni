@@ -1649,8 +1649,81 @@ class SaleViewModel extends ChangeNotifier {
     final allEntities = await _database.promotionDao.getAllPromotions();
     _allPromotions = allEntities.map(SalesMapper.toPromotionDomain).toList();
     _promotions = _allPromotions.where((p) => p.isActive).toList();
+    await _refreshPromotionWindowUsage();
     _applyPromotions();
     notifyListeners();
+  }
+
+  /// Issue #1136 (S8/T5): consumo LOCAL por promoción dentro de su ventana
+  /// vigente. El espejo de la ventana viaja por el delta de sync
+  /// (`maxUsesPeriod` + `maxUsesWindowStartedAt`); el consumo se cuenta con
+  /// la query del DAO de facturas (facturas locales que aplicaron la promo
+  /// desde el inicio de la ventana, calculada en hora de Managua con la
+  /// MISMA fórmula del gate del backend, D7).
+  ///
+  /// Semántica offline (S12/D5, documentada): el POS evalúa el gate contra
+  /// el ESPEJO/VENTANA local — nunca contra el backend en vivo — y el
+  /// backend sigue siendo la AUTORIDAD del tope (su gate de
+  /// `promotion_redemptions` decide al aplicar la venta). Una venta
+  /// aplicada en el terminal pero rechazada en el backend por cupo se
+  /// acepta igual y NO registra canje (igual que #947/#1132): la
+  /// diferencia se expone en el reporte de consumo
+  /// (`GET /promotions/:id/usage`, T4), nunca como fallo de sync.
+  Map<String, int> _promotionWindowUsage = const <String, int>{};
+
+  /// Resolver que [PromotionsEngine] consume en su gate de cupo cuando la
+  /// promoción tiene `maxUsesPeriod` 'day'/'month'. Sincrónico a propósito:
+  /// el engine es puro; el conteo fresco lo precarga
+  /// [_refreshPromotionWindowUsage] en cada carga de promociones y tras
+  /// cada venta commitida. Si una promoción con ventana no tiene conteo
+  /// precargado, el resolver cae al espejo `usedCount` (documentado en el
+  /// engine) — NUNCA un 0 silencioso que permita todo.
+  int _promotionWindowUsageResolver(String promotionId) {
+    final cached = _promotionWindowUsage[promotionId];
+    if (cached != null) {
+      return cached;
+    }
+    for (final promo in _allPromotions) {
+      if (promo.id == promotionId) {
+        return promo.usedCount;
+      }
+    }
+    return 0;
+  }
+
+  /// Precarga el consumo en ventana de cada promoción con período. Sólo
+  /// consulta el DAO para las promociones con ventana abierta ('day'/'month')
+  /// y cupo definido: las acumuladas (D3) usan el espejo `usedCount` sin
+  /// query extra. Fallo aislado por fila: un error de lectura cae al espejo
+  /// `usedCount` de ESA promoción (nunca a 0) y nunca rompe la carga.
+  Future<void> _refreshPromotionWindowUsage() async {
+    final counts = <String, int>{};
+    for (final promo in _allPromotions) {
+      final windowStartMs = PromotionsEngine.currentWindowStartMillis(
+        maxUsesPeriod: promo.maxUsesPeriod,
+        maxUsesWindowStartedAtIso: promo.maxUsesWindowStartedAt,
+      );
+      if (windowStartMs == null) {
+        continue;
+      }
+      try {
+        final count = await _database.invoiceDao.countInvoicesInPromotionWindow(
+          windowStartMs,
+          promo.id,
+          PromotionsEngine.normalizeCode(promo.code),
+        );
+        counts[promo.id] = count ?? promo.usedCount;
+      } catch (e) {
+        developer.log(
+          '[PROMOTIONS] window usage count failed for ${promo.id}; '
+          'falling back to the usedCount mirror',
+          name: 'SaleViewModel',
+          error: e,
+        );
+        counts[promo.id] = promo.usedCount;
+      }
+    }
+    _promotionWindowUsage = counts;
   }
 
   /// SOHO P3 S2 (defect 1): the open checkout must re-evaluate promotions
@@ -1689,6 +1762,9 @@ class SaleViewModel extends ChangeNotifier {
       code: code,
       promotions: _allPromotions,
       orderTotal: gross,
+      // Issue #1136 (S8/T5): el gate evalúa el consumo de la ventana
+      // vigente que ya precargó [_refreshPromotionWindowUsage].
+      windowUsageCounter: _promotionWindowUsageResolver,
     );
     if (!validation.isValid) {
       final message = _promotionCodeRejectionMessage(
@@ -1747,6 +1823,8 @@ class SaleViewModel extends ChangeNotifier {
       promotions: _promotions,
       selectedCustomerId: _selectedCustomer?.id,
       presentedCodes: _presentedPromotionCodes,
+      // Issue #1136 (S8/T5): ver [_promotionWindowUsageResolver].
+      windowUsageCounter: _promotionWindowUsageResolver,
     );
     _promotionDiscount = result.totalDiscount;
     _promotionItemDiscounts = result.itemDiscounts;
@@ -3040,6 +3118,11 @@ class SaleViewModel extends ChangeNotifier {
       clearCart();
       _consumeOverride();
       unawaited(refreshTheoreticalAvailability());
+      // Issue #1136 (S8/T5): la venta commitida ya es una factura local que
+      // puede consumir la ventana vigente del cupo; refrescar el conteo
+      // (fire-and-forget) para que la PRÓXIMA venta del terminal evalúe el
+      // gate contra su propio consumo local.
+      unawaited(_refreshPromotionWindowUsage());
     } catch (e, stackTrace) {
       debugPrint('[SaleViewModel] Error al procesar la venta: $e\n$stackTrace');
       // D-16: the fiscal sequence states are configuration states the

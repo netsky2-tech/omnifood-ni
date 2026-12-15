@@ -3779,6 +3779,34 @@ final migration88_89 = Migration(88, 89, (database) async {
     );
   }
 });
+
+final migration89_90 = Migration(89, 90, (database) async {
+  // Issue #1136 (S8/T5): el espejo local de la promoción necesita la
+  // ventana del cupo (`max_uses_period` + inicio de ventana) para evaluar
+  // el conteo DENTRO de la ventana vigente con la MISMA fórmula del gate
+  // del backend (D7, America/Managua). Columnas aditivas y nullable: las
+  // filas históricas quedan acumuladas (D3), ningún dato se reescribe.
+  final columns = await database.rawQuery('PRAGMA table_info(promotions)');
+  // Legacy fixtures pueden preceder la tabla `promotions` completa; onCreate
+  // la crea con todas las columnas. PRAGMA no devuelve filas si falta.
+  if (columns.isEmpty) {
+    return;
+  }
+  final existing = columns
+      .map((column) => column['name'] as String?)
+      .whereType<String>()
+      .toSet();
+  if (!existing.contains('max_uses_period')) {
+    await database.execute(
+      'ALTER TABLE promotions ADD COLUMN max_uses_period TEXT NULL',
+    );
+  }
+  if (!existing.contains('max_uses_window_started_at')) {
+    await database.execute(
+      'ALTER TABLE promotions ADD COLUMN max_uses_window_started_at TEXT NULL',
+    );
+  }
+});
 final allMigrations = [
   migration10_11,
   migration11_12,
@@ -3859,6 +3887,7 @@ final allMigrations = [
   migration86_87,
   migration87_88,
   migration88_89,
+  migration89_90,
 ];
 
 /// B2e D-3 — reconciliation of rows invented at 15% by the old fail-open

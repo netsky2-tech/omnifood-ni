@@ -24,6 +24,16 @@ class Promotion with _$Promotion {
     String? restrictionType, // 'global' | 'customer' | 'bearer' (#946)
     @Default(0) int usedCount, // usos consumidos del convenio
     int? maxUses, // cupo máximo de usos (#947); null = ilimitado
+    /// Ventana del cupo (#1136, S8): null/'otro' = tope acumulado (D3);
+    /// 'day' | 'month' = el tope cuenta los canjes dentro de la ventana
+    /// de calendario vigente (America/Managua, D7). Legado del delta de
+    /// sync: campo ausente/null = acumulado.
+    String? maxUsesPeriod,
+    /// Inicio de la ventana vigente (renovación auditable del backend),
+    /// ISO-8601. Null = la ventana de calendario misma. El gate local usa
+    /// max(truncado calendario del período, este instante) — MISMA fórmula
+    /// del backend (D7).
+    String? maxUsesWindowStartedAt,
     @Default(0) int buyQuantity,
     @Default(0) int getQuantity,
     @Default(0.0) double discountValue,
