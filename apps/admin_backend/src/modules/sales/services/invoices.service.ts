@@ -1777,6 +1777,76 @@ export class InvoicesService {
     }
   }
 
+  /**
+   * Issue #1132 (opción B, S2): los convenios `customer` y las promociones
+   * `global` aplican el descuento sin un código portador, así que su
+   * trazabilidad de uso llega por `appliedPromotionIds` (el POS solo envía
+   * las NO-bearer; los códigos portadores siguen por
+   * `appliedPromotionCodes`, camino #946/#947 intacto).
+   *
+   * Mismo contrato que el UPDATE de códigos: DENTRO de la misma
+   * transacción SERIALIZABLE, tenant-scoped, SIN filtro de
+   * `restriction_type` (debe contar cualquier promoción) y con el gate de
+   * cupo `max_uses` DENTRO del UPDATE — una promoción en/encima del tope
+   * no se incrementa y NO hace fallar el sync (offline-first, S5),
+   * consistente con el camino de códigos.
+   *
+   * Anti-doble-conteo (D1): cuando la misma factura también trae
+   * `appliedPromotionCodes`, toda promoción ya alcanzada por el UPDATE de
+   * códigos queda excluida aquí (`code NOT IN (…)`), así que un cliente
+   * nuevo que envíe ambos campos no suma dos veces. Dos sentencias, sin
+   * SELECT previo.
+   *
+   * Observabilidad igual que el camino de códigos: cero filas afectadas
+   * solo registra un warning, nunca lanza (ids desconocidos, ids ya
+   * contados por códigos, o cupo alcanzado).
+   */
+  private async recordAppliedPromotionUsageByIds(
+    tenantId: string,
+    invoice: SyncInvoiceDto,
+    manager: EntityManager,
+  ): Promise<void> {
+    const ids = (invoice.appliedPromotionIds ?? [])
+      .map((id) => (typeof id === 'string' ? id.trim() : ''))
+      .filter((id) => id.length > 0);
+    if (ids.length === 0) {
+      return;
+    }
+    const codes = (invoice.appliedPromotionCodes ?? [])
+      .map((code) => (typeof code === 'string' ? code.trim() : ''))
+      .filter((code) => code.length > 0);
+    let query = manager
+      .createQueryBuilder()
+      .update(Promotion)
+      .set({ used_count: () => 'used_count + 1' })
+      .where('tenant_id = :tenantId', { tenantId })
+      .andWhere('id IN (:...ids)', { ids })
+      // Issue #1132: SIN filtro de restriction_type — cuenta
+      // customer/global/legacy por igual (la brecha S2).
+      .andWhere('(max_uses IS NULL OR used_count < max_uses)');
+    if (codes.length > 0) {
+      // D1: no recontar lo que el UPDATE de códigos de esta misma factura
+      // ya incrementó. La exclusión aplica SOLO a promociones bearer: un
+      // convenio customer/global con `code` (referencia operativa) que un
+      // cliente mande también en appliedPromotionCodes NO fue tocado por el
+      // UPDATE bearer (que filtra restriction_type='bearer'), así que debe
+      // contar por id (verifier advisory #1132).
+      query = query.andWhere(
+        "(restriction_type IS DISTINCT FROM 'bearer' OR code IS NULL OR code NOT IN (:...codes))",
+        { codes },
+      );
+    }
+    const result = await query.execute();
+    if (result.affected === 0) {
+      this.logger.warn(
+        `Applied promotion usage by ids did not increment any used_count ` +
+          `(tenant ${tenantId}, ids: ${ids.join(', ')}): unknown id, ` +
+          `already counted via appliedPromotionCodes, or max_uses cap ` +
+          `reached`,
+      );
+    }
+  }
+
   private async applyExpectedRecord(
     tenantId: string,
     receivedRecord: SyncBatchRecordDto,
@@ -1864,6 +1934,11 @@ export class InvoicesService {
             allowCreditNotes: record.documentType === 'CREDIT_NOTE',
           });
           await this.recordBearerPromotionRedemptions(
+            tenantId,
+            invoiceToSync,
+            manager,
+          );
+          await this.recordAppliedPromotionUsageByIds(
             tenantId,
             invoiceToSync,
             manager,
