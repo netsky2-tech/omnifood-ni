@@ -675,8 +675,10 @@ void main() {
         'bcn_official_rate': 36.6241,
         'commercial_rate': 36.5,
         'total_usd': 0.0,
-        'applied_promotion_ids': ?appliedPromotionIds,
-        'applied_promotion_codes': ?appliedPromotionCodes,
+        if (appliedPromotionIds != null)
+          'applied_promotion_ids': appliedPromotionIds,
+        if (appliedPromotionCodes != null)
+          'applied_promotion_codes': appliedPromotionCodes,
       });
     }
 
