@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { DataSource, Repository } from 'typeorm';
 import { ConflictException } from '@nestjs/common';
+import { createMigrationBuiltSchemaFixture } from '../../../../test/support/migration-built-schema.helper';
 import {
   LoyaltyLedgerService,
   AppendLoyaltyTxDto,
@@ -29,6 +30,8 @@ const postgresConnection = {
 };
 
 describe('LV1.7C — Loyalty Sync Fault Suite (Real PostgreSQL)', () => {
+  jest.setTimeout(180000);
+
   let dataSource: DataSource;
   let schema: string;
   let ledgerService: LoyaltyLedgerService;
@@ -37,81 +40,44 @@ describe('LV1.7C — Loyalty Sync Fault Suite (Real PostgreSQL)', () => {
   let progRepo: Repository<LoyaltyProgram>;
   let custRepo: Repository<Customer>;
 
-  const tenantId = 'tenant-sync-fault';
+  // Migrated columns are uuid: the tenant id must be a real UUID used
+  // consistently by seeding and every assertion.
+  const tenantId = randomUUID();
   let customerId: string;
   let programId: string;
+  let fixture: Awaited<ReturnType<typeof createMigrationBuiltSchemaFixture>>;
 
   beforeAll(async () => {
-    schema = `loyalty_sync_fault_${randomUUID().replace(/-/g, '')}`;
-    const bootstrap = new DataSource({
-      type: 'postgres',
-      ...postgresConnection,
+    // Schema comes from the real migration set (issue #955): no hand-copied
+    // CREATE TABLE. The suite names the tables it depends on and the helper
+    // fails in setup if a migration stops creating them.
+    fixture = await createMigrationBuiltSchemaFixture({
+      requiredTables: [
+        'tenants',
+        'customers',
+        'loyalty_programs',
+        'customer_point_transactions',
+        'customer_loyalty_account_projection',
+      ],
     });
-    await bootstrap.initialize();
-    await bootstrap.query(`CREATE SCHEMA "${schema}"`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".tenants (
-      id text PRIMARY KEY, name text NOT NULL, slug text NOT NULL, ruc text,
-      phone text, email text, address text, is_active boolean DEFAULT true,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".customers (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-      tax_id text, phone text, email text, customer_type text, address text,
-      points_balance numeric(12,2) DEFAULT 0.0, is_active boolean DEFAULT true,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".loyalty_programs (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-      program_type text NOT NULL, status text NOT NULL DEFAULT 'DRAFT',
-      starts_at timestamptz, ends_at timestamptz,
-      earning_rule jsonb NOT NULL DEFAULT '{}', eligibility_rule jsonb NOT NULL DEFAULT '{}',
-      config_version int NOT NULL DEFAULT 1,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".reward_definitions (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), loyalty_program_id uuid NOT NULL,
-      tenant_id text NOT NULL, name text NOT NULL, reward_type text NOT NULL,
-      cost_units int NOT NULL, benefit_config jsonb NOT NULL DEFAULT '{}',
-      status text NOT NULL DEFAULT 'DRAFT', presentation_order int NOT NULL DEFAULT 0,
-      config_version int NOT NULL DEFAULT 1,
-      starts_at timestamptz, ends_at timestamptz,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".customer_point_transactions (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, customer_id uuid NOT NULL,
-      loyalty_program_id uuid, ticket_id text, invoice_id text, reward_id uuid,
-      transaction_type text, units int, reversal_of_transaction_id uuid,
-      idempotency_key text, source_event_id text, actor_user_id uuid,
-      branch_id text, terminal_id text, program_version int, reward_version int,
-      commercial_snapshot jsonb, origin text, occurred_at timestamptz, recorded_at timestamptz,
-      legacy_imported boolean DEFAULT false,
-      type text DEFAULT 'earn', points numeric(12,2) DEFAULT 0.0,
-      balance_after numeric(12,2) DEFAULT 0.0, conversion_rate numeric(8,4) DEFAULT 0.1,
-      reason text, created_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".customer_loyalty_account_projection (
-      tenant_id text NOT NULL, customer_id uuid NOT NULL, loyalty_program_id uuid NOT NULL,
-      balance_units int NOT NULL DEFAULT 0, last_transaction_id uuid,
-      projection_version int NOT NULL DEFAULT 0, recomputed_at timestamptz NOT NULL DEFAULT now(),
-      PRIMARY KEY (tenant_id, customer_id, loyalty_program_id)
-    )`);
-
-    await bootstrap.destroy();
+    schema = fixture.schema;
 
     dataSource = new DataSource({
       type: 'postgres',
       ...postgresConnection,
       schema,
+      extra: {
+        max: 2,
+        allowExitOnIdle: true,
+        options: `-c search_path=${schema},public`,
+      },
       entities: [
         Tenant,
         Customer,
         LoyaltyProgram,
+        // Registered for the LoyaltyProgram#rewards OneToMany relation's
+        // inverse metadata; it maps to loyalty_rewards (the migrated table),
+        // never to the dead hand-written reward_definitions DDL.
         RewardDefinition,
         CustomerPointTransaction,
         CustomerLoyaltyAccountProjection,
@@ -159,8 +125,10 @@ describe('LV1.7C — Loyalty Sync Fault Suite (Real PostgreSQL)', () => {
 
   afterAll(async () => {
     if (dataSource?.isInitialized) {
-      await dataSource.query(`DROP SCHEMA "${schema}" CASCADE`);
       await dataSource.destroy();
+    }
+    if (fixture) {
+      await fixture.close();
     }
   });
 
