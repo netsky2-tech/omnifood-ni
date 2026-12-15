@@ -18,6 +18,9 @@ import { InvoiceItemModifier } from '../../src/modules/sales/entities/invoice-it
 import { InvoiceItem } from '../../src/modules/sales/entities/invoice-item.entity';
 import { Invoice } from '../../src/modules/sales/entities/invoice.entity';
 import { Payment } from '../../src/modules/sales/entities/payment.entity';
+import { Promotion } from '../../src/modules/promotions/entities/promotion.entity';
+import { CatalogValue } from '../../src/modules/catalog/entities/catalog-value.entity';
+import { Customer } from '../../src/modules/customers/entities/customer.entity';
 import { UserRole } from '../../src/modules/identity/entities/user.entity';
 import { AuthGuard } from '../../src/modules/identity/guards/auth.guard';
 import { SyncTransportGuard } from '../../src/modules/identity/guards/sync-transport.guard';
@@ -128,6 +131,12 @@ async function withIsolatedSchema(
         InvoiceItem,
         InvoiceItemModifier,
         Payment,
+        // Issue #1132: the fixture sale now carries appliedPromotionIds, so
+        // the apply path runs the promotion usage UPDATE inside this
+        // isolated schema; the entity must be registered.
+        Promotion,
+        CatalogValue,
+        Customer,
         InventorySyncReceipt,
         InventorySyncOutbox,
         InventoryMovement,

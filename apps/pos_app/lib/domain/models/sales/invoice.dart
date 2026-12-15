@@ -91,6 +91,14 @@ class Invoice with _$Invoice {
     /// contador `used_count` del código se incremente sin necesitar un
     /// customer vinculado.
     @Default([]) List<String> appliedPromotionCodes,
+
+    /// Issue #1132 (opción B): ids de las promociones APLICADAS con
+    /// `restrictionType != 'bearer'` (los códigos portadores siguen viajando
+    /// por `appliedPromotionCodes`). Vacío = ninguno. Viaja al backend (solo
+    /// cuando no está vacío, para no mover el hash de los payloads ya
+    /// receipted) para que `used_count` del convenio/customer/global se
+    /// incremente aunque no haya código presentado.
+    @Default([]) List<String> appliedPromotionIds,
   }) = _Invoice;
 
   factory Invoice.fromJson(Map<String, dynamic> json) =>

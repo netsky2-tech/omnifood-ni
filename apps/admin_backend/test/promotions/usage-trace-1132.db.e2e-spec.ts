@@ -748,4 +748,31 @@ describe('promotion usage trace by id (issue #1132, real PostgreSQL + real HTTP 
     expect(res.body.results?.[0]?.status).toBe('ACCEPTED');
     expect(await readUsedCount(codedCustomerId)).toBe(1);
   });
+
+  it('a non-UUID promotion id is dropped (never poisons the sale sync) while a valid id still increments', async () => {
+    const validId = randomUUID();
+    await admin.query(
+      `INSERT INTO promotions (id, tenant_id, name, type, restriction_type, used_count, max_uses, is_active, priority)
+       VALUES ($1, $2, 'Convenio valido', 'percentageDiscount', 'customer', 0, NULL, true, 0)`,
+      [validId, tenantAId],
+    );
+    const res = await postBatch(buildSaleRecord({
+      deviceId: 'POS-VERIFIER-06',
+      invoiceId: randomUUID(),
+      number: '001-001-01-00002241',
+      appliedPromotionIds: ['promo-not-a-uuid', validId],
+    }));
+    expect(res.status).toBe(201);
+    expect(res.body.results?.[0]?.status).toBe('ACCEPTED');
+    expect(await readUsedCount(validId)).toBe(1);
+
+    const onlyJunk = await postBatch(buildSaleRecord({
+      deviceId: 'POS-VERIFIER-06',
+      invoiceId: randomUUID(),
+      number: '001-001-01-00002242',
+      appliedPromotionIds: ['promo-not-a-uuid'],
+    }));
+    expect(onlyJunk.status).toBe(201);
+    expect(onlyJunk.body.results?.[0]?.status).toBe('ACCEPTED');
+  });
 });

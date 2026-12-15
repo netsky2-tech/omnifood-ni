@@ -2538,6 +2538,9 @@ void main() {
       // Issue #946: los códigos portadores canjeados también son dato de la
       // factura y deben sobrevivir a cualquier reescritura.
       'applied_promotion_codes': 'VERANO25',
+      // Issue #1132: los ids de las promociones aplicadas no-bearer son
+      // también dato de la factura y sobreviven a cualquier reescritura.
+      'applied_promotion_ids': 'promo-conv-1,promo-glob-2',
     };
 
     late AppDatabase preservationDatabase;

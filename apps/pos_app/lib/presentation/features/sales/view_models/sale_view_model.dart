@@ -1525,6 +1525,13 @@ class SaleViewModel extends ChangeNotifier {
   /// venta (presentados + aplicados). Viajan en la factura para que el
   /// backend sume su `used_count`.
   Set<String> _appliedBearerCodes = const <String>{};
+  /// Issue #1132 (opción B, D1): ids de las promociones que EFECTIVAMENTE
+  /// descontaron en esta venta con `restrictionType != 'bearer'` (los
+  /// códigos portadores viajan por [_appliedBearerCodes]). Viaja en la
+  /// factura para que el backend sume el `used_count` del convenio aunque
+  /// no haya código presentado. Null restrictionType (legacy) cuenta como
+  /// no-bearer. Pertenece a UN solo carrito: [clearCart] lo limpia.
+  Set<String> _appliedPromotionIds = const <String>{};
   double _manualDiscount = 0.0;
   double get totalDiscounts =>
       _promotionDiscount + _manualDiscount + loyaltyDiscount;
@@ -1753,6 +1760,25 @@ class SaleViewModel extends ChangeNotifier {
         .map((p) => PromotionsEngine.normalizeCode(p.code))
         .where(_presentedPromotionCodes.contains)
         .toSet();
+    // Issue #1132 (D1): las promociones aplicadas no-bearer viajan por id.
+    // El engine (restrictionType en el dominio [Promotion], no en
+    // [AppliedPromotionInfo]) ya filtró las agotadas por cupo y las que no
+    // descontaron; legacy/null restrictionType cuenta como no-bearer.
+    _appliedPromotionIds = result.appliedPromotions
+        .where(_isAppliedNonBearer)
+        .map((p) => p.promotionId)
+        .toSet();
+  }
+
+  /// Issue #1132 (D1): una promoción aplicada cuenta como no-bearer cuando
+  /// su `restrictionType` declarado no es 'bearer' — incluido el legacy/null.
+  bool _isAppliedNonBearer(AppliedPromotionInfo info) {
+    for (final promo in _promotions) {
+      if (promo.id == info.promotionId) {
+        return promo.restrictionType != 'bearer';
+      }
+    }
+    return true;
   }
 
   MenuAvailabilitySnapshot _availabilitySnapshot =
@@ -2311,6 +2337,8 @@ class SaleViewModel extends ChangeNotifier {
     _presentedPromotionCodes.clear();
     _promotionCodeError = null;
     _appliedBearerCodes = const <String>{};
+    // Issue #1132: los ids de promociones aplicadas son de este carrito.
+    _appliedPromotionIds = const <String>{};
     _manualDiscount = 0.0;
     _pointsToRedeem = 0.0;
     _activeLoadedHoldTicket = null;
@@ -2584,6 +2612,11 @@ class SaleViewModel extends ChangeNotifier {
       // lo que el backend consume para incrementar `used_count` del código
       // sin necesitar un customer vinculado.
       appliedPromotionCodes: _appliedBearerCodes.toList(growable: false),
+      // Issue #1132 (opción B): ids de las promociones aplicadas no-bearer,
+      // ordenados para un payload determinista (el orden de aplicación no
+      // es estable entre evaluaciones).
+      appliedPromotionIds:
+          (_appliedPromotionIds.toList()..sort()).toList(growable: false),
     );
 
     final payments = customPayments != null && customPayments.isNotEmpty

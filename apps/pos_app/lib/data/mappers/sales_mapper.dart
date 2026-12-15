@@ -364,6 +364,7 @@ class SalesMapper {
       contingencyManualNumber: entity.contingencyManualNumber,
       contingencyManualIssuedAt: entity.contingencyManualIssuedAt,
       appliedPromotionCodes: _parseCodeList(entity.appliedPromotionCodes),
+      appliedPromotionIds: _parseCodeList(entity.appliedPromotionIds),
     );
   }
 
@@ -416,6 +417,11 @@ class SalesMapper {
       appliedPromotionCodes: domain.appliedPromotionCodes.isEmpty
           ? null
           : domain.appliedPromotionCodes.join(','),
+      // Issue #1132: misma representación que los códigos (lista separada
+      // por coma; null = la venta no aplicó ninguna promoción no-bearer).
+      appliedPromotionIds: domain.appliedPromotionIds.isEmpty
+          ? null
+          : domain.appliedPromotionIds.join(','),
     );
   }
 
@@ -771,6 +777,13 @@ class SalesMapper {
       // feature, o un evento reintentado respondería IDEMPOTENCY_MISMATCH.
       if (invoice.appliedPromotionCodes.isNotEmpty)
         'appliedPromotionCodes': invoice.appliedPromotionCodes,
+      // Issue #1132 (opción B): ids de las promociones aplicadas no-bearer.
+      // MISMA regla hash-safe que appliedPromotionCodes: la key se omite
+      // cuando la lista está vacía, para que una venta sin ids quede
+      // byte-idéntica y un evento reintentado no responda
+      // IDEMPOTENCY_MISMATCH.
+      if (invoice.appliedPromotionIds.isNotEmpty)
+        'appliedPromotionIds': invoice.appliedPromotionIds,
       'terminalId': invoice.terminalId ?? 'term-main',
       'documentType': invoice.type == InvoiceType.creditNote
           ? 'CREDIT_NOTE'

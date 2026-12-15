@@ -935,6 +935,9 @@ class SalesRepositoryImpl
       // Issue #946: una reescritura (void, markAsFailed) tampoco puede borrar
       // los códigos portadores canjeados en la venta original.
       appliedPromotionCodes: entity.appliedPromotionCodes,
+      // Issue #1132: los ids de las promociones no-bearer aplicadas son
+      // también dato de la factura y sobreviven a cualquier reescritura.
+      appliedPromotionIds: entity.appliedPromotionIds,
     );
   }
 
