@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
+import { createMigrationBuiltSchemaFixture } from '../../../../test/support/migration-built-schema.helper';
 import { LegacyClassificationService } from './legacy-classification.service';
 import {
   LoyaltyProgram,
@@ -51,78 +52,69 @@ const postgresConnection = {
   database: process.env.DB_DATABASE ?? 'omnifood',
 };
 
-async function createTestHarness() {
-  const schema = `loyalty_class_test_${randomUUID().replace(/-/g, '')}`;
-  const bootstrap = new DataSource({ type: 'postgres', ...postgresConnection });
-  await bootstrap.initialize();
-  await bootstrap.query(`CREATE SCHEMA "${schema}"`);
+// Migrated schema uses real uuid columns for tenant ids: one identity shared
+// by seeding and every assertion.
+const TENANT_ID = randomUUID();
 
-  await bootstrap.query(`CREATE TABLE "${schema}".tenants (
-    id text PRIMARY KEY, name text NOT NULL, is_active boolean DEFAULT true,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
+async function createTestHarness() {
+  // Schema comes from the real migration set (issue #955): no hand-copied
+  // CREATE TABLE. The suite names the tables it depends on and the helper
+  // fails in setup if a migration stops creating them.
+  const fixture = await createMigrationBuiltSchemaFixture({
+    requiredTables: [
+      'tenants',
+      'customers',
+      'loyalty_programs',
+      'loyalty_rewards',
+      'customer_point_transactions',
+      'customer_loyalty_account_projection',
+    ],
+  });
+  const schema = fixture.schema;
+  const bootstrap = new DataSource({
+    type: 'postgres',
+    ...postgresConnection,
+    schema,
+    extra: {
+      max: 2,
+      allowExitOnIdle: true,
+      options: `-c search_path=${schema},public`,
+    },
+  });
+  await bootstrap.initialize();
 
   const customerId = randomUUID();
-  await bootstrap.query(`CREATE TABLE "${schema}".customers (
-    id uuid PRIMARY KEY, tenant_id text NOT NULL, name text NOT NULL,
-    tax_id text, phone text, email text, customer_type text, address text,
-    points_balance numeric(12,2) DEFAULT 0.0, is_active boolean DEFAULT true,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
+  await bootstrap.query(
+    `INSERT INTO "${schema}".tenants (id, name, slug) VALUES ($1, $2, $3)`,
+    [TENANT_ID, 'Test Tenant', 'test-tenant'],
+  );
   await bootstrap.query(
     `INSERT INTO "${schema}".customers (id, tenant_id, name, points_balance) VALUES ($1, $2, $3, $4)`,
-    [customerId, 'tenant-1', 'Legacy Customer', 150.5],
+    [customerId, TENANT_ID, 'Legacy Customer', 150.5],
   );
 
-  await bootstrap.query(`CREATE TABLE "${schema}".loyalty_programs (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-    program_type text NOT NULL, status text NOT NULL DEFAULT 'DRAFT',
-    starts_at timestamptz, ends_at timestamptz,
-    earning_rule jsonb NOT NULL DEFAULT '{}', eligibility_rule jsonb NOT NULL DEFAULT '{}',
-    config_version int NOT NULL DEFAULT 1,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".customer_point_transactions (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, customer_id uuid NOT NULL,
-    loyalty_program_id uuid, ticket_id text, invoice_id text, reward_id uuid,
-    transaction_type text, units int, reversal_of_transaction_id uuid,
-    idempotency_key text, source_event_id text, actor_user_id uuid,
-    branch_id text, terminal_id text, program_version int, reward_version int,
-    commercial_snapshot jsonb, origin text, occurred_at timestamptz, recorded_at timestamptz,
-    legacy_imported boolean DEFAULT false,
-    type text DEFAULT 'earn', points numeric(12,2) DEFAULT 0.0,
-    balance_after numeric(12,2) DEFAULT 0.0, conversion_rate numeric(8,4) DEFAULT 0.1,
-    reason text, created_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".customer_loyalty_account_projection (
-    tenant_id text NOT NULL, customer_id uuid NOT NULL, loyalty_program_id uuid NOT NULL,
-    balance_units int NOT NULL DEFAULT 0, last_transaction_id uuid,
-    projection_version int NOT NULL DEFAULT 0, recomputed_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (tenant_id, customer_id, loyalty_program_id)
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".reward_definitions (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), loyalty_program_id uuid NOT NULL,
-    tenant_id text NOT NULL, name text NOT NULL, reward_type text NOT NULL,
-    points_required int NOT NULL, status text NOT NULL DEFAULT 'DRAFT',
-    config_version int NOT NULL DEFAULT 1, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(
-    `INSERT INTO "${schema}".tenants (id, name) VALUES ($1, $2)`,
-    ['tenant-1', 'Test Tenant'],
-  );
-
-  // Insert legacy transactions (no loyalty_program_id)
+  // Insert legacy transactions (no loyalty_program_id — the rows the legacy
+  // classifier attributes). The migrated CHECKs (1809650000000 /
+  // 1809750000000) forbid a program-less EARN: every row needs a non-null
+  // idempotency_key and EARN rows must carry loyalty_program_id. The only
+  // transaction_type whose migrated semantics allow a NULL loyalty_program_id
+  // is 'adjust' (requires non-zero units, an actor and a non-blank reason),
+  // so the unclassified legacy movements are seeded as legacy ADJUST rows
+  // with the same +50 units each the classification assertions expect.
   const legacyTxIds = [randomUUID(), randomUUID(), randomUUID()];
-  for (const txId of legacyTxIds) {
+  for (let i = 0; i < legacyTxIds.length; i += 1) {
     await bootstrap.query(
       `INSERT INTO "${schema}".customer_point_transactions
-       (id, tenant_id, customer_id, type, units, points, balance_after, conversion_rate, created_at)
-       VALUES ($1, $2, $3, 'earn', 50, 50.0, 100.0, 0.1, now())`,
-      [txId, 'tenant-1', customerId],
+       (id, tenant_id, customer_id, type, transaction_type, units, points, balance_after,
+        conversion_rate, reason, actor_user_id, idempotency_key, created_at)
+       VALUES ($1, $2, $3, 'adjust', 'adjust', 50, 50.0, 100.0, 0.1, 'Legacy import', $4, $5, now())`,
+      [
+        legacyTxIds[i],
+        TENANT_ID,
+        customerId,
+        randomUUID(),
+        `legacy-classification:${TENANT_ID}:${i}`,
+      ],
     );
   }
 
@@ -130,6 +122,11 @@ async function createTestHarness() {
     type: 'postgres',
     ...postgresConnection,
     schema,
+    extra: {
+      max: 2,
+      allowExitOnIdle: true,
+      options: `-c search_path=${schema},public`,
+    },
     entities: [
       LoyaltyProgram,
       RewardDefinition,
@@ -162,13 +159,15 @@ async function createTestHarness() {
     schema,
     destroy: async () => {
       await dataSource.destroy();
-      await bootstrap.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       await bootstrap.destroy();
+      await fixture.close();
     },
   };
 }
 
 describe('LegacyClassificationService (db)', () => {
+  jest.setTimeout(180000);
+
   let harness: Awaited<ReturnType<typeof createTestHarness>>;
 
   beforeAll(async () => {
@@ -181,24 +180,24 @@ describe('LegacyClassificationService (db)', () => {
 
   describe('ensureLegacyProgram', () => {
     it('creates a "Puntos Legacy" program with SPEND_POINTS type', async () => {
-      const program = await harness.service.ensureLegacyProgram('tenant-1');
+      const program = await harness.service.ensureLegacyProgram(TENANT_ID);
 
       expect(program.id).toBeDefined();
       expect(program.name).toBe('Puntos Legacy');
       expect(program.program_type).toBe(LoyaltyProgramType.SPEND_POINTS);
       expect(program.status).toBe(LoyaltyProgramStatus.ACTIVE);
-      expect(program.tenant_id).toBe('tenant-1');
+      expect(program.tenant_id).toBe(TENANT_ID);
     });
 
     it('is idempotent: second call returns same program', async () => {
-      const first = await harness.service.ensureLegacyProgram('tenant-1');
-      const second = await harness.service.ensureLegacyProgram('tenant-1');
+      const first = await harness.service.ensureLegacyProgram(TENANT_ID);
+      const second = await harness.service.ensureLegacyProgram(TENANT_ID);
 
       expect(second.id).toBe(first.id);
       expect(second.name).toBe('Puntos Legacy');
 
       const allPrograms = await harness.programRepo.find({
-        where: { tenant_id: 'tenant-1', name: 'Puntos Legacy' },
+        where: { tenant_id: TENANT_ID, name: 'Puntos Legacy' },
       });
       expect(allPrograms).toHaveLength(1);
     });
@@ -206,15 +205,15 @@ describe('LegacyClassificationService (db)', () => {
 
   describe('classifyLegacyTransactions', () => {
     it('classifies unclassified transactions to the legacy program', async () => {
-      const program = await harness.service.ensureLegacyProgram('tenant-1');
+      const program = await harness.service.ensureLegacyProgram(TENANT_ID);
       const result =
-        await harness.service.classifyLegacyTransactions('tenant-1');
+        await harness.service.classifyLegacyTransactions(TENANT_ID);
 
       expect(result.classified).toBe(3);
 
       const txsWithProgram = await harness.txRepo.count({
         where: {
-          tenant_id: 'tenant-1',
+          tenant_id: TENANT_ID,
           loyalty_program_id: program.id,
           legacy_imported: true,
         },
@@ -224,16 +223,16 @@ describe('LegacyClassificationService (db)', () => {
 
     it('does not re-classify already classified transactions', async () => {
       const result =
-        await harness.service.classifyLegacyTransactions('tenant-1');
+        await harness.service.classifyLegacyTransactions(TENANT_ID);
       expect(result.classified).toBe(0);
     });
   });
 
   describe('reconcileProjection', () => {
     it('creates projection from SUM(units) of classified transactions', async () => {
-      const program = await harness.service.ensureLegacyProgram('tenant-1');
+      const program = await harness.service.ensureLegacyProgram(TENANT_ID);
       const projection = await harness.service.reconcileProjection(
-        'tenant-1',
+        TENANT_ID,
         harness.customerId,
         program.id,
       );
@@ -244,14 +243,14 @@ describe('LegacyClassificationService (db)', () => {
     });
 
     it('returns existing projection on second call (idempotent)', async () => {
-      const program = await harness.service.ensureLegacyProgram('tenant-1');
+      const program = await harness.service.ensureLegacyProgram(TENANT_ID);
       const first = await harness.service.reconcileProjection(
-        'tenant-1',
+        TENANT_ID,
         harness.customerId,
         program.id,
       );
       const second = await harness.service.reconcileProjection(
-        'tenant-1',
+        TENANT_ID,
         harness.customerId,
         program.id,
       );
@@ -270,13 +269,13 @@ describe('LegacyClassificationService (db)', () => {
       const bindingCalls = captureTenantBinding(harness.dataSource);
       const pooledQbSpy = jest.spyOn(harness.txRepo, 'createQueryBuilder');
 
-      await harness.service.classifyLegacyTransactions('tenant-1');
+      await harness.service.classifyLegacyTransactions(TENANT_ID);
 
       // A tenant transaction must be opened for the access...
       expect(harness.dataSource.transaction).toHaveBeenCalled();
       // ...with the transaction-local binding SQL issued on the unit manager
       // with the trimmed tenant id before any protected access.
-      expect(bindingCalls).toContainEqual(['tenant-1']);
+      expect(bindingCalls).toContainEqual([TENANT_ID]);
       // The pooled repository property must not be used for the bulk update.
       expect(pooledQbSpy).not.toHaveBeenCalled();
     });
