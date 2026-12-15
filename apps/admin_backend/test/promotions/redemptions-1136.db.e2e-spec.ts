@@ -150,6 +150,7 @@ describe('promotion redemptions ledger (issue #1136, real PostgreSQL + real HTTP
     deviceId: string;
     invoiceId: string;
     number: string;
+    idempotencyKey?: string;
     appliedPromotionCodes?: string[];
     appliedPromotionIds?: string[];
   }): SyncBatchRecordDto {
@@ -157,7 +158,9 @@ describe('promotion redemptions ledger (issue #1136, real PostgreSQL + real HTTP
       (saleSequenceByDevice.get(options.deviceId) ?? 0) + 1;
     saleSequenceByDevice.set(options.deviceId, sourceSequence);
     return {
-      idempotencyKey: `sale:${options.deviceId}:${options.invoiceId}`,
+      idempotencyKey:
+        options.idempotencyKey ??
+        `sale:${options.deviceId}:${options.invoiceId}`,
       sourceDeviceId: options.deviceId,
       sourceSequence,
       flowType: 'inventory',
@@ -539,5 +542,47 @@ describe('promotion redemptions ledger (issue #1136, real PostgreSQL + real HTTP
 
     expect(await readRedemptions(invoiceId)).toHaveLength(0);
     expect(await readUsedCount(otherTenantPromoId, tenantBId)).toBe(0);
+  });
+
+  it('accepts a sale with an over-long idempotency key and device id (ledger columns are never narrower than the sync receipt)', async () => {
+    // Verifier blocker of #1136 (item 3): the receipt stores `idempotency_key`
+    // and `source_device_id` as unbounded varchar and the DTO only validates
+    // `@IsString()`. A narrower ledger column aborted this INSERT — and with
+    // it the whole SERIALIZABLE transaction — turning a sale that already
+    // synced into a retryable rejection. Both shapes must stay ACCEPTED.
+    const longKey = 'k'.repeat(300);
+    const longDevice = 'd'.repeat(150);
+    const invoiceId = randomUUID();
+    const withPromotion = buildSaleRecord({
+      deviceId: longDevice,
+      invoiceId,
+      number: '001-001-01-00002208',
+      idempotencyKey: longKey,
+      appliedPromotionIds: [customerPromoId],
+    });
+
+    const before = await readUsedCount(customerPromoId);
+    const res = await postBatch(withPromotion);
+    expect(res.status).toBe(201);
+    expect(res.body.results?.[0]?.status).toBe('ACCEPTED');
+
+    const rows = await readRedemptions(invoiceId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].idempotency_key).toBe(longKey);
+    expect(rows[0].source_device_id).toBe(longDevice);
+    expect(await readUsedCount(customerPromoId)).toBe(before + 1);
+
+    // Control: the same over-long shapes without any promotion also land.
+    const controlInvoiceId = randomUUID();
+    const control = buildSaleRecord({
+      deviceId: 'd'.repeat(151),
+      invoiceId: controlInvoiceId,
+      number: '001-001-01-00002209',
+      idempotencyKey: 'K'.repeat(301),
+    });
+    const controlRes = await postBatch(control);
+    expect(controlRes.status).toBe(201);
+    expect(controlRes.body.results?.[0]?.status).toBe('ACCEPTED');
+    expect(await readRedemptions(controlInvoiceId)).toHaveLength(0);
   });
 });
