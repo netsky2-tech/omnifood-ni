@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
+import { createMigrationBuiltSchemaFixture } from '../../../../test/support/migration-built-schema.helper';
 import { LoyaltyService } from './loyalty.service';
 import {
   LoyaltyProgram,
@@ -55,73 +56,64 @@ const postgresConnection = {
   database: process.env.DB_DATABASE ?? 'omnifood',
 };
 
+// Migrated columns are uuid: literal tenant ids become real UUIDs, keeping
+// the same semantic identity across the suite (seeding, seeding-adjacent
+// assertions, and the cross-tenant isolation cases).
+const TENANT_ID = randomUUID();
+const TENANT_ID_2 = randomUUID();
+const TENANT_ID_OTHER = randomUUID();
+const TENANT_ID_GUARD = randomUUID();
+
 async function createTestHarness() {
-  const schema = `loyalty_test_${randomUUID().replace(/-/g, '')}`;
-  const bootstrap = new DataSource({ type: 'postgres', ...postgresConnection });
+  // Schema comes from the real migration set (issue #955): no hand-copied
+  // CREATE TABLE. The suite names the tables it depends on and the helper
+  // fails in setup if a migration stops creating them.
+  const fixture = await createMigrationBuiltSchemaFixture({
+    requiredTables: [
+      'tenants',
+      'customers',
+      'loyalty_programs',
+      'loyalty_rewards',
+      'customer_point_transactions',
+      'customer_loyalty_account_projection',
+    ],
+  });
+  const schema = fixture.schema;
+  const bootstrap = new DataSource({
+    type: 'postgres',
+    ...postgresConnection,
+    schema,
+    extra: {
+      max: 2,
+      allowExitOnIdle: true,
+      options: `-c search_path=${schema},public`,
+    },
+  });
   await bootstrap.initialize();
-  await bootstrap.query(`CREATE SCHEMA "${schema}"`);
 
-  // Create minimal required tables
-  await bootstrap.query(`CREATE TABLE "${schema}".tenants (
-    id text PRIMARY KEY, name text NOT NULL, is_active boolean DEFAULT true,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".customers (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-    tax_id text, phone text, email text, customer_type text, address text,
-    points_balance numeric(12,2) DEFAULT 0.0, is_active boolean DEFAULT true,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".loyalty_programs (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-    program_type text NOT NULL, status text NOT NULL DEFAULT 'DRAFT',
-    starts_at timestamptz, ends_at timestamptz,
-    earning_rule jsonb NOT NULL DEFAULT '{}', eligibility_rule jsonb NOT NULL DEFAULT '{}',
-    config_version int NOT NULL DEFAULT 1,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".loyalty_rewards (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, loyalty_program_id uuid NOT NULL,
-    name text NOT NULL, description text, reward_type text NOT NULL,
-    cost_units int NOT NULL, benefit_config jsonb NOT NULL DEFAULT '{}',
-    status text NOT NULL DEFAULT 'INACTIVE', starts_at timestamptz, ends_at timestamptz,
-    presentation_order int NOT NULL DEFAULT 0, config_version int NOT NULL DEFAULT 1,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".customer_point_transactions (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, customer_id uuid NOT NULL,
-    loyalty_program_id uuid, ticket_id text, invoice_id text, reward_id uuid,
-    transaction_type text, units int, reversal_of_transaction_id uuid,
-    idempotency_key text, source_event_id text, actor_user_id uuid,
-    branch_id text, terminal_id text, program_version int, reward_version int,
-    commercial_snapshot jsonb, origin text, occurred_at timestamptz, recorded_at timestamptz,
-    legacy_imported boolean DEFAULT false,
-    type text DEFAULT 'earn', points numeric(12,2) DEFAULT 0.0,
-    balance_after numeric(12,2) DEFAULT 0.0, conversion_rate numeric(8,4) DEFAULT 0.1,
-    reason text, created_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".customer_loyalty_account_projection (
-    tenant_id text NOT NULL, customer_id uuid NOT NULL, loyalty_program_id uuid NOT NULL,
-    balance_units int NOT NULL DEFAULT 0, last_transaction_id uuid,
-    projection_version int NOT NULL DEFAULT 0, recomputed_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (tenant_id, customer_id, loyalty_program_id)
-  )`);
-
-  // Seed tenant
+  // Seed tenant (migrated tenants: id uuid, name UNIQUE, slug NOT NULL UNIQUE)
   await bootstrap.query(
-    `INSERT INTO "${schema}".tenants (id, name) VALUES ($1, $2)`,
-    ['tenant-1', 'Test Tenant'],
+    `INSERT INTO "${schema}".tenants (id, name, slug) VALUES ($1, $2, $3)`,
+    [TENANT_ID, 'Test Tenant', 'test-tenant'],
+  );
+  // The migrated loyalty_programs carries fk_loyalty_programs_tenant: the
+  // tenant-binding guard test needs a real second tenant row to insert its
+  // program under (the isolation tests only query, so their synthetic ids
+  // need no row).
+  await bootstrap.query(
+    `INSERT INTO "${schema}".tenants (id, name, slug) VALUES ($1, $2, $3)`,
+    [TENANT_ID_GUARD, 'Guard Tenant', 'guard-tenant'],
   );
 
   const dataSource = new DataSource({
     type: 'postgres',
     ...postgresConnection,
     schema,
+    extra: {
+      max: 2,
+      allowExitOnIdle: true,
+      options: `-c search_path=${schema},public`,
+    },
     entities: [
       LoyaltyProgram,
       RewardDefinition,
@@ -149,13 +141,15 @@ async function createTestHarness() {
     schema,
     destroy: async () => {
       await dataSource.destroy();
-      await bootstrap.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       await bootstrap.destroy();
+      await fixture.close();
     },
   };
 }
 
 describe('LoyaltyService (db)', () => {
+  jest.setTimeout(180000);
+
   let harness: Awaited<ReturnType<typeof createTestHarness>>;
 
   beforeAll(async () => {
@@ -168,7 +162,7 @@ describe('LoyaltyService (db)', () => {
 
   describe('Program CRUD', () => {
     it('creates a DRAFT program with typed earning rule', async () => {
-      const program = await harness.service.createProgram('tenant-1', {
+      const program = await harness.service.createProgram(TENANT_ID, {
         name: 'Smash Burger Club',
         program_type: LoyaltyProgramType.PRODUCT_STAMPS,
         earning_rule: {
@@ -183,24 +177,24 @@ describe('LoyaltyService (db)', () => {
       expect(program.program_type).toBe(LoyaltyProgramType.PRODUCT_STAMPS);
       expect(program.status).toBe(LoyaltyProgramStatus.DRAFT);
       expect(program.config_version).toBe(1);
-      expect(program.tenant_id).toBe('tenant-1');
+      expect(program.tenant_id).toBe(TENANT_ID);
     });
 
     it('lists programs filtered by tenant', async () => {
-      await harness.service.createProgram('tenant-1', {
+      await harness.service.createProgram(TENANT_ID, {
         name: 'Puntos NIO',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         earning_rule: { spendBlockNio: 10, pointsPerBlock: 1 },
         eligibility_rule: {},
       });
 
-      const programs = await harness.service.findAllPrograms('tenant-1');
+      const programs = await harness.service.findAllPrograms(TENANT_ID);
       expect(programs.length).toBeGreaterThanOrEqual(2);
-      expect(programs.every((p) => p.tenant_id === 'tenant-1')).toBe(true);
+      expect(programs.every((p) => p.tenant_id === TENANT_ID)).toBe(true);
     });
 
     it('activates a DRAFT program', async () => {
-      const created = await harness.service.createProgram('tenant-1', {
+      const created = await harness.service.createProgram(TENANT_ID, {
         name: 'Visitas Cafe',
         program_type: LoyaltyProgramType.VISIT_STAMPS,
         earning_rule: { unitsPerVisit: 1 },
@@ -208,7 +202,7 @@ describe('LoyaltyService (db)', () => {
       });
 
       const activated = await harness.service.activateProgram(
-        'tenant-1',
+        TENANT_ID,
         created.id,
       );
       expect(activated.status).toBe(LoyaltyProgramStatus.ACTIVE);
@@ -216,36 +210,36 @@ describe('LoyaltyService (db)', () => {
     });
 
     it('prevents activating an already ACTIVE program', async () => {
-      const created = await harness.service.createProgram('tenant-1', {
+      const created = await harness.service.createProgram(TENANT_ID, {
         name: 'Double Active',
         program_type: LoyaltyProgramType.VISIT_STAMPS,
         earning_rule: { unitsPerVisit: 1 },
         eligibility_rule: {},
       });
-      await harness.service.activateProgram('tenant-1', created.id);
+      await harness.service.activateProgram(TENANT_ID, created.id);
 
       await expect(
-        harness.service.activateProgram('tenant-1', created.id),
+        harness.service.activateProgram(TENANT_ID, created.id),
       ).rejects.toThrow('already active');
     });
 
     it('deactivates an ACTIVE program', async () => {
-      const created = await harness.service.createProgram('tenant-1', {
+      const created = await harness.service.createProgram(TENANT_ID, {
         name: 'To Deactivate',
         program_type: LoyaltyProgramType.VISIT_STAMPS,
         earning_rule: { unitsPerVisit: 1 },
         eligibility_rule: {},
       });
-      await harness.service.activateProgram('tenant-1', created.id);
+      await harness.service.activateProgram(TENANT_ID, created.id);
       const deactivated = await harness.service.deactivateProgram(
-        'tenant-1',
+        TENANT_ID,
         created.id,
       );
       expect(deactivated.status).toBe(LoyaltyProgramStatus.INACTIVE);
     });
 
     it('updates program and bumps config_version', async () => {
-      const created = await harness.service.createProgram('tenant-1', {
+      const created = await harness.service.createProgram(TENANT_ID, {
         name: 'Old Name',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         earning_rule: { spendBlockNio: 10, pointsPerBlock: 1 },
@@ -253,7 +247,7 @@ describe('LoyaltyService (db)', () => {
       });
 
       const updated = await harness.service.updateProgram(
-        'tenant-1',
+        TENANT_ID,
         created.id,
         { name: 'New Name' },
       );
@@ -263,7 +257,7 @@ describe('LoyaltyService (db)', () => {
 
     it('rejects starts_at >= ends_at', async () => {
       await expect(
-        harness.service.createProgram('tenant-1', {
+        harness.service.createProgram(TENANT_ID, {
           name: 'Bad Dates',
           program_type: LoyaltyProgramType.VISIT_STAMPS,
           starts_at: '2026-12-31T00:00:00Z',
@@ -275,7 +269,7 @@ describe('LoyaltyService (db)', () => {
     });
 
     it('does not leak programs across tenants', async () => {
-      await harness.service.createProgram('tenant-1', {
+      await harness.service.createProgram(TENANT_ID, {
         name: 'Tenant 1 Only',
         program_type: LoyaltyProgramType.VISIT_STAMPS,
         earning_rule: { unitsPerVisit: 1 },
@@ -283,30 +277,26 @@ describe('LoyaltyService (db)', () => {
       });
 
       const otherTenantPrograms =
-        await harness.service.findAllPrograms('tenant-OTHER');
+        await harness.service.findAllPrograms(TENANT_ID_OTHER);
       expect(otherTenantPrograms.length).toBe(0);
     });
   });
 
   describe('Reward CRUD', () => {
     it('creates a DISCOUNT_AMOUNT reward with amountNio validation', async () => {
-      const program = await harness.service.createProgram('tenant-1', {
+      const program = await harness.service.createProgram(TENANT_ID, {
         name: 'Reward Program',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         earning_rule: { spendBlockNio: 10, pointsPerBlock: 1 },
         eligibility_rule: {},
       });
 
-      const reward = await harness.service.createReward(
-        'tenant-1',
-        program.id,
-        {
-          name: 'C$50 Descuento',
-          reward_type: RewardType.DISCOUNT_AMOUNT,
-          cost_units: 100,
-          benefit_config: { amountNio: 50 },
-        },
-      );
+      const reward = await harness.service.createReward(TENANT_ID, program.id, {
+        name: 'C$50 Descuento',
+        reward_type: RewardType.DISCOUNT_AMOUNT,
+        cost_units: 100,
+        benefit_config: { amountNio: 50 },
+      });
 
       expect(reward.id).toBeDefined();
       expect(reward.name).toBe('C$50 Descuento');
@@ -315,7 +305,7 @@ describe('LoyaltyService (db)', () => {
     });
 
     it('rejects DISCOUNT_AMOUNT without amountNio', async () => {
-      const program = await harness.service.createProgram('tenant-1', {
+      const program = await harness.service.createProgram(TENANT_ID, {
         name: 'Reject Program',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         earning_rule: { spendBlockNio: 10, pointsPerBlock: 1 },
@@ -323,7 +313,7 @@ describe('LoyaltyService (db)', () => {
       });
 
       await expect(
-        harness.service.createReward('tenant-1', program.id, {
+        harness.service.createReward(TENANT_ID, program.id, {
           name: 'Bad Reward',
           reward_type: RewardType.DISCOUNT_AMOUNT,
           cost_units: 100,
@@ -333,7 +323,7 @@ describe('LoyaltyService (db)', () => {
     });
 
     it('creates a FREE_PRODUCT reward with productId', async () => {
-      const program = await harness.service.createProgram('tenant-1', {
+      const program = await harness.service.createProgram(TENANT_ID, {
         name: 'Free Product Program',
         program_type: LoyaltyProgramType.PRODUCT_STAMPS,
         earning_rule: {
@@ -343,23 +333,19 @@ describe('LoyaltyService (db)', () => {
         eligibility_rule: {},
       });
 
-      const reward = await harness.service.createReward(
-        'tenant-1',
-        program.id,
-        {
-          name: 'Cappuccino Gratis',
-          reward_type: RewardType.FREE_PRODUCT,
-          cost_units: 10,
-          benefit_config: { productId: 'prod-cappuccino', quantity: 1 },
-        },
-      );
+      const reward = await harness.service.createReward(TENANT_ID, program.id, {
+        name: 'Cappuccino Gratis',
+        reward_type: RewardType.FREE_PRODUCT,
+        cost_units: 10,
+        benefit_config: { productId: 'prod-cappuccino', quantity: 1 },
+      });
 
       expect(reward.reward_type).toBe(RewardType.FREE_PRODUCT);
       expect((reward.benefit_config as any).productId).toBe('prod-cappuccino');
     });
 
     it('rejects FREE_PRODUCT without productId', async () => {
-      const program = await harness.service.createProgram('tenant-1', {
+      const program = await harness.service.createProgram(TENANT_ID, {
         name: 'Bad Free Product',
         program_type: LoyaltyProgramType.PRODUCT_STAMPS,
         earning_rule: { eligibleProductIds: [], unitsPerPurchasedUnit: 1 },
@@ -367,7 +353,7 @@ describe('LoyaltyService (db)', () => {
       });
 
       await expect(
-        harness.service.createReward('tenant-1', program.id, {
+        harness.service.createReward(TENANT_ID, program.id, {
           name: 'No Product',
           reward_type: RewardType.FREE_PRODUCT,
           cost_units: 10,
@@ -377,39 +363,35 @@ describe('LoyaltyService (db)', () => {
     });
 
     it('activates and deactivates a reward', async () => {
-      const program = await harness.service.createProgram('tenant-1', {
+      const program = await harness.service.createProgram(TENANT_ID, {
         name: 'Activation Program',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         earning_rule: { spendBlockNio: 10, pointsPerBlock: 1 },
         eligibility_rule: {},
       });
 
-      const reward = await harness.service.createReward(
-        'tenant-1',
-        program.id,
-        {
-          name: 'Toggle Reward',
-          reward_type: RewardType.DISCOUNT_AMOUNT,
-          cost_units: 50,
-          benefit_config: { amountNio: 25 },
-        },
-      );
+      const reward = await harness.service.createReward(TENANT_ID, program.id, {
+        name: 'Toggle Reward',
+        reward_type: RewardType.DISCOUNT_AMOUNT,
+        cost_units: 50,
+        benefit_config: { amountNio: 25 },
+      });
 
       const activated = await harness.service.activateReward(
-        'tenant-1',
+        TENANT_ID,
         reward.id,
       );
       expect(activated.status).toBe(RewardStatus.ACTIVE);
 
       const deactivated = await harness.service.deactivateReward(
-        'tenant-1',
+        TENANT_ID,
         reward.id,
       );
       expect(deactivated.status).toBe(RewardStatus.INACTIVE);
     });
 
     it('bumps program config_version when reward is created', async () => {
-      const program = await harness.service.createProgram('tenant-1', {
+      const program = await harness.service.createProgram(TENANT_ID, {
         name: 'Version Bump',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         earning_rule: { spendBlockNio: 10, pointsPerBlock: 1 },
@@ -418,7 +400,7 @@ describe('LoyaltyService (db)', () => {
 
       expect(program.config_version).toBe(1);
 
-      await harness.service.createReward('tenant-1', program.id, {
+      await harness.service.createReward(TENANT_ID, program.id, {
         name: 'Versioned Reward',
         reward_type: RewardType.DISCOUNT_AMOUNT,
         cost_units: 10,
@@ -426,28 +408,28 @@ describe('LoyaltyService (db)', () => {
       });
 
       const refreshed = await harness.service.findOneProgram(
-        'tenant-1',
+        TENANT_ID,
         program.id,
       );
       expect(refreshed.config_version).toBe(2);
     });
 
     it('lists rewards ordered by presentation_order', async () => {
-      const program = await harness.service.createProgram('tenant-1', {
+      const program = await harness.service.createProgram(TENANT_ID, {
         name: 'Order Program',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         earning_rule: { spendBlockNio: 10, pointsPerBlock: 1 },
         eligibility_rule: {},
       });
 
-      await harness.service.createReward('tenant-1', program.id, {
+      await harness.service.createReward(TENANT_ID, program.id, {
         name: 'Second',
         reward_type: RewardType.DISCOUNT_AMOUNT,
         cost_units: 20,
         benefit_config: { amountNio: 10 },
         presentation_order: 2,
       });
-      await harness.service.createReward('tenant-1', program.id, {
+      await harness.service.createReward(TENANT_ID, program.id, {
         name: 'First',
         reward_type: RewardType.DISCOUNT_AMOUNT,
         cost_units: 10,
@@ -456,7 +438,7 @@ describe('LoyaltyService (db)', () => {
       });
 
       const rewards = await harness.service.findRewardsByProgram(
-        'tenant-1',
+        TENANT_ID,
         program.id,
       );
       expect(rewards[0].name).toBe('First');
@@ -464,7 +446,7 @@ describe('LoyaltyService (db)', () => {
     });
 
     it('does not allow creating reward under another tenant program', async () => {
-      const program = await harness.service.createProgram('tenant-1', {
+      const program = await harness.service.createProgram(TENANT_ID, {
         name: 'Tenant 1 Program for Cross Test',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         earning_rule: { spendBlockNio: 10, pointsPerBlock: 1 },
@@ -472,7 +454,7 @@ describe('LoyaltyService (db)', () => {
       });
 
       await expect(
-        harness.service.createReward('tenant-2', program.id, {
+        harness.service.createReward(TENANT_ID_2, program.id, {
           name: 'Cross Tenant Reward',
           reward_type: RewardType.DISCOUNT_AMOUNT,
           cost_units: 10,
@@ -482,14 +464,14 @@ describe('LoyaltyService (db)', () => {
     });
 
     it('does not leak rewards across tenants', async () => {
-      const program = await harness.service.createProgram('tenant-1', {
+      const program = await harness.service.createProgram(TENANT_ID, {
         name: 'Tenant 1 Program for Leak Test',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         earning_rule: { spendBlockNio: 10, pointsPerBlock: 1 },
         eligibility_rule: {},
       });
 
-      await harness.service.createReward('tenant-1', program.id, {
+      await harness.service.createReward(TENANT_ID, program.id, {
         name: 'Tenant 1 Reward',
         reward_type: RewardType.DISCOUNT_AMOUNT,
         cost_units: 10,
@@ -497,24 +479,21 @@ describe('LoyaltyService (db)', () => {
       });
 
       await expect(
-        harness.service.findRewardsByProgram('tenant-2', program.id),
+        harness.service.findRewardsByProgram(TENANT_ID_2, program.id),
       ).rejects.toThrow();
     });
   });
 
   describe('Program type immutability hint', () => {
     it('stores program_type as configured and allows read-back', async () => {
-      const program = await harness.service.createProgram('tenant-1', {
+      const program = await harness.service.createProgram(TENANT_ID, {
         name: 'Spend Points',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         earning_rule: { spendBlockNio: 10, pointsPerBlock: 1 },
         eligibility_rule: {},
       });
 
-      const found = await harness.service.findOneProgram(
-        'tenant-1',
-        program.id,
-      );
+      const found = await harness.service.findOneProgram(TENANT_ID, program.id);
       expect(found.program_type).toBe(LoyaltyProgramType.SPEND_POINTS);
     });
   });
@@ -522,12 +501,12 @@ describe('LoyaltyService (db)', () => {
   describe('Edge cases', () => {
     it('throws NotFoundException for non-existent program', async () => {
       await expect(
-        harness.service.findOneProgram('tenant-1', randomUUID()),
+        harness.service.findOneProgram(TENANT_ID, randomUUID()),
       ).rejects.toThrow('not found');
     });
 
     it('throws NotFoundException for non-existent reward', async () => {
-      await harness.service.createProgram('tenant-1', {
+      await harness.service.createProgram(TENANT_ID, {
         name: 'Empty Reward',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         earning_rule: { spendBlockNio: 10, pointsPerBlock: 1 },
@@ -535,7 +514,7 @@ describe('LoyaltyService (db)', () => {
       });
 
       await expect(
-        harness.service.findOneReward('tenant-1', randomUUID()),
+        harness.service.findOneReward(TENANT_ID, randomUUID()),
       ).rejects.toThrow('not found');
     });
   });
@@ -551,7 +530,7 @@ describe('LoyaltyService (db)', () => {
         harness.dataSource.getRepository(LoyaltyProgram);
       const pooledSaveSpy = jest.spyOn(pooledProgramRepo, 'save');
 
-      const program = await harness.service.createProgram('tenant-guard', {
+      const program = await harness.service.createProgram(TENANT_ID_GUARD, {
         name: 'Guarded Program',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         earning_rule: { spendBlockNio: 10, pointsPerBlock: 1 },
@@ -563,7 +542,7 @@ describe('LoyaltyService (db)', () => {
       expect(harness.dataSource.transaction).toHaveBeenCalled();
       // ...with the transaction-local binding SQL issued on the unit manager
       // with the trimmed tenant id before any protected access.
-      expect(bindingCalls).toContainEqual(['tenant-guard']);
+      expect(bindingCalls).toContainEqual([TENANT_ID_GUARD]);
       // The pooled repository property must not be used.
       expect(pooledSaveSpy).not.toHaveBeenCalled();
     });
