@@ -3756,6 +3756,29 @@ final migration87_88 = Migration(87, 88, (database) async {
     );
   }
 });
+
+final migration88_89 = Migration(88, 89, (database) async {
+  // Issue #1132 (opción B): el payload de sync se construye desde filas
+  // SQLite, así que los ids de las promociones aplicadas no-bearer deben
+  // persistirse en la factura. Columna aditiva y nullable: las ventas
+  // históricas no se rellenan porque no llevaron ids (misma política que
+  // shift_id / applied_promotion_codes — los hechos fiscales no se fabrican).
+  final columns = await database.rawQuery('PRAGMA table_info(invoices)');
+  // Legacy fixtures pueden preceder la tabla `invoices` completa; onCreate
+  // la crea con todas las columnas. PRAGMA no devuelve filas si falta.
+  if (columns.isEmpty) {
+    return;
+  }
+  final existing = columns
+      .map((column) => column['name'] as String?)
+      .whereType<String>()
+      .toSet();
+  if (!existing.contains('applied_promotion_ids')) {
+    await database.execute(
+      'ALTER TABLE invoices ADD COLUMN applied_promotion_ids TEXT NULL',
+    );
+  }
+});
 final allMigrations = [
   migration10_11,
   migration11_12,
@@ -3835,6 +3858,7 @@ final allMigrations = [
   migration85_86,
   migration86_87,
   migration87_88,
+  migration88_89,
 ];
 
 /// B2e D-3 — reconciliation of rows invented at 15% by the old fail-open

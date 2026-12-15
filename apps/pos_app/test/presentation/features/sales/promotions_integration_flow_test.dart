@@ -8,6 +8,8 @@ import 'package:pos_app/domain/models/config/tax_regime.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:pos_app/data/database/app_database.dart';
 import 'package:pos_app/data/models/sales/promotion_entity.dart';
+import 'package:pos_app/data/mappers/sales_mapper.dart';
+import 'package:pos_app/domain/models/customer/customer.dart';
 import 'package:pos_app/presentation/features/sales/view_models/sale_view_model.dart';
 import 'package:pos_app/domain/repositories/sales/sales_repository.dart';
 import 'package:pos_app/domain/repositories/inventory/inventory_repository.dart';
@@ -509,6 +511,131 @@ void main() {
       expect(error, isNull);
       expect(viewModel.totalDiscounts, equals(12.0));
       expect(viewModel.subtotal, equals(108.0));
+    });
+  });
+
+  // Issue #1132 (opción B, D1): las promociones aplicadas con
+  // restrictionType != 'bearer' viajan en la factura como
+  // `appliedPromotionIds` (los códigos portadores siguen viajando por
+  // `appliedPromotionCodes`). El sync payload se construye desde filas
+  // SQLite, así que los ids también deben persistirse.
+  group('SaleViewModel - appliedPromotionIds (issue #1132)', () {
+    test(
+        'un convenio customer y una promocion global que descuentan aterrizan en invoice.appliedPromotionIds (y persisten en SQLite)',
+        () async {
+      await database.promotionDao.savePromotion(PromotionEntity(
+        id: 'promo-conv-1',
+        name: 'Convenio Corporativo',
+        type: 'convenio',
+        restrictionType: 'customer',
+        targetCustomerId: 'c-100',
+        discountValue: 10.0,
+        priority: 20,
+        isActive: true,
+      ));
+      await database.promotionDao.savePromotion(PromotionEntity(
+        id: 'promo-glob-2',
+        name: 'Global 10%',
+        type: 'percentageDiscount',
+        restrictionType: 'global',
+        discountValue: 10.0,
+        priority: 10,
+        isActive: true,
+      ));
+      await viewModel.loadPromotions();
+
+      const customer = Customer(id: 'c-100', name: 'Empresa Nicaragüense');
+      viewModel.addToCart(pBurger); // 120 C$ brutos
+      await viewModel.selectCustomer(customer);
+      // convenio 10% + global 10% = 24 C$ de descuento
+      expect(viewModel.totalDiscounts, equals(24.0));
+
+      await viewModel.processSale([PaymentMethod.cash]);
+
+      final invoice = salesRepo.lastSavedInvoice!;
+      expect(invoice.appliedPromotionIds,
+          equals(['promo-conv-1', 'promo-glob-2']));
+
+      // Round trip through the REAL Floor database: the sync payload is
+      // built from SQLite rows, so the ids must survive the entity column.
+      final entity = SalesMapper.toInvoiceEntity(invoice);
+      await database.database.insert('invoices', {
+        'id': entity.id,
+        'invoice_number': entity.number,
+        'created_at': entity.createdAt,
+        'user_id': entity.userId,
+        'subtotal': entity.subtotal,
+        'total_tax': entity.totalTax,
+        'total': entity.total,
+        'is_canceled': 0,
+        'sync_status': 'pending',
+        'payment_status': 'paid',
+        'payment_condition': 'CONTADO',
+        'type': 'regular',
+        'global_tax_override': 0,
+        'bcn_official_rate': entity.bcnOfficialRate,
+        'commercial_rate': entity.commercialRate,
+        'total_usd': entity.totalUsd,
+        'applied_promotion_codes': entity.appliedPromotionCodes,
+        'applied_promotion_ids': entity.appliedPromotionIds,
+      });
+      final restored = SalesMapper.toInvoiceDomain(
+        (await database.invoiceDao.getInvoiceById(entity.id))!,
+      );
+      expect(restored.appliedPromotionIds,
+          equals(['promo-conv-1', 'promo-glob-2']));
+    });
+
+    test(
+        'un convenio bearer aterriza en appliedPromotionCodes y NO en appliedPromotionIds',
+        () async {
+      await database.promotionDao.savePromotion(PromotionEntity(
+        id: 'promo-bearer-1132',
+        name: 'Campana BEARER1132',
+        type: 'percentageDiscount',
+        code: 'BEARER1132',
+        restrictionType: 'bearer',
+        discountValue: 10.0,
+        priority: 10,
+        isActive: true,
+      ));
+      await viewModel.loadPromotions();
+
+      viewModel.addToCart(pBurger);
+      expect(viewModel.applyPromotionCode('BEARER1132'), isNull);
+      expect(viewModel.totalDiscounts, equals(12.0));
+
+      await viewModel.processSale([PaymentMethod.cash]);
+
+      final invoice = salesRepo.lastSavedInvoice!;
+      expect(invoice.appliedPromotionCodes, equals(['BEARER1132']));
+      expect(invoice.appliedPromotionIds, isEmpty);
+    });
+
+    test(
+        'una promocion con el cupo agotado no se aplica y no entra en appliedPromotionIds',
+        () async {
+      await database.promotionDao.savePromotion(PromotionEntity(
+        id: 'promo-capped',
+        name: 'Global Agotada',
+        type: 'percentageDiscount',
+        restrictionType: 'global',
+        usedCount: 2,
+        maxUses: 2,
+        discountValue: 10.0,
+        priority: 10,
+        isActive: true,
+      ));
+      await viewModel.loadPromotions();
+
+      viewModel.addToCart(pBurger);
+      expect(viewModel.totalDiscounts, equals(0.0));
+
+      await viewModel.processSale([PaymentMethod.cash]);
+
+      final invoice = salesRepo.lastSavedInvoice!;
+      expect(invoice.appliedPromotionIds, isEmpty);
+      expect(invoice.appliedPromotionCodes, isEmpty);
     });
   });
 }

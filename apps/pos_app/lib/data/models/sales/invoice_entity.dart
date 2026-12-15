@@ -197,6 +197,12 @@ class InvoiceEntity {
   @ColumnInfo(name: 'applied_promotion_codes')
   final String? appliedPromotionCodes;
 
+  /// Issue #1132 (opción B): ids de las promociones aplicadas no-bearer,
+  /// separados por coma (null = ninguno). El payload de sync se construye
+  /// desde filas SQLite, así que los ids deben persistirse.
+  @ColumnInfo(name: 'applied_promotion_ids')
+  final String? appliedPromotionIds;
+
   InvoiceEntity({
     required this.id,
     required this.number,
@@ -243,5 +249,6 @@ class InvoiceEntity {
     this.contingencyManualNumber,
     this.contingencyManualIssuedAt,
     this.appliedPromotionCodes,
+    this.appliedPromotionIds,
   });
 }
