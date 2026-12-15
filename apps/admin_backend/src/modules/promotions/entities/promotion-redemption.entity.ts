@@ -55,13 +55,18 @@ export class PromotionRedemption {
   @Column({ type: 'uuid' })
   invoice_id: string;
 
-  @Column({ type: 'varchar', length: 128, nullable: true })
+  // Unbounded on purpose: mirrors the sync receipt column (see the
+  // migration's note) so a long device id never aborts the apply
+  // transaction.
+  @Column({ type: 'varchar', nullable: true })
   source_device_id?: string | null;
 
   @Column({ type: 'bigint', nullable: true })
   source_sequence?: number | null;
 
-  @Column({ type: 'varchar', length: 255 })
+  // Unbounded on purpose: mirrors the sync receipt column (see the
+  // migration's note).
+  @Column({ type: 'varchar' })
   idempotency_key: string;
 
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })

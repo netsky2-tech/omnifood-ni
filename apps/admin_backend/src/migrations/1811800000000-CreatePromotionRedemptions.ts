@@ -145,15 +145,25 @@ export class CreatePromotionRedemptions1811800000000 implements MigrationInterfa
         'uq_invoices_tenant_id',
       );
 
+      // Column widths are deliberately UNBOUNDED on the three sync-identity
+      // columns: they mirror the sync receipt (`inventory_sync_receipts`:
+      // `source_device_id varchar`, `idempotency_key varchar`,
+      // `source_sequence varchar`, 1766000000000) and the DTO only validates
+      // `@IsString()`. A narrower column here would make a long key/device
+      // abort this INSERT (and the whole SERIALIZABLE transaction) for a sale
+      // that the receipt itself accepts — a retryable rejection of a sale
+      // that already synced (verifier blocker of #1136, item 3).
+      // `source_sequence` stays bigint: the DTO validates `@IsNumber()`, and
+      // the sequence is a POS counter that never approaches the bigint range.
       await queryRunner.query(`
         CREATE TABLE IF NOT EXISTS promotion_redemptions (
           id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
           tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
           promotion_id uuid NOT NULL,
           invoice_id uuid NOT NULL,
-          source_device_id varchar(128) NULL,
+          source_device_id varchar NULL,
           source_sequence bigint NULL,
-          idempotency_key varchar(255) NOT NULL,
+          idempotency_key varchar NOT NULL,
           created_at timestamptz NOT NULL DEFAULT now(),
           CONSTRAINT fk_promotion_redemptions_promotion
             FOREIGN KEY (tenant_id, promotion_id)

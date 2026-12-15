@@ -77,9 +77,9 @@ describe('CreatePromotionRedemptions1811800000000', () => {
       'tenant_id uuid NOT NULL',
       'promotion_id uuid NOT NULL',
       'invoice_id uuid NOT NULL',
-      'source_device_id varchar(128) NULL',
+      'source_device_id varchar NULL',
       'source_sequence bigint NULL',
-      'idempotency_key varchar(255) NOT NULL',
+      'idempotency_key varchar NOT NULL',
       'created_at timestamptz NOT NULL DEFAULT now()',
     ]) {
       expect(create.sql).toContain(column);
