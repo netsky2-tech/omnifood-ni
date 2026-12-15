@@ -1746,6 +1746,20 @@ export class InvoicesService {
    * S12 of #1136: "aplicado en terminal pero rechazado en backend por cupo"
    * is simply not counted).
    *
+   * Issue #1136 (S8, T3) — cap windows: the gate now has three shapes.
+   *  - `max_uses IS NULL` → sin tope (unchanged).
+   *  - `max_uses_period IS NULL` → EXACTLY the #947/#1132 accumulated cap:
+   *    `used_count < max_uses` (the e2e suites of #947/#1132 seed
+   *    `used_count` without redemption rows, so the accumulated shape MUST
+   *    NOT switch to the table-derived count).
+   *  - `max_uses_period` = 'day' / 'month' → the count of redemptions of
+   *    that promotion INSIDE the current window: the calendar window
+   *    truncated at Managua local time (America/Managua, the fiscal
+   *    timezone), tightened by `max_uses_window_started_at` when an explicit
+   *    renewal moved it forward. The ledger (promotion_redemptions) is the
+   *    source of truth of that count (D1/S7), so the window self-corrects on
+   *    a rollover without a reset job.
+   *
    * Ordering (S6): the ledger row is inserted first with
    * `INSERT ... ON CONFLICT DO NOTHING RETURNING promotion_id` — the two
    * UNIQUE constraints `(tenant_id, invoice_id, promotion_id)` and
@@ -1867,6 +1881,14 @@ export class InvoicesService {
     // transaction. `ON CONFLICT DO NOTHING` absorbs replay and the two-path
     // overlap; the `EXISTS` on the invoice keeps the composite FK from ever
     // throwing mid-sync.
+    // The cap gate (issue #1136, S8): accumulated (period NULL) keeps the
+    // #947 counter shape; 'day'/'month' counts the ledger INSIDE the current
+    // window (Managua calendar window tightened by an explicit renewal). An
+    // unknown period value matches NO branch, so the gate fails closed.
+    // Offline semantics (S12/D5): a sale applied on the terminal but rejected
+    // here by the cap is still an ACCEPTED sale — no redemption row and no
+    // counter move; the difference surfaces in the consumption report, not
+    // as a sync failure.
     const insertedRows: unknown = await manager.query(
       `INSERT INTO promotion_redemptions
          (tenant_id, promotion_id, invoice_id, source_device_id,
@@ -1875,7 +1897,24 @@ export class InvoicesService {
          FROM promotions p
         WHERE p.tenant_id = $1
           AND p.id = ANY($6::uuid[])
-          AND (p.max_uses IS NULL OR p.used_count < p.max_uses)
+          AND (
+            p.max_uses IS NULL
+            OR (p.max_uses_period IS NULL AND p.used_count < p.max_uses)
+            OR (
+              p.max_uses_period IN ('day','month')
+              AND (
+                SELECT count(*) FROM promotion_redemptions r
+                 WHERE r.tenant_id = p.tenant_id
+                   AND r.promotion_id = p.id
+                   AND r.created_at >= GREATEST(
+                         (date_trunc(p.max_uses_period,
+                            now() AT TIME ZONE 'America/Managua')
+                           AT TIME ZONE 'America/Managua'),
+                         COALESCE(p.max_uses_window_started_at,
+                            '-infinity'::timestamptz))
+              ) < p.max_uses
+            )
+          )
           AND EXISTS (
             SELECT 1 FROM invoices i
              WHERE i.id = $2::uuid AND i.tenant_id = $1
@@ -1909,14 +1948,35 @@ export class InvoicesService {
 
     // S6: used_count moves ONLY for the promotions whose ledger row was
     // actually inserted, and the atomic cap gate stays inside the UPDATE.
-    await manager
-      .createQueryBuilder()
-      .update(Promotion)
-      .set({ used_count: () => 'used_count + 1' })
-      .where('tenant_id = :tenantId', { tenantId })
-      .andWhere('id IN (:...insertedIds)', { insertedIds })
-      .andWhere('(max_uses IS NULL OR used_count < max_uses)')
-      .execute();
+    // Issue #1136 (S8): accumulated mode keeps the #947 `used_count + 1`
+    // with its atomic gate; period mode re-derives the counter FROM the
+    // ledger (S7 — the table is the source of truth), so the mirror
+    // self-corrects on a rollover instead of drifting against it.
+    await manager.query(
+      `UPDATE promotions p
+         SET used_count = CASE
+               WHEN p.max_uses_period IN ('day','month') THEN (
+                 SELECT count(*) FROM promotion_redemptions r
+                  WHERE r.tenant_id = p.tenant_id
+                    AND r.promotion_id = p.id
+                    AND r.created_at >= GREATEST(
+                          (date_trunc(p.max_uses_period,
+                             now() AT TIME ZONE 'America/Managua')
+                            AT TIME ZONE 'America/Managua'),
+                          COALESCE(p.max_uses_window_started_at,
+                             '-infinity'::timestamptz))
+               )
+               ELSE p.used_count + 1
+             END
+       WHERE p.tenant_id = $1
+         AND p.id = ANY($2::uuid[])
+         AND (
+           (p.max_uses_period IS NULL
+             AND (p.max_uses IS NULL OR p.used_count < p.max_uses))
+           OR p.max_uses_period IN ('day','month')
+         )`,
+      [tenantId, insertedIds],
+    );
   }
 
   private async applyExpectedRecord(

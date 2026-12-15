@@ -7,6 +7,7 @@ import {
   IsInt,
   IsBoolean,
   IsArray,
+  IsIn,
   IsUUID,
   Min,
 } from 'class-validator';
@@ -110,4 +111,11 @@ export class CreatePromotionDto {
   @IsInt()
   @Min(1)
   max_uses?: number | null;
+
+  // Ventana del cupo (issue #1136, S8): 'day' / 'month' = el tope cuenta por
+  // período; un JSON null (u omitirlo) = el tope acumulado de #947 (D3).
+  // Cualquier otro valor es rechazado con 400 por el ValidationPipe.
+  @IsOptional()
+  @IsIn(['day', 'month'])
+  max_uses_period?: 'day' | 'month' | null;
 }
