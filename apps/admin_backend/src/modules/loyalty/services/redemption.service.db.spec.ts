@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
+import { createMigrationBuiltSchemaFixture } from '../../../../test/support/migration-built-schema.helper';
 import { LoyaltyService } from './loyalty.service';
 import { LoyaltyLedgerService } from './loyalty-ledger.service';
 import { TicketPaidHandler } from './ticket-paid.handler';
@@ -54,76 +55,57 @@ const postgresConnection = {
   database: process.env.DB_DATABASE ?? 'omnifood',
 };
 
+// Migrated columns are uuid: the tenant id must be a real UUID used
+// consistently by seeding and every assertion.
+const TENANT_ID = randomUUID();
+
 async function createTestHarness() {
-  const schema = `loyalty_redemption_${randomUUID().replace(/-/g, '')}`;
-  const bootstrap = new DataSource({ type: 'postgres', ...postgresConnection });
+  // Schema comes from the real migration set (issue #955): no hand-copied
+  // CREATE TABLE. The suite names the tables it depends on and the helper
+  // fails in setup if a migration stops creating them.
+  const fixture = await createMigrationBuiltSchemaFixture({
+    requiredTables: [
+      'tenants',
+      'customers',
+      'loyalty_programs',
+      'loyalty_rewards',
+      'customer_point_transactions',
+      'customer_loyalty_account_projection',
+    ],
+  });
+  const schema = fixture.schema;
+  const bootstrap = new DataSource({
+    type: 'postgres',
+    ...postgresConnection,
+    schema,
+    extra: {
+      max: 2,
+      allowExitOnIdle: true,
+      options: `-c search_path=${schema},public`,
+    },
+  });
   await bootstrap.initialize();
-  await bootstrap.query(`CREATE SCHEMA "${schema}"`);
 
-  await bootstrap.query(`CREATE TABLE "${schema}".tenants (
-    id text PRIMARY KEY, name text NOT NULL, is_active boolean DEFAULT true,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".customers (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-    tax_id text, phone text, email text, customer_type text, address text,
-    points_balance numeric(12,2) DEFAULT 0.0, is_active boolean DEFAULT true,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".loyalty_programs (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-    program_type text NOT NULL, status text NOT NULL DEFAULT 'DRAFT',
-    starts_at timestamptz, ends_at timestamptz,
-    earning_rule jsonb NOT NULL DEFAULT '{}', eligibility_rule jsonb NOT NULL DEFAULT '{}',
-    config_version int NOT NULL DEFAULT 1,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".loyalty_rewards (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, loyalty_program_id uuid NOT NULL,
-    name text NOT NULL, description text, reward_type text NOT NULL,
-    cost_units int NOT NULL, benefit_config jsonb NOT NULL DEFAULT '{}',
-    status text NOT NULL DEFAULT 'INACTIVE', starts_at timestamptz, ends_at timestamptz,
-    presentation_order int NOT NULL DEFAULT 0, config_version int NOT NULL DEFAULT 1,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".customer_point_transactions (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, customer_id uuid NOT NULL,
-    loyalty_program_id uuid, ticket_id text, invoice_id text, reward_id uuid,
-    transaction_type text, units int, reversal_of_transaction_id uuid,
-    idempotency_key text, source_event_id text, actor_user_id uuid,
-    branch_id text, terminal_id text, program_version int, reward_version int,
-    commercial_snapshot jsonb, origin text, occurred_at timestamptz, recorded_at timestamptz,
-    legacy_imported boolean DEFAULT false,
-    type text DEFAULT 'earn', points numeric(12,2) DEFAULT 0.0,
-    balance_after numeric(12,2) DEFAULT 0.0, conversion_rate numeric(8,4) DEFAULT 0.1,
-    reason text, created_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".customer_loyalty_account_projection (
-    tenant_id text NOT NULL, customer_id uuid NOT NULL, loyalty_program_id uuid NOT NULL,
-    balance_units int NOT NULL DEFAULT 0, last_transaction_id uuid,
-    projection_version int NOT NULL DEFAULT 0, recomputed_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (tenant_id, customer_id, loyalty_program_id)
-  )`);
-
+  // Migrated tenants: id uuid, name UNIQUE, slug NOT NULL UNIQUE.
   await bootstrap.query(
-    `INSERT INTO "${schema}".tenants (id, name) VALUES ($1, $2)`,
-    ['tenant-1', 'Test Tenant'],
+    `INSERT INTO "${schema}".tenants (id, name, slug) VALUES ($1, $2, $3)`,
+    [TENANT_ID, 'Test Tenant', 'test-tenant'],
   );
 
   await bootstrap.query(
     `INSERT INTO "${schema}".customers (id, tenant_id, name, is_active) VALUES ($1, $2, $3, $4)`,
-    [randomUUID(), 'tenant-1', 'Active Customer', true],
+    [randomUUID(), TENANT_ID, 'Active Customer', true],
   );
 
   const dataSource = new DataSource({
     type: 'postgres',
     ...postgresConnection,
     schema,
+    extra: {
+      max: 2,
+      allowExitOnIdle: true,
+      options: `-c search_path=${schema},public`,
+    },
     entities: [
       LoyaltyProgram,
       RewardDefinition,
@@ -171,7 +153,7 @@ async function createTestHarness() {
   const activeCustomer = await dataSource
     .getRepository(Customer)
     .createQueryBuilder('c')
-    .where('c.tenant_id = :tid', { tid: 'tenant-1' })
+    .where('c.tenant_id = :tid', { tid: TENANT_ID })
     .getOne();
 
   return {
@@ -185,13 +167,15 @@ async function createTestHarness() {
     customerId: activeCustomer.id,
     destroy: async () => {
       await dataSource.destroy();
-      await bootstrap.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       await bootstrap.destroy();
+      await fixture.close();
     },
   };
 }
 
 describe('LV1.3 — Redemption & Reversal (db)', () => {
+  jest.setTimeout(180000);
+
   let h: Awaited<ReturnType<typeof createTestHarness>>;
 
   beforeAll(async () => {
@@ -213,7 +197,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
     programStatus?: string;
     endsAt?: Date;
   }) {
-    const program = await h.loyaltyService.createProgram('tenant-1', {
+    const program = await h.loyaltyService.createProgram(TENANT_ID, {
       name: `Program-${randomUUID().slice(0, 8)}`,
       program_type: (overrides?.programType ?? 'SPEND_POINTS') as any,
       earning_rule: overrides?.earningRule ?? {
@@ -228,7 +212,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       ends_at: overrides?.endsAt?.toISOString() ?? '2027-12-31T23:59:59Z',
     });
 
-    const reward = await h.loyaltyService.createReward('tenant-1', program.id, {
+    const reward = await h.loyaltyService.createReward(TENANT_ID, program.id, {
       name: `Reward-${randomUUID().slice(0, 8)}`,
       reward_type: (overrides?.rewardType ?? 'DISCOUNT_AMOUNT') as any,
       cost_units: overrides?.costUnits ?? 50,
@@ -238,12 +222,12 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
     // Activate program
     if (overrides?.programStatus !== 'DRAFT') {
-      await h.loyaltyService.activateProgram('tenant-1', program.id);
+      await h.loyaltyService.activateProgram(TENANT_ID, program.id);
     }
 
     // Activate reward
     if (overrides?.rewardStatus !== 'INACTIVE') {
-      await h.loyaltyService.activateReward('tenant-1', reward.id);
+      await h.loyaltyService.activateReward(TENANT_ID, reward.id);
     }
 
     return { program, reward };
@@ -257,7 +241,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
     units: number,
   ) {
     return h.ledgerService.appendTransaction({
-      tenantId: 'tenant-1',
+      tenantId: TENANT_ID,
       customerId,
       loyaltyProgramId: programId,
       ticketId,
@@ -275,7 +259,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       await earnPoints(h.customerId, program.id, 'ticket-earn-1', 100);
 
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-redempt-1',
         loyaltyProgramId: program.id,
@@ -295,7 +279,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       await expect(
         h.redemptionService.createRedemptionIntent({
-          tenantId: 'tenant-1',
+          tenantId: TENANT_ID,
           customerId: h.customerId,
           ticketId: 'ticket-redempt-2',
           loyaltyProgramId: program.id,
@@ -312,7 +296,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       await expect(
         h.redemptionService.createRedemptionIntent({
-          tenantId: 'tenant-1',
+          tenantId: TENANT_ID,
           customerId: h.customerId,
           ticketId: 'ticket-redempt-inactive',
           loyaltyProgramId: program.id,
@@ -330,7 +314,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       await expect(
         h.redemptionService.createRedemptionIntent({
-          tenantId: 'tenant-1',
+          tenantId: TENANT_ID,
           customerId: h.customerId,
           ticketId: 'ticket-redempt-draft',
           loyaltyProgramId: program.id,
@@ -347,7 +331,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       await expect(
         h.redemptionService.createRedemptionIntent({
-          tenantId: 'tenant-1',
+          tenantId: TENANT_ID,
           customerId: h.customerId,
           ticketId: 'ticket-redempt-expired',
           loyaltyProgramId: program.id,
@@ -358,7 +342,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
     it('LoyaltyProgram.endsAt in the past does NOT block REDEEM if Program status remains ACTIVE', async () => {
       // Program endsAt is in the past, but program is still ACTIVE and reward is not expired
-      const program = await h.loyaltyService.createProgram('tenant-1', {
+      const program = await h.loyaltyService.createProgram(TENANT_ID, {
         name: `PastEndsAt-${randomUUID().slice(0, 6)}`,
         program_type: 'SPEND_POINTS' as any,
         earning_rule: { spendBlockNio: 10, pointsPerBlock: 1 },
@@ -366,10 +350,10 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
         starts_at: '2020-01-01T00:00:00Z',
         ends_at: '2020-12-31T23:59:59Z', // In the past!
       });
-      await h.loyaltyService.activateProgram('tenant-1', program.id);
+      await h.loyaltyService.activateProgram(TENANT_ID, program.id);
 
       const reward = await h.loyaltyService.createReward(
-        'tenant-1',
+        TENANT_ID,
         program.id,
         {
           name: 'Valid Reward',
@@ -379,12 +363,12 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
           // reward ends_at is NOT in the past
         },
       );
-      await h.loyaltyService.activateReward('tenant-1', reward.id);
+      await h.loyaltyService.activateReward(TENANT_ID, reward.id);
 
       await earnPoints(h.customerId, program.id, 'ticket-earn-pastprog', 100);
 
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-redempt-pastprog',
         loyaltyProgramId: program.id,
@@ -401,7 +385,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       await earnPoints(h.customerId, program.id, 'ticket-earn-dup', 100);
 
       await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-dup',
         loyaltyProgramId: program.id,
@@ -410,7 +394,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       await expect(
         h.redemptionService.createRedemptionIntent({
-          tenantId: 'tenant-1',
+          tenantId: TENANT_ID,
           customerId: h.customerId,
           ticketId: 'ticket-dup',
           loyaltyProgramId: program.id,
@@ -424,13 +408,13 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       await earnPoints(h.customerId, program.id, 'ticket-earn-prepaid', 100);
 
       const balanceBefore = await h.loyaltyService.getCustomerBalance(
-        'tenant-1',
+        TENANT_ID,
         h.customerId,
         program.id,
       );
 
       await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-prepaid',
         loyaltyProgramId: program.id,
@@ -438,7 +422,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       });
 
       const balanceAfter = await h.loyaltyService.getCustomerBalance(
-        'tenant-1',
+        TENANT_ID,
         h.customerId,
         program.id,
       );
@@ -450,13 +434,13 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       // Create inactive customer
       await h.dataSource.query(
         `INSERT INTO "${h.schema}".customers (id, tenant_id, name, is_active) VALUES ($1, $2, $3, $4)`,
-        [randomUUID(), 'tenant-1', 'Inactive Customer', false],
+        [randomUUID(), TENANT_ID, 'Inactive Customer', false],
       );
       const inactiveCustomer = await h.dataSource
         .getRepository(Customer)
         .createQueryBuilder('c')
         .where('c.tenant_id = :tid AND c.is_active = false', {
-          tid: 'tenant-1',
+          tid: TENANT_ID,
         })
         .getOne();
 
@@ -470,7 +454,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       await expect(
         h.redemptionService.createRedemptionIntent({
-          tenantId: 'tenant-1',
+          tenantId: TENANT_ID,
           customerId: inactiveCustomer.id,
           ticketId: 'ticket-inactcust',
           loyaltyProgramId: program.id,
@@ -496,7 +480,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       // Create intent
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-consolidate',
         loyaltyProgramId: program.id,
@@ -505,7 +489,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       // Simulate TicketPaid with earning
       const snapshot: LoyaltyTicketSnapshot = {
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         branchId: 'branch-1',
         terminalId: 'terminal-1',
         ticketId: 'ticket-consolidate',
@@ -527,7 +511,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       // Now consolidate — this should create REDEEM + update projection
       const redeemResult = await h.redemptionService.consolidateRedemption(
-        'tenant-1',
+        TENANT_ID,
         intent.id,
         snapshot,
       );
@@ -550,7 +534,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       await earnPoints(h.customerId, program.id, 'ticket-earn-idem', 100);
 
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-idem',
         loyaltyProgramId: program.id,
@@ -558,7 +542,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       });
 
       const snapshot: LoyaltyTicketSnapshot = {
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         branchId: 'branch-1',
         terminalId: 'terminal-1',
         ticketId: 'ticket-idem',
@@ -576,12 +560,12 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       };
 
       await h.redemptionService.consolidateRedemption(
-        'tenant-1',
+        TENANT_ID,
         intent.id,
         snapshot,
       );
       const second = await h.redemptionService.consolidateRedemption(
-        'tenant-1',
+        TENANT_ID,
         intent.id,
         snapshot,
       );
@@ -596,7 +580,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       await earnPoints(h.customerId, program.id, 'ticket-earn-failedpay', 100);
 
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-failedpay',
         loyaltyProgramId: program.id,
@@ -605,17 +589,17 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       // Simulate payment failure — don't call consolidateRedemption
       // Instead, void the intent
-      await h.redemptionService.voidIntent('tenant-1', intent.id);
+      await h.redemptionService.voidIntent(TENANT_ID, intent.id);
 
       const intentAfter = await h.redemptionService.getIntent(
-        'tenant-1',
+        TENANT_ID,
         intent.id,
       );
       expect(intentAfter.status).toBe('VOIDED');
 
       // Verify no REDEEM transaction was created
       const txs = await h.dataSource.query(
-        `SELECT * FROM "${h.schema}".customer_point_transactions WHERE ticket_id = $1 AND LOWER(transaction_type) = 'redeem'`,
+        `SELECT * FROM "${h.schema}".customer_point_transactions WHERE ticket_id = $1 AND transaction_type = 'redeem'`,
         ['ticket-failedpay'],
       );
       expect(txs.length).toBe(0);
@@ -628,7 +612,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       await earnPoints(h.customerId, program.id, 'ticket-earn-oncered', 200);
 
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-oncered',
         loyaltyProgramId: program.id,
@@ -637,7 +621,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       // Create a second reward
       const reward2 = await h.loyaltyService.createReward(
-        'tenant-1',
+        TENANT_ID,
         program.id,
         {
           name: 'Second Reward',
@@ -646,11 +630,11 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
           benefit_config: { amountNio: 15 },
         },
       );
-      await h.loyaltyService.activateReward('tenant-1', reward2.id);
+      await h.loyaltyService.activateReward(TENANT_ID, reward2.id);
 
       // Consolidate first
-      await h.redemptionService.consolidateRedemption('tenant-1', intent.id, {
-        tenantId: 'tenant-1',
+      await h.redemptionService.consolidateRedemption(TENANT_ID, intent.id, {
+        tenantId: TENANT_ID,
         branchId: 'b1',
         terminalId: 't1',
         ticketId: 'ticket-oncered',
@@ -670,7 +654,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       // Try second redemption — should fail
       await expect(
         h.redemptionService.createRedemptionIntent({
-          tenantId: 'tenant-1',
+          tenantId: TENANT_ID,
           customerId: h.customerId,
           ticketId: 'ticket-oncered',
           loyaltyProgramId: program.id,
@@ -689,7 +673,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       await earnPoints(h.customerId, program.id, 'ticket-void', 100);
 
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-void',
         loyaltyProgramId: program.id,
@@ -698,10 +682,10 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       // Consolidate (creates REDEEM)
       const consolidateResult = await h.redemptionService.consolidateRedemption(
-        'tenant-1',
+        TENANT_ID,
         intent.id,
         {
-          tenantId: 'tenant-1',
+          tenantId: TENANT_ID,
           branchId: 'b1',
           terminalId: 't1',
           ticketId: 'ticket-void',
@@ -733,7 +717,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       // Now reverse (void) — should reverse ALL reversible movements
       const reversals = await h.redemptionService.reverseTicketLoyalty(
-        'tenant-1',
+        TENANT_ID,
         'ticket-void',
         h.customerId,
       );
@@ -761,15 +745,15 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       await earnPoints(h.customerId, program.id, 'ticket-earn-void-idem', 50);
 
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-void-idem',
         loyaltyProgramId: program.id,
         rewardId: reward.id,
       });
 
-      await h.redemptionService.consolidateRedemption('tenant-1', intent.id, {
-        tenantId: 'tenant-1',
+      await h.redemptionService.consolidateRedemption(TENANT_ID, intent.id, {
+        tenantId: TENANT_ID,
         branchId: 'b1',
         terminalId: 't1',
         ticketId: 'ticket-void-idem',
@@ -787,12 +771,12 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       });
 
       const first = await h.redemptionService.reverseTicketLoyalty(
-        'tenant-1',
+        TENANT_ID,
         'ticket-void-idem',
         h.customerId,
       );
       const second = await h.redemptionService.reverseTicketLoyalty(
-        'tenant-1',
+        TENANT_ID,
         'ticket-void-idem',
         h.customerId,
       );
@@ -800,7 +784,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       expect(second.length).toBe(0); // Already reversed
       // Count all reversals for this ticket
       const allReversals = await h.dataSource.query(
-        `SELECT * FROM "${h.schema}".customer_point_transactions WHERE ticket_id = $1 AND LOWER(transaction_type) = 'reversal'`,
+        `SELECT * FROM "${h.schema}".customer_point_transactions WHERE ticket_id = $1 AND transaction_type = 'reversal'`,
         ['ticket-void-idem'],
       );
       expect(allReversals.length).toBe(first.length);
@@ -814,15 +798,15 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       await earnPoints(h.customerId, program.id, 'ticket-earn-negbal', 100);
 
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-negbal',
         loyaltyProgramId: program.id,
         rewardId: reward.id,
       });
 
-      await h.redemptionService.consolidateRedemption('tenant-1', intent.id, {
-        tenantId: 'tenant-1',
+      await h.redemptionService.consolidateRedemption(TENANT_ID, intent.id, {
+        tenantId: TENANT_ID,
         branchId: 'b1',
         terminalId: 't1',
         ticketId: 'ticket-negbal',
@@ -843,14 +827,14 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       // Reversal will undo EARN(-10) and REDEEM(+80), net = +70
       // But the projection may go negative if we reverse the original earn too
       await h.redemptionService.reverseTicketLoyalty(
-        'tenant-1',
+        TENANT_ID,
         'ticket-negbal',
         h.customerId,
       );
 
       // The system should NOT throw — negative balance is allowed per spec
       const balance = await h.loyaltyService.getCustomerBalance(
-        'tenant-1',
+        TENANT_ID,
         h.customerId,
         program.id,
       );
@@ -866,15 +850,15 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       await earnPoints(h.customerId, program.id, 'ticket-earn-audit', 100);
 
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-audit',
         loyaltyProgramId: program.id,
         rewardId: reward.id,
       });
 
-      await h.redemptionService.consolidateRedemption('tenant-1', intent.id, {
-        tenantId: 'tenant-1',
+      await h.redemptionService.consolidateRedemption(TENANT_ID, intent.id, {
+        tenantId: TENANT_ID,
         branchId: 'branch-audit',
         terminalId: 'terminal-audit',
         ticketId: 'ticket-audit',
@@ -892,7 +876,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       });
 
       const redeemTx = await h.dataSource.query(
-        `SELECT * FROM "${h.schema}".customer_point_transactions WHERE ticket_id = $1 AND LOWER(transaction_type) = 'redeem'`,
+        `SELECT * FROM "${h.schema}".customer_point_transactions WHERE ticket_id = $1 AND transaction_type = 'redeem'`,
         ['ticket-audit'],
       );
 
@@ -911,15 +895,15 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       await earnPoints(h.customerId, program.id, 'ticket-earn-revref', 50);
 
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-revref',
         loyaltyProgramId: program.id,
         rewardId: reward.id,
       });
 
-      await h.redemptionService.consolidateRedemption('tenant-1', intent.id, {
-        tenantId: 'tenant-1',
+      await h.redemptionService.consolidateRedemption(TENANT_ID, intent.id, {
+        tenantId: TENANT_ID,
         branchId: 'b1',
         terminalId: 't1',
         ticketId: 'ticket-revref',
@@ -937,7 +921,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       });
 
       const reversals = await h.redemptionService.reverseTicketLoyalty(
-        'tenant-1',
+        TENANT_ID,
         'ticket-revref',
         h.customerId,
       );
@@ -959,7 +943,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       await earnPoints(h.customerId, program.id, 'ticket-earn-freeprod', 50);
 
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-freeprod',
         loyaltyProgramId: program.id,
@@ -981,7 +965,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       await earnPoints(h.customerId, program.id, 'ticket-earn-disc', 100);
 
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-disc',
         loyaltyProgramId: program.id,
@@ -999,7 +983,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       await earnPoints(h.customerId, program.id, 'ticket-earn-version', 100);
 
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-version',
         loyaltyProgramId: program.id,
@@ -1007,17 +991,17 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       });
 
       // Change reward config after intent was created
-      await h.loyaltyService.updateReward('tenant-1', reward.id, {
+      await h.loyaltyService.updateReward(TENANT_ID, reward.id, {
         cost_units: 500, // Changed!
         benefit_config: { amountNio: 999 },
       });
 
       // Consolidate — should use the ORIGINAL version captured at intent creation
       const result = await h.redemptionService.consolidateRedemption(
-        'tenant-1',
+        TENANT_ID,
         intent.id,
         {
-          tenantId: 'tenant-1',
+          tenantId: TENANT_ID,
           branchId: 'b1',
           terminalId: 't1',
           ticketId: 'ticket-version',
@@ -1049,7 +1033,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       });
 
       const snapshot: LoyaltyTicketSnapshot = {
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         branchId: 'branch-1',
         terminalId: 'term-1',
         ticketId: `ticket-earn-idem-${randomUUID().slice(0, 8)}`,
@@ -1075,7 +1059,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       const firstProj = await h.dataSource.query(
         `SELECT balance_units, projection_version FROM "${h.schema}".customer_loyalty_account_projection WHERE tenant_id = $1 AND customer_id = $2 AND loyalty_program_id = $3`,
-        ['tenant-1', h.customerId, program.id],
+        [TENANT_ID, h.customerId, program.id],
       );
       const balanceBefore = firstProj[0].balance_units;
       const versionBefore = firstProj[0].projection_version;
@@ -1090,7 +1074,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
       const secondProj = await h.dataSource.query(
         `SELECT balance_units, projection_version FROM "${h.schema}".customer_loyalty_account_projection WHERE tenant_id = $1 AND customer_id = $2 AND loyalty_program_id = $3`,
-        ['tenant-1', h.customerId, program.id],
+        [TENANT_ID, h.customerId, program.id],
       );
       expect(secondProj[0].balance_units).toBe(balanceBefore);
       expect(secondProj[0].projection_version).toBe(versionBefore);
@@ -1105,7 +1089,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
 
     it('single ticket generates independent EARN for SPEND_POINTS, PRODUCT_STAMPS, and VISIT_STAMPS simultaneously', async () => {
       // 1. SPEND_POINTS program
-      const progSpend = await h.loyaltyService.createProgram('tenant-1', {
+      const progSpend = await h.loyaltyService.createProgram(TENANT_ID, {
         name: `Multi-Spend-${randomUUID().slice(0, 6)}`,
         program_type: 'SPEND_POINTS' as any,
         earning_rule: { spendBlockNio: 20, pointsPerBlock: 2 },
@@ -1113,10 +1097,10 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
         starts_at: '2026-01-01T00:00:00Z',
         ends_at: '2027-12-31T23:59:59Z',
       });
-      await h.loyaltyService.activateProgram('tenant-1', progSpend.id);
+      await h.loyaltyService.activateProgram(TENANT_ID, progSpend.id);
 
       // 2. PRODUCT_STAMPS program
-      const progProd = await h.loyaltyService.createProgram('tenant-1', {
+      const progProd = await h.loyaltyService.createProgram(TENANT_ID, {
         name: `Multi-Prod-${randomUUID().slice(0, 6)}`,
         program_type: 'PRODUCT_STAMPS' as any,
         earning_rule: {
@@ -1127,10 +1111,10 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
         starts_at: '2026-01-01T00:00:00Z',
         ends_at: '2027-12-31T23:59:59Z',
       });
-      await h.loyaltyService.activateProgram('tenant-1', progProd.id);
+      await h.loyaltyService.activateProgram(TENANT_ID, progProd.id);
 
       // 3. VISIT_STAMPS program
-      const progVisit = await h.loyaltyService.createProgram('tenant-1', {
+      const progVisit = await h.loyaltyService.createProgram(TENANT_ID, {
         name: `Multi-Visit-${randomUUID().slice(0, 6)}`,
         program_type: 'VISIT_STAMPS' as any,
         earning_rule: { unitsPerVisit: 1 },
@@ -1138,10 +1122,10 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
         starts_at: '2026-01-01T00:00:00Z',
         ends_at: '2027-12-31T23:59:59Z',
       });
-      await h.loyaltyService.activateProgram('tenant-1', progVisit.id);
+      await h.loyaltyService.activateProgram(TENANT_ID, progVisit.id);
 
       const snapshot: LoyaltyTicketSnapshot = {
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         branchId: 'branch-1',
         terminalId: 'term-1',
         ticketId: `ticket-multi-${randomUUID().slice(0, 8)}`,
@@ -1184,7 +1168,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
     });
 
     it('INACTIVE program produces no EARN in real DB', async () => {
-      const progInactive = await h.loyaltyService.createProgram('tenant-1', {
+      const progInactive = await h.loyaltyService.createProgram(TENANT_ID, {
         name: `Inactive-${randomUUID().slice(0, 6)}`,
         program_type: 'SPEND_POINTS' as any,
         earning_rule: { spendBlockNio: 10, pointsPerBlock: 1 },
@@ -1195,7 +1179,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       // Remains in DRAFT / not activated
 
       const snapshot: LoyaltyTicketSnapshot = {
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         branchId: 'branch-1',
         terminalId: 'term-1',
         ticketId: `ticket-inactive-${randomUUID().slice(0, 8)}`,
@@ -1233,7 +1217,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       const pooledFindOneSpy = jest.spyOn(pooledCustomerRepo, 'findOne');
 
       const intent = await h.redemptionService.createRedemptionIntent({
-        tenantId: 'tenant-1',
+        tenantId: TENANT_ID,
         customerId: h.customerId,
         ticketId: 'ticket-guard',
         loyaltyProgramId: program.id,
@@ -1245,7 +1229,7 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       expect(h.dataSource.transaction).toHaveBeenCalled();
       // ...with the transaction-local binding SQL issued on the unit manager
       // with the trimmed tenant id before any protected access.
-      expect(bindingCalls).toContainEqual(['tenant-1']);
+      expect(bindingCalls).toContainEqual([TENANT_ID]);
       // The pooled repository properties must not be used for the reads.
       expect(pooledFindOneSpy).not.toHaveBeenCalled();
     });
