@@ -19,6 +19,36 @@ import { DataSource } from 'typeorm';
  * src/modules/identity/human-authorization/runtime/ohac-publication-db.fixture.ts
  * and scripts/verify-schema-build.sh:
  *
+ * - ADVISORY-LOCK PROTOCOL (parallel safety for `staleCleanup`/`dropAll`,
+ *   issue #955/T6): the session-aware stale-cleanup predicate alone is not
+ *   enough under parallel jest workers — a LIVE fixture's `reader`/`runtime`
+ *   roles have no active session (the migration role's session ends right
+ *   after `runMigrations()`), so another worker's cleanup used to drop them
+ *   mid-life. Every fixture therefore holds a session-level SHARED advisory
+ *   lock on the fixed key (955, 1) from BEFORE it creates its schema/roles
+ *   until AFTER its `close()` has finished `dropAll()` (released with
+ *   `pg_advisory_unlock_shared` before the lock session is destroyed; also
+ *   released on the provisioning-failure path after best-effort `dropAll`).
+ *   `staleCleanup` runs ONLY while this run holds the EXCLUSIVE advisory lock
+ *   on the same key, acquired with `pg_try_advisory_lock(955, 1)`: if not
+ *   acquired (some other fixture is live) cleanup is skipped entirely — it is
+ *   best-effort — and provisioning continues. Startup order: admin
+ *   initialize → try exclusive → if acquired: staleCleanup then unlock
+ *   exclusive (always, in a finally) → acquire shared → provision. Net
+ *   effect: cleanup only ever runs when no fixture is live anywhere in the
+ *   cluster, so it can never drop a live fixture's roles/schema; resources
+ *   leaked by dead runs are cleaned the next time a fixture starts with
+ *   nobody live.
+ *   LOAD-BEARING DETAIL: the lock lives on a dedicated single-session admin
+ *   connection — a one-connection TypeORM DataSource (`max: 1`,
+ *   `idleTimeoutMillis` disabled) — NOT on the pooled admin DataSource.
+ *   Session-level advisory locks are tied to one specific backend session; a
+ *   multi-connection pool can transparently move queries to different
+ *   sessions, and its `allowExitOnIdle`/idle-timeout reaping would end the
+ *   session (and silently release the lock) while the fixture is still
+ *   running. With `max: 1` and no idle reaping every lock query runs on the
+ *   same pinned backend session, and destroying the DataSource ends that
+ *   session, releasing any lock even when an explicit unlock failed.
  * - A fresh per-run scratch SCHEMA inside the database the runner provides via
  *   DB_DATABASE; cleanup drops the schema and both roles. Random suffixes make
  *   concurrent runs safe, and stale `migbuilt_*` objects from earlier failed
@@ -111,9 +141,34 @@ const postgresConnection = {
   database: process.env.DB_DATABASE?.trim() ?? 'omnifood',
 };
 
+export interface MigrationBuiltSchemaOptions {
+  /**
+   * Tables the calling suite depends on. After the migration set runs, the
+   * helper asserts each one exists in the scratch schema and throws if it does
+   * not — the same contract production has. A suite that needs a minimal set of
+   * tables names them here instead of copying `CREATE TABLE` DDL by hand, so a
+   * migration that stops creating what the entity expects fails in setup rather
+   * than at INSERT time.
+   */
+  readonly requiredTables?: readonly string[];
+}
+
 const PREFIX = 'migbuilt';
 
-export async function createMigrationBuiltSchemaFixture(): Promise<MigrationBuiltSchemaFixture> {
+/**
+ * Fixed advisory-lock key shared by every fixture this helper creates: the
+ * two-int4 form (class 955, object 1). SHARED per live fixture, EXCLUSIVE for
+ * the best-effort stale cleanup — see the header note.
+ */
+const LOCK_KEY_CLASS = 955;
+const LOCK_KEY_OBJECT = 1;
+
+const isAlreadyGone = (error: unknown): boolean =>
+  /does not exist/i.test(String((error as Error | undefined)?.message ?? ''));
+
+export async function createMigrationBuiltSchemaFixture(
+  options: MigrationBuiltSchemaOptions = {},
+): Promise<MigrationBuiltSchemaFixture> {
   const setupStartedAt = Date.now();
   const suffix = randomUUID().replace(/-/g, '');
   const schema = `${PREFIX}_${suffix}`;
@@ -124,6 +179,59 @@ export async function createMigrationBuiltSchemaFixture(): Promise<MigrationBuil
   const readerRolePassword = randomUUID();
   const runtimeRolePassword = randomUUID();
 
+  // Session-level advisory locks need one pinned backend session per fixture;
+  // see the ADVISORY-LOCK PROTOCOL header note for why the pooled admin
+  // DataSource would not do.
+  const lockAdmin = new DataSource({
+    type: 'postgres',
+    ...postgresConnection,
+    extra: {
+      max: 1,
+      // Never reap the pinned lock session while it idles between lock
+      // operations: pg Pool's default is 10 s, which would silently end the
+      // session (and release the advisory lock) mid-provisioning.
+      idleTimeoutMillis: 2147483647,
+    },
+  });
+
+  const tryExclusiveCleanupLock = async (): Promise<boolean> => {
+    const result = await lockAdmin.query<Array<{ ok: boolean }>>(
+      'SELECT pg_try_advisory_lock($1, $2) AS ok',
+      [LOCK_KEY_CLASS, LOCK_KEY_OBJECT],
+    );
+    return result[0]?.ok === true;
+  };
+
+  const releaseExclusiveCleanupLock = async (): Promise<void> => {
+    await lockAdmin.query('SELECT pg_advisory_unlock($1, $2)', [
+      LOCK_KEY_CLASS,
+      LOCK_KEY_OBJECT,
+    ]);
+  };
+
+  const acquireSharedFixtureLock = async (): Promise<void> => {
+    await lockAdmin.query('SELECT pg_advisory_lock_shared($1, $2)', [
+      LOCK_KEY_CLASS,
+      LOCK_KEY_OBJECT,
+    ]);
+  };
+
+  const releaseSharedFixtureLock = async (): Promise<void> => {
+    await lockAdmin.query('SELECT pg_advisory_unlock_shared($1, $2)', [
+      LOCK_KEY_CLASS,
+      LOCK_KEY_OBJECT,
+    ]);
+  };
+
+  const destroyLockSessionQuietly = async (): Promise<void> => {
+    try {
+      await lockAdmin.destroy();
+    } catch {
+      // session end releases every session-level advisory lock anyway; the
+      // original error, if any, takes precedence over cleanup failures
+    }
+  };
+
   const admin = new DataSource({
     type: 'postgres',
     ...postgresConnection,
@@ -133,6 +241,11 @@ export async function createMigrationBuiltSchemaFixture(): Promise<MigrationBuil
   // Stale-run cleanup: earlier runs could leak their roles/schema when
   // provisioning failed partway. Underscores in the prefix are escaped so the
   // pattern matches literally.
+  //
+  // CALLERS MUST HOLD THE EXCLUSIVE ADVISORY LOCK (955, 1) while running
+  // this — see the ADVISORY-LOCK PROTOCOL header note. Under that lock no
+  // fixture is live anywhere in the cluster, so the session-aware predicate
+  // below is doubly safe.
   //
   // It touches ONLY resources no live session is using. An earlier version
   // terminated every backend whose role matched `migbuilt_%` and dropped every
@@ -185,19 +298,24 @@ export async function createMigrationBuiltSchemaFixture(): Promise<MigrationBuil
   };
 
   const dropAll = async (): Promise<void> => {
+    // Robust against partial teardown: a schema/role that is already gone
+    // must not turn close() into a failure. DROP ... IF EXISTS tolerates it
+    // natively; the defensive REVOKEs need the already-gone tolerance below.
+    // A DROP that fails for any OTHER reason (e.g. "some objects depend on
+    // it") still propagates.
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
     // CONNECT on the shared database is a pg_shdepend entry that blocks
     // DROP ROLE; the helper never grants it, but revoke defensively before
     // dropping.
-    await admin.query(
-      `REVOKE CONNECT ON DATABASE "${postgresConnection.database}" FROM "${migrationRoleName}"`,
-    );
-    await admin.query(
-      `REVOKE CONNECT ON DATABASE "${postgresConnection.database}" FROM "${readerRoleName}"`,
-    );
-    await admin.query(
-      `REVOKE CONNECT ON DATABASE "${postgresConnection.database}" FROM "${runtimeRoleName}"`,
-    );
+    for (const role of [migrationRoleName, readerRoleName, runtimeRoleName]) {
+      try {
+        await admin.query(
+          `REVOKE CONNECT ON DATABASE "${postgresConnection.database}" FROM "${role}"`,
+        );
+      } catch (error) {
+        if (!isAlreadyGone(error)) throw error;
+      }
+    }
     await admin.query(`DROP ROLE IF EXISTS "${migrationRoleName}"`);
     await admin.query(`DROP ROLE IF EXISTS "${readerRoleName}"`);
     await admin.query(`DROP ROLE IF EXISTS "${runtimeRoleName}"`);
@@ -214,8 +332,25 @@ export async function createMigrationBuiltSchemaFixture(): Promise<MigrationBuil
   await admin.initialize();
 
   let migrationDurationMs = 0;
+  let sharedFixtureLockHeld = false;
   try {
-    await staleCleanup();
+    await lockAdmin.initialize();
+    // Order per the ADVISORY-LOCK PROTOCOL: try the exclusive cleanup lock
+    // FIRST — if it is held by nobody, no fixture is live anywhere and stale
+    // resources from earlier dead runs are safe to drop. If it is held, skip
+    // cleanup entirely: it is best-effort, and another fixture's roles must
+    // never be touched. The exclusive lock is always released, even when
+    // staleCleanup itself throws.
+    if (await tryExclusiveCleanupLock()) {
+      try {
+        await staleCleanup();
+      } finally {
+        await releaseExclusiveCleanupLock();
+      }
+    }
+    await acquireSharedFixtureLock();
+    sharedFixtureLockHeld = true;
+
     await admin.query(`CREATE SCHEMA "${schema}"`);
 
     // Extensions are infrastructure: ensured by the administrator exactly like
@@ -300,6 +435,26 @@ export async function createMigrationBuiltSchemaFixture(): Promise<MigrationBuil
     const migrationStartedAt = Date.now();
     await migrator.runMigrations();
     migrationDurationMs = Date.now() - migrationStartedAt;
+
+    // Required-table contract (options.requiredTables): the migration set must
+    // have created every table the suite declares. Throwing here fails the
+    // suite's setup, mirroring production where the entity's table is only
+    // guaranteed by the migrations.
+    const missingRequiredTables: string[] = [];
+    for (const table of options.requiredTables ?? []) {
+      const qualified = `"${schema}"."${table.replace(/"/g, '""')}"`;
+      const resolved = await migrator.query<Array<{ resolved: string | null }>>(
+        `SELECT to_regclass($1) AS resolved`,
+        [qualified],
+      );
+      if (!resolved[0]?.resolved) missingRequiredTables.push(table);
+    }
+    if (missingRequiredTables.length > 0) {
+      throw new Error(
+        `[migration-built] migration set did not create required table(s) in schema "${schema}": ${missingRequiredTables.join(', ')}`,
+      );
+    }
+
     await migrator.destroy();
 
     // Separate SELECT-only reader role. See the header note for why it is not
@@ -359,8 +514,14 @@ export async function createMigrationBuiltSchemaFixture(): Promise<MigrationBuil
     );
   } catch (error) {
     // Provisioning failed partway: best-effort cleanup so this run leaks
-    // neither its schema nor its roles, then propagate the original error.
+    // neither its schema nor its roles, release the fixture's shared lock
+    // (a failing DROP must not leave it held), then propagate the original
+    // error.
     await dropAll().catch(() => undefined);
+    if (sharedFixtureLockHeld) {
+      await releaseSharedFixtureLock().catch(() => undefined);
+    }
+    await destroyLockSessionQuietly();
     await destroyAdminQuietly();
     throw error;
   }
@@ -383,6 +544,17 @@ export async function createMigrationBuiltSchemaFixture(): Promise<MigrationBuil
       } catch (error) {
         firstError ??= error;
       }
+      // The shared lock is released only AFTER dropAll has finished and
+      // BEFORE the lock session is destroyed (ADVISORY-LOCK PROTOCOL); a
+      // failing DROP above must not leave it held.
+      try {
+        await releaseSharedFixtureLock();
+      } catch (error) {
+        firstError ??= error;
+      }
+      // Destroying the lock session releases any session-level advisory lock
+      // even if the explicit unlock above failed.
+      await destroyLockSessionQuietly();
       await destroyAdminQuietly();
       if (firstError !== undefined) throw firstError;
     },
