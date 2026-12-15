@@ -24,6 +24,15 @@ class PromotionEntity {
   /// anterior no fijaba cupo, así que la columna es aditiva y nullable.
   @ColumnInfo(name: 'max_uses')
   final int? maxUses;
+  /// Ventana del cupo (#1136, S8). Null = acumulado (D3); 'day'/'month' =
+  /// el tope cuenta los canjes dentro de la ventana vigente (D7).
+  /// Migración 89→90: columnas aditivas y nullable.
+  @ColumnInfo(name: 'max_uses_period')
+  final String? maxUsesPeriod;
+  /// Inicio de la ventana vigente (ISO-8601), del delta de sync. Null = la
+  /// ventana de calendario misma.
+  @ColumnInfo(name: 'max_uses_window_started_at')
+  final String? maxUsesWindowStartedAt;
   @ColumnInfo(name: 'buy_quantity')
   final int buyQuantity;
   @ColumnInfo(name: 'get_quantity')
@@ -60,6 +69,8 @@ class PromotionEntity {
     this.restrictionType,
     this.usedCount = 0,
     this.maxUses,
+    this.maxUsesPeriod,
+    this.maxUsesWindowStartedAt,
     this.buyQuantity = 0,
     this.getQuantity = 0,
     this.discountValue = 0.0,

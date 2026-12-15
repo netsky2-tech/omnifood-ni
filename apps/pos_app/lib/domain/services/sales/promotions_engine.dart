@@ -19,6 +19,13 @@ enum PromotionCodeRejection {
 
 /// Resultado de validar un código de promoción en caja. [promotion] viene
 /// poblada solo cuando el código es canjeable.
+/// Issue #1136 (S8/T5): resolver opcional del consumo en ventana. El caller
+/// (SaleViewModel) aporta el conteo de facturas LOCALES que aplicaron la
+/// promoción dentro de la ventana vigente (espejo local, query del DAO de
+/// facturas con la ventana calculada en hora de Managua). El engine sigue
+/// siendo puro: el conteo llega por este parámetro, nunca consulta la base.
+typedef WindowUsageCounter = int Function(String promotionId);
+
 class PromotionCodeValidation {
   final Promotion? promotion;
   final PromotionCodeRejection? rejection;
@@ -81,6 +88,63 @@ class PromotionsEngine {
   static String normalizeCode(String? code) =>
       (code ?? '').trim().toUpperCase();
 
+  /// Issue #1136 (S8/T5): ventana vigente del cupo, MISMA fórmula del gate
+  /// del backend (D7). Nicaragua es UTC-6 fijo sin DST: se resta 6h al
+  /// instante UTC, se trunca al día/mes calendario y se suman 6h de vuelta;
+  /// el inicio es `GREATEST(truncado, max_uses_window_started_at)` — la
+  /// renovación auditable del backend mueve el inicio hacia adelante.
+  /// Devuelve epoch millis para la consulta local de consumo, o null cuando
+  /// el período no abre ventana (null / desconocido = cupo acumulado, D3:
+  /// nunca se inventa una ventana local).
+  static int? currentWindowStartMillis({
+    String? maxUsesPeriod,
+    String? maxUsesWindowStartedAtIso,
+    DateTime? now,
+  }) {
+    final DateTime windowStart;
+    switch (maxUsesPeriod) {
+      case 'day':
+      case 'month':
+        final shifted = (now ?? DateTime.now())
+            .toUtc()
+            .subtract(const Duration(hours: 6));
+        final truncated = maxUsesPeriod == 'day'
+            ? DateTime.utc(shifted.year, shifted.month, shifted.day)
+            : DateTime.utc(shifted.year, shifted.month);
+        windowStart = truncated.add(const Duration(hours: 6));
+        break;
+      default:
+        return null;
+    }
+    final renewed = DateTime.tryParse(maxUsesWindowStartedAtIso ?? '');
+    if (renewed == null) {
+      return windowStart.millisecondsSinceEpoch;
+    }
+    final startMs = windowStart.millisecondsSinceEpoch;
+    final renewedMs = renewed.toUtc().millisecondsSinceEpoch;
+    return renewedMs > startMs ? renewedMs : startMs;
+  }
+
+  /// Issue #1136 (S8/T5): el consumo efectivo que evalúa el gate de cupo.
+  /// Dos ramas explícitas y documentadas:
+  ///  - `maxUsesPeriod` null/ausente/desconocido (o `maxUses` null): regla
+  ///    acumulada EXACTA de #947/#1132 — el espejo `usedCount` (D3: ninguna
+  ///    promoción existente cambia de semántica).
+  ///  - `maxUsesPeriod` 'day'/'month' con `maxUses != null`: el conteo de
+  ///    facturas locales dentro de la ventana vigente que aporta el caller
+  ///    vía [windowUsageCounter] (el engine sigue siendo puro: no consulta
+  ///    la base). Si el resolver no se pasa, cae al espejo `usedCount`
+  ///    (documentado) — NUNCA un default silencioso a 0 que permita todo:
+  ///    el espejo es el peor caso conocido, no una apertura.
+  static int _effectiveUsage(Promotion promo, WindowUsageCounter? counter) {
+    final windowed =
+        promo.maxUsesPeriod == 'day' || promo.maxUsesPeriod == 'month';
+    if (windowed && counter != null) {
+      return counter(promo.id);
+    }
+    return promo.usedCount;
+  }
+
   /// Valida un código presentado en caja sin exigir un cliente seleccionado
   /// (issue #946): existencia, estado activo, vigencia (fechas y horario) y
   /// monto mínimo de la promoción que lo porta.
@@ -89,6 +153,10 @@ class PromotionsEngine {
     required List<Promotion> promotions,
     DateTime? currentTime,
     double? orderTotal,
+    // Issue #1136 (S8/T5): conteo de la ventana vigente aportado por el
+    // caller. Ausente = cae al espejo `usedCount` (documentado arriba en
+    // [_effectiveUsage]); nunca un 0 silencioso.
+    WindowUsageCounter? windowUsageCounter,
   }) {
     final normalized = normalizeCode(code);
     if (normalized.isEmpty) {
@@ -147,11 +215,15 @@ class PromotionsEngine {
       );
     }
 
-    // Issue #947: precedencia del rechazo, sin alterar los pares previos:
-    // existencia -> portador -> activo -> vigencia (fechas) -> horario ->
-    // monto mínimo -> cupo agotado. Un código agotado no se canjea aunque el
-    // resto de las condiciones se cumpla: el admin debe renovarlo.
-    if (match.maxUses != null && match.usedCount >= match.maxUses!) {
+    // Issue #947 + #1136: precedencia del rechazo, sin alterar los pares
+    // previos: existencia -> portador -> activo -> vigencia (fechas) ->
+    // horario -> monto mínimo -> cupo agotado. Un código agotado no se
+    // canjea aunque el resto de las condiciones se cumpla: el admin debe
+    // renovarlo. El consumo efectivo respeta las dos ramas de cupo:
+    // acumulado (espejo usedCount, D3) o ventana vigente (resolver del
+    // caller); el mismo copy de rechazo sirve para ambas.
+    final usage = _effectiveUsage(match, windowUsageCounter);
+    if (match.maxUses != null && usage >= match.maxUses!) {
       return const PromotionCodeValidation.rejected(
         PromotionCodeRejection.usageLimitReached,
       );
@@ -169,6 +241,9 @@ class PromotionsEngine {
     // restrictionType == 'bearer' se aplica SOLO si su código está aquí; el
     // resto de promociones se evalúa igual que siempre.
     Set<String> presentedCodes = const <String>{},
+    // Issue #1136 (S8/T5): ver [validateCode] — consumo en ventana vigente
+    // aportado por el caller; ausente = espejo `usedCount` (documentado).
+    WindowUsageCounter? windowUsageCounter,
   }) {
     if (cart.isEmpty || promotions.isEmpty) {
       return PromotionEvaluationResult.empty;
@@ -190,7 +265,14 @@ class PromotionsEngine {
         // Issue #947: un convenio con el cupo agotado no aplica a NINGUNA
         // venta, sea bearer, customer o global/targeted; null = ilimitado
         // (comportamiento exactamente igual al de antes del cupo).
-        .where((p) => p.maxUses == null || p.usedCount < p.maxUses!)
+        // Issue #1136 (S8/T5): con ventana ('day'/'month') el consumo es el
+        // conteo de la ventana vigente que aporta [windowUsageCounter]; sin
+        // ventana o sin resolver, el espejo `usedCount` (D3).
+        .where(
+          (p) =>
+              p.maxUses == null ||
+              _effectiveUsage(p, windowUsageCounter) < p.maxUses!,
+        )
         .where((p) => p.minOrderAmount <= 0 || grossOrderTotal >= p.minOrderAmount)
         .toList()
       ..sort((a, b) => b.priority.compareTo(a.priority));

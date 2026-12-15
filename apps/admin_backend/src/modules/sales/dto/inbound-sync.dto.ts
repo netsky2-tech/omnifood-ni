@@ -331,6 +331,21 @@ export interface InboundSyncPromotionDto {
   // POS no puede bloquear la aplicación del código al agotarse el cupo;
   // la autoridad del tope sigue siendo el UPDATE condicional del backend.
   maxUses: number | null;
+  /**
+   * Ventana del cupo (issue #1136, S8/T5): null = tope acumulado de
+   * #947/#1132 (D3); 'day'/'month' = el tope cuenta los canjes DENTRO de la
+   * ventana de calendario vigente (evaluada en America/Managua, D7).
+   * Opcional en el contrato de lectura: un payload antiguo sin el campo se
+   * sigue parseando — el POS trata campo ausente/null como acumulado.
+   */
+  maxUsesPeriod?: 'day' | 'month' | null;
+  /**
+   * Inicio de la ventana vigente (renovación auditable renew-window,
+   * T3), ISO-8601. Null = la ventana de calendario misma. Opcional igual
+   * que `maxUsesPeriod`; el POS calcula `windowStart =
+   * max(truncado calendario del período, este instante)` (D7).
+   */
+  maxUsesWindowStartedAt?: string | null;
   buyQuantity: number;
   getQuantity: number;
   discountValue: number;

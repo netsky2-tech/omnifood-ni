@@ -9,6 +9,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:pos_app/data/database/app_database.dart';
 import 'package:pos_app/data/models/sales/promotion_entity.dart';
 import 'package:pos_app/data/mappers/sales_mapper.dart';
+import 'package:pos_app/domain/services/sales/promotions_engine.dart';
 import 'package:pos_app/domain/models/customer/customer.dart';
 import 'package:pos_app/presentation/features/sales/view_models/sale_view_model.dart';
 import 'package:pos_app/domain/repositories/sales/sales_repository.dart';
@@ -636,6 +637,173 @@ void main() {
       final invoice = salesRepo.lastSavedInvoice!;
       expect(invoice.appliedPromotionIds, isEmpty);
       expect(invoice.appliedPromotionCodes, isEmpty);
+    });
+  });
+
+  // Issue #1136 (S8/T5): el gate del cupo con ventana evalúa el conteo de
+  // facturas LOCALES dentro de la ventana vigente (D7: hora de Managua).
+  // El conteo lo precarga el ViewModel en cada loadPromotions (y tras cada
+  // venta commitida) con la query real del DAO de facturas. Semántica
+  // offline S12/D5: el POS evalúa contra el espejo/ventana local y el
+  // backend sigue siendo la autoridad del tope; una venta aplicada en el
+  // terminal pero rechazada en el backend por cupo se acepta igual y no
+  // registra canje — la diferencia se ve en el reporte de consumo (T4), no
+  // como fallo de sync.
+  group('SaleViewModel - cupo por período (issue #1136, ventana)', () {
+    /// Inserta una factura regular local con [createdAt] (epoch millis) que
+    /// aplicó la promo por id o por código bearer, sobre la DB Floor REAL.
+    Future<void> insertInvoiceApplied({
+      required String id,
+      required int createdAt,
+      String? appliedPromotionIds,
+      String? appliedPromotionCodes,
+    }) async {
+      await database.database.insert('invoices', {
+        'id': id,
+        'invoice_number': '001-001-01-$id',
+        'created_at': createdAt,
+        'user_id': 'cashier-1',
+        'subtotal': 108.0,
+        'total_tax': 16.2,
+        'total': 124.2,
+        'is_canceled': 0,
+        'sync_status': 'synced',
+        'payment_status': 'paid',
+        'type': 'regular',
+        'global_tax_override': 0,
+        'payment_condition': 'CONTADO',
+        'bcn_official_rate': 36.6241,
+        'commercial_rate': 36.5,
+        'total_usd': 0.0,
+        'applied_promotion_ids': ?appliedPromotionIds,
+        'applied_promotion_codes': ?appliedPromotionCodes,
+      });
+    }
+
+    /// Epoch millis del inicio de la ventana DIARIA vigente (hora de
+    /// Managua, MISMA fórmula del gate del backend D7).
+    int todayWindowStartMs() => PromotionsEngine.currentWindowStartMillis(
+          maxUsesPeriod: 'day',
+        )!;
+
+    int thisMonthWindowStartMs() => PromotionsEngine.currentWindowStartMillis(
+          maxUsesPeriod: 'month',
+        )!;
+
+    test(
+        'una promo mensual cuyo cupo se agota dentro de la ventana se bloquea en la venta',
+        () async {
+      await database.promotionDao.savePromotion(PromotionEntity(
+        id: 'promo-ventana-flow',
+        name: 'Convenio Mensual',
+        type: 'percentageDiscount',
+        code: 'CORPO10',
+        restrictionType: 'bearer',
+        usedCount: 0, // espejo viejo: el conteo fresco es el que manda
+        maxUses: 2,
+        maxUsesPeriod: 'month',
+        discountValue: 10.0,
+        priority: 10,
+        isActive: true,
+      ));
+      // Dos ventas locales dentro de la ventana mensual vigente: el cupo
+      // (2) ya se agotó aunque el espejo usedCount siga en 0.
+      await insertInvoiceApplied(
+        id: 'inv-window-1',
+        createdAt: thisMonthWindowStartMs() + 3600000,
+        appliedPromotionIds: 'promo-ventana-flow',
+      );
+      await insertInvoiceApplied(
+        id: 'inv-window-2',
+        createdAt: thisMonthWindowStartMs() + 7200000,
+        appliedPromotionCodes: 'CORPO10',
+      );
+
+      await viewModel.loadPromotions();
+      viewModel.addToCart(pBurger); // 120 C$ -> sin descuento esperado
+
+      final error = viewModel.applyPromotionCode('CORPO10');
+      expect(error, equals('El código «CORPO10» agotó su cupo de usos'));
+      expect(viewModel.totalDiscounts, equals(0.0));
+      expect(viewModel.subtotal, equals(120.0));
+    });
+
+    test(
+        'la misma promo vuelve a aplicar cuando la ventana diaria rueda (facturas de días anteriores)',
+        () async {
+      await database.promotionDao.savePromotion(PromotionEntity(
+        id: 'promo-ventana-flow',
+        name: 'Convenio Diario',
+        type: 'percentageDiscount',
+        code: 'CORPO10',
+        restrictionType: 'bearer',
+        usedCount: 2, // espejo agotado, pero la ventana ya rotó
+        maxUses: 2,
+        maxUsesPeriod: 'day',
+        discountValue: 10.0,
+        priority: 10,
+        isActive: true,
+      ));
+      // Las dos ventas que agotaron el cupo son del día ANTERIOR (Managua):
+      // dentro de la ventana vigente no cuentan.
+      await insertInvoiceApplied(
+        id: 'inv-yesterday-1',
+        createdAt: todayWindowStartMs() - 3600000,
+        appliedPromotionIds: 'promo-ventana-flow',
+      );
+      await insertInvoiceApplied(
+        id: 'inv-yesterday-2',
+        createdAt: todayWindowStartMs() - 7200000,
+        appliedPromotionCodes: 'CORPO10',
+      );
+
+      await viewModel.loadPromotions();
+      viewModel.addToCart(pBurger); // 120 C$ -> 12 C$ de descuento
+
+      final error = viewModel.applyPromotionCode('CORPO10');
+      expect(error, isNull);
+      expect(viewModel.totalDiscounts, equals(12.0));
+      expect(viewModel.subtotal, equals(108.0));
+    });
+
+    test(
+        'la renovación auditable (maxUsesWindowStartedAt) reabre el cupo dentro del mismo calendario',
+        () async {
+      final renewalIso = DateTime.now().toUtc().toIso8601String();
+      await database.promotionDao.savePromotion(PromotionEntity(
+        id: 'promo-ventana-flow',
+        name: 'Convenio Renovado',
+        type: 'percentageDiscount',
+        code: 'CORPO10',
+        restrictionType: 'bearer',
+        usedCount: 2, // espejo agotado
+        maxUses: 2,
+        maxUsesPeriod: 'day',
+        // El admin renovó la ventana AHORA: las ventas de esta mañana
+        // (antes de la renovación) quedan fuera aunque sigan en el día
+        // calendario — MISMA fórmula GREATEST del backend (D7).
+        maxUsesWindowStartedAt: renewalIso,
+        discountValue: 10.0,
+        priority: 10,
+        isActive: true,
+      ));
+      await insertInvoiceApplied(
+        id: 'inv-pre-renewal',
+        createdAt: todayWindowStartMs() + 3600000,
+        appliedPromotionIds: 'promo-ventana-flow',
+      );
+      await insertInvoiceApplied(
+        id: 'inv-pre-renewal-2',
+        createdAt: todayWindowStartMs() + 7200000,
+        appliedPromotionCodes: 'CORPO10',
+      );
+
+      await viewModel.loadPromotions();
+      viewModel.addToCart(pBurger);
+
+      final error = viewModel.applyPromotionCode('CORPO10');
+      expect(error, isNull);
+      expect(viewModel.totalDiscounts, equals(12.0));
     });
   });
 }

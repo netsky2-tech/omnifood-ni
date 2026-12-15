@@ -673,4 +673,201 @@ void main() {
       expect(result.appliedPromotions, isEmpty);
     });
   });
+
+  group('PromotionsEngine - cupo por período (issue #1136, S8/T5)', () {
+    Promotion windowed({
+      required String? period,
+      required int usedCount,
+      int? maxUses,
+      String? windowStartedAt,
+    }) =>
+        Promotion(
+          id: 'promo-ventana-1',
+          name: 'Convenio mensual ACME',
+          type: PromotionType.percentageDiscount,
+          code: 'CORPO10',
+          restrictionType: 'bearer',
+          usedCount: usedCount,
+          maxUses: maxUses,
+          maxUsesPeriod: period,
+          maxUsesWindowStartedAt: windowStartedAt,
+          discountValue: 10.0,
+        );
+
+    test(
+        'rama período: consumo en ventana >= maxUses rechaza usageLimitReached (validateCode + evaluate)',
+        () {
+      // El espejo usedCount está viejo (2), pero el conteo fresco de la
+      // ventana ya llegó al tope (2 de 2).
+      final promo = windowed(
+        period: 'month',
+        usedCount: 2,
+        maxUses: 2,
+      );
+      final cart = [item(pBurger, 1)];
+
+      final validation = engine.validateCode(
+        code: 'CORPO10',
+        promotions: [promo],
+        windowUsageCounter: (id) => 2,
+      );
+      expect(validation.isValid, isFalse);
+      expect(
+          validation.rejection, equals(PromotionCodeRejection.usageLimitReached));
+      expect(validation.promotion, isNull);
+
+      final result = engine.evaluate(
+        cart: cart,
+        promotions: [promo],
+        presentedCodes: {'CORPO10'},
+        windowUsageCounter: (id) => 2,
+      );
+      expect(result.totalDiscount, equals(0.0));
+      expect(result.appliedPromotions, isEmpty);
+    });
+
+    test('rama período: consumo en ventana < maxUses aplica y descuenta', () {
+      final promo = windowed(period: 'day', usedCount: 999, maxUses: 2);
+      final cart = [item(pBurger, 1)]; // 150 C$ -> 15 C$
+
+      final validation = engine.validateCode(
+        code: 'CORPO10',
+        promotions: [promo],
+        windowUsageCounter: (id) => 1,
+      );
+      expect(validation.isValid, isTrue);
+      expect(validation.promotion, isNotNull);
+
+      final result = engine.evaluate(
+        cart: cart,
+        promotions: [promo],
+        presentedCodes: {'CORPO10'},
+        windowUsageCounter: (id) => 1,
+      );
+      expect(result.totalDiscount, equals(15.0));
+      expect(result.appliedPromotions, hasLength(1));
+    });
+
+    test(
+        'fallback al espejo: período con resolver ausente usa usedCount (nunca 0 silencioso)',
+        () {
+      final agotada = windowed(period: 'day', usedCount: 2, maxUses: 2);
+      final vigente = windowed(period: 'day', usedCount: 1, maxUses: 2);
+      final cart = [item(pBurger, 1)];
+
+      final validationAgotada = engine.validateCode(
+        code: 'CORPO10',
+        promotions: [agotada],
+      );
+      expect(validationAgotada.rejection,
+          equals(PromotionCodeRejection.usageLimitReached));
+
+      final resultVigente = engine.evaluate(
+        cart: cart,
+        promotions: [vigente],
+        presentedCodes: {'CORPO10'},
+      );
+      expect(resultVigente.totalDiscount, equals(15.0));
+    });
+
+    test('maxUsesPeriod con maxUses null no aplica tope (ilimitada)', () {
+      final promo = windowed(period: 'month', usedCount: 999999, maxUses: null);
+      final cart = [item(pBurger, 1)];
+
+      final result = engine.evaluate(
+        cart: cart,
+        promotions: [promo],
+        presentedCodes: {'CORPO10'},
+        windowUsageCounter: (id) => 999999,
+      );
+      expect(result.totalDiscount, equals(15.0));
+      expect(result.appliedPromotions, hasLength(1));
+    });
+
+    test('período no reconocido conserva la rama acumulada (D3, espejo)', () {
+      // Un valor que no sea 'day'/'month' (sólo puede llegar de un delta
+      // corrupto): cae a la rama acumulada con el espejo usedCount.
+      final promo = windowed(period: 'week', usedCount: 1, maxUses: 2);
+      final cart = [item(pBurger, 1)];
+
+      final result = engine.evaluate(
+        cart: cart,
+        promotions: [promo],
+        presentedCodes: {'CORPO10'},
+        windowUsageCounter: (id) => 999,
+      );
+      // El resolver NO debe usarse para un período desconocido: el conteo
+      // es el espejo (1 < 2) => aplica.
+      expect(result.totalDiscount, equals(15.0));
+    });
+
+    test('currentWindowStartMillis trunca a día calendario en hora de Managua',
+        () {
+      // 2026-08-15T03:00Z == 2026-08-14T21:00 en Managua: el día calendario
+      // vigente es 2026-08-14, cuyo inicio local es 2026-08-14T06:00Z.
+      final startMs = PromotionsEngine.currentWindowStartMillis(
+        maxUsesPeriod: 'day',
+        now: DateTime.utc(2026, 8, 15, 3, 0),
+      );
+      expect(
+        DateTime.fromMillisecondsSinceEpoch(startMs!, isUtc: true),
+        equals(DateTime.utc(2026, 8, 14, 6, 0)),
+      );
+    });
+
+    test('currentWindowStartMillis trunca a mes calendario en hora de Managua',
+        () {
+      // 2026-01-01T02:00Z == 2025-12-31T20:00 en Managua: el mes vigente es
+      // diciembre 2025.
+      final startMs = PromotionsEngine.currentWindowStartMillis(
+        maxUsesPeriod: 'month',
+        now: DateTime.utc(2026, 1, 1, 2, 0),
+      );
+      expect(
+        DateTime.fromMillisecondsSinceEpoch(startMs!, isUtc: true),
+        equals(DateTime.utc(2025, 12, 1, 6, 0)),
+      );
+    });
+
+    test(
+        'currentWindowStartMillis es GREATEST(truncado, renovación) — la renovación auditable mueve el inicio adelante (D7)',
+        () {
+      final calendarStart = PromotionsEngine.currentWindowStartMillis(
+        maxUsesPeriod: 'day',
+        now: DateTime.utc(2026, 8, 15, 3, 0),
+      );
+      // Renovación posterior al truncado calendario: gana la renovación.
+      final renewed = PromotionsEngine.currentWindowStartMillis(
+        maxUsesPeriod: 'day',
+        maxUsesWindowStartedAtIso: '2026-08-14T12:00:00.000Z',
+        now: DateTime.utc(2026, 8, 15, 3, 0),
+      );
+      expect(renewed, greaterThan(calendarStart!));
+      // Renovación ANTERIOR al truncado: gana el calendario (rollover
+      // automático al cambiar el día).
+      final oldRenewal = PromotionsEngine.currentWindowStartMillis(
+        maxUsesPeriod: 'day',
+        maxUsesWindowStartedAtIso: '2026-08-01T12:00:00.000Z',
+        now: DateTime.utc(2026, 8, 15, 3, 0),
+      );
+      expect(oldRenewal, equals(calendarStart));
+    });
+
+    test('currentWindowStartMillis devuelve null para período acumulado', () {
+      expect(
+        PromotionsEngine.currentWindowStartMillis(
+          maxUsesPeriod: null,
+          now: DateTime.utc(2026, 8, 15, 3, 0),
+        ),
+        isNull,
+      );
+      expect(
+        PromotionsEngine.currentWindowStartMillis(
+          maxUsesPeriod: 'week',
+          now: DateTime.utc(2026, 8, 15, 3, 0),
+        ),
+        isNull,
+      );
+    });
+  });
 }

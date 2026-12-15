@@ -66,4 +66,33 @@ abstract class InvoiceDao {
     String invoiceId,
     String outcome,
   );
+
+  /// Issue #1136 (S8/T5): conteo de facturas LOCALES que aplicaron una
+  /// promoción dentro de la ventana vigente del cupo — el espejo con el
+  /// que el POS evalúa el gate cuando el `max_uses_period` es 'day'/'month'
+  /// (D7). `windowStartMs` lo calcula el caller con
+  /// [PromotionsEngine.currentWindowStartMillis] (hora de Managua, UTC-6
+  /// fijo, MISMA fórmula del gate del backend). Sólo facturas regulares
+  /// cuentan: es el único tipo que registra canje en el backend
+  /// (`promotion_redemptions`). Las listas de ids/códigos van separadas
+  /// por comas (sin espacios: `join(',')`) y se matchean delimitadas para
+  /// que 'promo-1' nunca matchee 'promo-12'; los códigos portadores se
+  /// persisten normalizados a mayúsculas en el apply. Sin REPLACE en el
+  /// SQL: el parser de queries de Floor trata REPLACE como keyword
+  /// reservada (REPLACE INTO) y la consulta devolvería vacío en silencio.
+  @Query(
+    "SELECT COUNT(*) FROM invoices "
+    "WHERE type = 'regular' "
+    "AND created_at >= :windowStartMs "
+    "AND ("
+    "  (applied_promotion_ids IS NOT NULL AND (',' || applied_promotion_ids || ',') LIKE '%,' || :promotionId || ',%') "
+    "  OR "
+    "  (applied_promotion_codes IS NOT NULL AND :promotionCode != '' AND (',' || UPPER(applied_promotion_codes) || ',') LIKE '%,' || UPPER(:promotionCode) || ',%')"
+    ")",
+  )
+  Future<int?> countInvoicesInPromotionWindow(
+    int windowStartMs,
+    String promotionId,
+    String promotionCode,
+  );
 }

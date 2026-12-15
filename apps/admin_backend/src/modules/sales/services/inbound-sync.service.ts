@@ -1768,6 +1768,14 @@ export class InboundSyncService {
       // exhausted code; the backend's conditional UPDATE stays the
       // authority.
       maxUses: p.max_uses ?? null,
+      // Issue #1136 (S8/T5): the cap window rides the delta so the POS
+      // mirror evaluates the count inside the CURRENT window (D7:
+      // America/Managua calendar truncation, GREATEST with the audited
+      // window start). The backend gate stays the authority; this is the
+      // mirror the offline terminal evaluates against (S12).
+      maxUsesPeriod: p.max_uses_period ?? null,
+      maxUsesWindowStartedAt:
+        p.max_uses_window_started_at?.toISOString() ?? null,
       buyQuantity: p.buy_quantity,
       getQuantity: p.get_quantity,
       discountValue: Number(p.discount_value),

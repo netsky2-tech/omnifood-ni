@@ -3,12 +3,56 @@ import 'package:pos_app/domain/models/sales/sale_time_inventory_snapshot.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_app/data/mappers/sales_mapper.dart';
 import 'package:pos_app/data/models/sales/invoice_entity.dart';
+import 'package:pos_app/data/models/sales/promotion_entity.dart';
 import 'package:pos_app/data/models/sales/invoice_item_entity.dart';
 import 'package:pos_app/domain/models/sales/invoice.dart';
 import 'package:pos_app/domain/models/sales/invoice_item.dart';
 import 'package:pos_app/domain/models/sales/payment.dart';
 
 void main() {
+  group('SalesMapper - Promotion (issue #1136, S8/T5: ventana del cupo)', () {
+    final entity = PromotionEntity(
+      id: 'promo-1136',
+      name: 'Convenio mensual ACME',
+      type: 'convenio',
+      code: 'CONV-ACME',
+      restrictionType: 'bearer',
+      usedCount: 12,
+      maxUses: 50,
+      maxUsesPeriod: 'month',
+      maxUsesWindowStartedAt: '2026-08-01T06:00:00.000Z',
+      discountValue: 10.0,
+    );
+
+    test('toPromotionDomain mapea la ventana del cupo', () {
+      final domain = SalesMapper.toPromotionDomain(entity);
+      expect(domain.maxUsesPeriod, 'month');
+      expect(domain.maxUsesWindowStartedAt, '2026-08-01T06:00:00.000Z');
+      expect(domain.maxUses, 50);
+    });
+
+    test('toPromotionEntity conserva la ventana (round trip)', () {
+      final domain = SalesMapper.toPromotionDomain(entity);
+      final roundTripped = SalesMapper.toPromotionEntity(domain);
+      expect(roundTripped.maxUsesPeriod, 'month');
+      expect(roundTripped.maxUsesWindowStartedAt, '2026-08-01T06:00:00.000Z');
+    });
+
+    test('una promoción acumulada (columnas nulas) mapea a null (D3)', () {
+      final domain = SalesMapper.toPromotionDomain(
+        PromotionEntity(
+          id: 'promo-acum',
+          name: 'Convenio acumulado',
+          type: 'convenio',
+          usedCount: 4,
+          maxUses: 50,
+        ),
+      );
+      expect(domain.maxUsesPeriod, isNull);
+      expect(domain.maxUsesWindowStartedAt, isNull);
+    });
+  });
+
   group('SalesMapper - recipeVersionId per-line binding', () {
     final baseInvoice = Invoice(
       id: 'inv-1',

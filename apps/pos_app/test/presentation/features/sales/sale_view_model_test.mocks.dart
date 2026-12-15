@@ -3106,6 +3106,24 @@ class MockInvoiceDao extends _i1.Mock implements _i28.InvoiceDao {
         returnValue: _i56.Future<void>.value(),
         returnValueForMissingStub: _i56.Future<void>.value(),
       ) as _i56.Future<void>);
+
+  @override
+  _i56.Future<int?> countInvoicesInPromotionWindow(
+    int? windowStartMs,
+    String? promotionId,
+    String? promotionCode,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #countInvoicesInPromotionWindow,
+          [
+            windowStartMs,
+            promotionId,
+            promotionCode,
+          ],
+        ),
+        returnValue: _i56.Future<int?>.value(),
+      ) as _i56.Future<int?>);
 }
 
 /// A class which mocks [InvoiceItemDao].
