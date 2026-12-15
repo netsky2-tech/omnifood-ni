@@ -285,6 +285,14 @@ export class PromotionsService {
    * which window is in force; a NULL `max_uses_period` reports `window:
    * null` and consumption grounded in the #947 accumulated `used_count` (D3).
    *
+   * Issue #1136 follow-up (S17/D10): CONSUMPTION counts only redemptions of
+   * NON-canceled invoices (`JOIN invoices ... AND i.is_canceled = false`, the
+   * exact filter the period cap gate uses) — a voided sale no longer consumes
+   * quota. The redemption BOOK stays append-only and is never hidden:
+   * `redemptions` keeps listing every row (now flagged with
+   * `invoice_is_canceled`) and `total_redemptions` stays the all-time count
+   * of the book, voided or not.
+   *
    * Backdating is NOT possible through this read: every query filters the
    * ledger by the promotion AND tenant, and the response carries plain DTO
    * shapes (no ORM entities leak).
@@ -324,8 +332,12 @@ export class PromotionsService {
              )
              SELECT w.started_at,
                     (SELECT count(*) FROM promotion_redemptions r
+                       JOIN invoices i
+                         ON i.id = r.invoice_id
+                        AND i.tenant_id = r.tenant_id
                       WHERE r.tenant_id = $1
                         AND r.promotion_id = $2
+                        AND i.is_canceled = false
                         AND r.created_at >= w.started_at) AS count
                FROM w`,
             [
@@ -355,14 +367,21 @@ export class PromotionsService {
         // range is requested the WHOLE ledger is bucketed ($4/$5 stay NULL
         // and their conditions short-circuit); `to` is inclusive to the end
         // of that local day (the lower bound of the next one).
+        // S17/D10: a bucket is CONSUMPTION — only redemptions of non-canceled
+        // invoices count here (same filter the period cap gate uses); the
+        // book rows of voided sales stay visible in `redemptions`.
         const bucketResult: unknown = await manager.query(
           `SELECT date_trunc($3::text,
                         r.created_at AT TIME ZONE 'America/Managua')::text
                   AS period_start,
              count(*) AS count
         FROM promotion_redemptions r
+        JOIN invoices i
+          ON i.id = r.invoice_id
+         AND i.tenant_id = r.tenant_id
        WHERE r.tenant_id = $1
          AND r.promotion_id = $2
+         AND i.is_canceled = false
          AND ($4::date IS NULL
                OR r.created_at >= ($4::date)::timestamp
                                     AT TIME ZONE 'America/Managua')
@@ -392,12 +411,17 @@ export class PromotionsService {
         // The sales that used the promotion: newest first, bounded list, the
         // true size travels separately in total_redemptions. The invoices
         // table is joined read-only (DGI append-only, never modified).
+        // S17/D10: the AUDIT list keeps EVERY book row — including voided
+        // invoices — and carries `invoice_is_canceled` so the dashboard can
+        // show which rows are historical only (they no longer consume:
+        // buckets and the window figures exclude them).
         const listResult: unknown = await manager.query(
           `SELECT r.invoice_id,
              i.invoice_number AS invoice_number,
              r.created_at AS redeemed_at,
              r.source_device_id,
-             r.source_sequence
+             r.source_sequence,
+             i.is_canceled AS invoice_is_canceled
         FROM promotion_redemptions r
         JOIN invoices i
           ON i.id = r.invoice_id
@@ -421,6 +445,7 @@ export class PromotionsService {
               redeemed_at: Date;
               source_device_id: string | null;
               source_sequence: string | number | null;
+              invoice_is_canceled: boolean;
             }>)
           : [];
         const redemptions: PromotionUsageRedemptionDto[] = listRows.map(
@@ -433,6 +458,7 @@ export class PromotionsService {
               row.source_sequence === null || row.source_sequence === undefined
                 ? null
                 : Number(row.source_sequence),
+            invoice_is_canceled: row.invoice_is_canceled === true,
           }),
         );
 

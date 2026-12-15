@@ -173,5 +173,49 @@ void main() {
       );
       expect(count, 0);
     });
+
+    test('una factura ANULADA no consume el cupo (S17/D10)', () async {
+      // Follow-up #1136: la venta anulada ya no es consumo — el backend
+      // excluye sus canjes del gate por período, así que el espejo local
+      // la excluye con is_canceled = 0. Su fila histórica sobrevive (el
+      // libro del backend es append-only), pero no bloquea al siguiente
+      // cliente.
+      await insertInvoice(
+        id: 'inv-active-window',
+        createdAt: inWindowMs(hoursAfterStart: 1),
+        appliedPromotionIds: 'promo-mensual-1',
+        isCanceled: false,
+      );
+      await insertInvoice(
+        id: 'inv-voided-window',
+        createdAt: inWindowMs(hoursAfterStart: 2),
+        appliedPromotionIds: 'promo-mensual-1',
+        isCanceled: true,
+      );
+
+      final count = await database.invoiceDao.countInvoicesInPromotionWindow(
+        inWindowMs(hoursAfterStart: 0),
+        'promo-mensual-1',
+        'PROMO-MENSUAL-1',
+      );
+      expect(count, 1);
+    });
+
+    test('sólo facturas anuladas en la ventana: el conteo es 0 (el cupo queda libre)',
+        () async {
+      await insertInvoice(
+        id: 'inv-voided-bearer',
+        createdAt: inWindowMs(hoursAfterStart: 1),
+        appliedPromotionCodes: 'CORPO10',
+        isCanceled: true,
+      );
+
+      final count = await database.invoiceDao.countInvoicesInPromotionWindow(
+        inWindowMs(hoursAfterStart: 0),
+        'promo-bearer-1',
+        'CORPO10',
+      );
+      expect(count, 0);
+    });
   });
 }

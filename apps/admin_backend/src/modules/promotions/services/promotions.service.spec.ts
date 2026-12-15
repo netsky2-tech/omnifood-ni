@@ -858,6 +858,7 @@ describe('PromotionsService', () => {
         redeemed_at: new Date('2026-02-03T15:00:00Z'),
         source_device_id: 'POS-1',
         source_sequence: '12',
+        invoice_is_canceled: false,
       },
       {
         invoice_id: 'inv-4',
@@ -865,6 +866,9 @@ describe('PromotionsService', () => {
         redeemed_at: new Date('2026-01-20T16:00:00Z'),
         source_device_id: null,
         source_sequence: null,
+        // S17/D10: a voided invoice's book row stays listed (audit) and is
+        // flagged instead of removed.
+        invoice_is_canceled: true,
       },
     ];
 
@@ -998,9 +1002,34 @@ describe('PromotionsService', () => {
         redeemed_at: '2026-02-03T15:00:00.000Z',
         source_device_id: 'POS-1',
         source_sequence: 12,
+        invoice_is_canceled: false,
       });
       expect(report.redemptions[1].source_sequence).toBeNull();
       expect(report.redemptions[1].source_device_id).toBeNull();
+      // S17/D10: the voided invoice's book row is flagged, never dropped.
+      expect(report.redemptions[1].invoice_is_canceled).toBe(true);
+      // The consumption queries share the gate's is_canceled = false filter
+      // (the real behavior is proven against PostgreSQL in the void-quota
+      // e2e); the audit list and the all-time total do NOT filter.
+      const windowSql = String(
+        transactionalManager.query.mock.calls.find(([sql]) =>
+          String(sql).includes('GREATEST'),
+        )?.[0],
+      );
+      const bucketSql = String(
+        transactionalManager.query.mock.calls.find(([sql]) =>
+          String(sql).includes('GROUP BY'),
+        )?.[0],
+      );
+      const listSql = String(
+        transactionalManager.query.mock.calls.find(([sql]) =>
+          String(sql).includes('LIMIT'),
+        )?.[0],
+      );
+      expect(windowSql).toContain('i.is_canceled = false');
+      expect(bucketSql).toContain('i.is_canceled = false');
+      expect(listSql).toContain('i.is_canceled AS invoice_is_canceled');
+      expect(listSql).not.toContain('AND i.is_canceled = false');
     });
 
     it('a NULL max_uses_period reports window: null, no window count, and remaining from used_count (accumulated cap)', async () => {

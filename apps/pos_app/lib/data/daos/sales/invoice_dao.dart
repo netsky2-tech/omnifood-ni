@@ -80,9 +80,17 @@ abstract class InvoiceDao {
   /// persisten normalizados a mayúsculas en el apply. Sin REPLACE en el
   /// SQL: el parser de queries de Floor trata REPLACE como keyword
   /// reservada (REPLACE INTO) y la consulta devolvería vacío en silencio.
+  ///
+  /// Issue #1136 follow-up (S17/D10): una factura ANULADA
+  /// (`is_canceled = 1`) ya no consume cupo ni cuenta como consumo — el
+  /// backend excluye sus canjes del gate por período y del reporte — así
+  /// que el espejo local filtra `is_canceled = 0` con la MISMA semántica:
+  /// la venta anulada libera el cupo en el terminal también, y el libro
+  /// append-only del backend conserva la fila histórica del canje.
   @Query(
     "SELECT COUNT(*) FROM invoices "
     "WHERE type = 'regular' "
+    "AND is_canceled = 0 "
     "AND created_at >= :windowStartMs "
     "AND ("
     "  (applied_promotion_ids IS NOT NULL AND (',' || applied_promotion_ids || ',') LIKE '%,' || :promotionId || ',%') "

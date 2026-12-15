@@ -3991,7 +3991,7 @@ class _$InvoiceDao extends InvoiceDao {
     String promotionCode,
   ) async {
     return _queryAdapter.query(
-        'SELECT COUNT(*) FROM invoices WHERE type = \'regular\' AND created_at >= ?1 AND (  (applied_promotion_ids IS NOT NULL AND (\',\' || applied_promotion_ids || \',\') LIKE \'%,\' || ?2 || \',%\')   OR   (applied_promotion_codes IS NOT NULL AND ?3 != \'\' AND (\',\' || UPPER(applied_promotion_codes) || \',\') LIKE \'%,\' || UPPER(?3) || \',%\'))',
+        'SELECT COUNT(*) FROM invoices WHERE type = \'regular\' AND is_canceled = 0 AND created_at >= ?1 AND (  (applied_promotion_ids IS NOT NULL AND (\',\' || applied_promotion_ids || \',\') LIKE \'%,\' || ?2 || \',%\')   OR   (applied_promotion_codes IS NOT NULL AND ?3 != \'\' AND (\',\' || UPPER(applied_promotion_codes) || \',\') LIKE \'%,\' || UPPER(?3) || \',%\'))',
         mapper: (Map<String, Object?> row) => row.values.first as int,
         arguments: [windowStartMs, promotionId, promotionCode]);
   }
