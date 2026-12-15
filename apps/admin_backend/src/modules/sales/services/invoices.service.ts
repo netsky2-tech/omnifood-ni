@@ -1806,10 +1806,24 @@ export class InvoicesService {
     invoice: SyncInvoiceDto,
     manager: EntityManager,
   ): Promise<void> {
-    const ids = (invoice.appliedPromotionIds ?? [])
+    const rawIds = (invoice.appliedPromotionIds ?? [])
       .map((id) => (typeof id === 'string' ? id.trim() : ''))
       .filter((id) => id.length > 0);
+    // Promotion ids are backend-generated UUIDs (Promotion.id is
+    // `@PrimaryGeneratedColumn('uuid')`). A junk id from an old/buggy
+    // client must NOT poison the sale sync: casting a non-uuid to the uuid
+    // column throws and would leave the already-receipted sale stuck in a
+    // retryable rejection forever, so junk ids are dropped with a warning.
+    const uuidShape =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const ids = rawIds.filter((id) => uuidShape.test(id));
     if (ids.length === 0) {
+      if (rawIds.length > 0) {
+        this.logger.warn(
+          `Ignoring \${rawIds.length} appliedPromotionIds value(s) that are not ` +
+            `promotion UUIDs (tenant \${tenantId})`,
+        );
+      }
       return;
     }
     const codes = (invoice.appliedPromotionCodes ?? [])
