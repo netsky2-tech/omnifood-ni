@@ -90,11 +90,11 @@ jobs:
           DB_DATABASE: omnifood
 
       - name: Run E2E tests
-        # Serialized temporarily: the migration-built fixture can destroy a
-        # concurrently running suite's schema or roles, which makes the
-        # parallel run racy. The root cause is tracked in #499; remove the
-        # --runInBand flag once the fixture holds a safe lease.
-        run: npm run test:e2e -- --runInBand
+        # Parallel on purpose: the migration-built fixture holds a session-level
+        # shared advisory lock for its whole lifetime and only runs stale
+        # cleanup under an exclusive try-lock (#499), so concurrent suites can
+        # no longer destroy each other's schema or roles.
+        run: npm run test:e2e
         env:
           DB_HOST: localhost
           DB_PORT: 5432
