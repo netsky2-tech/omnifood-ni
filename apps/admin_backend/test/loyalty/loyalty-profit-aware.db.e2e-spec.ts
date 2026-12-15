@@ -42,6 +42,7 @@ import {
   createIdentityJwtConfigProvider,
   signIdentityJwtAccessToken,
 } from '../support/identity-jwt-test.fixture';
+import { createMigrationBuiltSchemaFixture } from '../support/migration-built-schema.helper';
 import {
   closeEntitlementsFixture,
   ENTITLEMENTS_TEST_DATA_SOURCE,
@@ -60,12 +61,16 @@ const postgresConnection = {
 };
 
 describe('LoyaltyProfitAware (Real DB E2E)', () => {
+  // The migration-built fixture runs the full migration set (~10s).
+  jest.setTimeout(180000);
+
   const jwtSecret = 'test-only-jwt-secret-with-at-least-thirty-two-bytes';
   let app: INestApplication;
   let jwtService: JwtService;
   let entitlementsFixture: EntitlementsFixture;
   let dataSource: DataSource;
   let schema: string;
+  let fixture: Awaited<ReturnType<typeof createMigrationBuiltSchemaFixture>>;
   let tenantAId: string;
   let tenantBId: string;
   let customerAId: string;
@@ -86,80 +91,35 @@ describe('LoyaltyProfitAware (Real DB E2E)', () => {
     process.env.JWT_CLOCK_TOLERANCE_SECONDS = '5';
     process.env.JWT_ALGORITHM = 'HS256';
 
-    schema = `loyalty_e2e_pa_${randomUUID().replace(/-/g, '')}`;
+    // Schema comes from the real migration set (issue #955): no hand-copied
+    // CREATE TABLE. The suite names the tables it depends on and the helper
+    // fails in setup if a migration stops creating them.
+    fixture = await createMigrationBuiltSchemaFixture({
+      requiredTables: [
+        'tenants',
+        'customers',
+        'products',
+        'loyalty_programs',
+        'loyalty_rewards',
+        'customer_point_transactions',
+        'customer_loyalty_account_projection',
+      ],
+    });
+    schema = fixture.schema;
     const bootstrap = new DataSource({
       type: 'postgres',
       ...postgresConnection,
+      schema,
+      extra: {
+        max: 2,
+        allowExitOnIdle: true,
+        options: `-c search_path=${schema},public`,
+      },
     });
     await bootstrap.initialize();
-    await bootstrap.query(`CREATE SCHEMA "${schema}"`);
 
-    await bootstrap.query(`CREATE TABLE "${schema}".tenants (
-      id text PRIMARY KEY, name text NOT NULL, is_active boolean DEFAULT true,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".customers (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-      tax_id text, phone text, email text, customer_type text, address text,
-      points_balance numeric(12,2) DEFAULT 0.0, is_active boolean DEFAULT true,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".products (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-      uom text DEFAULT 'UND', product_type text DEFAULT 'SIMPLE',
-      inventory_policy varchar(24) NOT NULL DEFAULT 'NOT_TRACKED',
-      category_code text, stock numeric(12,4) DEFAULT 100.0,
-      "averageCost" numeric(12,2) DEFAULT 0.0, "sellPrice" numeric(12,2) DEFAULT 0.0,
-      is_perishable boolean DEFAULT false, is_active boolean DEFAULT true,
-      tax_rate numeric(5,4) NOT NULL DEFAULT 0.15,
-      is_tax_exempt boolean NOT NULL DEFAULT false,
-      image_url text,
-      warehouse_id text,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".loyalty_programs (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-      program_type text NOT NULL, status text NOT NULL DEFAULT 'ACTIVE',
-      starts_at timestamptz, ends_at timestamptz,
-      earning_rule jsonb NOT NULL DEFAULT '{}', eligibility_rule jsonb NOT NULL DEFAULT '{}',
-      config_version int NOT NULL DEFAULT 1,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".loyalty_rewards (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, loyalty_program_id uuid NOT NULL,
-      name text NOT NULL, description text, reward_type text NOT NULL,
-      cost_units int NOT NULL, benefit_config jsonb NOT NULL DEFAULT '{}',
-      status text NOT NULL DEFAULT 'ACTIVE', starts_at timestamptz, ends_at timestamptz,
-      presentation_order int NOT NULL DEFAULT 0, config_version int NOT NULL DEFAULT 1,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".customer_point_transactions (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, customer_id uuid NOT NULL,
-      loyalty_program_id uuid, ticket_id text, invoice_id text, reward_id uuid,
-      transaction_type text, units int, reversal_of_transaction_id uuid,
-      idempotency_key text, source_event_id text, actor_user_id uuid,
-      branch_id text, terminal_id text, program_version int, reward_version int,
-      commercial_snapshot jsonb, origin text, occurred_at timestamptz, recorded_at timestamptz,
-      legacy_imported boolean DEFAULT false,
-      type text DEFAULT 'earn', points numeric(12,2) DEFAULT 0.0,
-      balance_after numeric(12,2) DEFAULT 0.0, conversion_rate numeric(8,4) DEFAULT 0.1,
-      reason text, created_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".customer_loyalty_account_projection (
-      tenant_id text NOT NULL, customer_id uuid NOT NULL, loyalty_program_id uuid NOT NULL,
-      balance_units int NOT NULL DEFAULT 0, last_transaction_id uuid,
-      projection_version int NOT NULL DEFAULT 0, recomputed_at timestamptz NOT NULL DEFAULT now(),
-      PRIMARY KEY (tenant_id, customer_id, loyalty_program_id)
-    )`);
-
-    tenantAId = 'tenant-e2e-a';
-    tenantBId = 'tenant-e2e-b';
+    tenantAId = randomUUID();
+    tenantBId = randomUUID();
 
     await seedActiveSubscription(
       entitlementsFixture.dataSource,
@@ -172,12 +132,15 @@ describe('LoyaltyProfitAware (Real DB E2E)', () => {
       'PRO',
     );
     await bootstrap.query(
-      `INSERT INTO "${schema}".tenants (id, name) VALUES ($1, $2)`,
-      [tenantAId, 'Tenant A'],
-    );
-    await bootstrap.query(
-      `INSERT INTO "${schema}".tenants (id, name) VALUES ($1, $2)`,
-      [tenantBId, 'Tenant B'],
+      `INSERT INTO "${schema}".tenants (id, name, slug) VALUES ($1, $2, $3), ($4, $5, $6)`,
+      [
+        tenantAId,
+        'Tenant A',
+        'tenant-a-e2e',
+        tenantBId,
+        'Tenant B',
+        'tenant-b-e2e',
+      ],
     );
 
     customerAId = randomUUID();
@@ -190,6 +153,11 @@ describe('LoyaltyProfitAware (Real DB E2E)', () => {
       type: 'postgres',
       ...postgresConnection,
       schema,
+      extra: {
+        max: 2,
+        allowExitOnIdle: true,
+        options: `-c search_path=${schema},public`,
+      },
       entities: [
         Product,
         LoyaltyProgram,
@@ -293,9 +261,9 @@ describe('LoyaltyProfitAware (Real DB E2E)', () => {
     if (app) await app.close();
     await closeEntitlementsFixture(entitlementsFixture);
     if (dataSource?.isInitialized) {
-      await dataSource.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       await dataSource.destroy();
     }
+    if (fixture) await fixture.close();
   });
 
   function createToken(tenantId: string, role: UserRole): string {
@@ -313,21 +281,28 @@ describe('LoyaltyProfitAware (Real DB E2E)', () => {
     const rewardRepo = dataSource.getRepository(RewardDefinition);
     const txRepo = dataSource.getRepository(CustomerPointTransaction);
 
-    // 1. Create real product with sellPrice=150 and averageCost=60
+    // 1. Create real product with sellPrice=150 and averageCost=60.
+    // Migrated products carries `uom varchar NOT NULL` with no DB default,
+    // so the fixture supplies the unit of measure explicitly.
     const product = await productRepo.save({
       tenant_id: tenantAId,
       name: 'Special Combo',
+      uom: 'UND',
       sellPrice: 150.0,
       averageCost: 60.0,
       stock: 25.0,
     });
 
-    // 2. Create real loyalty program
+    // 2. Create real loyalty program. The migrated loyalty_programs carries
+    // `earning_rule`/`eligibility_rule` jsonb NOT NULL with no DB default,
+    // so the fixture supplies empty rules explicitly.
     const program = await programRepo.save({
       tenant_id: tenantAId,
       name: 'E2E Program',
       program_type: LoyaltyProgramType.SPEND_POINTS,
       status: LoyaltyProgramStatus.ACTIVE,
+      earning_rule: {},
+      eligibility_rule: {},
     });
 
     // 3. Create real FREE_PRODUCT reward (quantity 2)
@@ -343,25 +318,34 @@ describe('LoyaltyProfitAware (Real DB E2E)', () => {
 
     const asOf = new Date('2026-09-02T12:00:00.000Z');
 
-    // 4. Seed EARN transaction in real DB: C$15,000 qualified sales
+    // 4. Seed EARN transaction in real DB: C$15,000 qualified sales.
+    // The migrated ledger requires EARN rows to carry ticket_id
+    // (ck_loyalty_tx_type_semantics) and an idempotency_key for EVERY row
+    // (ck_loyalty_tx_v1_shape_residual).
     await txRepo.save({
       tenant_id: tenantAId,
       customer_id: customerAId,
       loyalty_program_id: program.id,
+      ticket_id: 'e2e-pa-earn-ticket',
       transaction_type: PointTransactionType.EARN,
       units: 1500,
+      idempotency_key: 'e2e-pa-earn-idem',
       occurred_at: new Date('2026-08-20T12:00:00Z'),
       commercial_snapshot: { earningBaseNio: 15000 },
     });
 
-    // 5. Seed REDEEM transaction in real DB: 1 redemption of this reward
+    // 5. Seed REDEEM transaction in real DB: 1 redemption of this reward.
+    // REDEEM rows require ticket_id (ck_loyalty_tx_type_semantics) and an
+    // idempotency_key (ck_loyalty_tx_v1_shape_residual).
     await txRepo.save({
       tenant_id: tenantAId,
       customer_id: customerAId,
       loyalty_program_id: program.id,
       reward_id: reward.id,
+      ticket_id: 'e2e-pa-redeem-ticket',
       transaction_type: PointTransactionType.REDEEM,
       units: -80,
+      idempotency_key: 'e2e-pa-redeem-idem',
       occurred_at: new Date('2026-08-22T12:00:00Z'),
       commercial_snapshot: {
         rewardType: 'FREE_PRODUCT',

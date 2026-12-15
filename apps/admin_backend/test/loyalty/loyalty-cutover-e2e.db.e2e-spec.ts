@@ -41,6 +41,7 @@ import {
   createIdentityJwtConfigProvider,
   signIdentityJwtAccessToken,
 } from '../support/identity-jwt-test.fixture';
+import { createMigrationBuiltSchemaFixture } from '../support/migration-built-schema.helper';
 import {
   closeEntitlementsFixture,
   ENTITLEMENTS_TEST_DATA_SOURCE,
@@ -59,13 +60,19 @@ const postgresConnection = {
 };
 
 describe('Loyalty Cutover & Writers E2E (LV1.7A / M7 & M8 Real PostgreSQL)', () => {
+  // The migration-built fixture runs the full migration set (~10s).
+  jest.setTimeout(180000);
+
   const jwtSecret = 'test-only-jwt-secret-with-at-least-thirty-two-bytes';
   let app: INestApplication;
   let jwtService: JwtService;
   let dataSource: DataSource;
   let schema: string;
+  let fixture: Awaited<ReturnType<typeof createMigrationBuiltSchemaFixture>>;
 
-  const tenantId = 'tenant-cutover-e2e';
+  // Migrated columns are uuid: the tenant id must be a real UUID used
+  // consistently by seeding, JWT claims, and every assertion.
+  const tenantId = randomUUID();
   let customerId: string;
   let programId: string;
   let rewardId: string;
@@ -95,85 +102,31 @@ describe('Loyalty Cutover & Writers E2E (LV1.7A / M7 & M8 Real PostgreSQL)', () 
     process.env.JWT_CLOCK_TOLERANCE_SECONDS = '5';
     process.env.JWT_ALGORITHM = 'HS256';
 
-    schema = `loyalty_cutover_${randomUUID().replace(/-/g, '')}`;
-    const bootstrap = new DataSource({
-      type: 'postgres',
-      ...postgresConnection,
+    // Schema comes from the real migration set (issue #955): no hand-copied
+    // CREATE TABLE. The suite names the tables it depends on and the helper
+    // fails in setup if a migration stops creating them.
+    fixture = await createMigrationBuiltSchemaFixture({
+      requiredTables: [
+        'tenants',
+        'customers',
+        'loyalty_programs',
+        'loyalty_rewards',
+        'customer_point_transactions',
+        'customer_loyalty_account_projection',
+        'products',
+      ],
     });
-    await bootstrap.initialize();
-    await bootstrap.query(`CREATE SCHEMA "${schema}"`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".tenants (
-      id text PRIMARY KEY, name text NOT NULL, slug text NOT NULL, ruc text,
-      phone text, email text, address text, is_active boolean DEFAULT true,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".customers (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-      tax_id text, phone text, email text, customer_type text, address text,
-      points_balance numeric(12,2) DEFAULT 0.0, is_active boolean DEFAULT true,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".loyalty_programs (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-      program_type text NOT NULL, status text NOT NULL DEFAULT 'DRAFT',
-      starts_at timestamptz, ends_at timestamptz,
-      earning_rule jsonb NOT NULL DEFAULT '{}', eligibility_rule jsonb NOT NULL DEFAULT '{}',
-      config_version int NOT NULL DEFAULT 1,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".loyalty_rewards (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), loyalty_program_id uuid NOT NULL,
-      tenant_id text NOT NULL, name text NOT NULL, description text, reward_type text NOT NULL,
-      cost_units int NOT NULL, benefit_config jsonb NOT NULL DEFAULT '{}',
-      status text NOT NULL DEFAULT 'DRAFT', presentation_order int NOT NULL DEFAULT 0,
-      config_version int NOT NULL DEFAULT 1,
-      starts_at timestamptz, ends_at timestamptz,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".customer_point_transactions (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, customer_id uuid NOT NULL,
-      loyalty_program_id uuid, ticket_id text, invoice_id text, reward_id uuid,
-      transaction_type text, units int, reversal_of_transaction_id uuid,
-      idempotency_key text, source_event_id text, actor_user_id uuid,
-      branch_id text, terminal_id text, program_version int, reward_version int,
-      commercial_snapshot jsonb, origin text, occurred_at timestamptz, recorded_at timestamptz,
-      legacy_imported boolean DEFAULT false,
-      type text DEFAULT 'earn', points numeric(12,2) DEFAULT 0.0,
-      balance_after numeric(12,2) DEFAULT 0.0, conversion_rate numeric(8,4) DEFAULT 0.1,
-      reason text, created_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".customer_loyalty_account_projection (
-      tenant_id text NOT NULL, customer_id uuid NOT NULL, loyalty_program_id uuid NOT NULL,
-      balance_units int NOT NULL DEFAULT 0, last_transaction_id uuid,
-      projection_version int NOT NULL DEFAULT 0, recomputed_at timestamptz NOT NULL DEFAULT now(),
-      PRIMARY KEY (tenant_id, customer_id, loyalty_program_id)
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".products (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL,
-      warehouse_id text, is_perishable boolean DEFAULT false, name text NOT NULL,
-      uom text NOT NULL, product_type text NOT NULL DEFAULT 'SIMPLE', category_code text,
-      stock numeric(12,4) DEFAULT 0.0,
-      "averageCost" numeric(12,2) DEFAULT 0.0, "sellPrice" numeric(12,2) DEFAULT 0.0,
-      is_active boolean DEFAULT true,
-      tax_rate numeric(5,4) NOT NULL DEFAULT 0.15,
-      is_tax_exempt boolean NOT NULL DEFAULT false,
-      image_url text,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.destroy();
+    schema = fixture.schema;
 
     dataSource = new DataSource({
       type: 'postgres',
       ...postgresConnection,
       schema,
+      extra: {
+        max: 2,
+        allowExitOnIdle: true,
+        options: `-c search_path=${schema},public`,
+      },
       entities: [
         Tenant,
         Customer,
@@ -279,11 +232,14 @@ describe('Loyalty Cutover & Writers E2E (LV1.7A / M7 & M8 Real PostgreSQL)', () 
     );
     const customersService = new CustomersService(custRepo, txRepo, dataSource);
 
-    // Initial seed: 100 units in customer account
+    // Initial seed: 100 units in customer account. The migrated ledger
+    // requires EARN rows to carry ticket_id (ck_loyalty_tx_type_semantics);
+    // it uses its own ticket, distinct from the redemption ticket below.
     await ledgerService.appendTransaction({
       tenantId,
       customerId,
       loyaltyProgramId: programId,
+      ticketId: 'seed-cutover-earn',
       transactionType: 'EARN',
       units: 100,
       idempotencyKey: `seed:${tenantId}:${customerId}`,
@@ -359,9 +315,9 @@ describe('Loyalty Cutover & Writers E2E (LV1.7A / M7 & M8 Real PostgreSQL)', () 
     if (app) await app.close();
     await closeEntitlementsFixture(entitlementsFixture);
     if (dataSource?.isInitialized) {
-      await dataSource.query(`DROP SCHEMA "${schema}" CASCADE`);
       await dataSource.destroy();
     }
+    if (fixture) await fixture.close();
   });
 
   describe('Redemption HTTP Workflow (LV1.7A / M7)', () => {
