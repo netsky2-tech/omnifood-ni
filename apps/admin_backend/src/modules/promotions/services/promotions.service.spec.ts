@@ -752,10 +752,7 @@ describe('PromotionsService', () => {
         name: 'Ilimitada',
         type: PromotionType.PERCENTAGE_DISCOUNT,
       });
-      const createArg = repo.create.mock.calls[0][0] as Record<
-        string,
-        unknown
-      >;
+      const createArg = repo.create.mock.calls[0][0] as Record<string, unknown>;
       expect('max_uses' in createArg).toBe(false);
       expect(created.max_uses).toBeUndefined();
     });
@@ -819,10 +816,218 @@ describe('PromotionsService', () => {
     it('accepts null and absence as unlimited on create and update', async () => {
       expect(await maxUsesErrors(CreatePromotionDto, null)).toHaveLength(0);
       expect(await maxUsesErrors(UpdatePromotionDto, null)).toHaveLength(0);
-      const absentCreate = await validate(plainToInstance(CreatePromotionDto, base));
+      const absentCreate = await validate(
+        plainToInstance(CreatePromotionDto, base),
+      );
       expect(absentCreate).toHaveLength(0);
-      const absentUpdate = await validate(plainToInstance(UpdatePromotionDto, base));
+      const absentUpdate = await validate(
+        plainToInstance(UpdatePromotionDto, base),
+      );
       expect(absentUpdate).toHaveLength(0);
+    });
+  });
+
+  // Issue #1136 (S10, T4): the per-tenant/per-promotion usage report.
+  describe('getUsageReport (issue #1136 S10)', () => {
+    const usagePromotion = (overrides: Partial<Promotion> = {}): Promotion =>
+      mockPromotion({
+        used_count: 3,
+        max_uses: 5,
+        max_uses_period: 'month',
+        max_uses_window_started_at: new Date('2026-01-15T06:00:00Z'),
+        ...overrides,
+      });
+
+    const windowRow = () => [
+      {
+        started_at: new Date('2026-02-01T06:00:00Z'),
+        count: '5',
+      },
+    ];
+
+    const bucketRows = () => [
+      // The mock stand-in for the SQL sorts ASC like the real ORDER BY.
+      { period_start: '2026-01-01 00:00:00', count: 2 },
+      { period_start: '2026-02-01 00:00:00', count: 5 },
+    ];
+
+    const listRows = () => [
+      {
+        invoice_id: 'inv-9',
+        invoice_number: '001-001-01-00000009',
+        redeemed_at: new Date('2026-02-03T15:00:00Z'),
+        source_device_id: 'POS-1',
+        source_sequence: '12',
+      },
+      {
+        invoice_id: 'inv-4',
+        invoice_number: '001-001-01-00000004',
+        redeemed_at: new Date('2026-01-20T16:00:00Z'),
+        source_device_id: null,
+        source_sequence: null,
+      },
+    ];
+
+    function installReportFixtures(promotion: Promotion): void {
+      repo.findOne = jest.fn().mockResolvedValue(promotion);
+      transactionalManager.query.mockImplementation(async (sql: string) => {
+        // The tenant-bound transaction starts by binding app.tenant_id.
+        if (sql === TENANT_CONTEXT_SET_CONFIG_SQL) return [];
+        if (sql.includes('GREATEST')) return windowRow();
+        if (sql.includes('GROUP BY')) return bucketRows();
+        if (sql.includes('LIMIT')) return listRows();
+        if (sql.includes('total_redemptions'))
+          return [{ total_redemptions: 7 }];
+        throw new Error(`unexpected SQL in test: ${sql}`);
+      });
+    }
+
+    it('rejects a malformed calendar date with 400 before opening any transaction', async () => {
+      await expect(
+        service.getUsageReport('tenant-1', 'promo-uuid-1', {
+          from: '2026-13-01',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.getUsageReport('tenant-1', 'promo-uuid-1', {
+          from: 'no-es-fecha',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(transactionalDataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects a well-formed but nonsensical calendar date (2026-02-30) with 400', async () => {
+      await expect(
+        service.getUsageReport('tenant-1', 'promo-uuid-1', {
+          from: '2026-02-30',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.getUsageReport('tenant-1', 'promo-uuid-1', {
+          to: '2026-02-30',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(transactionalDataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects from > to with 400 before any transaction and leaves no effects', async () => {
+      await expect(
+        service.getUsageReport('tenant-1', 'promo-uuid-1', {
+          from: '2026-03-01',
+          to: '2026-02-01',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(transactionalDataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('a foreign tenants promotion id is a 404 and NO report query ever runs', async () => {
+      repo.findOne = jest.fn().mockResolvedValue(null);
+      await expect(
+        service.getUsageReport('tenant-1', 'promo-uuid-1', {}),
+      ).rejects.toThrow(NotFoundException);
+      // Only the transaction's own app.tenant_id binding ran — no report SQL.
+      expect(
+        transactionalManager.query.mock.calls.filter(
+          ([sql]) => sql !== TENANT_CONTEXT_SET_CONFIG_SQL,
+        ),
+      ).toHaveLength(0);
+    });
+
+    it('defaults groupBy to the promotions max_uses_period and computes the window with the gate formula', async () => {
+      installReportFixtures(usagePromotion());
+
+      const report = await service.getUsageReport(
+        'tenant-1',
+        'promo-uuid-1',
+        {},
+      );
+
+      // The window query received the promotion period as $3 (the default).
+      const windowCall = transactionalManager.query.mock.calls.find(([sql]) =>
+        String(sql).includes('GREATEST'),
+      );
+      expect(windowCall?.[1]).toEqual([
+        'tenant-1',
+        'promo-uuid-1',
+        'month',
+        expect.anything(),
+      ]);
+      expect(report.window).toEqual({
+        period: 'month',
+        started_at: '2026-02-01T06:00:00.000Z',
+      });
+      expect(report.consumption).toEqual({
+        current_window_redemptions: 5,
+        max_uses: 5,
+        remaining: 0,
+        used_count: 3,
+      });
+    });
+
+    it('an explicit groupBy overrides the default and month buckets are sliced to YYYY-MM', async () => {
+      installReportFixtures(usagePromotion({ max_uses_period: 'day' }));
+
+      const report = await service.getUsageReport('tenant-1', 'promo-uuid-1', {
+        groupBy: 'month',
+      });
+
+      const bucketCall = transactionalManager.query.mock.calls.find(([sql]) =>
+        String(sql).includes('GROUP BY'),
+      );
+      expect(bucketCall?.[1]).toEqual([
+        'tenant-1',
+        'promo-uuid-1',
+        'month',
+        null,
+        null,
+      ]);
+      expect(report.buckets.map((b) => b.period_start)).toEqual([
+        '2026-01',
+        '2026-02',
+      ]);
+      expect(report.total_redemptions).toBe(7);
+      // Verbatim: ventas que usaron el convenio — invoice_number of the REAL
+      // invoices, newest first, numeric source_sequence, ISO redeemed_at.
+      expect(report.redemptions.map((r) => r.invoice_id)).toEqual([
+        'inv-9',
+        'inv-4',
+      ]);
+      expect(report.redemptions[0]).toEqual({
+        invoice_id: 'inv-9',
+        invoice_number: '001-001-01-00000009',
+        redeemed_at: '2026-02-03T15:00:00.000Z',
+        source_device_id: 'POS-1',
+        source_sequence: 12,
+      });
+      expect(report.redemptions[1].source_sequence).toBeNull();
+      expect(report.redemptions[1].source_device_id).toBeNull();
+    });
+
+    it('a NULL max_uses_period reports window: null, no window count, and remaining from used_count (accumulated cap)', async () => {
+      installReportFixtures(
+        usagePromotion({
+          max_uses_period: null,
+          max_uses_window_started_at: null,
+        }),
+      );
+
+      const report = await service.getUsageReport(
+        'tenant-1',
+        'promo-uuid-1',
+        {},
+      );
+
+      expect(report.window).toBeNull();
+      expect(report.consumption.current_window_redemptions).toBeNull();
+      expect(report.consumption.max_uses).toBe(5);
+      expect(report.consumption.remaining).toBe(2);
+      expect(report.consumption.used_count).toBe(3);
+      // The gate window SQL is never issued in accumulated mode.
+      expect(
+        transactionalManager.query.mock.calls.some(([sql]) =>
+          String(sql).includes('GREATEST'),
+        ),
+      ).toBe(false);
     });
   });
 });

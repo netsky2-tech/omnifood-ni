@@ -17,6 +17,7 @@ describe('PromotionsController', () => {
     create: jest.Mock;
     update: jest.Mock;
     remove: jest.Mock;
+    getUsageReport: jest.Mock;
   };
 
   const mockPromotion = (overrides: Partial<Promotion> = {}): Promotion =>
@@ -41,6 +42,14 @@ describe('PromotionsController', () => {
         .fn()
         .mockResolvedValue(mockPromotion({ name: 'Actualizada' })),
       remove: jest.fn().mockResolvedValue(undefined),
+      getUsageReport: jest.fn().mockResolvedValue({
+        promotion: { id: 'p-1', name: 'Promo Test' },
+        window: null,
+        consumption: { current_window_redemptions: null },
+        total_redemptions: 0,
+        buckets: [],
+        redemptions: [],
+      }),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -103,5 +112,23 @@ describe('PromotionsController', () => {
     const res = await controller.remove('p-1', 'tenant-1');
     expect(res.success).toBe(true);
     expect(service.remove).toHaveBeenCalledWith('tenant-1', 'p-1');
+  });
+
+  // Issue #1136 (S10): the usage report rides the SAME read guard/roles as
+  // the other GETs and delegates the tenant-scoped lookup + composition to
+  // the service (the controller only carries tenant context and the query).
+  it('should serve the usage report with tenant context and the query DTO', async () => {
+    const query = {
+      from: '2026-01-01',
+      to: '2026-01-31',
+      groupBy: 'month' as const,
+    };
+    const report = await controller.usage('p-1', query, 'tenant-1');
+    expect(report.promotion).toEqual({ id: 'p-1', name: 'Promo Test' });
+    expect(service.getUsageReport).toHaveBeenCalledWith(
+      'tenant-1',
+      'p-1',
+      query,
+    );
   });
 });
