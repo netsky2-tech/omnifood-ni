@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
+import { createMigrationBuiltSchemaFixture } from '../../../../test/support/migration-built-schema.helper';
 import { LoyaltyProfitAwareService } from './loyalty-profit-aware.service';
 import { TypeOrmInventoryCostQueryAdapter } from './inventory-cost-query.adapter';
 import {
@@ -60,6 +61,9 @@ const postgresConnection = {
 };
 
 describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
+  jest.setTimeout(180000);
+
+  let fixture: Awaited<ReturnType<typeof createMigrationBuiltSchemaFixture>>;
   let dataSource: DataSource;
   let schema: string;
   let profitAwareService: LoyaltyProfitAwareService;
@@ -68,80 +72,44 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
   let customer1Id: string;
 
   beforeAll(async () => {
-    schema = `loyalty_pa_${randomUUID().replace(/-/g, '')}`;
+    // Migrated schema uses real uuid columns for tenant ids: identities shared
+    // by seeding and every assertion.
+    tenant1Id = randomUUID();
+    tenant2Id = randomUUID();
+
+    // Schema comes from the real migration set (issue #955): no hand-copied
+    // CREATE TABLE. The suite names the tables it depends on and the helper
+    // fails in setup if a migration stops creating them.
+    fixture = await createMigrationBuiltSchemaFixture({
+      requiredTables: [
+        'tenants',
+        'customers',
+        'products',
+        'loyalty_programs',
+        'loyalty_rewards',
+        'customer_point_transactions',
+      ],
+    });
+    schema = fixture.schema;
     const bootstrap = new DataSource({
       type: 'postgres',
       ...postgresConnection,
+      schema,
+      extra: {
+        max: 2,
+        allowExitOnIdle: true,
+        options: `-c search_path=${schema},public`,
+      },
     });
     await bootstrap.initialize();
-    await bootstrap.query(`CREATE SCHEMA "${schema}"`);
 
-    await bootstrap.query(`CREATE TABLE "${schema}".tenants (
-      id text PRIMARY KEY, name text NOT NULL, is_active boolean DEFAULT true,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".customers (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-      tax_id text, phone text, email text, customer_type text, address text,
-      points_balance numeric(12,2) DEFAULT 0.0, is_active boolean DEFAULT true,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".products (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-      uom text DEFAULT 'UND', product_type text DEFAULT 'SIMPLE',
-      inventory_policy varchar(24) NOT NULL DEFAULT 'NOT_TRACKED',
-      category_code text, stock numeric(12,4) DEFAULT 100.0,
-      "averageCost" numeric(12,2) DEFAULT 0.0, "sellPrice" numeric(12,2) DEFAULT 0.0,
-      is_perishable boolean DEFAULT false, is_active boolean DEFAULT true,
-      tax_rate numeric(5,4) NOT NULL DEFAULT 0.15,
-      is_tax_exempt boolean NOT NULL DEFAULT false,
-      image_url text,
-      warehouse_id text,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".loyalty_programs (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-      program_type text NOT NULL, status text NOT NULL DEFAULT 'ACTIVE',
-      starts_at timestamptz, ends_at timestamptz,
-      earning_rule jsonb NOT NULL DEFAULT '{}', eligibility_rule jsonb NOT NULL DEFAULT '{}',
-      config_version int NOT NULL DEFAULT 1,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".loyalty_rewards (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, loyalty_program_id uuid NOT NULL,
-      name text NOT NULL, description text, reward_type text NOT NULL,
-      cost_units int NOT NULL, benefit_config jsonb NOT NULL DEFAULT '{}',
-      status text NOT NULL DEFAULT 'ACTIVE', starts_at timestamptz, ends_at timestamptz,
-      presentation_order int NOT NULL DEFAULT 0, config_version int NOT NULL DEFAULT 1,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".customer_point_transactions (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, customer_id uuid NOT NULL,
-      loyalty_program_id uuid, ticket_id text, invoice_id text, reward_id uuid,
-      transaction_type text, units int, reversal_of_transaction_id uuid,
-      idempotency_key text, source_event_id text, actor_user_id uuid,
-      branch_id text, terminal_id text, program_version int, reward_version int,
-      commercial_snapshot jsonb, origin text, occurred_at timestamptz, recorded_at timestamptz,
-      legacy_imported boolean DEFAULT false,
-      type text DEFAULT 'earn', points numeric(12,2) DEFAULT 0.0,
-      balance_after numeric(12,2) DEFAULT 0.0, conversion_rate numeric(8,4) DEFAULT 0.1,
-      reason text, created_at timestamptz DEFAULT now()
-    )`);
-
-    tenant1Id = 'tenant-pa-1';
-    tenant2Id = 'tenant-pa-2';
     await bootstrap.query(
-      `INSERT INTO "${schema}".tenants (id, name) VALUES ($1, $2)`,
-      [tenant1Id, 'Tenant 1'],
+      `INSERT INTO "${schema}".tenants (id, name, slug) VALUES ($1, $2, $3)`,
+      [tenant1Id, 'Tenant 1', 'tenant-1'],
     );
     await bootstrap.query(
-      `INSERT INTO "${schema}".tenants (id, name) VALUES ($1, $2)`,
-      [tenant2Id, 'Tenant 2'],
+      `INSERT INTO "${schema}".tenants (id, name, slug) VALUES ($1, $2, $3)`,
+      [tenant2Id, 'Tenant 2', 'tenant-2'],
     );
 
     customer1Id = randomUUID();
@@ -149,11 +117,17 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
       `INSERT INTO "${schema}".customers (id, tenant_id, name) VALUES ($1, $2, $3)`,
       [customer1Id, tenant1Id, 'John Doe'],
     );
+    await bootstrap.destroy();
 
     dataSource = new DataSource({
       type: 'postgres',
       ...postgresConnection,
       schema,
+      extra: {
+        max: 2,
+        allowExitOnIdle: true,
+        options: `-c search_path=${schema},public`,
+      },
       entities: [
         Product,
         LoyaltyProgram,
@@ -165,7 +139,6 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
       synchronize: false,
     });
     await dataSource.initialize();
-    await bootstrap.destroy();
 
     const costAdapter = new TypeOrmInventoryCostQueryAdapter(dataSource);
     profitAwareService = new LoyaltyProfitAwareService(
@@ -179,17 +152,19 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
 
   afterAll(async () => {
     if (dataSource?.isInitialized) {
-      await dataSource.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       await dataSource.destroy();
     }
+    await fixture?.close();
   });
 
   describe('Zero-write invariant (Read-only guarantee)', () => {
     it('does NOT modify product stock, averageCost or sellPrice when computing metrics', async () => {
-      // Create product
+      // Create product (uom is NOT NULL with no DB default in the migrated
+      // schema — enriched to satisfy the real constraint).
       const product = await dataSource.getRepository(Product).save({
         tenant_id: tenant1Id,
         name: 'Burger Classic',
+        uom: 'UND',
         stock: 50.0,
         averageCost: 40.0,
         sellPrice: 120.0,
@@ -201,6 +176,8 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
         name: 'Puntos Burger',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         status: LoyaltyProgramStatus.ACTIVE,
+        earning_rule: {},
+        eligibility_rule: {},
       });
 
       const reward = await dataSource.getRepository(RewardDefinition).save({
@@ -246,6 +223,8 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
         name: 'Tenant 1 Program',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         status: LoyaltyProgramStatus.ACTIVE,
+        earning_rule: {},
+        eligibility_rule: {},
       });
 
       const reward = await dataSource.getRepository(RewardDefinition).save({
@@ -281,6 +260,8 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
         name: 'Commercial Program',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         status: LoyaltyProgramStatus.ACTIVE,
+        earning_rule: {},
+        eligibility_rule: {},
       });
 
       const reward = await dataSource.getRepository(RewardDefinition).save({
@@ -293,12 +274,18 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
         status: RewardStatus.ACTIVE,
       });
 
-      // 1. Insert EARN transactions:
+      // 1. Insert EARN transactions. The migrated ledger CHECKs (migrations
+      // 1809650000000 / 1809750000000) require every row to carry an
+      // idempotency key and EARN/REDEEM rows to carry a ticket_id; the
+      // fixture rows are enriched to satisfy those real constraints without
+      // changing any assertion.
       // Earn 1: 10 days ago -> C$12,000
       await dataSource.getRepository(CustomerPointTransaction).save({
         tenant_id: tenant1Id,
         customer_id: customer1Id,
         loyalty_program_id: program.id,
+        ticket_id: 'mc01-earn-1',
+        idempotency_key: `mc01:earn:1:${customer1Id}`,
         transaction_type: PointTransactionType.EARN,
         units: 1200,
         occurred_at: new Date('2026-08-23T12:00:00Z'),
@@ -310,6 +297,8 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
         tenant_id: tenant1Id,
         customer_id: customer1Id,
         loyalty_program_id: program.id,
+        ticket_id: 'mc01-earn-2',
+        idempotency_key: `mc01:earn:2:${customer1Id}`,
         transaction_type: PointTransactionType.EARN,
         units: 800,
         occurred_at: new Date('2026-08-13T12:00:00Z'),
@@ -323,6 +312,8 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
           tenant_id: tenant1Id,
           customer_id: customer1Id,
           loyalty_program_id: program.id,
+          ticket_id: 'mc01-earn-3',
+          idempotency_key: `mc01:earn:3:${customer1Id}`,
           transaction_type: PointTransactionType.EARN,
           units: 500,
           occurred_at: new Date('2026-08-18T12:00:00Z'),
@@ -333,6 +324,7 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
         tenant_id: tenant1Id,
         customer_id: customer1Id,
         loyalty_program_id: program.id,
+        idempotency_key: `mc01:reversal:earn3:${customer1Id}`,
         transaction_type: PointTransactionType.REVERSAL,
         units: -500,
         reversal_of_transaction_id: earn3.id,
@@ -344,6 +336,8 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
         tenant_id: tenant1Id,
         customer_id: customer1Id,
         loyalty_program_id: program.id,
+        ticket_id: 'mc01-earn-4',
+        idempotency_key: `mc01:earn:4:${customer1Id}`,
         transaction_type: PointTransactionType.EARN,
         units: 1000,
         occurred_at: new Date('2026-07-25T12:00:00Z'),
@@ -359,6 +353,8 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
         customer_id: customer1Id,
         loyalty_program_id: program.id,
         reward_id: reward.id,
+        ticket_id: 'mc01-redeem-1',
+        idempotency_key: `mc01:redeem:1:${customer1Id}`,
         transaction_type: PointTransactionType.REDEEM,
         units: -100,
         occurred_at: new Date('2026-08-28T12:00:00Z'),
@@ -398,6 +394,8 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
         name: 'Zero Redemption Program',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         status: LoyaltyProgramStatus.ACTIVE,
+        earning_rule: {},
+        eligibility_rule: {},
       });
 
       const reward = await dataSource.getRepository(RewardDefinition).save({
@@ -414,6 +412,8 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
         tenant_id: tenant1Id,
         customer_id: customer1Id,
         loyalty_program_id: program.id,
+        ticket_id: 'mc08-earn-1',
+        idempotency_key: `mc08:earn:1:${customer1Id}`,
         transaction_type: PointTransactionType.EARN,
         units: 500,
         occurred_at: new Date('2026-08-20T12:00:00Z'),
@@ -440,6 +440,8 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
         name: 'No Sales Program',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         status: LoyaltyProgramStatus.ACTIVE,
+        earning_rule: {},
+        eligibility_rule: {},
       });
 
       const reward = await dataSource.getRepository(RewardDefinition).save({
@@ -477,6 +479,8 @@ describe('LoyaltyProfitAwareService (Real PostgreSQL DB)', () => {
         name: 'Binding Guard Program',
         program_type: LoyaltyProgramType.SPEND_POINTS,
         status: LoyaltyProgramStatus.ACTIVE,
+        earning_rule: {},
+        eligibility_rule: {},
       });
       const reward = await dataSource.getRepository(RewardDefinition).save({
         tenant_id: tenant1Id,
