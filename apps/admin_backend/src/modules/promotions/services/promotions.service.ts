@@ -14,12 +14,80 @@ import { CATALOG_TYPE } from '../../catalog/catalog-type';
 import { Customer } from '../../customers/entities/customer.entity';
 import { CreatePromotionDto } from '../dto/create-promotion.dto';
 import { UpdatePromotionDto } from '../dto/update-promotion.dto';
+import {
+  PromotionUsageBucketDto,
+  PromotionUsageConsumptionDto,
+  PromotionUsagePromotionDto,
+  PromotionUsageQueryDto,
+  PromotionUsageRedemptionDto,
+  PromotionUsageReportDto,
+  PromotionUsageWindowDto,
+} from '../dto/promotion-usage.dto';
 import { EntitlementsService } from '../../entitlements/entitlements.service';
 import { assertCapabilitiesGranted } from '../../entitlements/capability-enforcement';
 
 /** A uuid string only — the same shape the DTOs enforce with @IsUUID. */
 const UUID_PATTERN =
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+/**
+ * Issue #1136 (S10, T4): hard row budget of the `redemptions` list. The
+ * ledger can grow unbounded, so the endpoint returns the newest N redemptions
+ * (ordered by `redeemed_at DESC`) and reports the true size separately in
+ * `total_redemptions` — the dashboard never silently truncates.
+ */
+export const PROMOTION_USAGE_MAX_REDEMPTION_ROWS = 200;
+
+/** Strict calendar-date shape of `from`/`to` (YYYY-MM-DD, the DTO also enforces it). */
+const CALENDAR_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Validates the optional `from`/`to` range of the usage report. Both are
+ * CALENDAR dates interpreted in the fiscal timezone (America/Managua), so
+ * this only accepts exact `YYYY-MM-DD` and rejects well-formed-looking but
+ * nonsensical dates (`2026-02-30`) and an inverted range (`from > to`) with
+ * a 400 — BEFORE any transaction or SQL ever runs, so an invalid request has
+ * zero effects.
+ */
+export function parsePromotionUsageCalendarRange(
+  from?: string | null,
+  to?: string | null,
+): { from?: string; to?: string } {
+  const parsedFrom = parseUsageCalendarDate(from, 'from');
+  const parsedTo = parseUsageCalendarDate(to, 'to');
+  if (parsedFrom && parsedTo && parsedFrom > parsedTo) {
+    throw new BadRequestException(
+      '"from" must be on or before "to" (both are YYYY-MM-DD calendar dates in America/Managua)',
+    );
+  }
+  return { from: parsedFrom, to: parsedTo };
+}
+
+function parseUsageCalendarDate(
+  value: string | null | undefined,
+  field: string,
+): string | undefined {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+  if (!CALENDAR_DATE_PATTERN.test(value)) {
+    throw new BadRequestException(
+      `"${field}" must be a calendar date in YYYY-MM-DD format`,
+    );
+  }
+  const [year, month, day] = value.split('-').map(Number);
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  const roundTrips =
+    probe.getUTCFullYear() === year &&
+    probe.getUTCMonth() === month - 1 &&
+    probe.getUTCDate() === day;
+  if (!roundTrips) {
+    throw new BadRequestException(
+      `"${field}" is not a real calendar date: ${value}`,
+    );
+  }
+  return value;
+}
 
 @Injectable()
 export class PromotionsService {
@@ -196,6 +264,225 @@ export class PromotionsService {
           renewed_window_started_at: renewedAt.toISOString(),
         });
         return promotion;
+      },
+    );
+  }
+
+  /**
+   * Issue #1136 (S10, T4): the per-tenant/per-promotion usage report —
+   * "canjes por período, ventas que usaron el convenio, consumo vs cupo".
+   *
+   * Everything runs inside ONE tenant-bound transaction (same pattern as
+   * every other read here): the promotion lookup is `findOne`-shaped, so a
+   * foreign tenant's id (or an unknown one) is exactly a 404 with no partial
+   * data, backed by the real `app.tenant_id` RLS binding.
+   *
+   * The window is computed IN SQL with the SAME formula the cap gate
+   * (`recordPromotionRedemptions`) uses —
+   * `GREATEST(date_trunc(period, now() AT TIME ZONE 'America/Managua') AT
+   * TIME ZONE 'America/Managua', COALESCE(max_uses_window_started_at,
+   * '-infinity'))` — so the dashboard can never disagree with the gate about
+   * which window is in force; a NULL `max_uses_period` reports `window:
+   * null` and consumption grounded in the #947 accumulated `used_count` (D3).
+   *
+   * Backdating is NOT possible through this read: every query filters the
+   * ledger by the promotion AND tenant, and the response carries plain DTO
+   * shapes (no ORM entities leak).
+   */
+  async getUsageReport(
+    tenantId: string,
+    id: string,
+    query: PromotionUsageQueryDto,
+  ): Promise<PromotionUsageReportDto> {
+    // 400 BEFORE the transaction for a malformed/nonsensical/inverted range:
+    // an invalid request must have no effects at all.
+    const range = parsePromotionUsageCalendarRange(query.from, query.to);
+    const from = range.from ?? null;
+    const to = range.to ?? null;
+    return runInTenantTransaction(
+      this.dataSource,
+      tenantId,
+      async (manager) => {
+        const promotion = await this.findPromotionById(manager, tenantId, id);
+
+        // Default bucket size = the window the cap gate itself uses.
+        const groupBy = query.groupBy ?? promotion.max_uses_period ?? 'day';
+
+        // The window and the in-window count share one SQL round trip; the
+        // formula is verbatim the gate's (issue #1136, D7).
+        let window: PromotionUsageWindowDto | null = null;
+        let currentWindowRedemptions: number | null = null;
+        if (promotion.max_uses_period) {
+          const windowResult: unknown = await manager.query(
+            `WITH w AS (
+               SELECT GREATEST(
+                        (date_trunc($3::text,
+                            now() AT TIME ZONE 'America/Managua')
+                           AT TIME ZONE 'America/Managua'),
+                        COALESCE($4::timestamptz, '-infinity'::timestamptz)
+                      ) AS started_at
+             )
+             SELECT w.started_at,
+                    (SELECT count(*) FROM promotion_redemptions r
+                      WHERE r.tenant_id = $1
+                        AND r.promotion_id = $2
+                        AND r.created_at >= w.started_at) AS count
+               FROM w`,
+            [
+              tenantId,
+              id,
+              promotion.max_uses_period,
+              promotion.max_uses_window_started_at ?? null,
+            ],
+          );
+          const windowRows = Array.isArray(windowResult)
+            ? (windowResult as Array<{
+                started_at: Date;
+                count: string | number;
+              }>)
+            : [];
+          const row = windowRows[0];
+          currentWindowRedemptions = row ? Number(row.count) : 0;
+          window = row
+            ? {
+                period: promotion.max_uses_period,
+                started_at: new Date(row.started_at).toISOString(),
+              }
+            : null;
+        }
+
+        // Redemptions by period, bucketed in the fiscal timezone. When no
+        // range is requested the WHOLE ledger is bucketed ($4/$5 stay NULL
+        // and their conditions short-circuit); `to` is inclusive to the end
+        // of that local day (the lower bound of the next one).
+        const bucketResult: unknown = await manager.query(
+          `SELECT date_trunc($3::text,
+                        r.created_at AT TIME ZONE 'America/Managua')::text
+                  AS period_start,
+             count(*) AS count
+        FROM promotion_redemptions r
+       WHERE r.tenant_id = $1
+         AND r.promotion_id = $2
+         AND ($4::date IS NULL
+               OR r.created_at >= ($4::date)::timestamp
+                                    AT TIME ZONE 'America/Managua')
+         AND ($5::date IS NULL
+               OR r.created_at < (($5::date + INTERVAL '1 day'))::timestamp
+                                    AT TIME ZONE 'America/Managua')
+       GROUP BY 1
+       ORDER BY 1 ASC`,
+          [tenantId, id, groupBy, from, to],
+        );
+        const bucketRows = Array.isArray(bucketResult)
+          ? (bucketResult as Array<{
+              period_start: string;
+              count: string | number;
+            }>)
+          : [];
+        const buckets: PromotionUsageBucketDto[] = bucketRows.map((row) => ({
+          // Local calendar key: YYYY-MM-DD for day buckets, YYYY-MM for
+          // month buckets (date_trunc returns the local midnight timestamp).
+          period_start:
+            groupBy === 'month'
+              ? String(row.period_start).slice(0, 7)
+              : String(row.period_start).slice(0, 10),
+          count: Number(row.count),
+        }));
+
+        // The sales that used the promotion: newest first, bounded list, the
+        // true size travels separately in total_redemptions. The invoices
+        // table is joined read-only (DGI append-only, never modified).
+        const listResult: unknown = await manager.query(
+          `SELECT r.invoice_id,
+             i.invoice_number AS invoice_number,
+             r.created_at AS redeemed_at,
+             r.source_device_id,
+             r.source_sequence
+        FROM promotion_redemptions r
+        JOIN invoices i
+          ON i.id = r.invoice_id
+         AND i.tenant_id = r.tenant_id
+       WHERE r.tenant_id = $1
+         AND r.promotion_id = $2
+         AND ($3::date IS NULL
+               OR r.created_at >= ($3::date)::timestamp
+                                    AT TIME ZONE 'America/Managua')
+         AND ($4::date IS NULL
+               OR r.created_at < (($4::date + INTERVAL '1 day'))::timestamp
+                                    AT TIME ZONE 'America/Managua')
+       ORDER BY r.created_at DESC, r.invoice_id ASC
+       LIMIT ${PROMOTION_USAGE_MAX_REDEMPTION_ROWS}`,
+          [tenantId, id, from, to],
+        );
+        const listRows = Array.isArray(listResult)
+          ? (listResult as Array<{
+              invoice_id: string;
+              invoice_number: string;
+              redeemed_at: Date;
+              source_device_id: string | null;
+              source_sequence: string | number | null;
+            }>)
+          : [];
+        const redemptions: PromotionUsageRedemptionDto[] = listRows.map(
+          (row) => ({
+            invoice_id: row.invoice_id,
+            invoice_number: row.invoice_number,
+            redeemed_at: new Date(row.redeemed_at).toISOString(),
+            source_device_id: row.source_device_id ?? null,
+            source_sequence:
+              row.source_sequence === null || row.source_sequence === undefined
+                ? null
+                : Number(row.source_sequence),
+          }),
+        );
+
+        const totalResult: unknown = await manager.query(
+          `SELECT count(*) AS total_redemptions
+        FROM promotion_redemptions
+       WHERE tenant_id = $1
+         AND promotion_id = $2`,
+          [tenantId, id],
+        );
+        const totalRows = Array.isArray(totalResult)
+          ? (totalResult as Array<{ total_redemptions: string | number }>)
+          : [];
+        const totalRedemptions = Number(totalRows[0]?.total_redemptions ?? 0);
+
+        const maxUses = promotion.max_uses ?? null;
+        const consumption: PromotionUsageConsumptionDto = {
+          // NULL = the #947 accumulated cap: there is no window to count in
+          // (D3) — consumption is grounded in used_count instead.
+          current_window_redemptions: currentWindowRedemptions,
+          max_uses: maxUses,
+          remaining:
+            maxUses === null
+              ? null
+              : Math.max(
+                  0,
+                  maxUses -
+                    (currentWindowRedemptions ?? Number(promotion.used_count)),
+                ),
+          used_count: Number(promotion.used_count),
+        };
+
+        const promotionDto: PromotionUsagePromotionDto = {
+          id: promotion.id,
+          name: promotion.name,
+          max_uses: maxUses,
+          max_uses_period: promotion.max_uses_period ?? null,
+          max_uses_window_started_at:
+            promotion.max_uses_window_started_at?.toISOString() ?? null,
+          used_count: Number(promotion.used_count),
+        };
+
+        return {
+          promotion: promotionDto,
+          window,
+          consumption,
+          total_redemptions: totalRedemptions,
+          buckets,
+          redemptions,
+        };
       },
     );
   }

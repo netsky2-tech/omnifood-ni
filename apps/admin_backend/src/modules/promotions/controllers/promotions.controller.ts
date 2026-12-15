@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UnauthorizedException,
   UseGuards,
   UseInterceptors,
@@ -13,6 +14,10 @@ import {
 import { PromotionsService } from '../services/promotions.service';
 import { CreatePromotionDto } from '../dto/create-promotion.dto';
 import { UpdatePromotionDto } from '../dto/update-promotion.dto';
+import {
+  PromotionUsageQueryDto,
+  PromotionUsageReportDto,
+} from '../dto/promotion-usage.dto';
 import { GetTenantId } from '../../../core/decorators/tenant.decorator';
 import { TenantInterceptor } from '../../../core/database/rls.interceptor';
 import { AuthGuard } from '../../identity/guards/auth.guard';
@@ -50,6 +55,26 @@ export class PromotionsController {
   @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER, UserRole.WAITER)
   async findOne(@Param('id') id: string, @GetTenantId() tenantId?: string) {
     return this.promotionsService.findOne(this.requireTenant(tenantId), id);
+  }
+
+  // Issue #1136 (S10, T4): the per-promotion usage report (canjes por
+  // período, ventas que usaron el convenio, consumo vs cupo). Read-only —
+  // the SAME read roles as `findOne` above — and the same `:id/<action>`
+  // route convention as `renew-window`. The service owns the tenant-scoped
+  // lookup (foreign tenant id = 404, no partial data) inside the same
+  // tenant-bound transaction shape as every other read.
+  @Get(':id/usage')
+  @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER, UserRole.WAITER)
+  async usage(
+    @Param('id') id: string,
+    @Query() query: PromotionUsageQueryDto,
+    @GetTenantId() tenantId?: string,
+  ): Promise<PromotionUsageReportDto> {
+    return this.promotionsService.getUsageReport(
+      this.requireTenant(tenantId),
+      id,
+      query,
+    );
   }
 
   @Post()
