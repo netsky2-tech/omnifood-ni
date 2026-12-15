@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -175,6 +176,10 @@ export class CustomersService {
           conversion_rate: 0.1,
           reason: dto.reason,
           actor_user_id: actorUserId ?? null,
+          // ck_loyalty_tx_v1_shape_residual (migration 1809750000000) requires
+          // an idempotency_key on every ledger row; the adjust path mints its
+          // own per adjustment.
+          idempotency_key: `adjust:${randomUUID()}`,
           origin: LoyaltyTransactionOrigin.CLOUD,
           occurred_at: now,
           recorded_at: now,

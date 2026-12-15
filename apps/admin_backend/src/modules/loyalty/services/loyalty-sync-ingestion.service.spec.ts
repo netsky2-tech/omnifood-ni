@@ -7,6 +7,8 @@ interface RecordedCall {
   dto: AppendLoyaltyTxDto;
 }
 
+const DEFAULT_RESOLVED_PROGRAM_ID = '399fcd4a-af1d-469a-b105-031f6dceb8d7';
+
 function ledgerRecord(returnValue: unknown = { id: 'tx-1' }) {
   const calls: RecordedCall[] = [];
   const appendTransaction = jest.fn().mockImplementation(async (dto) => {
@@ -33,7 +35,10 @@ function posRecord(overrides: Record<string, unknown> = {}) {
 
 function buildService(
   ledger: unknown,
-  resolution: LoyaltyProgramResolution = { programId: null, outcome: 'none' },
+  resolution: LoyaltyProgramResolution = {
+    programId: DEFAULT_RESOLVED_PROGRAM_ID,
+    outcome: 'resolved',
+  },
 ) {
   // Round-2 D-1: the constructor now takes the DataSource for the tenant-bound
   // program resolution; the unit tests stub the resolution directly.
@@ -62,7 +67,7 @@ describe('LoyaltySyncIngestionService', () => {
     expect(ledger.calls[0].dto).toMatchObject({
       tenantId: 'tenant-1',
       customerId: '0b8f6c1e-1111-4222-8333-444455556666',
-      loyaltyProgramId: undefined,
+      loyaltyProgramId: DEFAULT_RESOLVED_PROGRAM_ID,
       transactionType: 'earn',
       units: 12,
       ticketId: 'ticket-001',
@@ -164,7 +169,7 @@ describe('LoyaltySyncIngestionService', () => {
       expect(ledger.calls[0].dto.loyaltyProgramId).toBe('program-from-pos');
     });
 
-    it('zero ACTIVE programs keeps the legacy H2 path (program-less, accepted)', async () => {
+    it('zero ACTIVE programs FAILS a program-less EARN (the schema rejects it by design)', async () => {
       const ledger = ledgerRecord();
       const service = buildService(ledger, {
         programId: null,
@@ -173,6 +178,26 @@ describe('LoyaltySyncIngestionService', () => {
 
       const result = await service.ingestPointTransactions('tenant-1', [
         posRecord(),
+      ]);
+
+      expect(result.processed).toBe(0);
+      expect(result.failed).toBe(1);
+      expect(result.results[0]).toMatchObject({
+        status: 'FAILED',
+        code: 'PROGRAM_UNRESOLVED',
+      });
+      expect(ledger.calls).toHaveLength(0);
+    });
+
+    it('zero ACTIVE programs keeps the legacy H2 path for a program-less REDEEM', async () => {
+      const ledger = ledgerRecord();
+      const service = buildService(ledger, {
+        programId: null,
+        outcome: 'none',
+      });
+
+      const result = await service.ingestPointTransactions('tenant-1', [
+        posRecord({ transactionType: 'redeem', units: -3 }),
       ]);
 
       expect(result.processed).toBe(1);

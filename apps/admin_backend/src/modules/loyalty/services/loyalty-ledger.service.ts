@@ -1,4 +1,8 @@
-import { Injectable, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { runInTenantTransaction } from '../../../core/database/tenant-transaction';
@@ -33,7 +37,8 @@ function toLegacyPointTransactionType(
 export interface AppendLoyaltyTxDto {
   tenantId: string;
   customerId: string;
-  loyaltyProgramId: string;
+  /** Required for EARN rows (ck_loyalty_tx_type_semantics); optional otherwise. */
+  loyaltyProgramId?: string;
   ticketId?: string;
   rewardId?: string;
   transactionType: string;
@@ -173,14 +178,24 @@ export class LoyaltyLedgerService {
     }
 
     const now = new Date();
+    const declaredType = toLegacyPointTransactionType(dto.transactionType);
+    // Migrated ledger contract (ck_loyalty_tx_type_semantics, migration
+    // 1809650000000): an EARN row requires ticket_id AND loyalty_program_id.
+    // Fail closed with a readable domain error instead of letting the row
+    // reach the database and die on the CHECK.
+    if (declaredType === PointTransactionType.EARN && !dto.loyaltyProgramId) {
+      throw new BadRequestException(
+        'LOYALTY_EARN_REQUIRES_PROGRAM: an EARN ledger row requires loyalty_program_id',
+      );
+    }
     const tx = txRepo.create({
       tenant_id: dto.tenantId,
       customer_id: dto.customerId,
       loyalty_program_id: dto.loyaltyProgramId,
       ticket_id: dto.ticketId ?? null,
       reward_id: dto.rewardId ?? null,
-      transaction_type: toLegacyPointTransactionType(dto.transactionType),
-      type: toLegacyPointTransactionType(dto.transactionType),
+      transaction_type: declaredType,
+      type: declaredType,
       units: dto.units,
       points: dto.units ?? 0,
       reason: dto.reason ?? null,
@@ -201,12 +216,10 @@ export class LoyaltyLedgerService {
 
     const savedTx = await txRepo.save(tx);
 
-    // Batch 5 slice 5b (finding H2): legacy POS rows may arrive with no
-    // program attribution (LoyaltyEarningHandler writes
-    // loyalty_program_id = null). The projection is keyed by program
-    // (NOT NULL loyalty_program_id) and cannot hold a program-less
-    // balance, so a program-less ledger row records the movement
-    // without touching any projection.
+    // Batch 5 slice 5b (finding H2): a program-less REDEEM/ADJUST/REVERSAL
+    // still records the movement without touching any projection, which is
+    // keyed by program (NOT NULL loyalty_program_id). A program-less EARN never
+    // reaches this point: the contract guard above rejects it.
     if (dto.loyaltyProgramId) {
       await this.updateProjection(
         manager,

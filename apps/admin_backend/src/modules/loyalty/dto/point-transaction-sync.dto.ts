@@ -17,9 +17,11 @@ import { Type } from 'class-transformer';
  * entity payload built in `SyncService._buildLoyaltyPointTransactionPayload`.
  *
  * `loyaltyProgramId` is optional on purpose: legacy terminal rows (see
- * `LoyaltyEarningHandler`) carry no program attribution. Such records are
- * written to the ledger without a program projection (the projection is
- * keyed by program and cannot hold program-less balances).
+ * `LoyaltyEarningHandler`) carry no program attribution. The migrated ledger
+ * contract (`ck_loyalty_tx_type_semantics`) rejects a program-less EARN by
+ * design, so such records fail closed (PROGRAM_UNRESOLVED) while program-less
+ * REDEEM/ADJUST/REVERSAL rows are still written without a program projection
+ * (the projection is keyed by program and cannot hold program-less balances).
  */
 export class LoyaltyPointTransactionSyncItemDto {
   @IsString()
