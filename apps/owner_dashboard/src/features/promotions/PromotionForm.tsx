@@ -20,8 +20,14 @@ import {
   promotionFormSchema,
   dateInputValueToEpochMs,
   epochMsToDateInputValue,
+  maxUsesPeriodFormValueToDto,
+  maxUsesPeriodDtoToFormValue,
+  MAX_USES_PERIOD_FORM_VALUES,
+  MAX_USES_PERIOD_LABELS,
+  MAX_USES_PERIOD_HELP,
   type PromotionFormData,
   type PromotionFormInput,
+  type MaxUsesPeriodFormValue,
 } from './schema';
 import { type Promotion, PromotionType, PROMOTION_TYPE_LABELS } from '@/types/promotions';
 import type {
@@ -116,6 +122,8 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
       restriction_type: 'global',
       // Issue #947: the cap of uses starts unlimited (null), never 0.
       max_uses: null,
+      // Issue #1136 (S8): the window starts accumulated (no period).
+      max_uses_period: 'none' as MaxUsesPeriodFormValue,
     },
     mode: 'onChange',
   });
@@ -128,6 +136,8 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
   const watchedRestrictionType = form.watch('restriction_type');
   // Issue #947: the consumption hint reflects the cap currently in the form.
   const watchedMaxUses = form.watch('max_uses');
+  // Issue #1136 (S8): the window select drives its own help line.
+  const watchedMaxUsesPeriod = form.watch('max_uses_period');
 
   useEffect(() => {
     if (initialData) {
@@ -153,6 +163,9 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
         target_customer_id: initialData.target_customer_id || '',
         restriction_type: initialData.restriction_type || 'global',
         max_uses: initialData.max_uses ?? null,
+        // Issue #1136 (S8): the stored window maps to the form value —
+        // anything outside day/month (incl. null) reads as accumulated.
+        max_uses_period: maxUsesPeriodDtoToFormValue(initialData.max_uses_period),
       });
     }
   }, [initialData, form]);
@@ -182,6 +195,7 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
       start_date,
       end_date,
       max_uses,
+      max_uses_period,
       ...rest
     } = data;
     // Promo-fix: date inputs carry 'YYYY-MM-DD'; the backend's DTOs and
@@ -221,6 +235,9 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
           // Issue #947: the cap always travels on update — an explicit null
           // clears it (unlimited), same "clear" contract as the dates.
           max_uses: max_uses ?? null,
+          // Issue #1136 (S8): the window always travels on update too — an
+          // explicit null returns the promotion to the accumulated cap (D3).
+          max_uses_period: maxUsesPeriodFormValueToDto(max_uses_period),
         };
         await updatePromotion.mutateAsync({ id: initialData!.id, dto });
         toast({ variant: 'success', title: 'Promoción actualizada' });
@@ -239,6 +256,9 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
           // Issue #947: the cap travels on every create — null = ilimitado,
           // never 0 (the schema normalizes the empty input to null).
           max_uses: max_uses ?? null,
+          // Issue #1136 (S8): the window travels on every create too —
+          // null = acumulado (D3); anything else is day/month only.
+          max_uses_period: maxUsesPeriodFormValueToDto(max_uses_period),
           ...(start_date ? { start_date: dateInputValueToEpochMs(start_date) } : {}),
           ...(end_date ? { end_date: dateInputValueToEpochMs(end_date) } : {}),
           ...(target_category_id ? { target_category_id } : {}),
@@ -583,6 +603,51 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
                 {Number.isFinite(watchedMaxUses as number)
                   ? ` de ${watchedMaxUses}`
                   : ' (sin tope)'}
+              </p>
+            )}
+          </div>
+          <div>
+            {/* Issue #1136 (S8/S9): the usage-cap window. Radix Select on
+                purpose: the three form values are all non-empty, so the
+                Radix empty-string limitation of the category picker does
+                not apply here. */}
+            <Label htmlFor="max_uses_period">Ventana del Cupo</Label>
+            <Select
+              value={watchedMaxUsesPeriod ?? 'none'}
+              onValueChange={(value) => {
+                // Radix emits '' when its hidden native select has no
+                // matching option — same self-talk guard as the type
+                // picker above; '' is never a valid window value.
+                if (!value) return;
+                if (
+                  !(MAX_USES_PERIOD_FORM_VALUES as readonly string[]).includes(value)
+                ) {
+                  // Strict by contract: anything outside the three valid
+                  // values is ignored, never written into the form state.
+                  return;
+                }
+                form.setValue('max_uses_period', value as MaxUsesPeriodFormValue, {
+                  shouldValidate: true,
+                });
+              }}
+            >
+              <SelectTrigger id="max_uses_period" aria-label="Ventana del Cupo">
+                <SelectValue placeholder="Seleccione ventana" />
+              </SelectTrigger>
+              <SelectContent>
+                {MAX_USES_PERIOD_FORM_VALUES.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {MAX_USES_PERIOD_LABELS[value]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {MAX_USES_PERIOD_HELP[watchedMaxUsesPeriod ?? 'none']}
+            </p>
+            {form.formState.errors.max_uses_period && (
+              <p className="text-sm text-destructive mt-1">
+                {form.formState.errors.max_uses_period.message}
               </p>
             )}
           </div>

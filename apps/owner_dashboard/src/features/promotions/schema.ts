@@ -7,6 +7,55 @@ import { PromotionType } from '@/types/promotions';
 const CATEGORY_UUID_PATTERN =
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
+// ---------------------------------------------------------------------------
+// Issue #1136 (S8): the usage-cap window, exactly the three values the
+// backend DTO accepts. The form-level representation includes 'none' (the
+// accumulated cap, JSON null on the wire) because a Radix Select item value
+// cannot be null.
+// ---------------------------------------------------------------------------
+export const MAX_USES_PERIOD_FORM_VALUES = ['none', 'day', 'month'] as const;
+
+export type MaxUsesPeriodFormValue = (typeof MAX_USES_PERIOD_FORM_VALUES)[number];
+
+/** The UI label of each window option (backoffice Spanish, S9). */
+export const MAX_USES_PERIOD_LABELS: Record<MaxUsesPeriodFormValue, string> = {
+  none: 'Acumulado (sin período)',
+  day: 'Por día',
+  month: 'Por mes',
+};
+
+/** The visible help line explaining what each window means. */
+export const MAX_USES_PERIOD_HELP: Record<MaxUsesPeriodFormValue, string> = {
+  none:
+    'El tope cuenta TODOS los usos históricos de la promoción; al llegar al máximo hay que renovarlo desde la lista.',
+  day: 'El tope cuenta los usos del día en curso (hora de Nicaragua); al cambiar el día vuelve a 0 y se puede renovar desde la lista.',
+  month:
+    'El tope cuenta los usos del mes en curso (hora de Nicaragua); al cambiar el mes vuelve a 0 y se puede renovar desde la lista.',
+};
+
+/**
+ * Form value → DTO value: 'none' travels as a real JSON null (the
+ * accumulated cap of #947, D3); 'day'/'month' travel unchanged. This is the
+ * ONLY place the mapping lives, so the form can never emit a value outside
+ * the backend's @IsIn(['day','month']) | null contract.
+ */
+export function maxUsesPeriodFormValueToDto(
+  value: MaxUsesPeriodFormValue,
+): 'day' | 'month' | null {
+  return value === 'none' ? null : value;
+}
+
+/**
+ * Entity → form value: 'day'/'month' map to themselves; EVERYTHING else
+ * (null, undefined, or any unexpected wire value) maps to 'none' so an
+ * invalid period can never enter the form state either.
+ */
+export function maxUsesPeriodDtoToFormValue(
+  value: string | null | undefined,
+): MaxUsesPeriodFormValue {
+  return value === 'day' || value === 'month' ? value : 'none';
+}
+
 export const promotionFormSchema = z.object({
   name: z.string().min(1, 'El nombre es requerido').max(100, 'Máximo 100 caracteres'),
   type: z.nativeEnum(PromotionType, { required_error: 'Seleccione un tipo de promoción' }),
@@ -64,6 +113,22 @@ export const promotionFormSchema = z.object({
       .min(1, 'El máximo de usos debe ser al menos 1')
       .nullable(),
   ),
+  // Issue #1136 (S8): ventana del cupo. The form carries the UI value
+  // ('none' = acumulado, sin período) because Radix Select cannot render a
+  // JSON null; the DTO conversion lives in maxUsesPeriodFormValueToDto so
+  // the wire always receives 'day'/'month' or a real null. STRICT on
+  // purpose: the enum has exactly these three members, so any other value
+  // (whitespace, 'weekly', a forged select option) is rejected by zod and
+  // can never leave the form — matching the backend @IsIn(['day','month'])
+  // 400 contract one layer earlier. Absent (legacy payloads, schema-level
+  // safeParse callers) defaults to the accumulated cap.
+  max_uses_period: z
+    .enum(MAX_USES_PERIOD_FORM_VALUES, {
+      errorMap: () => ({
+        message: 'Seleccione una ventana de cupo válida (acumulado, día o mes)',
+      }),
+    })
+    .default('none'),
   days_of_week: z.array(z.string()).optional(),
   start_time: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, 'Formato HH:MM').optional().or(z.literal('')),
   end_time: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, 'Formato HH:MM').optional().or(z.literal('')),
