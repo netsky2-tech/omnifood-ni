@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { UnauthorizedException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { createMigrationBuiltSchemaFixture } from '../../../../test/support/migration-built-schema.helper';
 import { LoyaltyProgramBackfillService } from './loyalty-program-backfill.service';
 import { LoyaltyLedgerService } from './loyalty-ledger.service';
 import { LoyaltySyncIngestionService } from './loyalty-sync-ingestion.service';
@@ -38,95 +39,58 @@ interface TenantFixture {
   customers: Array<{ customerId: string; programIds: string[] }>;
 }
 
-async function createTestHarness() {
-  const schema = `loyalty_backfill_test_${randomUUID().replace(/-/g, '')}`;
-  const bootstrap = new DataSource({ type: 'postgres', ...postgresConnection });
+async function createTestHarness(actorUserId: string) {
+  // Schema comes from the real migration set (issue #955): no hand-copied
+  // CREATE TABLE. The suite names the tables it depends on and the helper
+  // fails in setup if a migration stops creating them.
+  const fixture = await createMigrationBuiltSchemaFixture({
+    requiredTables: [
+      'tenants',
+      'customers',
+      'loyalty_programs',
+      'loyalty_rewards',
+      'customer_point_transactions',
+      'customer_loyalty_account_projection',
+      'users',
+      'audit_logs',
+      'security_profiles',
+    ],
+  });
+  const schema = fixture.schema;
+  const bootstrap = new DataSource({
+    type: 'postgres',
+    ...postgresConnection,
+    schema,
+    extra: {
+      max: 2,
+      allowExitOnIdle: true,
+      options: `-c search_path=${schema},public`,
+    },
+  });
   await bootstrap.initialize();
-  await bootstrap.query(`CREATE SCHEMA "${schema}"`);
 
-  await bootstrap.query(`CREATE TABLE "${schema}".tenants (
-    id text PRIMARY KEY, name text NOT NULL, is_active boolean DEFAULT true,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".customers (
-    id uuid PRIMARY KEY, tenant_id text NOT NULL, name text NOT NULL,
-    tax_id text, phone text, email text, customer_type text, address text,
-    points_balance numeric(12,2) DEFAULT 0.0, is_active boolean DEFAULT true,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".loyalty_programs (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-    program_type text NOT NULL, status text NOT NULL DEFAULT 'DRAFT',
-    starts_at timestamptz, ends_at timestamptz,
-    earning_rule jsonb NOT NULL DEFAULT '{}', eligibility_rule jsonb NOT NULL DEFAULT '{}',
-    config_version int NOT NULL DEFAULT 1,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".customer_point_transactions (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, customer_id uuid NOT NULL,
-    loyalty_program_id uuid, ticket_id text, invoice_id text, reward_id uuid,
-    transaction_type text, units int, reversal_of_transaction_id uuid,
-    idempotency_key text, source_event_id text, actor_user_id uuid,
-    branch_id text, terminal_id text, program_version int, reward_version int,
-    commercial_snapshot jsonb, origin text, occurred_at timestamptz, recorded_at timestamptz,
-    legacy_imported boolean DEFAULT false,
-    type text DEFAULT 'earn', points numeric(12,2) DEFAULT 0.0,
-    balance_after numeric(12,2) DEFAULT 0.0, conversion_rate numeric(8,4) DEFAULT 0.1,
-    reason text, created_at timestamptz DEFAULT now()
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".customer_loyalty_account_projection (
-    tenant_id text NOT NULL, customer_id uuid NOT NULL, loyalty_program_id uuid NOT NULL,
-    balance_units int NOT NULL DEFAULT 0, last_transaction_id uuid,
-    projection_version int NOT NULL DEFAULT 0, recomputed_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (tenant_id, customer_id, loyalty_program_id)
-  )`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".reward_definitions (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), loyalty_program_id uuid NOT NULL,
-    tenant_id text NOT NULL, name text NOT NULL, reward_type text NOT NULL,
-    points_required int NOT NULL, status text NOT NULL DEFAULT 'DRAFT',
-    config_version int NOT NULL DEFAULT 1, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
-
-  // Pre-migration-shape audit_logs (uuid id, hash-chain columns defaulted) —
-  // mirrors the production columns the AuditLog entity maps to, INCLUDING the
-  // partial unique stream index: without it this suite silently accepted two
-  // sequence-0 rows in one stream that production's index would reject.
-  await bootstrap.query(`CREATE TABLE "${schema}".audit_logs (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id text NOT NULL,
-    user_id uuid NOT NULL,
-    action varchar NOT NULL,
-    target_type varchar,
-    target_id varchar,
-    device_id varchar NOT NULL DEFAULT 'BACKOFFICE',
-    sequence_no integer NOT NULL DEFAULT 0,
-    prev_hash varchar NOT NULL DEFAULT 'GENESIS',
-    entry_hash varchar NOT NULL DEFAULT 'GENESIS',
-    metodo_autorizacion varchar,
-    usuario_autorizador_id uuid,
-    timestamp timestamptz NOT NULL DEFAULT now(),
-    metadata jsonb,
-    forensic_status varchar(32) NOT NULL DEFAULT 'ACTIVE',
-    hash_version varchar
-  )`);
-  await bootstrap.query(`CREATE UNIQUE INDEX "uq_audit_stream_sequence_active"
-    ON "${schema}".audit_logs (tenant_id, device_id, user_id, sequence_no)
-    WHERE forensic_status = 'ACTIVE'`);
-
-  await bootstrap.query(`CREATE TABLE "${schema}".users (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text,
-    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-  )`);
+  // The migrated audit_logs carries a real FK to users (user_id NOT NULL),
+  // so the backfill actor needs a persisted user row; the user in turn needs
+  // its tenant row (users.tenant_id FK).
+  const actorTenantId = randomUUID();
+  await bootstrap.query(
+    `INSERT INTO "${schema}".tenants (id, name, slug) VALUES ($1, $2, $3)`,
+    [actorTenantId, 'Backfill Actor Tenant', 'backfill-actor-tenant'],
+  );
+  await bootstrap.query(
+    `INSERT INTO "${schema}".users (id, tenant_id, name, role) VALUES ($1, $2, $3, 'OWNER')`,
+    [actorUserId, actorTenantId, 'Backfill Actor'],
+  );
 
   const dataSource = new DataSource({
     type: 'postgres',
     ...postgresConnection,
     schema,
+    extra: {
+      max: 2,
+      allowExitOnIdle: true,
+      options: `-c search_path=${schema},public`,
+    },
     entities: [
       LoyaltyProgram,
       RewardDefinition,
@@ -162,15 +126,18 @@ async function createTestHarness() {
   ): Promise<TenantFixture> => {
     const { tenantId } = options;
     await bootstrap.query(
-      `INSERT INTO "${schema}".tenants (id, name) VALUES ($1, $2)`,
-      [tenantId, `Tenant ${tenantId}`],
+      `INSERT INTO "${schema}".tenants (id, name, slug) VALUES ($1, $2, $3)`,
+      [tenantId, `Tenant ${tenantId}`, `t-${tenantId}`],
     );
 
     const programIds: string[] = [];
     for (let i = 0; i < options.activeProgramCount; i += 1) {
+      // earning_rule/eligibility_rule are jsonb NOT NULL with no DB default
+      // in the migrated schema, so the raw fixture insert supplies them.
       const inserted = await bootstrap.query(
         `INSERT INTO "${schema}".loyalty_programs
-         (tenant_id, name, program_type, status) VALUES ($1, $2, 'SPEND_POINTS', 'ACTIVE')
+         (tenant_id, name, program_type, status, earning_rule, eligibility_rule)
+         VALUES ($1, $2, 'SPEND_POINTS', 'ACTIVE', '{}', '{}')
          RETURNING id`,
         [tenantId, `Program ${i + 1} (${tenantId})`],
       );
@@ -185,19 +152,37 @@ async function createTestHarness() {
          VALUES ($1, $2, $3, 0.0)`,
         [customerId, tenantId, `Customer ${customerId}`],
       );
-      for (const tx of txs) {
+      for (let i = 0; i < txs.length; i += 1) {
+        const tx = txs[i];
+        // The migrated ledger CHECKs (1809650000000 / 1809750000000) forbid a
+        // program-less EARN: every row needs a non-null idempotency_key and
+        // EARN rows must carry loyalty_program_id. The rows under test must
+        // keep loyalty_program_id NULL (they are the rows being backfilled),
+        // so the unassigned legacy movements are seeded as legacy ADJUST rows
+        // ('adjust' is the only transaction_type whose migrated semantics
+        // allow a NULL loyalty_program_id), each with the units/points the
+        // backfill assertions expect.
         await bootstrap.query(
           `INSERT INTO "${schema}".customer_point_transactions
-           (id, tenant_id, customer_id, type, units, points, balance_after, conversion_rate, created_at)
-           VALUES (gen_random_uuid(), $1, $2, 'earn', $3, $4, 0.0, 0.1, now())`,
-          [tenantId, customerId, tx.units, tx.points],
+           (tenant_id, customer_id, type, transaction_type, units, points, reason,
+            actor_user_id, idempotency_key, created_at)
+           VALUES ($1, $2, 'adjust', 'adjust', $3, $4, 'Legacy import',
+                   gen_random_uuid(), $5, now())`,
+          [
+            tenantId,
+            customerId,
+            tx.units,
+            tx.points,
+            `legacy-backfill:${tenantId}:${customerId}:${i}`,
+          ],
         );
       }
       if (customerFixture.projectionProgramId) {
+        // recomputed_at is NOT NULL with no DB default in the migrated schema.
         await bootstrap.query(
           `INSERT INTO "${schema}".customer_loyalty_account_projection
-           (tenant_id, customer_id, loyalty_program_id, balance_units)
-           VALUES ($1, $2, $3, 0)`,
+           (tenant_id, customer_id, loyalty_program_id, balance_units, recomputed_at)
+           VALUES ($1, $2, $3, 0, now())`,
           [tenantId, customerId, customerFixture.projectionProgramId],
         );
       }
@@ -217,13 +202,15 @@ async function createTestHarness() {
     setupTenant,
     destroy: async () => {
       await dataSource.destroy();
-      await bootstrap.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       await bootstrap.destroy();
+      await fixture.close();
     },
   };
 }
 
 describe('LoyaltyProgramBackfillService (db)', () => {
+  jest.setTimeout(180000);
+
   let harness: Awaited<ReturnType<typeof createTestHarness>>;
   const actorUserId = randomUUID();
 
@@ -237,7 +224,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
       .getCount();
 
   beforeAll(async () => {
-    harness = await createTestHarness();
+    harness = await createTestHarness(actorUserId);
   });
 
   afterAll(async () => {
@@ -246,7 +233,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
 
   describe('commitBackfill', () => {
     it('attributes NULL rows to the single ACTIVE program and rebuilds the projection and balance', async () => {
-      const tenantId = `tenant-commit-1-${randomUUID()}`;
+      const tenantId = randomUUID();
       const customerId = randomUUID();
       const fixture = await harness.setupTenant({
         tenantId,
@@ -303,7 +290,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
     });
 
     it('with 2 ACTIVE programs and no disambiguating projection: rows untouched, customer reported PROGRAM_UNRESOLVED', async () => {
-      const tenantId = `tenant-ambiguous-${randomUUID()}`;
+      const tenantId = randomUUID();
       const customerId = randomUUID();
       await harness.setupTenant({
         tenantId,
@@ -343,7 +330,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
     });
 
     it('with 2 ACTIVE programs but an existing customer projection: resolves to the projected program', async () => {
-      const tenantId = `tenant-disambig-${randomUUID()}`;
+      const tenantId = randomUUID();
       const customerId = randomUUID();
       const fixture = await harness.setupTenant({
         tenantId,
@@ -394,7 +381,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
     });
 
     it('with 0 ACTIVE programs: rows untouched, outcome none (not a failure)', async () => {
-      const tenantId = `tenant-none-${randomUUID()}`;
+      const tenantId = randomUUID();
       const customerId = randomUUID();
       await harness.setupTenant({
         tenantId,
@@ -423,7 +410,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
     });
 
     it('is idempotent: a second commit attributes 0 and leaves balances unchanged', async () => {
-      const tenantId = `tenant-idempotent-${randomUUID()}`;
+      const tenantId = randomUUID();
       const customerId = randomUUID();
       const fixture = await harness.setupTenant({
         tenantId,
@@ -467,7 +454,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
     });
 
     it('respects batchSize, scanning customers in deterministic customer_id order', async () => {
-      const tenantId = `tenant-batch-${randomUUID()}`;
+      const tenantId = randomUUID();
       await harness.setupTenant({
         tenantId,
         activeProgramCount: 1,
@@ -490,7 +477,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
     });
 
     it('writes exactly one AuditLog row for the whole commit with the counts', async () => {
-      const tenantId = `tenant-audit-${randomUUID()}`;
+      const tenantId = randomUUID();
       const customerId = randomUUID();
       await harness.setupTenant({
         tenantId,
@@ -528,7 +515,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
       // written with the sequence default (0) collide on the SECOND commit
       // by the same owner actor. The writer must allocate the next sequence
       // like audit-trail.service does.
-      const tenantId = `tenant-audit-seq-${randomUUID()}`;
+      const tenantId = randomUUID();
       const customerId = randomUUID();
       await harness.setupTenant({
         tenantId,
@@ -557,7 +544,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
     });
 
     it('fails closed without writing anything when the actor user id is missing', async () => {
-      const tenantId = `tenant-no-actor-${randomUUID()}`;
+      const tenantId = randomUUID();
       const customerId = randomUUID();
       await harness.setupTenant({
         tenantId,
@@ -580,7 +567,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
 
   describe('previewBackfill', () => {
     it('reports the plan without writing anything', async () => {
-      const tenantId = `tenant-preview-${randomUUID()}`;
+      const tenantId = randomUUID();
       const customerId = randomUUID();
       await harness.setupTenant({
         tenantId,
@@ -614,7 +601,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
     });
 
     it('reports ambiguous and none outcomes without writing', async () => {
-      const ambiguousTenant = `tenant-preview-amb-${randomUUID()}`;
+      const ambiguousTenant = randomUUID();
       const ambiguousCustomer = randomUUID();
       await harness.setupTenant({
         tenantId: ambiguousTenant,
@@ -623,7 +610,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
           { customerId: ambiguousCustomer, txs: [{ units: 5, points: 5 }] },
         ],
       });
-      const noneTenant = `tenant-preview-none-${randomUUID()}`;
+      const noneTenant = randomUUID();
       const noneCustomer = randomUUID();
       await harness.setupTenant({
         tenantId: noneTenant,
@@ -656,7 +643,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
     it('exposes per-customer unassigned row counts in the report', async () => {
       // Two customers: one with 3 NULL rows, one with 1. The operator needs
       // the per-customer impact before committing, not just the aggregate.
-      const tenantId = `tenant-preview-counts-${randomUUID()}`;
+      const tenantId = randomUUID();
       const heavyCustomer = randomUUID();
       const lightCustomer = randomUUID();
       await harness.setupTenant({
@@ -701,7 +688,7 @@ describe('LoyaltyProgramBackfillService (db)', () => {
     });
 
     it('commitBackfill also reports the scanned customers with their counts', async () => {
-      const tenantId = `tenant-commit-counts-${randomUUID()}`;
+      const tenantId = randomUUID();
       const customerId = randomUUID();
       await harness.setupTenant({
         tenantId,

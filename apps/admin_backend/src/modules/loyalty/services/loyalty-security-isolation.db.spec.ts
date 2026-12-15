@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { DataSource, Repository } from 'typeorm';
 import { NotFoundException } from '@nestjs/common';
+import { createMigrationBuiltSchemaFixture } from '../../../../test/support/migration-built-schema.helper';
 import { LoyaltyService } from './loyalty.service';
 import { LoyaltyLedgerService } from './loyalty-ledger.service';
 import { RedemptionService } from './redemption.service';
@@ -29,6 +30,9 @@ const postgresConnection = {
 };
 
 describe('LV1.7D — Security & Two-Tenant Isolation (Real PostgreSQL)', () => {
+  jest.setTimeout(180000);
+
+  let fixture: Awaited<ReturnType<typeof createMigrationBuiltSchemaFixture>>;
   let dataSource: DataSource;
   let schema: string;
   let ledgerService: LoyaltyLedgerService;
@@ -42,8 +46,10 @@ describe('LV1.7D — Security & Two-Tenant Isolation (Real PostgreSQL)', () => {
   let custRepo: Repository<Customer>;
   let tenantRepo: Repository<Tenant>;
 
-  const tenantA = 'tenant-security-alpha';
-  const tenantB = 'tenant-security-beta';
+  // Migrated schema uses real uuid columns for tenant ids: identities shared
+  // by seeding and every assertion.
+  const tenantA = randomUUID();
+  const tenantB = randomUUID();
 
   let customerAId: string;
   let customerBId: string;
@@ -53,81 +59,42 @@ describe('LV1.7D — Security & Two-Tenant Isolation (Real PostgreSQL)', () => {
   let rewardBId: string;
 
   beforeAll(async () => {
-    schema = `loyalty_security_${randomUUID().replace(/-/g, '')}`;
+    // Schema comes from the real migration set (issue #955): no hand-copied
+    // CREATE TABLE. The suite names the tables it depends on and the helper
+    // fails in setup if a migration stops creating them.
+    fixture = await createMigrationBuiltSchemaFixture({
+      requiredTables: [
+        'tenants',
+        'customers',
+        'loyalty_programs',
+        'loyalty_rewards',
+        'customer_point_transactions',
+        'customer_loyalty_account_projection',
+      ],
+    });
+    schema = fixture.schema;
     const bootstrap = new DataSource({
       type: 'postgres',
       ...postgresConnection,
+      schema,
+      extra: {
+        max: 2,
+        allowExitOnIdle: true,
+        options: `-c search_path=${schema},public`,
+      },
     });
     await bootstrap.initialize();
-    await bootstrap.query(`CREATE SCHEMA "${schema}"`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".tenants (
-      id text PRIMARY KEY, name text NOT NULL, slug text NOT NULL, ruc text,
-      phone text, email text, address text, is_active boolean DEFAULT true,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".customers (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-      tax_id text, phone text, email text, customer_type text, address text, customer_code text,
-      points_balance numeric(12,2) DEFAULT 0.0, is_active boolean DEFAULT true,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(),
-      CONSTRAINT fk_customer_tenant FOREIGN KEY (tenant_id) REFERENCES "${schema}".tenants(id)
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".loyalty_programs (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, name text NOT NULL,
-      program_type text NOT NULL, status text NOT NULL DEFAULT 'DRAFT',
-      starts_at timestamptz, ends_at timestamptz,
-      earning_rule jsonb NOT NULL DEFAULT '{}', eligibility_rule jsonb NOT NULL DEFAULT '{}',
-      config_version int NOT NULL DEFAULT 1,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(),
-      CONSTRAINT fk_program_tenant FOREIGN KEY (tenant_id) REFERENCES "${schema}".tenants(id)
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".loyalty_rewards (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), loyalty_program_id uuid NOT NULL,
-      tenant_id text NOT NULL, name text NOT NULL, description text, reward_type text NOT NULL,
-      cost_units int NOT NULL, benefit_config jsonb NOT NULL DEFAULT '{}',
-      status text NOT NULL DEFAULT 'DRAFT', presentation_order int NOT NULL DEFAULT 0,
-      config_version int NOT NULL DEFAULT 1,
-      starts_at timestamptz, ends_at timestamptz,
-      created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(),
-      CONSTRAINT fk_reward_tenant FOREIGN KEY (tenant_id) REFERENCES "${schema}".tenants(id),
-      CONSTRAINT fk_reward_program FOREIGN KEY (loyalty_program_id) REFERENCES "${schema}".loyalty_programs(id)
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".customer_point_transactions (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id text NOT NULL, customer_id uuid NOT NULL,
-      loyalty_program_id uuid, ticket_id text, invoice_id text, reward_id uuid,
-      transaction_type text, units int, reversal_of_transaction_id uuid,
-      idempotency_key text, source_event_id text, actor_user_id uuid,
-      branch_id text, terminal_id text, program_version int, reward_version int,
-      commercial_snapshot jsonb, origin text, occurred_at timestamptz, recorded_at timestamptz,
-      legacy_imported boolean DEFAULT false,
-      type text DEFAULT 'earn', points numeric(12,2) DEFAULT 0.0,
-      balance_after numeric(12,2) DEFAULT 0.0, conversion_rate numeric(8,4) DEFAULT 0.1,
-      reason text, created_at timestamptz DEFAULT now(),
-      CONSTRAINT fk_cpt_tenant FOREIGN KEY (tenant_id) REFERENCES "${schema}".tenants(id),
-      CONSTRAINT fk_cpt_customer FOREIGN KEY (customer_id) REFERENCES "${schema}".customers(id)
-    )`);
-
-    await bootstrap.query(`CREATE TABLE "${schema}".customer_loyalty_account_projection (
-      tenant_id text NOT NULL, customer_id uuid NOT NULL, loyalty_program_id uuid NOT NULL,
-      balance_units int NOT NULL DEFAULT 0, last_transaction_id uuid,
-      projection_version int NOT NULL DEFAULT 0, recomputed_at timestamptz NOT NULL DEFAULT now(),
-      PRIMARY KEY (tenant_id, customer_id, loyalty_program_id),
-      CONSTRAINT fk_proj_tenant FOREIGN KEY (tenant_id) REFERENCES "${schema}".tenants(id),
-      CONSTRAINT fk_proj_customer FOREIGN KEY (customer_id) REFERENCES "${schema}".customers(id),
-      CONSTRAINT fk_proj_program FOREIGN KEY (loyalty_program_id) REFERENCES "${schema}".loyalty_programs(id)
-    )`);
-
     await bootstrap.destroy();
 
     dataSource = new DataSource({
       type: 'postgres',
       ...postgresConnection,
       schema,
+      extra: {
+        max: 2,
+        allowExitOnIdle: true,
+        options: `-c search_path=${schema},public`,
+      },
       entities: [
         Tenant,
         Customer,
@@ -241,11 +208,14 @@ describe('LV1.7D — Security & Two-Tenant Isolation (Real PostgreSQL)', () => {
     });
     rewardBId = rB.id;
 
-    // Seed ledger & projection for Alpha
+    // Seed ledger & projection for Alpha (the migrated EARN CHECK requires a
+    // ticket_id; enriched to satisfy the real constraint without changing the
+    // isolation assertions).
     await ledgerService.appendTransaction({
       tenantId: tenantA,
       customerId: customerAId,
       loyaltyProgramId: programAId,
+      ticketId: 'seed-earn-alpha',
       transactionType: 'EARN',
       units: 100,
       idempotencyKey: `init:${tenantA}:${customerAId}`,
@@ -258,6 +228,7 @@ describe('LV1.7D — Security & Two-Tenant Isolation (Real PostgreSQL)', () => {
       tenantId: tenantB,
       customerId: customerBId,
       loyaltyProgramId: programBId,
+      ticketId: 'seed-earn-beta',
       transactionType: 'EARN',
       units: 50,
       idempotencyKey: `init:${tenantB}:${customerBId}`,
@@ -268,9 +239,9 @@ describe('LV1.7D — Security & Two-Tenant Isolation (Real PostgreSQL)', () => {
 
   afterAll(async () => {
     if (dataSource?.isInitialized) {
-      await dataSource.query(`DROP SCHEMA "${schema}" CASCADE`);
       await dataSource.destroy();
     }
+    await fixture?.close();
   });
 
   describe('AV-17: Tenant Isolation — Cross-Tenant Query & Write Blocking', () => {
@@ -360,14 +331,21 @@ describe('LV1.7D — Security & Two-Tenant Isolation (Real PostgreSQL)', () => {
       expect(projB).toBeNull();
     });
 
-    it('DB rejects creating projection referencing non-existent tenant/customer combination', async () => {
-      const fakeId = randomUUID();
+    // The hand-written DDL declared fk_proj_tenant/fk_proj_customer constraints
+    // that the migrated schema never had: 1759000000004-CreateBootstrapLoyaltyTables
+    // creates customer_loyalty_account_projection with a FK to loyalty_programs
+    // only. Customers are deliberately not referenced — an offline POS can push
+    // ledger movements for a customer that does not exist in the cloud yet, and
+    // the projection row is written for it. What production DOES enforce on this
+    // table is the program foreign key; that is the constraint this case pins.
+    it('DB rejects creating projection referencing a non-existent loyalty program', async () => {
+      const fakeProgramId = randomUUID();
       await expect(
         dataSource.query(
-          `INSERT INTO "${schema}".customer_loyalty_account_projection 
-           (tenant_id, customer_id, loyalty_program_id, balance_units, projection_version)
-           VALUES ($1, $2, $3, 10, 1)`,
-          [tenantA, fakeId, programAId],
+          `INSERT INTO "${schema}".customer_loyalty_account_projection
+           (tenant_id, customer_id, loyalty_program_id, balance_units, projection_version, recomputed_at)
+           VALUES ($1, $2, $3, 10, 1, now())`,
+          [tenantA, customerAId, fakeProgramId],
         ),
       ).rejects.toThrow(/foreign key|violates foreign key constraint/i);
     });
