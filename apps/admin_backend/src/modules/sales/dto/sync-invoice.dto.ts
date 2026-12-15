@@ -634,4 +634,20 @@ export class SyncInvoiceDto {
   @IsArray()
   @IsString({ each: true })
   appliedPromotionCodes?: string[];
+
+  // Issue #1132 (opción B): ids de las promociones aplicadas cuya
+  // trazabilidad de uso NO pasa por un código portador (convenios
+  // `customer` y promociones `global`). Opcional y omitido por el POS
+  // cuando no aplicó ninguna — MISMA regla que `appliedPromotionCodes` —
+  // así que los payloads ya receipted conservan su hash: una clave
+  // ausente no cambia el `stableStringify` del payload completo. El
+  // backend incrementa `used_count` con un UPDATE condicional
+  // tenant-scoped por `id IN (…)`, sin filtro de `restriction_type`, con
+  // el mismo gate atómico de `max_uses`. Igual que en los códigos, no se
+  // añade validación uuid más estricta: la ausencia o un id desconocido
+  // no pueden hacer fallar la venta ya receipted (offline-first).
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  appliedPromotionIds?: string[];
 }
