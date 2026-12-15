@@ -61,6 +61,14 @@ Feature: `promotions-redemptions-1136`. Cierra las dos brechas residuales de #94
 - **S15** (compuerta de cierre, AGENTS.md): «Every feature ships with the three layers above
   covered, or with the missing layer declared» / «A task whose layer is `no` is NOT done: it stays
   open, and the gap is named in the report — never omitted.»
+- **S17** (follow-up 1, decisión del humano tras los advisories): el consumo de cupo (gate y
+  reporte) se cuenta sólo sobre facturas **vigentes**: un canje de una factura anulada
+  (`invoices.is_canceled = true`) **no consume cupo ni cuenta como consumo**; el libro
+  `promotion_redemptions` sigue append-only y conserva la fila histórica, que el reporte expone con
+  `invoice_is_canceled`.
+- **S18** (follow-up 2): `sync-batch.dto.ts` valida `sourceSequence` como entero (`@IsInt`) — el
+  recibo y el libro lo guardan en `bigint`, así que un valor fraccionario hoy pasa la validación y
+  falla al castear.
 - **S16** (selección del humano): se implementa **la opción C** — tabla `promotion_redemptions`,
   ventanas de cupo por período con renovación auditable, y reportes de canjes.
 
@@ -127,6 +135,7 @@ Feature: `promotions-redemptions-1136`. Cierra las dos brechas residuales de #94
 - T7 — Pruebas reales por capa y matriz E2E actualizada con conteos observados. Specs: S13, S15. Route: inline. Commit: slice de este documento
 - T8 — Verificación independiente (`gentle-ai-verify`): items 1, 3 y 4. Specs: S13. Route: verifier. Resultado: item 1 PASS, item 4 PASS, item 3 FAIL→PASS tras fix `f63ece0d` (rebase de `e73970ad`); S4–S11 MET. Commit del fix: `f63ece0d`
 - T9 — Dispositivo físico S23: APK de integración + taps reales. Specs: S12, S15. Route: worker. Commit: `346a1b83`
+- T10 — Follow-ups (rama `fix/1136-followups`): consumo sólo sobre facturas vigentes (gate por período, `used_count` re-derivado, decremento en acumulado al anular, reporte con `invoice_is_canceled`, espejo local del POS con `is_canceled = 0`) + `@IsInt()` en `sourceSequence`. Specs: S17, S18. Route: worker (padre: codegen Floor + verificación). Commits: `7ac750e0` + fix `f3956671` (anulación del backoffice)
 
 ## Slices de commit (rama `feat/1136-promotions-redemptions`)
 
@@ -154,6 +163,14 @@ PRs encadenados por slice) queda a decisión del humano.
 - L3: "Procede, y cuando toque  la publicacion haces PRs encadenados"
 - D8 (decisión del humano, L3): la forma de entrega es **PRs encadenados** (stacked-to-main) por
   slice, como en #947/#1132 — no un PR único.
+- D10 (follow-ups, decisión del humano L4): «el cupo se consume por canjes de facturas vigentes».
+  El libro no se toca (append-only): el gate por período y el reporte cuentan con `JOIN invoices`
+  filtrando `is_canceled = false`; en modo acumulado (`max_uses_period IS NULL`) la anulación que
+  transiciona la factura a anulada decrementa `used_count` en la cantidad de canjes de esa factura
+  (`GREATEST(..., 0)`), y en modo período re-deriva `used_count` del conteo vigente; ambas
+  ajustan una sola vez (sólo si la factura no estaba ya anulada antes del apply). El espejo local
+  del POS agrega `is_canceled = 0` a la consulta de ventana. Además `sourceSequence` pasa a
+  `@IsInt()`.
 - D9 (T5, semántica offline de S12 — documentada en `promotions_engine.dart` y `sale_view_model.dart`):
   el POS espeja `max_uses_period` y `max_uses_window_started_at` del delta de sync y evalúa el cupo
   contra el conteo de facturas LOCALES dentro de la ventana vigente (`invoices.created_at >=
@@ -164,7 +181,9 @@ PRs encadenados por slice) queda a decisión del humano.
   el backend por cupo se **acepta igual** y **no registra canje** (no hay fila en
   `promotion_redemptions` ni incremento), y esa diferencia se ve en `GET /promotions/:id/usage
   (consumo vs cupo), nunca como un fallo de sincronización. El conteo local no filtra facturas
-  anuladas porque el libro del backend tampoco las quita: el canje de una venta anulada permanece.
+  anuladas porque el libro del backend tampoco las quita: el canje de una venta anulada permanece
+  en el libro — **actualizado por D10/S17**: desde los follow-ups la anulada no consume cupo ni
+  cuenta como consumo, y el espejo local filtra `is_canceled = 0`.
 - D1..D7 (ver «Decisiones de diseño»).
 - E2 (T2, observado por el padre): `recordPromotionRedemptions` reemplaza los dos UPDATE agregados
   de #946/#947 y #1132 en `applyExpectedRecord`: resuelve las promociones aplicadas con las dos
@@ -192,6 +211,30 @@ PRs encadenados por slice) queda a decisión del humano.
   reproducido). Suites: e2e de promociones 6 suites 51/51, db specs 6/6, unit 168/168. Items 1 y 4
   PASS sin cambios; S4–S11 y S13 MET; advisory `source_sequence bigint` documentado y aceptado.
   Scratch del verifier borrado por el padre.
+- L4: "Hagamoslo ambos para ya dejar limpia la feat y poder avanzar a otra."
+- E10 (T10 follow-ups, observado por el padre): `void-quota-1136.db.e2e-spec.ts` **7/7** (venta/venta
+  bloqueada → `SALE_CANCEL` real por `/v1/sync/batch` → fila del libro intacta, `used_count`
+  re-derivado a 0, la venta bloqueada entra; acumulada 2→1 con libro intacto; replay del cancel →
+  `DUPLICATE` sin doble decremento; re-apply con key nueva sobre ya anulada → no-op; reporte: consumo y
+  buckets excluyen la anulada, la lista la conserva con `invoice_is_canceled: true`, `total_redemptions`
+  no baja; `sourceSequence` 5.5 → 400 sin persistir). Regresiones de promociones **51/51** (6 suites)
+  y unit **250/250**. POS: `app_database.g.dart` regenerado con `flutter pub run build_runner build
+  --delete-conflicting-outputs` (25 outputs, sólo cambió el g.dart), tests de ventana y flujo
+  **28/28**, `promotions_engine` + `sync_service` **191/191**, `flutter analyze` limpio. `tsc --noEmit`
+  y eslint limpios en backend.
+- E11 (T10, verificación independiente): S18 PASS; item 3 PASS en el camino de sync; item 4 PASS
+  (rewind en la misma SERIALIZABLE, single-fire en la transición, replay DUPLICATE, libro intacto,
+  clamp); **S17 FAIL con 1 blocker**: la anulación administrativa del backoffice
+  (`POST /sales/admin/invoices/:id/void` → `voidAdminInvoice`, `invoices.service.ts:647`) también
+  pone `is_canceled = true` pero no llamaba al rewind, así que en modo acumulado el cupo no se
+  liberaba por esa vía (reproducido con probe P1: `used_count` quedaba en 1 y la venta siguiente
+  bloqueada). **Fix f3956671**: `voidAdminInvoice` llama a `rewindPromotionQuotaForVoidedInvoice`
+  dentro de su transacción; test durable nuevo
+  `test/promotions/void-admin-quota-1136.db.e2e-spec.ts` (5/5: P1 acumulada, P2 período, S18
+  entero/400, P9 anulada no acuña canjes; `void-quota` 7/7). Advisories del verifier: (a)
+  re-publicar una SALE con `isCanceled:false` sobre una factura ya anulada la revive (comportamiento
+  preexistente del apply, ajeno a #1136); (b) el `used_count` del reporte tras la anulación
+  administrativa queda corregido por el mismo fix.
 - E7 (T8, verificación independiente `gentle-ai-verify`): item 1 PASS (bracket FORCE RLS correcto,
   idempotencia, CHECK, FKs compuestos, UNIQUEs, manifiesto y entidad sin drift), item 4 PASS
   (INSERT+UPDATE en la misma SERIALIZABLE, atado a RETURNING, replay/doble camino una sola vez,

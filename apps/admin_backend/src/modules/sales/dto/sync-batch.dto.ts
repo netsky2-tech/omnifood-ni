@@ -3,6 +3,7 @@ import {
   IsArray,
   IsEnum,
   IsIn,
+  IsInt,
   IsNumber,
   IsObject,
   IsOptional,
@@ -427,7 +428,14 @@ export class SyncBatchRecordDto {
   @IsString()
   sourceDeviceId: string;
 
-  @IsNumber()
+  /**
+   * Issue #1136 follow-up (S18): an INTEGER, not a bare number. The sync
+   * receipt (`inventory_sync_receipts.source_sequence`) and the redemption
+   * book (`promotion_redemptions.source_sequence`) store it in `bigint`, so
+   * a fractional value must be rejected at the transport with 400 instead
+   * of passing validation and dying in the cast mid-apply.
+   */
+  @IsInt()
   sourceSequence: number;
 
   @IsEnum(SYNC_FLOW_TYPE)

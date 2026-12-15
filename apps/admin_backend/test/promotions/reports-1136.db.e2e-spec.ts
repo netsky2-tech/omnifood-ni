@@ -701,6 +701,10 @@ describe('promotion usage report (issue #1136 S10, real PostgreSQL + real HTTP +
       for (const redemption of redemptions) {
         expect(redemption.source_device_id).toBe('POS-REPT-DIA');
         expect(typeof redemption.source_sequence).toBe('number');
+        // S17/D10: every audit row carries the void flag — all these
+        // invoices are vigente, so it is false (the voided case is proven
+        // end-to-end in void-quota-1136.db.e2e-spec.ts).
+        expect(redemption.invoice_is_canceled).toBe(false);
         // No invoice of ANOTHER promotion leaks into this list.
         expect(redemption.invoice_id.startsWith('0000nonexistent')).toBe(false);
       }

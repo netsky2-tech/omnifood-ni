@@ -658,6 +658,7 @@ void main() {
       required int createdAt,
       String? appliedPromotionIds,
       String? appliedPromotionCodes,
+      bool isCanceled = false,
     }) async {
       final invoiceRow = <String, Object?>{
         'id': id,
@@ -667,7 +668,7 @@ void main() {
         'subtotal': 108.0,
         'total_tax': 16.2,
         'total': 124.2,
-        'is_canceled': 0,
+        'is_canceled': isCanceled ? 1 : 0,
         'sync_status': 'synced',
         'payment_status': 'paid',
         'type': 'regular',
@@ -813,6 +814,44 @@ void main() {
       final error = viewModel.applyPromotionCode('CORPO10');
       expect(error, isNull);
       expect(viewModel.totalDiscounts, equals(12.0));
+    });
+
+    test(
+        'una factura ANULADA no consume el cupo en ventana (S17/D10, espejo local is_canceled = 0)',
+        () async {
+      // Follow-up #1136: el backend re-derivó el cupo al anular la venta
+      // (la fila del libro sobrevive, pero no consume); el espejo local
+      // deja de contarla con el MISMO filtro is_canceled = 0, así que la
+      // promo vuelve a aplicar en el terminal sin esperar el delta.
+      await database.promotionDao.savePromotion(PromotionEntity(
+        id: 'promo-ventana-flow',
+        name: 'Convenio Mensual Voided',
+        type: 'percentageDiscount',
+        code: 'CORPO10',
+        restrictionType: 'bearer',
+        usedCount: 1, // espejo agotado: el conteo fresco es el que manda
+        maxUses: 1,
+        maxUsesPeriod: 'month',
+        discountValue: 10.0,
+        priority: 10,
+        isActive: true,
+      ));
+      // La única factura de la ventana que aplicó la promo fue ANULADA:
+      // el consumo vigente es 0 y el cupo queda libre.
+      await insertInvoiceApplied(
+        id: 'inv-window-voided',
+        createdAt: thisMonthWindowStartMs() + 3600000,
+        appliedPromotionIds: 'promo-ventana-flow',
+        isCanceled: true,
+      );
+
+      await viewModel.loadPromotions();
+      viewModel.addToCart(pBurger); // 120 C$ -> 12 C$ de descuento
+
+      final error = viewModel.applyPromotionCode('CORPO10');
+      expect(error, isNull);
+      expect(viewModel.totalDiscounts, equals(12.0));
+      expect(viewModel.subtotal, equals(108.0));
     });
   });
 }

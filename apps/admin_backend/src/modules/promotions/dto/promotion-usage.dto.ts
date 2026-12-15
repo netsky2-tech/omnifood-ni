@@ -69,12 +69,22 @@ export class PromotionUsageConsumptionDto {
   max_uses: number | null;
   /** NULL when `max_uses` is null (unlimited). */
   remaining: number | null;
-  /** The materialized POS-mirror counter of the promotion row. */
+  /**
+   * Issue #1136 follow-up (S17/D10): both window figures above count only
+   * redemptions of NON-canceled invoices, matching the period cap gate in
+   * `recordPromotionRedemptions` (a voided sale no longer consumes quota;
+   * in accumulated mode the counter is decremented on the void itself).
+   */
   used_count: number;
 }
 
 export class PromotionUsageBucketDto {
   period_start: string;
+  /**
+   * Issue #1136 follow-up (S17/D10): each bucket counts only redemptions of
+   * NON-canceled invoices (`invoices.is_canceled = false`) — a voided sale
+   * is not consumption. The book row itself survives in `redemptions`.
+   */
   count: number;
 }
 
@@ -85,6 +95,14 @@ export class PromotionUsageRedemptionDto {
   redeemed_at: string;
   source_device_id: string | null;
   source_sequence: number | null;
+  /**
+   * Issue #1136 follow-up (S17/D10): whether the invoice is VOIDED
+   * (`invoices.is_canceled`) at report time. The redemption book stays
+   * append-only — a voided sale's row is NEVER removed — but it no longer
+   * consumes the cap: this flag is how the audit list says "this row exists
+   * and does not count" (see `buckets`/`consumption.current_window_redemptions`).
+   */
+  invoice_is_canceled: boolean;
 }
 
 export class PromotionUsageReportDto {

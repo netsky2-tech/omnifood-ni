@@ -682,6 +682,19 @@ export class InvoicesService {
       invoice.voidReason = effectiveReason;
       await this.invoiceRepoFor(manager).save(invoice);
 
+      // Issue #1136 (S17/D10): the administrative void is the OTHER entry path
+      // that transitions an invoice to canceled (the sync SALE_CANCEL is the
+      // first one), so it must release the usage quota the same way: period
+      // mode re-derives `used_count` from the live (non-canceled) ledger
+      // count and accumulated mode decrements by this invoice's own ledger
+      // rows. The book stays append-only and untouched; a promotion this
+      // invoice never redeemed is a clean no-op.
+      await this.rewindPromotionQuotaForVoidedInvoice(
+        tenantId,
+        invoice.id,
+        manager,
+      );
+
       // Inventory compensation: if sale movements exist in Kardex, reverse them
       const movRepo = manager.getRepository(InventoryMovement);
       const existingMovements = await movRepo.find({
@@ -1760,6 +1773,23 @@ export class InvoicesService {
    *    source of truth of that count (D1/S7), so the window self-corrects on
    *    a rollover without a reset job.
    *
+   * Issue #1136 follow-up (S17/D10, T10) — "el cupo se consume por canjes de
+   * facturas vigentes": the period window count (gate AND re-derived
+   * `used_count`) JOINs `invoices` and counts only redemptions of NON-canceled
+   * invoices (`is_canceled = false`); the INSERT's invoice EXISTS also rejects
+   * an already-canceled invoice, so a voided sale never mints a new ledger
+   * row. The book stays append-only: NOTHING here updates or deletes a
+   * `promotion_redemptions` row. A `SALE_CANCEL` that transitions the invoice
+   * from vigente to anulada IN THIS apply takes the rewind path
+   * (rewindPromotionQuotaForVoidedInvoice) instead of the insert path — the
+   * promotion ids come from the BOOK, never from the cancel payload; a
+   * cancel applied over an ALREADY-canceled invoice is a no-op (idempotent),
+   * and in accumulated mode (period NULL) the #947 gate stays
+   * `used_count < max_uses` — the void decrements the counter by the
+   * invoice's own ledger count, GREATEST(..., 0). Offline semantics (S12/D5,
+   * updated by D10/S17): the POS mirror now filters `is_canceled = 0` too,
+   * so a terminal never counts a voided sale against its local window.
+   *
    * Ordering (S6): the ledger row is inserted first with
    * `INSERT ... ON CONFLICT DO NOTHING RETURNING promotion_id` — the two
    * UNIQUE constraints `(tenant_id, invoice_id, promotion_id)` and
@@ -1780,7 +1810,37 @@ export class InvoicesService {
     record: SyncBatchRecordDto,
     invoice: SyncInvoiceDto,
     manager: EntityManager,
+    options: { invoiceWasCanceledBeforeApply?: boolean } = {},
   ): Promise<void> {
+    // Issue #1136 follow-up (S17/D10): a SALE_CANCEL whose invoice lands
+    // canceled never INSERTS new redemptions. If the invoice was already
+    // canceled before this apply (a re-applied cancel with a fresh
+    // idempotency key), the transition already happened once — a no-op keeps
+    // the rewind idempotent (no double decrement). Otherwise this apply IS
+    // the vigente→anulada transition: rewind the affected promotions
+    // according to the BOOK. The promotion ids come from
+    // `promotion_redemptions` (the append-only book), never from the cancel
+    // payload, and no ledger row is touched — the cap just stops listening
+    // to the voided invoice's canjes.
+    if (
+      record.documentType === 'SALE_CANCEL' &&
+      (invoice.isCanceled ?? false) === true
+    ) {
+      if (options.invoiceWasCanceledBeforeApply === true) {
+        this.logger.debug(
+          `Voided invoice already canceled before this apply; promotion ` +
+            `quota rewind skipped (tenant ${tenantId})`,
+        );
+        return;
+      }
+      await this.rewindPromotionQuotaForVoidedInvoice(
+        tenantId,
+        invoice.id,
+        manager,
+      );
+      return;
+    }
+
     const codes = (invoice.appliedPromotionCodes ?? [])
       .map((code) => (typeof code === 'string' ? code.trim() : ''))
       .filter((code) => code.length > 0);
@@ -1880,11 +1940,14 @@ export class InvoicesService {
     // One gated INSERT for every resolved promotion, in the same SERIALIZABLE
     // transaction. `ON CONFLICT DO NOTHING` absorbs replay and the two-path
     // overlap; the `EXISTS` on the invoice keeps the composite FK from ever
-    // throwing mid-sync.
+    // throwing mid-sync — and (S17/D10) rejects an ALREADY-canceled invoice:
+    // a voided sale never mints a new ledger row, because its canje must not
+    // consume quota in ANY mode (period or accumulated).
     // The cap gate (issue #1136, S8): accumulated (period NULL) keeps the
     // #947 counter shape; 'day'/'month' counts the ledger INSIDE the current
-    // window (Managua calendar window tightened by an explicit renewal). An
-    // unknown period value matches NO branch, so the gate fails closed.
+    // window (Managua calendar window tightened by an explicit renewal)
+    // restricted to NON-canceled invoices (S17/D10). An unknown period value
+    // matches NO branch, so the gate fails closed.
     // Offline semantics (S12/D5): a sale applied on the terminal but rejected
     // here by the cap is still an ACCEPTED sale — no redemption row and no
     // counter move; the difference surfaces in the consumption report, not
@@ -1904,8 +1967,12 @@ export class InvoicesService {
               p.max_uses_period IN ('day','month')
               AND (
                 SELECT count(*) FROM promotion_redemptions r
+                  JOIN invoices i
+                    ON i.id = r.invoice_id
+                   AND i.tenant_id = r.tenant_id
                  WHERE r.tenant_id = p.tenant_id
                    AND r.promotion_id = p.id
+                   AND i.is_canceled = false
                    AND r.created_at >= GREATEST(
                          (date_trunc(p.max_uses_period,
                             now() AT TIME ZONE 'America/Managua')
@@ -1918,6 +1985,7 @@ export class InvoicesService {
           AND EXISTS (
             SELECT 1 FROM invoices i
              WHERE i.id = $2::uuid AND i.tenant_id = $1
+               AND i.is_canceled = false
           )
        ON CONFLICT DO NOTHING
        RETURNING promotion_id`,
@@ -1952,13 +2020,19 @@ export class InvoicesService {
     // with its atomic gate; period mode re-derives the counter FROM the
     // ledger (S7 — the table is the source of truth), so the mirror
     // self-corrects on a rollover instead of drifting against it.
+    // S17/D10: the period re-derivation counts only NON-canceled invoices,
+    // exactly like the gate above.
     await manager.query(
       `UPDATE promotions p
          SET used_count = CASE
                WHEN p.max_uses_period IN ('day','month') THEN (
                  SELECT count(*) FROM promotion_redemptions r
+                   JOIN invoices i
+                     ON i.id = r.invoice_id
+                    AND i.tenant_id = r.tenant_id
                   WHERE r.tenant_id = p.tenant_id
                     AND r.promotion_id = p.id
+                    AND i.is_canceled = false
                     AND r.created_at >= GREATEST(
                           (date_trunc(p.max_uses_period,
                              now() AT TIME ZONE 'America/Managua')
@@ -1976,6 +2050,95 @@ export class InvoicesService {
            OR p.max_uses_period IN ('day','month')
          )`,
       [tenantId, insertedIds],
+    );
+  }
+
+  /**
+   * Issue #1136 follow-up (S17/D10, T10): the cap stops listening to a
+   * VOIDED invoice. This runs ONLY when a `SALE_CANCEL` apply transitions
+   * the invoice from vigente to anulada (the caller captured the pre-apply
+   * `is_canceled` state), inside the SAME SERIALIZABLE transaction that
+   * applied the void — so the counter never observes a half-applied void.
+   *
+   * The book `promotion_redemptions` is append-only and is NEVER touched:
+   * the voided invoice's ledger rows stay put as history (the usage report
+   * keeps listing them with `invoice_is_canceled = true`). What moves is the
+   * materialized `used_count` of the promotions the BOOK says this invoice
+   * redeemed (never the cancel payload's codes/ids):
+   *  - period mode ('day'/'month'): `used_count` is re-derived from the
+   *    ledger counting only NON-canceled invoices inside the current window
+   *    (the exact formula the gate uses — S17);
+   *  - accumulated mode (period NULL, #947): `used_count` decrements by the
+   *    count of the voided invoice's own ledger rows for that promotion,
+   *    clamped with GREATEST(..., 0) — the counter is the mirror, the book
+   *    stays the truth.
+   *
+   * A promotion the voided invoice never redeemed (empty book lookup) is a
+   * clean no-op. The promotion ids come ONLY from the ledger, so a cancel
+   * payload that mentions codes/ids can never mint or move anything here.
+   */
+  private async rewindPromotionQuotaForVoidedInvoice(
+    tenantId: string,
+    invoiceId: string | undefined,
+    manager: EntityManager,
+  ): Promise<void> {
+    const trimmed = typeof invoiceId === 'string' ? invoiceId.trim() : '';
+    const uuidShape =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuidShape.test(trimmed)) {
+      this.logger.warn(
+        `Skipping promotion quota rewind: voided invoice id is not a UUID ` +
+          `(tenant ${tenantId})`,
+      );
+      return;
+    }
+    const updatedRows: unknown = await manager.query(
+      `UPDATE promotions p
+         SET used_count = CASE
+               WHEN p.max_uses_period IN ('day','month') THEN (
+                 SELECT count(*) FROM promotion_redemptions r
+                   JOIN invoices i
+                     ON i.id = r.invoice_id
+                    AND i.tenant_id = r.tenant_id
+                  WHERE r.tenant_id = p.tenant_id
+                    AND r.promotion_id = p.id
+                    AND i.is_canceled = false
+                    AND r.created_at >= GREATEST(
+                          (date_trunc(p.max_uses_period,
+                             now() AT TIME ZONE 'America/Managua')
+                            AT TIME ZONE 'America/Managua'),
+                          COALESCE(p.max_uses_window_started_at,
+                             '-infinity'::timestamptz))
+               )
+               ELSE GREATEST(
+                      p.used_count
+                      - (SELECT count(*) FROM promotion_redemptions r2
+                          WHERE r2.tenant_id = p.tenant_id
+                            AND r2.promotion_id = p.id
+                            AND r2.invoice_id = $2::uuid),
+                      0)
+             END
+       WHERE p.tenant_id = $1
+         AND p.id IN (
+               SELECT r3.promotion_id FROM promotion_redemptions r3
+                WHERE r3.tenant_id = $1 AND r3.invoice_id = $2::uuid
+             )
+       RETURNING p.id`,
+      [tenantId, trimmed],
+    );
+    const rewound = Array.isArray(updatedRows)
+      ? (updatedRows as Array<{ id: string }>)
+      : [];
+    if (rewound.length === 0) {
+      this.logger.log(
+        `Voided invoice had no promotion redemptions in the book; nothing ` +
+          `to rewind (tenant ${tenantId})`,
+      );
+      return;
+    }
+    this.logger.log(
+      `Promotion quota rewound for voided invoice (tenant ${tenantId}, ` +
+        `promotions: ${rewound.map((row) => row.id).join(', ')})`,
     );
   }
 
@@ -2007,6 +2170,7 @@ export class InvoicesService {
         // core — never a parallel transport or a split write.
         await this.appendLoyaltyLedgerRecord(tenantId, record, manager);
         const acceptedAt = new Date();
+        let invoiceWasCanceledBeforeApply = false;
         if (record.documentType === 'SALE_CANCEL' && record.invoice?.id) {
           const existingForCancel = await this.invoiceRepoFor(manager).findOne({
             where: { id: record.invoice.id, tenant_id: tenantId },
@@ -2014,6 +2178,16 @@ export class InvoicesService {
           if (existingForCancel && !existingForCancel.isCanceled) {
             this.assertSameDayManaguaVoid(existingForCancel);
           }
+          // Issue #1136 follow-up (S17/D10): capture the PRE-apply cancel
+          // state so recordPromotionRedemptions can tell a REAL
+          // vigente→anulada transition (rewind the quota once) from a
+          // re-applied cancel over an already-canceled invoice (no-op,
+          // idempotent). An invoice that does not exist yet is born canceled
+          // in this apply — there is nothing in the book to rewind, and the
+          // insert path is closed to it (canceled invoices never mint
+          // redemptions).
+          invoiceWasCanceledBeforeApply =
+            existingForCancel?.isCanceled ?? false;
         }
         if (record.invoice) {
           v1Outcome = await this.outcomeService.validateSaleTimeSnapshot(
@@ -2070,6 +2244,7 @@ export class InvoicesService {
             record,
             invoiceToSync,
             manager,
+            { invoiceWasCanceledBeforeApply },
           );
         }
         // FD-01: the differences declared while applying the inventory of
