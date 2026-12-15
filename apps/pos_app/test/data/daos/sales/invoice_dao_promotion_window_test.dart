@@ -47,7 +47,7 @@ void main() {
     String type = 'regular',
     bool isCanceled = false,
   }) async {
-    await database.database.insert('invoices', {
+    final invoiceRow = <String, Object?>{
       'id': id,
       'invoice_number': '001-001-01-$id',
       'created_at': createdAt,
@@ -64,11 +64,14 @@ void main() {
       'bcn_official_rate': 36.6241,
       'commercial_rate': 36.5,
       'total_usd': 0.0,
-      if (appliedPromotionIds != null)
-        'applied_promotion_ids': appliedPromotionIds,
-      if (appliedPromotionCodes != null)
-        'applied_promotion_codes': appliedPromotionCodes,
-    });
+    };
+    if (appliedPromotionIds != null) {
+      invoiceRow['applied_promotion_ids'] = appliedPromotionIds;
+    }
+    if (appliedPromotionCodes != null) {
+      invoiceRow['applied_promotion_codes'] = appliedPromotionCodes;
+    }
+    await database.database.insert('invoices', invoiceRow);
   }
 
   setUp(() async {

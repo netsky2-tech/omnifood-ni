@@ -560,7 +560,7 @@ void main() {
       // Round trip through the REAL Floor database: the sync payload is
       // built from SQLite rows, so the ids must survive the entity column.
       final entity = SalesMapper.toInvoiceEntity(invoice);
-      await database.database.insert('invoices', {
+      final invoiceRow = <String, Object?>{
         'id': entity.id,
         'invoice_number': entity.number,
         'created_at': entity.createdAt,
@@ -579,7 +579,8 @@ void main() {
         'total_usd': entity.totalUsd,
         'applied_promotion_codes': entity.appliedPromotionCodes,
         'applied_promotion_ids': entity.appliedPromotionIds,
-      });
+      };
+      await database.database.insert('invoices', invoiceRow);
       final restored = SalesMapper.toInvoiceDomain(
         (await database.invoiceDao.getInvoiceById(entity.id))!,
       );
@@ -658,7 +659,7 @@ void main() {
       String? appliedPromotionIds,
       String? appliedPromotionCodes,
     }) async {
-      await database.database.insert('invoices', {
+      final invoiceRow = <String, Object?>{
         'id': id,
         'invoice_number': '001-001-01-$id',
         'created_at': createdAt,
@@ -675,11 +676,17 @@ void main() {
         'bcn_official_rate': 36.6241,
         'commercial_rate': 36.5,
         'total_usd': 0.0,
-        if (appliedPromotionIds != null)
-          'applied_promotion_ids': appliedPromotionIds,
-        if (appliedPromotionCodes != null)
-          'applied_promotion_codes': appliedPromotionCodes,
-      });
+      };
+      // Not a null-aware map entry (`'k': ?v`): the floor_generator analyzer
+      // cannot parse that syntax in test sources, and the lint rejects an
+      // inline `if (x != null) 'k': x`, so the row is filled in place.
+      if (appliedPromotionIds != null) {
+        invoiceRow['applied_promotion_ids'] = appliedPromotionIds;
+      }
+      if (appliedPromotionCodes != null) {
+        invoiceRow['applied_promotion_codes'] = appliedPromotionCodes;
+      }
+      await database.database.insert('invoices', invoiceRow);
     }
 
     /// Epoch millis del inicio de la ventana DIARIA vigente (hora de
