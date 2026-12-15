@@ -21,6 +21,7 @@ import {
   dateInputValueToEpochMs,
   epochMsToDateInputValue,
   type PromotionFormData,
+  type PromotionFormInput,
 } from './schema';
 import { type Promotion, PromotionType, PROMOTION_TYPE_LABELS } from '@/types/promotions';
 import type {
@@ -90,7 +91,7 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
   const storedCustomerId = initialData?.target_customer_id || undefined;
   const { data: storedCustomer } = useCustomerById(storedCustomerId);
 
-  const form = useForm<PromotionFormData>({
+  const form = useForm<PromotionFormInput, unknown, PromotionFormData>({
     resolver: zodResolver(promotionFormSchema),
     defaultValues: {
       name: '',
@@ -113,6 +114,8 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
       code: '',
       target_customer_id: '',
       restriction_type: 'global',
+      // Issue #947: the cap of uses starts unlimited (null), never 0.
+      max_uses: null,
     },
     mode: 'onChange',
   });
@@ -123,6 +126,8 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
   const watchedProductId = form.watch('target_product_id');
   const watchedCustomerId = form.watch('target_customer_id');
   const watchedRestrictionType = form.watch('restriction_type');
+  // Issue #947: the consumption hint reflects the cap currently in the form.
+  const watchedMaxUses = form.watch('max_uses');
 
   useEffect(() => {
     if (initialData) {
@@ -147,6 +152,7 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
         code: initialData.code || '',
         target_customer_id: initialData.target_customer_id || '',
         restriction_type: initialData.restriction_type || 'global',
+        max_uses: initialData.max_uses ?? null,
       });
     }
   }, [initialData, form]);
@@ -175,6 +181,7 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
       restriction_type,
       start_date,
       end_date,
+      max_uses,
       ...rest
     } = data;
     // Promo-fix: date inputs carry 'YYYY-MM-DD'; the backend's DTOs and
@@ -211,6 +218,9 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
           target_customer_id: target_customer_id ? target_customer_id : null,
           code: code || null,
           restriction_type: restriction_type || 'global',
+          // Issue #947: the cap always travels on update — an explicit null
+          // clears it (unlimited), same "clear" contract as the dates.
+          max_uses: max_uses ?? null,
         };
         await updatePromotion.mutateAsync({ id: initialData!.id, dto });
         toast({ variant: 'success', title: 'Promoción actualizada' });
@@ -226,6 +236,9 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
         // cleared. Omitting is what create means.
         const payload: CreatePromotionDto = {
           ...createRest,
+          // Issue #947: the cap travels on every create — null = ilimitado,
+          // never 0 (the schema normalizes the empty input to null).
+          max_uses: max_uses ?? null,
           ...(start_date ? { start_date: dateInputValueToEpochMs(start_date) } : {}),
           ...(end_date ? { end_date: dateInputValueToEpochMs(end_date) } : {}),
           ...(target_category_id ? { target_category_id } : {}),
@@ -545,6 +558,35 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
             </div>
           </div>
         )}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="max_uses">Máximo de Usos (opcional)</Label>
+            <Input
+              id="max_uses"
+              type="number"
+              min="1"
+              placeholder="Ej: 50"
+              {...form.register('max_uses', { valueAsNumber: true })}
+            />
+            <p className="text-xs text-muted-foreground">
+              Vacío = ilimitado: el convenio podrá usarse sin tope de veces.
+            </p>
+            {form.formState.errors.max_uses && (
+              <p className="text-sm text-destructive mt-1">
+                {form.formState.errors.max_uses.message}
+              </p>
+            )}
+            {isEditing && typeof initialData?.used_count === 'number' && (
+              <p className="text-xs text-muted-foreground">
+                Usos registrados: {initialData.used_count}
+                {Number.isFinite(watchedMaxUses as number)
+                  ? ` de ${watchedMaxUses}`
+                  : ' (sin tope)'}
+              </p>
+            )}
+          </div>
+        </div>
 
         <div className="space-y-4">
           <Label>Días de la Semana</Label>

@@ -247,6 +247,57 @@ describe('promotionFormSchema BEARER scope (issue #946)', () => {
   });
 });
 
+describe('promotionFormSchema max_uses (issue #947)', () => {
+  // The cap of uses: nullable (null = ilimitado), integer >= 1. The numeric
+  // input registers with valueAsNumber (same contract as priority /
+  // min_order_amount), so an EMPTY input arrives as NaN — it must normalize
+  // to null (unlimited), never to 0 or NaN.
+  const base = { name: 'Promo', type: 'percentageDiscount', discount_value: 20 };
+
+  it('normalizes an empty input to null (unlimited), never to 0 or NaN', () => {
+    for (const empty of ['', NaN, undefined, null]) {
+      const result = promotionFormSchema.safeParse({ ...base, max_uses: empty });
+      expect(result.success, `empty=${String(empty)}`).toBe(true);
+      if (result.success) {
+        expect(result.data.max_uses).toBe(null);
+      }
+    }
+  });
+
+  it('accepts a positive integer cap and keeps its value', () => {
+    const result = promotionFormSchema.safeParse({ ...base, max_uses: 50 });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.max_uses).toBe(50);
+    }
+  });
+
+  it('rejects 0 with a Spanish message (a cap that allows no use is a mistake)', () => {
+    const result = promotionFormSchema.safeParse({ ...base, max_uses: 0 });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const fieldError = result.error.issues.find((issue) => issue.path[0] === 'max_uses');
+      expect(fieldError).toBeDefined();
+      expect(fieldError!.message).toMatch(/máximo de usos/i);
+    }
+  });
+
+  it('rejects a negative cap with the same Spanish message', () => {
+    const result = promotionFormSchema.safeParse({ ...base, max_uses: -3 });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      const fieldError = result.error.issues.find((issue) => issue.path[0] === 'max_uses');
+      expect(fieldError).toBeDefined();
+      expect(fieldError!.message).toMatch(/máximo de usos/i);
+    }
+  });
+
+  it('rejects a non-integer cap (fractional uses do not exist)', () => {
+    const result = promotionFormSchema.safeParse({ ...base, max_uses: 2.5 });
+    expect(result.success).toBe(false);
+  });
+});
+
 describe('PromotionForm', () => {
   const mockCreatePromotion = { mutateAsync: vi.fn() };
   const mockUpdatePromotion = { mutateAsync: vi.fn() };
@@ -659,6 +710,9 @@ describe('PromotionForm', () => {
       'end_date',
       'priority',
       'is_stackable',
+      // Issue #947: the cap of uses travels on every create (null =
+      // ilimitado) — the field is nullable in CreatePromotionDto.
+      'max_uses',
       // The convenio scope. 'restriction_type' is always sent (the form's
       // default is 'global'); 'code' and 'target_customer_id' are omitted
       // when empty, exactly like target_product_id / target_category_id.
@@ -914,6 +968,104 @@ describe('PromotionForm', () => {
         target_product_id: 'Café de Olla',
       });
       expect(result.success).toBe(false);
+    });
+  });
+
+  // Issue #947: the cap of uses (max_uses) — nullable (vacío = ilimitado),
+  // integer >= 1, travelling on the typed create/update payloads.
+  describe('max_uses field (issue #947)', () => {
+    const fillName = () => {
+      fireEvent.change(screen.getByLabelText('Nombre *'), {
+        target: { value: 'Promo Test' },
+      });
+    };
+
+    it('renders the numeric field with the vacío = ilimitado help text', () => {
+      renderForm(null);
+
+      expect(screen.getByLabelText('Máximo de Usos (opcional)')).toBeInTheDocument();
+      expect(
+        screen.getByText(/Vacío = ilimitado/),
+      ).toBeInTheDocument();
+    });
+
+    it('submitting 50 sends max_uses: 50 through the typed create payload', async () => {
+      renderForm(null);
+      fillName();
+      fireEvent.change(screen.getByLabelText('Máximo de Usos (opcional)'), {
+        target: { value: '50' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /crear/i }));
+      await waitFor(() => {
+        expect(mockCreatePromotion.mutateAsync).toHaveBeenCalled();
+      });
+      const payload = mockCreatePromotion.mutateAsync.mock.calls[0]![0];
+      expect(payload.max_uses).toBe(50);
+    });
+
+    it('leaving it empty sends max_uses: null (unlimited), never 0 or NaN', async () => {
+      renderForm(null);
+      fillName();
+      fireEvent.click(screen.getByRole('button', { name: /crear/i }));
+      await waitFor(() => {
+        expect(mockCreatePromotion.mutateAsync).toHaveBeenCalled();
+      });
+      const payload = mockCreatePromotion.mutateAsync.mock.calls[0]![0];
+      expect(payload.max_uses).toBe(null);
+    });
+
+    it('0 and a negative cap show the validation error and never call the API', async () => {
+      renderForm(null);
+      fillName();
+      const input = screen.getByLabelText('Máximo de Usos (opcional)');
+
+      fireEvent.change(input, { target: { value: '0' } });
+      fireEvent.click(screen.getByRole('button', { name: /crear/i }));
+      await waitFor(() => {
+        expect(
+          screen.getByText('El máximo de usos debe ser al menos 1'),
+        ).toBeInTheDocument();
+      });
+      expect(mockCreatePromotion.mutateAsync).not.toHaveBeenCalled();
+
+      fireEvent.change(input, { target: { value: '-5' } });
+      fireEvent.click(screen.getByRole('button', { name: /crear/i }));
+      await waitFor(() => {
+        expect(
+          screen.getByText('El máximo de usos debe ser al menos 1'),
+        ).toBeInTheDocument();
+      });
+      expect(mockCreatePromotion.mutateAsync).not.toHaveBeenCalled();
+    });
+
+    it('editing an existing promotion shows the consumption hint (used_count de max_uses)', () => {
+      renderForm({
+        ...mockPromotion,
+        used_count: 12,
+        max_uses: 50,
+      });
+
+      expect(
+        screen.getByText('Usos registrados: 12 de 50'),
+      ).toBeInTheDocument();
+    });
+
+    it('editing an existing promotion without a cap shows its use count with the sin-tope note', () => {
+      renderForm({
+        ...mockPromotion,
+        used_count: 7,
+        max_uses: null,
+      });
+
+      expect(
+        screen.getByText('Usos registrados: 7 (sin tope)'),
+      ).toBeInTheDocument();
+    });
+
+    it('the consumption hint does not render when there is no consumption data', () => {
+      renderForm({ ...mockPromotion, used_count: undefined, max_uses: 50 });
+
+      expect(screen.queryByText(/Usos registrados/)).not.toBeInTheDocument();
     });
   });
 });

@@ -47,6 +47,23 @@ export const promotionFormSchema = z.object({
   get_quantity: z.coerce.number().int().min(0).optional(),
   discount_value: z.coerce.number().min(0).optional(),
   min_order_amount: z.coerce.number().min(0).optional(),
+  // Issue #947: cap of uses (max_uses). Nullable — null = ilimitado. The
+  // numeric input registers with valueAsNumber (same contract as priority /
+  // min_order_amount), so an EMPTY input arrives as NaN: it must normalize
+  // to null, never to 0 or NaN. 0 and negatives are rejected (a cap that
+  // allows no use is a mistake, not a configuration).
+  max_uses: z.preprocess(
+    (value) => {
+      if (value === undefined || value === null || value === '') return null;
+      if (typeof value === 'number' && Number.isNaN(value)) return null;
+      return value;
+    },
+    z.coerce
+      .number()
+      .int('El máximo de usos debe ser un número entero')
+      .min(1, 'El máximo de usos debe ser al menos 1')
+      .nullable(),
+  ),
   days_of_week: z.array(z.string()).optional(),
   start_time: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, 'Formato HH:MM').optional().or(z.literal('')),
   end_time: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, 'Formato HH:MM').optional().or(z.literal('')),
@@ -130,6 +147,13 @@ export const promotionFormSchema = z.object({
 );
 
 export type PromotionFormData = z.infer<typeof promotionFormSchema>;
+
+/**
+ * The form-level INPUT type (what the raw inputs deliver before the schema
+ * normalizes it). Issue #947's max_uses preprocesses NaN/'' into null, so —
+ * like the fiscal setup form — the RHF generic pair is (input, output).
+ */
+export type PromotionFormInput = z.input<typeof promotionFormSchema>;
 
 /**
  * Parses a date-input string as LOCAL midnight so the epoch-ms we send the
