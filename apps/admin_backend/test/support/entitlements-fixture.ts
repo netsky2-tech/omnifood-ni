@@ -26,6 +26,7 @@
 import { randomUUID } from 'crypto';
 import type { Provider } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { withSharedLease } from './migbuilt-lease';
 import { EntitlementsService } from '../../src/modules/entitlements/entitlements.service';
 import { TenantQuotaService } from '../../src/modules/entitlements/tenant-quota.service';
 
@@ -119,7 +120,13 @@ export async function openEntitlementsFixture(
   const bootstrap = new DataSource({ type: 'postgres', ...postgresConnection });
   try {
     await bootstrap.initialize();
-    await bootstrap.query(`CREATE SCHEMA IF NOT EXISTS "${schemaName}"`);
+    // Schema DDL under the SHARED (955, 1) fixture lease (issue #499/S3):
+    // serializes against a parallel worker's fixture provisioning/teardown
+    // instead of racing it unleased; the lease lives on a short-lived
+    // dedicated connection, never on `bootstrap`.
+    await withSharedLease(() =>
+      bootstrap.query(`CREATE SCHEMA IF NOT EXISTS "${schemaName}"`),
+    );
   } catch (error) {
     // Never leave half-open pools behind when the fixture cannot even reach
     // the server.
@@ -161,7 +168,10 @@ export async function closeEntitlementsFixture(
   const { dataSource, schemaName } = fixture;
   if (dataSource.isInitialized) {
     if (options.dropSchema !== false) {
-      await dataSource.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
+      // Schema DDL under the SHARED (955, 1) fixture lease (issue #499/S3).
+      await withSharedLease(() =>
+        dataSource.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`),
+      );
     }
     await dataSource.destroy();
   }

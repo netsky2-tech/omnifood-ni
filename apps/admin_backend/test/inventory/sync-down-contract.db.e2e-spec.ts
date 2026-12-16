@@ -44,6 +44,7 @@ import {
   dropRlsTestRole,
   rebindTenantColumnToUuid,
 } from '../support/rls-test-shape.helper';
+import { withSharedLease } from '../support/migbuilt-lease';
 
 function getRequiredEnv(name: string): string {
   const value = process.env[name]?.trim();
@@ -287,7 +288,13 @@ async function withIsolatedSchema(
       await admin.destroy();
     }
     if (bootstrap.isInitialized) {
-      await bootstrap.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      // Schema teardown under the SHARED (955, 1) fixture lease (issue
+      // #499/S3): `DROP SCHEMA` serializes against a parallel worker's
+      // fixture provisioning/teardown; the role drop leases through
+      // `dropRlsTestRole` itself.
+      await withSharedLease(() =>
+        bootstrap.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`),
+      );
       await dropRlsTestRole(bootstrap, roleName);
       await bootstrap.destroy();
     }

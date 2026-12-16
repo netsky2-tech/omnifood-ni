@@ -1,6 +1,11 @@
 import { randomUUID } from 'crypto';
 import { resolve } from 'path';
 import { DataSource } from 'typeorm';
+import {
+  MIGBUILT_EXTENSION_LOCK_KEY_OBJECT,
+  MIGBUILT_LOCK_KEY_CLASS,
+  MIGBUILT_LOCK_KEY_OBJECT,
+} from './migbuilt-lease';
 
 /**
  * Builds a scratch schema by running the FULL migration set — the same
@@ -156,15 +161,14 @@ export interface MigrationBuiltSchemaOptions {
 const PREFIX = 'migbuilt';
 
 /**
- * Fixed advisory-lock key shared by every fixture this helper creates: the
- * two-int4 form (class 955, object 1). SHARED per live fixture, EXCLUSIVE for
- * the best-effort stale cleanup — see the header note.
+ * Fixed advisory-lock keys of the fixture lease: the two-int4 form (class
+ * 955, object 1) — SHARED per live fixture, EXCLUSIVE for the best-effort
+ * stale cleanup — and the lease's own second key object (class 955, object
+ * 2), used to serialize CREATE EXTENSION. Both live in migbuilt-lease.ts,
+ * the single implementation of this protocol, which the lease-less DDL
+ * writers (rls-test-shape.helper.ts, entitlements-fixture.ts, suite-local
+ * teardowns) reuse to join the same lease (issue #499/S3).
  */
-const LOCK_KEY_CLASS = 955;
-const LOCK_KEY_OBJECT = 1;
-
-const isAlreadyGone = (error: unknown): boolean =>
-  /does not exist/i.test(String((error as Error | undefined)?.message ?? ''));
 
 export async function createMigrationBuiltSchemaFixture(
   options: MigrationBuiltSchemaOptions = {},
@@ -197,29 +201,29 @@ export async function createMigrationBuiltSchemaFixture(
   const tryExclusiveCleanupLock = async (): Promise<boolean> => {
     const result = await lockAdmin.query<Array<{ ok: boolean }>>(
       'SELECT pg_try_advisory_lock($1, $2) AS ok',
-      [LOCK_KEY_CLASS, LOCK_KEY_OBJECT],
+      [MIGBUILT_LOCK_KEY_CLASS, MIGBUILT_LOCK_KEY_OBJECT],
     );
     return result[0]?.ok === true;
   };
 
   const releaseExclusiveCleanupLock = async (): Promise<void> => {
     await lockAdmin.query('SELECT pg_advisory_unlock($1, $2)', [
-      LOCK_KEY_CLASS,
-      LOCK_KEY_OBJECT,
+      MIGBUILT_LOCK_KEY_CLASS,
+      MIGBUILT_LOCK_KEY_OBJECT,
     ]);
   };
 
   const acquireSharedFixtureLock = async (): Promise<void> => {
     await lockAdmin.query('SELECT pg_advisory_lock_shared($1, $2)', [
-      LOCK_KEY_CLASS,
-      LOCK_KEY_OBJECT,
+      MIGBUILT_LOCK_KEY_CLASS,
+      MIGBUILT_LOCK_KEY_OBJECT,
     ]);
   };
 
   const releaseSharedFixtureLock = async (): Promise<void> => {
     await lockAdmin.query('SELECT pg_advisory_unlock_shared($1, $2)', [
-      LOCK_KEY_CLASS,
-      LOCK_KEY_OBJECT,
+      MIGBUILT_LOCK_KEY_CLASS,
+      MIGBUILT_LOCK_KEY_OBJECT,
     ]);
   };
 
@@ -300,22 +304,20 @@ export async function createMigrationBuiltSchemaFixture(
   const dropAll = async (): Promise<void> => {
     // Robust against partial teardown: a schema/role that is already gone
     // must not turn close() into a failure. DROP ... IF EXISTS tolerates it
-    // natively; the defensive REVOKEs need the already-gone tolerance below.
-    // A DROP that fails for any OTHER reason (e.g. "some objects depend on
-    // it") still propagates.
+    // natively. A DROP that fails for any OTHER reason (e.g. "some objects
+    // depend on it") still propagates.
+    //
+    // NO statement here may write the shared database ACL (issue #499/S1):
+    // the former defensive `REVOKE CONNECT ... FROM <role>` loop was removed
+    // because the helper never grants CONNECT (it comes from PUBLIC below,
+    // and an explicit grant would create the pg_shdepend entry that blocks
+    // DROP ROLE), and even a no-op REVOKE performs a heap update on the
+    // SHARED `pg_database` row — two parallel workers' teardowns updating
+    // that same row collided with `tuple concurrently updated`. A role that
+    // genuinely carries a CONNECT grant (legacy leak) is handled by
+    // staleCleanup's REVOKE, which runs under the EXCLUSIVE lease and so is
+    // never concurrent with another teardown.
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
-    // CONNECT on the shared database is a pg_shdepend entry that blocks
-    // DROP ROLE; the helper never grants it, but revoke defensively before
-    // dropping.
-    for (const role of [migrationRoleName, readerRoleName, runtimeRoleName]) {
-      try {
-        await admin.query(
-          `REVOKE CONNECT ON DATABASE "${postgresConnection.database}" FROM "${role}"`,
-        );
-      } catch (error) {
-        if (!isAlreadyGone(error)) throw error;
-      }
-    }
     await admin.query(`DROP ROLE IF EXISTS "${migrationRoleName}"`);
     await admin.query(`DROP ROLE IF EXISTS "${readerRoleName}"`);
     await admin.query(`DROP ROLE IF EXISTS "${runtimeRoleName}"`);
@@ -357,7 +359,29 @@ export async function createMigrationBuiltSchemaFixture(
     // scripts/verify-schema-build.sh, so the migration's guarded
     // CREATE EXTENSION becomes a no-op and the migration role never needs
     // extension privileges.
-    await admin.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
+    //
+    // Serialized (issue #499/S2) under an EXCLUSIVE advisory lock on the
+    // lease's OWN second key object (955, 2) — never the fixture lease
+    // (955, 1) — so two parallel suites cannot race to create the extension
+    // in a fresh database. The lock is taken and released on the ONE pinned
+    // transaction session, always in a finally: if serialization itself
+    // fails, the DDL fails with it (fail-closed) instead of ever running
+    // unserialized. staleCleanup's EXCLUSIVE key is (955, 1) and is taken
+    // with a non-blocking try-lock, so the two keys cannot deadlock.
+    await admin.transaction(async (manager) => {
+      try {
+        await manager.query('SELECT pg_advisory_lock($1, $2)', [
+          MIGBUILT_LOCK_KEY_CLASS,
+          MIGBUILT_EXTENSION_LOCK_KEY_OBJECT,
+        ]);
+        await manager.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
+      } finally {
+        await manager.query('SELECT pg_advisory_unlock($1, $2)', [
+          MIGBUILT_LOCK_KEY_CLASS,
+          MIGBUILT_EXTENSION_LOCK_KEY_OBJECT,
+        ]);
+      }
+    });
 
     await admin.query(
       `CREATE ROLE "${migrationRoleName}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD '${migrationRolePassword}'`,
