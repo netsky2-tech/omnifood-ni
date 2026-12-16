@@ -483,6 +483,115 @@ describe('db-error-signatures script', () => {
     }
   });
 
+  it('accepts an absent optional entry but still fails stale on an absent non-optional entry (issue #956 S1/S4)', () => {
+    const manifest = `${JSON.stringify(
+      {
+        postgresMajor: 15,
+        errors: [
+          {
+            signature:
+              'guard:audit_logs is append-only: UPDATE/DELETE are forbidden',
+            reference:
+              'src/migrations/1764000000000-EnforceAuditLogImmutability.ts:12',
+          },
+          {
+            signature:
+              'guard:could not serialize access due to concurrent update',
+            reference: 'test/promotions/usage-trace-1132.db.e2e-spec.ts:648',
+            optional: true,
+          },
+          {
+            signature: 'serialization_failure',
+            reference: 'unresolved',
+            optional: false,
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`;
+    // The log emits only the declared append-only guard; both other entries
+    // are absent, but only the non-optional one is stale.
+    const fixture = makeFixture(
+      ['ERROR:  audit_logs is append-only: UPDATE/DELETE are forbidden'],
+      manifest,
+    );
+
+    try {
+      const result = runScript(fixture);
+
+      expect(result.status).toBe(1);
+      expect(result.stdout).toBe('');
+      expect(result.stderr).toContain(
+        'FAIL: stale allowlist entry/entries — 1:',
+      );
+      expect(result.stderr).toContain('STALE: serialization_failure');
+      expect(result.stderr).not.toContain(
+        'STALE: guard:could not serialize access due to concurrent update',
+      );
+      expect(result.stderr).not.toContain('UNDECLARED:');
+      expect(readFileSync(fixture.manifestPath, 'utf8')).toBe(manifest);
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps an absent optional entry with its reference on --update and stays idempotent (issue #956 S1/S4)', () => {
+    const manifest = `${JSON.stringify(
+      {
+        postgresMajor: 15,
+        errors: [
+          {
+            signature:
+              'guard:could not serialize access due to concurrent update',
+            reference: 'test/promotions/usage-trace-1132.db.e2e-spec.ts:648',
+            optional: true,
+          },
+        ],
+      },
+      null,
+      2,
+    )}\n`;
+    // The log emits only a signature that is NOT in the manifest yet.
+    const fixture = makeFixture(
+      ['ERROR:  injected audit insert failure'],
+      manifest,
+    );
+
+    try {
+      const first = runScript(fixture, ['--update']);
+      expect(first.status).toBe(0);
+      expect(first.stdout).toBe(
+        'OK: db error allowlist updated — wrote 2 signature(s) to expected-db-errors.json (0 resolved, 1 unresolved, 1 preserved).\n',
+      );
+      const firstBody = readFileSync(fixture.manifestPath, 'utf8');
+      expect(JSON.parse(firstBody)).toEqual({
+        postgresMajor: 15,
+        errors: [
+          {
+            signature:
+              'guard:could not serialize access due to concurrent update',
+            reference: 'test/promotions/usage-trace-1132.db.e2e-spec.ts:648',
+            optional: true,
+          },
+          {
+            signature: 'guard:injected audit insert failure',
+            reference: 'unresolved',
+          },
+        ],
+      });
+
+      const second = runScript(fixture, ['--update']);
+      expect(second.status).toBe(0);
+      expect(second.stdout).toBe(
+        'OK: db error allowlist updated — wrote 2 signature(s) to expected-db-errors.json (0 resolved, 0 unresolved, 2 preserved).\n',
+      );
+      expect(readFileSync(fixture.manifestPath, 'utf8')).toBe(firstBody);
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true });
+    }
+  });
+
   it('prints the manifest body without writing to the tree (issue #956 D7)', () => {
     const fixture = makeFixture(['ERROR:  injected audit insert failure']);
 

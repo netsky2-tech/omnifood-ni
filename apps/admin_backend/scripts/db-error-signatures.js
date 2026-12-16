@@ -312,7 +312,11 @@ function readLogText(logPath) {
 /**
  * Validates and loads the allowlist manifest (issue #956 decision D2):
  * malformed JSON, a missing numeric `postgresMajor`, a non-array `errors`
- * or a duplicate/malformed entry all fail closed.
+ * or a duplicate/malformed entry all fail closed. An entry may carry
+ * `"optional": true` (non-deterministic emission, for example the SSI
+ * serialization family): it is satisfied whether the signature appears or
+ * not — its absence is NOT stale. Anything other than absent/false/true
+ * fails closed.
  */
 function loadManifest(manifestPath) {
   if (!fs.existsSync(manifestPath)) {
@@ -343,7 +347,7 @@ function loadManifest(manifestPath) {
     );
   }
 
-  const references = new Map();
+  const entries = new Map();
   parsed.errors.forEach((entry, index) => {
     if (
       !entry ||
@@ -356,36 +360,49 @@ function loadManifest(manifestPath) {
         `FAIL: malformed db error manifest entry at index ${index}: ${manifestPath}`,
       );
     }
-    if (references.has(entry.signature)) {
+    if (
+      entry.optional !== undefined &&
+      entry.optional !== false &&
+      entry.optional !== true
+    ) {
+      throw new Error(
+        `FAIL: malformed db error manifest entry at index ${index}: "optional" must be true or false: ${manifestPath}`,
+      );
+    }
+    if (entries.has(entry.signature)) {
       throw new Error(
         `FAIL: duplicate signature in db error manifest: ${entry.signature}`,
       );
     }
-    references.set(entry.signature, entry.reference);
+    entries.set(entry.signature, {
+      reference: entry.reference,
+      optional: entry.optional === true,
+    });
   });
 
-  return { postgresMajor: parsed.postgresMajor, references };
+  return { postgresMajor: parsed.postgresMajor, entries };
 }
 
 /**
  * Compares the observed signature set against the manifest (a ratchet in
- * both directions).
+ * both directions). Optional entries are satisfied whether they appear or
+ * not; their absence is never stale.
  */
-function compareSignatures(observed, manifestReferences) {
+function compareSignatures(observed, manifestEntries) {
   const undeclared = [];
   for (const [signature, info] of [...observed].sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0,
   )) {
-    if (!manifestReferences.has(signature)) {
+    if (!manifestEntries.has(signature)) {
       undeclared.push({ signature, ...info });
     }
   }
 
   const stale = [];
-  for (const signature of [...manifestReferences.keys()].sort((a, b) =>
+  for (const [signature, entry] of [...manifestEntries].sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0,
   )) {
-    if (!observed.has(signature)) {
+    if (!observed.has(signature) && !entry.optional) {
       stale.push(signature);
     }
   }
@@ -596,20 +613,26 @@ function observeSignatures(parsed) {
   return observed;
 }
 
-function buildEntries(options, parsed, observed, existingReferences) {
+function buildEntries(options, parsed, observed, existingEntries) {
   const sourceIndex = buildSourceIndex(options.root);
   const entries = [];
   let resolved = 0;
   let unresolved = 0;
   let preserved = 0;
+  const keptSignatures = new Set();
 
   for (const [signature, info] of [...observed].sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0,
   )) {
-    const existing = existingReferences.get(signature);
+    const existing = existingEntries.get(signature);
     if (existing !== undefined) {
-      entries.push({ signature, reference: existing });
+      const entry = { signature, reference: existing.reference };
+      if (existing.optional) {
+        entry.optional = true;
+      }
+      entries.push(entry);
       preserved += 1;
+      keptSignatures.add(signature);
       continue;
     }
     const terms = [
@@ -634,6 +657,18 @@ function buildEntries(options, parsed, observed, existingReferences) {
       resolved += 1;
     }
   }
+
+  // Existing OPTIONAL entries that the current log does not emit are KEPT
+  // (never dropped): regenerating on a run where a non-deterministic error
+  // did not occur must not delete its declaration.
+  for (const [signature, existing] of existingEntries) {
+    if (!keptSignatures.has(signature) && existing.optional) {
+      entries.push({ signature, reference: existing.reference, optional: true });
+      preserved += 1;
+    }
+  }
+
+  entries.sort((a, b) => (a.signature < b.signature ? -1 : a.signature > b.signature ? 1 : 0));
 
   return { entries, resolved, unresolved, preserved };
 }
@@ -668,15 +703,15 @@ function run(options) {
   const observed = observeSignatures(parsed);
 
   if (options.print || options.update) {
-    let existingReferences = new Map();
+    let existingEntries = new Map();
     if (options.update && fs.existsSync(manifestPath)) {
-      existingReferences = loadManifest(manifestPath).references;
+      existingEntries = loadManifest(manifestPath).entries;
     }
     const { entries, resolved, unresolved, preserved } = buildEntries(
       options,
       parsed,
       observed,
-      existingReferences,
+      existingEntries,
     );
     const body = renderManifest(parsed.postgresMajor, entries);
     if (options.print) {
@@ -703,7 +738,7 @@ function run(options) {
 
   const { undeclared, stale } = compareSignatures(
     observed,
-    manifest.references,
+    manifest.entries,
   );
 
   if (undeclared.length || stale.length) {
@@ -729,7 +764,7 @@ function run(options) {
   }
 
   process.stdout.write(
-    `OK: db error allowlist holds — ${parsed.messages.length} ERROR line(s), ${parsed.distinctRawCount} distinct message(s), ${observed.size} signature(s), ${manifest.references.size} declared, postgresMajor ${parsed.postgresMajor}.\n`,
+    `OK: db error allowlist holds — ${parsed.messages.length} ERROR line(s), ${parsed.distinctRawCount} distinct message(s), ${observed.size} signature(s), ${manifest.entries.size} declared, postgresMajor ${parsed.postgresMajor}.\n`,
   );
   return 0;
 }
