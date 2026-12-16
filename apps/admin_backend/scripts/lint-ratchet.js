@@ -43,8 +43,30 @@ const MANIFEST_HEADER = [
   '#',
   '#   <errors> <warnings> <path relative to apps/admin_backend>',
   '#',
-  '# Regenerate the body with `node scripts/lint-ratchet.js --print-baseline`.',
+  '# admin_backend, and a Toolchain line pinning the toolchain that produced',
+  '# it: lint output depends on the locked versions, so a manifest generated',
+  '# with other versions fails as a toolchain mismatch instead of as drift.',
+  '#',
+  '# Regenerate the body with `node scripts/lint-ratchet.js --print-baseline`',
+  '# after `npm ci` (the locked toolchain is what CI resolves).',
 ];
+
+function readPackageVersion(name) {
+  try {
+    const pkgPath = require.resolve(`${name}/package.json`, {
+      paths: [__dirname, path.resolve(__dirname, '..')],
+    });
+    return JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version;
+  } catch {
+    return 'unknown';
+  }
+}
+
+function describeToolchain() {
+  return `eslint ${readPackageVersion(
+    'eslint',
+  )}, prettier ${readPackageVersion('prettier')}`;
+}
 
 function parseArgs(argv) {
   const options = {
@@ -117,10 +139,15 @@ function aggregate(results, root) {
 
 function parseManifest(text, manifestPath) {
   const entries = new Map();
+  let toolchain = null;
 
   text.split(/\r?\n/).forEach((line, index) => {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) {
+      const declared = /^#\s*Toolchain:\s*(.+)$/.exec(trimmed);
+      if (declared) {
+        toolchain = declared[1].trim();
+      }
       return;
     }
     const match = /^(\d+)\s+(\d+)\s+(\S+)$/.exec(trimmed);
@@ -142,7 +169,7 @@ function parseManifest(text, manifestPath) {
     });
   });
 
-  return entries;
+  return { entries, toolchain };
 }
 
 function compare(actual, manifest) {
@@ -243,7 +270,11 @@ function renderStale(entry) {
 }
 
 function renderBaseline(actual) {
-  const lines = [...MANIFEST_HEADER];
+  const lines = [
+    MANIFEST_HEADER[0],
+    `# Toolchain: ${describeToolchain()}`,
+    ...MANIFEST_HEADER.slice(1),
+  ];
   for (const [file, measured] of [...actual.perFile].sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0,
   )) {
@@ -290,7 +321,13 @@ async function main() {
     fs.readFileSync(manifestPath, 'utf8'),
     manifestPath,
   );
-  const { drift, stale } = compare(actual, manifest);
+  if (manifest.toolchain && manifest.toolchain !== describeToolchain()) {
+    process.stderr.write(
+      `FAIL: lint baseline toolchain mismatch: the manifest was generated with ${manifest.toolchain}, this run resolved ${describeToolchain()}. Run \`npm ci\` to restore the locked versions, or regenerate the baseline with \`--print-baseline\`.\n`,
+    );
+    return 1;
+  }
+  const { drift, stale } = compare(actual, manifest.entries);
 
   if (drift.length || stale.length) {
     const lines = [];
@@ -310,6 +347,9 @@ async function main() {
         lines.push(renderStale(entry));
       }
     }
+    lines.push(
+      `Toolchain: ${describeToolchain()}. Lint output depends on the locked versions — run \`npm ci\` before regenerating the baseline.`,
+    );
     process.stderr.write(`${lines.join('\n')}\n`);
     return 1;
   }
@@ -321,7 +361,9 @@ async function main() {
     warnings += measured.warnings;
   }
   process.stdout.write(
-    `OK: lint ratchet holds — ${actual.scanned} file(s) scanned, ${actual.perFile.size} at budget, ${errors} error(s), ${warnings} warning(s).\n`,
+    `OK: lint ratchet holds — ${actual.scanned} file(s) scanned, ${
+      actual.perFile.size
+    } at budget, ${errors} error(s), ${warnings} warning(s) [${describeToolchain()}].\n`,
   );
   return 0;
 }

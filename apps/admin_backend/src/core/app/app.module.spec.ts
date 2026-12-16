@@ -185,6 +185,18 @@ describe('backend test harness scripts', () => {
 
   describe('lint ratchet script', () => {
     const scriptPath = join(__dirname, '../../../scripts/lint-ratchet.js');
+    const readLocalVersion = (name: string) =>
+      (
+        JSON.parse(
+          readFileSync(
+            join(__dirname, '../../../node_modules', name, 'package.json'),
+            'utf8',
+          ),
+        ) as { version: string }
+      ).version;
+    const toolchain = `eslint ${readLocalVersion(
+      'eslint',
+    )}, prettier ${readLocalVersion('prettier')}`;
 
     const runRatchet = (input: {
       results: Array<{
@@ -238,7 +250,7 @@ describe('backend test harness scripts', () => {
     };
 
     it('holds when every file matches its baseline budget', () => {
-      const manifest = '# baseline\n2 1 src/listed.ts\n';
+      const manifest = `# baseline\n# Toolchain: ${toolchain}\n2 1 src/listed.ts\n`;
       const { root, manifestPath, result } = runRatchet({
         results: [
           { file: 'src/clean.ts', errors: 0, warnings: 0 },
@@ -250,7 +262,7 @@ describe('backend test harness scripts', () => {
       try {
         expect(result.status).toBe(0);
         expect(result.stdout).toBe(
-          'OK: lint ratchet holds — 2 file(s) scanned, 1 at budget, 2 error(s), 1 warning(s).\n',
+          `OK: lint ratchet holds — 2 file(s) scanned, 1 at budget, 2 error(s), 1 warning(s) [${toolchain}].\n`,
         );
         expect(result.stderr).toBe('');
         expect(readFileSync(manifestPath, 'utf8')).toBe(manifest);
@@ -295,6 +307,9 @@ describe('backend test harness scripts', () => {
           'DRIFT: src/listed.ts exceeds its budget: errors 3 > budget 2 (+1)',
         );
         expect(result.stderr).toContain('7:3  Insert `;`  (prettier/prettier)');
+        expect(result.stderr).toContain(
+          `Toolchain: ${toolchain}. Lint output depends on the locked versions — run \`npm ci\` before regenerating the baseline.`,
+        );
         expect(result.stderr).not.toContain('some warning');
         expect(readFileSync(manifestPath, 'utf8')).toBe(manifest);
       } finally {
@@ -355,6 +370,24 @@ describe('backend test harness scripts', () => {
       }
     });
 
+    it('fails closed when the baseline was generated with another toolchain', () => {
+      const manifest = `# baseline\n# Toolchain: eslint 0.0.1, prettier 0.0.1\n2 1 src/listed.ts\n`;
+      const { root, manifestPath, result } = runRatchet({
+        results: [{ file: 'src/listed.ts', errors: 2, warnings: 1 }],
+        manifest,
+      });
+
+      try {
+        expect(result.status).toBe(1);
+        expect(result.stderr).toBe(
+          `FAIL: lint baseline toolchain mismatch: the manifest was generated with eslint 0.0.1, prettier 0.0.1, this run resolved ${toolchain}. Run \`npm ci\` to restore the locked versions, or regenerate the baseline with \`--print-baseline\`.\n`,
+        );
+        expect(readFileSync(manifestPath, 'utf8')).toBe(manifest);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
     it('fails closed when the baseline manifest is missing', () => {
       const { root, manifestPath, result } = runRatchet({
         results: [{ file: 'src/clean.ts', errors: 0, warnings: 0 }],
@@ -388,6 +421,7 @@ describe('backend test harness scripts', () => {
         expect(lines[0]).toBe(
           '# Admin backend lint baseline for scripts/lint-ratchet.js (issue #510).',
         );
+        expect(lines[1]).toBe(`# Toolchain: ${toolchain}`);
         expect(lines.slice(-2)).toEqual([
           '1 0 src/alpha.ts',
           '0 2 src/zeta.ts',

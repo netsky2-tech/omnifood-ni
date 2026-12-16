@@ -23,6 +23,10 @@ fail-closed lint ratchet that fails on new drift and on stale entries, and a doc
 - **Paying debt down**: fix the file, then `node scripts/lint-ratchet.js --print-baseline` and
   tighten or delete the affected manifest lines by hand. Never raise a budget to make a branch
   pass: a baseline change is its own approved decision.
+- **Toolchain**: lint output depends on the locked versions, so the manifest pins them in its
+  `# Toolchain: eslint …, prettier …` line and a run that resolves different versions fails as a
+  toolchain mismatch instead of as drift. Regenerate the baseline only after `npm ci`; a local
+  `node_modules` ahead of `package-lock.json` produces a baseline CI cannot reproduce.
 - **Never** run `npm run lint:fix` on a tree that carries unrelated formatting drift: it rewrites
   every file whose current formatting differs from prettier's output.
 
@@ -56,7 +60,7 @@ fail-closed lint ratchet that fails on new drift and on stale entries, and a doc
   Specs: S1, S4. Route: inline. Commit: `64dba2dd`
 - T2 — `apps/admin_backend/scripts/lint-ratchet.js` + baseline manifest
   `apps/admin_backend/scripts/lint-baseline-manifest.txt` + behavioral tests.
-  Specs: S2, S4. Route: inline. Commit: `64dba2dd`
+  Specs: S2, S4. Route: inline. Commit: `64dba2dd` (slice 3 re-measures its manifest)
 - T3 — `.github/workflows/admin-backend-ci.yml`: replace the mutating full-tree lint step with the
   ratchet check. Specs: S2. Route: inline. Commit: `64dba2dd`
 - T4 — Protocol documentation (this document, `odd/tasks/issue-493-systemic-rls-coverage.md`
@@ -73,19 +77,25 @@ fail-closed lint ratchet that fails on new drift and on stale entries, and a doc
   slice touches runtime code; all 1360 linted files keep their measured counts.
 - **Slice 2** — T4: documentation only (this file, the #493 delivery record, `GEMINI.md`,
   `AGENTS.md`).
+- **Slice 3** — T2 follow-up from the first CI run of PR #1151 (L6): the ratchet stamps the
+  resolved toolchain in the manifest, fails a mismatched run as a toolchain mismatch, and the
+  manifest was re-measured with the locked toolchain (`npm ci`). Small slice: script + manifest +
+  tests + this record.
 
 ## Verification observed
 
-- `npx jest src/core/app/app.module.spec.ts --runInBand` → 26 of 26 passing (RED observed first
+- `npx jest src/core/app/app.module.spec.ts --runInBand` → 27 of 27 passing (RED observed first
   on the missing `lint:check` script: 1 failed / 17 passed).
-- `npm run lint:ratchet` on the real tree → exit 0, 1m14s,
-  `OK: lint ratchet holds — 1360 file(s) scanned, 66 at budget, 81 error(s), 559 warning(s).`
+- `npm run lint:ratchet` on the real tree, locked toolchain (`npm ci`: eslint 9.39.4, prettier
+  3.8.3) → exit 0,
+  `OK: lint ratchet holds — 1360 file(s) scanned, 93 at budget, 190 error(s), 559 warning(s) [eslint 9.39.4, prettier 3.8.3].`
 - Ratchet against real ESLint JSON, both directions: one injected error in `src/core/app/app.service.ts`
   → exit 1 `DRIFT: ... is not in the baseline manifest` plus the `prettier/prettier` message; one
-  removed baseline problem → exit 1 `STALE: ... no longer has lint problems — delete its line`.
-  The manifest file was byte-identical after both runs.
-- `npx eslint src/core/app/app.module.spec.ts` → exit 0 after the change (it first reported two
-  prettier errors in the new tests, fixed with `--fix` on that one file).
+  removed baseline problem → exit 1 `STALE: ... no longer has lint problems — delete its line`;
+  a manifest stamped with another toolchain → exit 1 `lint baseline toolchain mismatch`. The
+  manifest file was byte-identical after every run.
+- `npx eslint src/core/app/app.module.spec.ts` → exit 0 (it first reported prettier errors in the
+  new tests, fixed with `--fix` on that one file).
 - `npm test` → exit 0, 402 suites / 4954 tests passing (3 suites / 8 tests skipped, pre-existing).
 - `git diff --check` → clean.
 
@@ -100,10 +110,21 @@ fail-closed lint ratchet that fails on new drift and on stale entries, and a doc
   stale manifest entries; missing manifest fails closed); helper-script precedent
   `scripts/check-no-only.js` + contract test in `src/core/app/app.module.spec.ts:146-211`.
 - L4: Baseline measured on `main` at `6d6eba35`, not the issue's stale figures. The issue cites
-  728 errors / 410 warnings; the tree today reports **81 errors / 559 warnings across 66 files of
-  1360 scanned** (`npx eslint "{src,apps,libs,test}/**/*.ts" --format json`, exit 1, 55.6 s). All
-  81 errors live in three promotion files (60 + 11 + 10). The manifest encodes the measured tree,
-  not the issue's numbers.
+  728 errors / 410 warnings; the tree reports **81 errors / 559 warnings across 66 files of
+  1360 scanned** (`npx eslint "{src,apps,libs,test}/**/*.ts" --format json`, exit 1, 55.6 s).
+  **Superseded by L7**: that run used a `node_modules` ahead of the lockfile.
+- L7: Baseline re-measured with the locked toolchain (`npm ci`: eslint 9.39.4, prettier 3.8.3,
+  typescript-eslint 8.59.1, eslint-plugin-prettier 5.5.5) on the same `main` commit: **190 errors /
+  559 warnings across 93 files of 1360 scanned** (46 s). The 109 extra errors versus L4 are
+  `prettier/prettier` differences between prettier 3.9.6 and the locked 3.8.3 (largest single
+  file: `src/modules/identity/services/auth.service.ts`, 42 errors). The manifest encodes L7, not
+  L4 and not the issue's numbers.
 - L5: Decision on the S2 either/or recorded as D1: the ratchet manifest branch, so no
   `fetch-depth: 0` / base-sha plumbing is needed and a PR that touches a legacy file with
   pre-existing problems stays green as long as it adds none.
+- L6: First CI run of PR #1151 failed on the ratchet step with 29 files reported as drift. Root
+  cause: the baseline was measured with a `node_modules` ahead of `package-lock.json` — local
+  prettier 3.9.6 / typescript-eslint 8.67.0 / eslint-plugin-prettier 5.5.6 versus locked 3.8.3 /
+  8.59.1 / 5.5.5. `npm ci` in `apps/admin_backend` (53 s) restores the locked toolchain; the
+  baseline was regenerated with it, and the script now stamps the resolved toolchain in the
+  manifest and fails a mismatched run as `lint baseline toolchain mismatch` with a `npm ci` hint.
