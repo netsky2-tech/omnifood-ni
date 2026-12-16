@@ -36,7 +36,12 @@ jobs:
 
     services:
       postgres:
-        image: postgres:15
+        # Docker Hub anonymous pulls are rate-limited on the shared GitHub
+        # runner IPs (`429 Too Many Requests` in `Initialize containers`, before
+        # any step can authenticate). AWS ECR Public mirrors the official
+        # Docker Hub image: `postgres:15` there resolves to the byte-identical
+        # index digest sha256:3b20550d48c2ef3e63b1ad306b2189e13cea84344278a91d40ad1ece79ccea81.
+        image: public.ecr.aws/docker/library/postgres:15
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: admin
