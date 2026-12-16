@@ -4,6 +4,7 @@
   "setupFiles": ["<rootDir>/setup-test-env.ts"],
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
+  "maxWorkers": 2,
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
   }

@@ -1,4 +1,5 @@
 import type { DataSource, QueryRunner } from 'typeorm';
+import { withSharedLease } from './migbuilt-lease';
 import { resolveTenantRlsPredicate } from '../../src/core/database/tenant-rls-policy';
 
 /**
@@ -83,6 +84,11 @@ export interface RlsTestRoleOptions {
  * USAGE on the isolated schema plus SELECT on exactly the named tables, and
  * pins its search_path to that schema. This is the role the application
  * DataSource connects as, so every read in the suite is subject to RLS.
+ *
+ * The role DDL runs under the SHARED (955, 1) fixture lease (issue
+ * #499/S3) so it serializes against a parallel worker's fixture
+ * provisioning/teardown instead of racing it unleased; the lease lives on a
+ * short-lived dedicated connection (`withSharedLease`), never on `bootstrap`.
  */
 export async function createRlsTestRole({
   bootstrap,
@@ -91,20 +97,30 @@ export async function createRlsTestRole({
   schema,
   tables,
 }: RlsTestRoleOptions): Promise<void> {
-  await bootstrap.query(
-    `CREATE ROLE "${roleName}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD '${password}'`,
-  );
-  await bootstrap.query(`GRANT USAGE ON SCHEMA "${schema}" TO "${roleName}"`);
-  const qualified = tables.map((table) => `"${schema}"."${table}"`).join(',\n');
-  await bootstrap.query(`GRANT SELECT ON ${qualified} TO "${roleName}"`);
-  await bootstrap.query(
-    `ALTER ROLE "${roleName}" SET search_path TO "${schema}", public`,
-  );
+  await withSharedLease(async () => {
+    await bootstrap.query(
+      `CREATE ROLE "${roleName}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD '${password}'`,
+    );
+    await bootstrap.query(`GRANT USAGE ON SCHEMA "${schema}" TO "${roleName}"`);
+    const qualified = tables
+      .map((table) => `"${schema}"."${table}"`)
+      .join(',\n');
+    await bootstrap.query(`GRANT SELECT ON ${qualified} TO "${roleName}"`);
+    await bootstrap.query(
+      `ALTER ROLE "${roleName}" SET search_path TO "${schema}", public`,
+    );
+  });
 }
 
+/**
+ * Drops the role under the SHARED (955, 1) fixture lease (issue #499/S3),
+ * same as {@link createRlsTestRole}.
+ */
 export async function dropRlsTestRole(
   bootstrap: DataSource,
   roleName: string,
 ): Promise<void> {
-  await bootstrap.query(`DROP ROLE IF EXISTS "${roleName}"`);
+  await withSharedLease(() =>
+    bootstrap.query(`DROP ROLE IF EXISTS "${roleName}"`),
+  );
 }
