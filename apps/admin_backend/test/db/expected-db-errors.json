@@ -7,15 +7,15 @@
     },
     {
       "signature": "check:change_log.change_log_actor_exactly_one",
-      "reference": "src/migrations/1809170000000-ExplicitChangeLogActor.db.spec.ts:118"
+      "reference": "src/migrations/1809170000000-ExplicitChangeLogActor.db.spec.ts:143"
     },
     {
       "signature": "check:customer_point_transactions.ck_loyalty_tx_type_semantics",
-      "reference": "test/loyalty/release-probes/sync-boundary-baseline.e2e.probe.spec.ts:266"
+      "reference": "src/migrations/1809650000000-EnforceLoyaltyLedgerIdentityConstraints.db.spec.ts:339"
     },
     {
       "signature": "check:customer_point_transactions.ck_loyalty_tx_v1_shape_residual",
-      "reference": "src/migrations/1809750000000-EnforceLoyaltyLedgerV1ShapeResidualConstraints.db.spec.ts:13"
+      "reference": "src/migrations/1809750000000-EnforceLoyaltyLedgerV1ShapeResidualConstraints.db.spec.ts:264"
     },
     {
       "signature": "check:insumos.chk_insumos_catalog_kind",
@@ -23,7 +23,7 @@
     },
     {
       "signature": "check:invoice_items.chk_invoice_items_discount_origin_breakdown",
-      "reference": "src/modules/sales/services/invoices.service.db.spec.ts:1747"
+      "reference": "unresolved"
     },
     {
       "signature": "check:invoices.chk_invoices_contingency_manual_ref_complete",
@@ -243,7 +243,7 @@
     },
     {
       "signature": "guard:invoices are append-only: DELETE is forbidden",
-      "reference": "src/migrations/1809270000000-AddInvoiceNumberUniqueness.ts:22"
+      "reference": "unresolved"
     },
     {
       "signature": "guard:mapping version history is append-only",
@@ -310,10 +310,6 @@
       "reference": "src/migrations/1808000000000-RepairTenantTopologyRevisions.db.spec.ts:140"
     },
     {
-      "signature": "invalid_input:enum",
-      "reference": "unresolved"
-    },
-    {
       "signature": "invalid_input:uuid",
       "reference": "test/onboarding/readiness-tenant-binding.db.e2e-spec.ts:466"
     },
@@ -335,7 +331,7 @@
     },
     {
       "signature": "not_null:customer_point_transactions.legacy_imported",
-      "reference": "src/migrations/1809650000000-EnforceLoyaltyLedgerIdentityConstraints.db.spec.ts:16"
+      "reference": "src/migrations/1809650000000-EnforceLoyaltyLedgerIdentityConstraints.db.spec.ts:420"
     },
     {
       "signature": "not_null:tenants.slug",
@@ -375,7 +371,7 @@
     },
     {
       "signature": "rls:change_log",
-      "reference": "test/audit/change-log-forensic-rls.db.e2e-spec.ts:387"
+      "reference": "test/audit/change-log-forensic-rls.db.e2e-spec.ts:399"
     },
     {
       "signature": "rls:customer_loyalty_account_projection",
@@ -391,7 +387,7 @@
     },
     {
       "signature": "rls:datafonos_equipos",
-      "reference": "test/sales/datafonos-rls.db.e2e-spec.ts:312"
+      "reference": "test/sales/datafonos-rls.db.e2e-spec.ts:321"
     },
     {
       "signature": "rls:forensic_alerts",
@@ -467,7 +463,7 @@
     },
     {
       "signature": "rls:production_batch_history",
-      "reference": "src/migrations/1781000000000-CreateProductionBatchHistory.db.spec.ts:293"
+      "reference": "src/migrations/1781000000000-CreateProductionBatchHistory.db.spec.ts:319"
     },
     {
       "signature": "rls:production_order_lines",
@@ -487,7 +483,7 @@
     },
     {
       "signature": "rls:promotions",
-      "reference": "test/promotions/promotions-rls.db.e2e-spec.ts:285"
+      "reference": "test/promotions/promotions-rls.db.e2e-spec.ts:295"
     },
     {
       "signature": "rls:recipe_details",
@@ -495,7 +491,7 @@
     },
     {
       "signature": "rls:recipe_versions",
-      "reference": "test/inventory/recipe-catalog-rls.db.e2e-spec.ts:466"
+      "reference": "test/inventory/recipe-catalog-rls.db.e2e-spec.ts:491"
     },
     {
       "signature": "rls:recipes",
@@ -503,7 +499,7 @@
     },
     {
       "signature": "rls:security_profiles",
-      "reference": "test/identity/security-profile-rls.db.e2e-spec.ts:46"
+      "reference": "test/identity/security-profile-rls.db.e2e-spec.ts:383"
     },
     {
       "signature": "rls:shrinkage_details",
@@ -523,7 +519,7 @@
     },
     {
       "signature": "rls:tenant_entitlement_change_history",
-      "reference": "src/modules/entitlements/entities/tenant-entitlement-change-history.entity.ts:19"
+      "reference": "src/modules/entitlements/entitlement-audit-immutability.db.spec.ts:197"
     },
     {
       "signature": "rls:tenant_entitlement_override",
@@ -543,7 +539,7 @@
     },
     {
       "signature": "rls:users",
-      "reference": "test/identity/authoritative-routes.e2e-spec.ts:122"
+      "reference": "test/identity/users-rls.db.e2e-spec.ts:413"
     },
     {
       "signature": "rls:warehouses",
@@ -551,7 +547,7 @@
     },
     {
       "signature": "rls_using:invoice_items",
-      "reference": "src/migrations/1809060000000-AlignInvoiceTenantPolicyPredicate.ts:15"
+      "reference": "unresolved"
     },
     {
       "signature": "serialization_failure",

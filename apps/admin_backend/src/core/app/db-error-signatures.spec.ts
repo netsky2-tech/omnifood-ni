@@ -30,7 +30,18 @@ describe('db-error-signatures script', () => {
   const makeFixture = (lines: string[], manifest?: string): Fixture => {
     const root = mkdtempSync(join(tmpdir(), 'omnifood-db-errors-'));
     const logPath = join(root, 'fixture.log');
-    writeFileSync(logPath, [postgresStartLine, ...lines, ''].join('\n'));
+    writeFileSync(
+      logPath,
+      [
+        postgresStartLine,
+        ...lines.map((line) =>
+          line.startsWith('ERROR:')
+            ? `2026-12-16 21:31:33.173 UTC [883] ${line}`
+            : line,
+        ),
+        '',
+      ].join('\n'),
+    );
     const manifestPath = join(root, 'expected-db-errors.json');
     if (manifest !== undefined) {
       writeFileSync(manifestPath, manifest);
@@ -423,6 +434,49 @@ describe('db-error-signatures script', () => {
             'guard:inventory_kardex balance invariant violated: stock_before <n>.<n> does not match latest stock_after <n>.<n> for tenant tenant-a insumo <uuid>',
           reference: 'src/fixture.ts:3',
         },
+      ]);
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true });
+    }
+  });
+
+  it('ignores application log lines that merely contain ERROR text and parses only the PostgreSQL-prefixed ERROR line (issue #956 blocker)', () => {
+    const fixture = makeFixture([
+      // Nest application WARN carrying `ERROR:`-like text (GitHub format),
+      // exactly like /tmp/main-run-956.log:3825 — no PostgreSQL prefix.
+      'lint-and-test\tRun unit tests\t2026-12-16T21:27:57.6075273Z \x1b[33m[Nest] 3220  - \x1b[39m12/16/2026, 9:27:57 PM \x1b[33m   WARN\x1b[39m \x1b[38;5;3m[CashShiftSyncIngestionService] \x1b[39m\x1b[33m[CASH-SHIFT-SYNC] movement id=cmv-001 tenant=tenant-1 status=FAILED code=PERSISTENCE_ERROR: invalid input value for enum type\x1b[39m',
+      'ERROR:  tenant_capability_event is append-only',
+    ]);
+
+    try {
+      const result = runScript(fixture, ['--print']);
+
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe('');
+      const signatures = signaturesOf(result.stdout);
+      expect(signatures).toEqual([
+        'guard:tenant_capability_event is append-only',
+      ]);
+      expect(signatures).not.toContain('invalid_input:enum');
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true });
+    }
+  });
+
+  it('ignores a PostgreSQL-prefixed STATEMENT line whose SQL text contains ERROR: literally (issue #956 blocker)', () => {
+    const fixture = makeFixture([
+      'ERROR:  tenant_capability_event is append-only',
+      "2026-12-16 21:31:33.174 UTC [883] STATEMENT:  UPDATE tenant_capability_event SET state = 'ERROR: inside sql' WHERE id = 1",
+      '2026-12-16 21:31:33.175 UTC [883] DETAIL: ERROR: is also in detail text',
+    ]);
+
+    try {
+      const result = runScript(fixture, ['--print']);
+
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe('');
+      expect(signaturesOf(result.stdout)).toEqual([
+        'guard:tenant_capability_event is append-only',
       ]);
     } finally {
       rmSync(fixture.root, { recursive: true, force: true });

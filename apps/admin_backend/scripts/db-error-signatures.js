@@ -46,7 +46,7 @@ const DEFAULT_LOG_NAME = 'postgres-container.log';
 const REFERENCE_SCAN_DIRS = ['test', 'src'];
 const REFERENCE_WINDOW = 5;
 const REFERENCE_UNRESOLVED = 'unresolved';
-const ASSERTION_RE = /toThrow|rejects/;
+const ASSERTION_RE = /\.\s*toThrow\s*\(|\.toThrow\b|\.rejects\b/;
 // The checker's own behavior spec embeds a fixture string for every test
 // case; scanning it would let those strings resolve references to the spec
 // itself instead of the test that actually produces the error.
@@ -66,6 +66,20 @@ const STANDALONE_NUMBER_RE = /(?<![A-Za-z_])[0-9]+(?![A-Za-z_])/g;
 const AT_CHARACTER_RE = / at character \d+/g;
 const POSTGRES_MAJOR_RE = /starting PostgreSQL (\d+)\./;
 const ERROR_MARKER = 'ERROR:';
+
+/**
+ * An `ERROR:` line only counts when it carries the PostgreSQL process prefix
+ * (default `log_line_prefix` `%m [%p] `: `YYYY-MM-DD HH:MM:SS[.ms] TZ [pid]
+ * ERROR:`). Application log lines that merely contain `ERROR:` text (for
+ * example a Nest `code=PERSISTENCE_ERROR: ...` WARN) and other levels
+ * (`STATEMENT:` / `DETAIL:` / `HINT:` / `LOCATION:` / `CONTEXT:` / `LOG:` /
+ * `FATAL:` / `WARNING:`) never match — even when their text contains
+ * `ERROR:` literally. The prefix search runs anywhere in the line, so both
+ * the raw `docker logs` format and the GitHub run-log format (where the PG
+ * prefix is embedded after the runner prefix) are covered.
+ */
+const PG_ERROR_PREFIX_RE =
+  /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)? \S+ \[\d+\] ERROR:/;
 
 function parseArgs(argv) {
   const options = {
@@ -118,17 +132,20 @@ function toRelative(filePath, root) {
 }
 
 /**
- * Takes a log line and returns the raw text from the first `ERROR:` marker
- * onward (ANSI codes intact). GitHub log prefixes and Postgres
- * timestamp/pid prefixes both stay outside the cut, and non-ERROR lines
- * (including `STATEMENT:` / `DETAIL:` / `HINT:` continuations) yield null.
+ * Takes a log line and returns the raw text after a PostgreSQL-prefixed
+ * `ERROR:` marker (ANSI codes intact). Lines without the PG process prefix
+ * — including application `ERROR:` text and `STATEMENT:` / `DETAIL:` /
+ * `HINT:` continuation lines whose SQL contains `ERROR:` literally — yield
+ * null.
  */
 function cutErrorMessage(line) {
-  const index = line.indexOf(ERROR_MARKER);
-  if (index === -1) {
+  const match = PG_ERROR_PREFIX_RE.exec(line);
+  if (!match) {
     return null;
   }
-  return line.slice(index + ERROR_MARKER.length);
+  // match[0] ends with the literal `ERROR:` marker; everything after it is
+  // the raw message.
+  return line.slice(match.index + match[0].length);
 }
 
 /**
