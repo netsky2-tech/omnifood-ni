@@ -140,6 +140,11 @@ visible in the local gates:
    the commit identities recorded here stay valid. Run `npx eslint --fix` on a
    single file and `npx eslint --no-fix` to verify; never run `npm run lint`
    locally, because its repo-wide `--fix` rewrites unrelated files.
+   **Resolved by issue #510** (`odd/tasks/issue-510-check-only-lint.md`):
+   `npm run lint` is now the check-only form, the mutating variant is
+   `npm run lint:fix`, and CI runs `npm run lint:ratchet`, which fails on new
+   drift and on stale entries of
+   `apps/admin_backend/scripts/lint-baseline-manifest.txt`.
 2. **The migration-built fixture cannot run in parallel.** A clean-database
    parallel e2e run failed 3/3 attempts while the serial control passed 60
    suites / 491 tests. The fixture's stale sweep drops a live fixture's schema

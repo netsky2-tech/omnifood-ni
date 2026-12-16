@@ -72,7 +72,9 @@ Usamos **Aggregates** (ej: Venta + Items), **Value Objects** y **Entities** para
 - **Dev**: `npm run start:dev`
 - **Build**: `npm run build`
 - **Tests**: `npm test` (Unit) / `npm run test:e2e` (E2E)
-- **Lint**: `npm run lint`
+- **Lint (check-only)**: `npm run lint` / `npm run lint:check`
+- **Lint (baseline ratchet, what CI runs)**: `npm run lint:ratchet`
+- **Lint (mutating)**: `npm run lint:fix` — rewrites unrelated files that carry formatting drift
 
 ---
 
