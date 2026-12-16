@@ -363,25 +363,28 @@ export async function createMigrationBuiltSchemaFixture(
     // Serialized (issue #499/S2) under an EXCLUSIVE advisory lock on the
     // lease's OWN second key object (955, 2) — never the fixture lease
     // (955, 1) — so two parallel suites cannot race to create the extension
-    // in a fresh database. The lock is taken and released on the ONE pinned
-    // transaction session, always in a finally: if serialization itself
-    // fails, the DDL fails with it (fail-closed) instead of ever running
-    // unserialized. staleCleanup's EXCLUSIVE key is (955, 1) and is taken
-    // with a non-blocking try-lock, so the two keys cannot deadlock.
-    await admin.transaction(async (manager) => {
-      try {
-        await manager.query('SELECT pg_advisory_lock($1, $2)', [
-          MIGBUILT_LOCK_KEY_CLASS,
-          MIGBUILT_EXTENSION_LOCK_KEY_OBJECT,
-        ]);
+    // in a fresh database. The lock lives on the pinned lease session
+    // (`lockAdmin`, a different connection than the DDL transaction), so the
+    // release in `finally` cannot be swallowed by an aborted transaction:
+    // an aborted `CREATE EXTENSION` would otherwise replace the real error
+    // with "current transaction is aborted" and leave the lock held until
+    // the session is destroyed. If serialization itself fails, the DDL fails
+    // with it (fail-closed). staleCleanup's EXCLUSIVE key is (955, 1) and is
+    // taken with a non-blocking try-lock, so the two keys cannot deadlock.
+    await lockAdmin.query('SELECT pg_advisory_lock($1, $2)', [
+      MIGBUILT_LOCK_KEY_CLASS,
+      MIGBUILT_EXTENSION_LOCK_KEY_OBJECT,
+    ]);
+    try {
+      await admin.transaction(async (manager) => {
         await manager.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
-      } finally {
-        await manager.query('SELECT pg_advisory_unlock($1, $2)', [
-          MIGBUILT_LOCK_KEY_CLASS,
-          MIGBUILT_EXTENSION_LOCK_KEY_OBJECT,
-        ]);
-      }
-    });
+      });
+    } finally {
+      await lockAdmin.query('SELECT pg_advisory_unlock($1, $2)', [
+        MIGBUILT_LOCK_KEY_CLASS,
+        MIGBUILT_EXTENSION_LOCK_KEY_OBJECT,
+      ]);
+    }
 
     await admin.query(
       `CREATE ROLE "${migrationRoleName}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD '${migrationRolePassword}'`,
