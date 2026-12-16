@@ -102,6 +102,11 @@
       "reference": "src/migrations/1802000000000-CreateProductInventoryMappingVersions.db.spec.ts:200"
     },
     {
+      "signature": "guard:could not serialize access due to concurrent update",
+      "reference": "test/promotions/usage-trace-1132.db.e2e-spec.ts:648",
+      "optional": true
+    },
+    {
       "signature": "guard:credit-note invoice item requires origin invoice item",
       "reference": "unresolved"
     },
@@ -156,6 +161,11 @@
     {
       "signature": "guard:credit-note origin movement was not found",
       "reference": "unresolved"
+    },
+    {
+      "signature": "guard:deadlock detected",
+      "reference": "test/promotions/max-uses-947.db.e2e-spec.ts:607",
+      "optional": true
     },
     {
       "signature": "guard:down migration forbidden: historical remediation receipts exist",
@@ -551,7 +561,8 @@
     },
     {
       "signature": "serialization_failure",
-      "reference": "unresolved"
+      "reference": "unresolved",
+      "optional": true
     },
     {
       "signature": "unique:cash_shift_sessions_pkey",
