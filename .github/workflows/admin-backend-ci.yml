@@ -121,6 +121,29 @@ jobs:
           DB_PASSWORD: admin
           SCHEMA_CHECK_DB: omnifood_schema_build_test
 
+      # Issue #956: the Postgres container log is the evidence for the
+      # error-signature allowlist check. It covers every DB-touching step
+      # above (test:db, migration:run:ts, test:e2e and the schema build
+      # check), so the dump runs here with `if: always()` and the comparison
+      # runs right after it. `defaults.run.working-directory` does not apply
+      # to `uses:` steps, so the artifact path below is repository-relative.
+      - name: Dump the Postgres container log for the error-signature check
+        if: always()
+        run: docker logs "$POSTGRES_CONTAINER_ID" > postgres-container.log 2>&1
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
+
+      - name: Verify the PostgreSQL error-signature allowlist
+        run: npm run test:db-errors
+
+      - name: Upload the Postgres container log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-container-log
+          path: apps/admin_backend/postgres-container.log
+          retention-days: 7
+
   build:
     needs: lint-and-test
     runs-on: ubuntu-latest

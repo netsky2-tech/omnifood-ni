@@ -183,6 +183,45 @@ describe('backend test harness scripts', () => {
     ).toBe(true);
   });
 
+  it('exposes the db error signature verifier entry point (issue #956)', () => {
+    expect(packageJson.scripts['test:db-errors']).toBe(
+      'node scripts/db-error-signatures.js',
+    );
+    expect(backendWorkflow).toContain('npm run test:db-errors');
+  });
+
+  it('dumps the postgres container log and verifies the allowlist after the schema build check in CI (issue #956)', () => {
+    const schemaBuildStep = backendWorkflow.indexOf(
+      'Verify the schema builds from an empty database',
+    );
+    const dumpStep = backendWorkflow.indexOf(
+      'docker logs "$POSTGRES_CONTAINER_ID" > postgres-container.log 2>&1',
+    );
+    const verifyStep = backendWorkflow.indexOf('npm run test:db-errors');
+
+    expect(schemaBuildStep).toBeGreaterThanOrEqual(0);
+    expect(dumpStep).toBeGreaterThan(schemaBuildStep);
+    expect(verifyStep).toBeGreaterThan(dumpStep);
+    expect(backendWorkflow).toContain(
+      'POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}',
+    );
+    expect(backendWorkflow).toContain('if: always()');
+  });
+
+  it('uploads the full postgres container log as an artifact only when the job fails (issue #956)', () => {
+    const verifyStep = backendWorkflow.indexOf('npm run test:db-errors');
+    const artifactStep = backendWorkflow.indexOf(
+      'uses: actions/upload-artifact@v4',
+    );
+
+    expect(artifactStep).toBeGreaterThan(verifyStep);
+    expect(backendWorkflow).toMatch(/if: failure\(\)/);
+    expect(backendWorkflow).toContain(
+      'path: apps/admin_backend/postgres-container.log',
+    );
+    expect(backendWorkflow).toContain('retention-days:');
+  });
+
   describe('lint ratchet script', () => {
     const scriptPath = join(__dirname, '../../../scripts/lint-ratchet.js');
     const readLocalVersion = (name: string) =>

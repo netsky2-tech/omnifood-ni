@@ -23,6 +23,7 @@
     "lint:ratchet": "node scripts/lint-ratchet.js",
     "test": "jest",
     "test:db": "jest --config ./test/jest-db.json --runInBand",
+    "test:db-errors": "node scripts/db-error-signatures.js",
     "test:loyalty-release": "jest --config ./test/jest-loyalty-release.json --runInBand",
     "test:no-only": "node scripts/check-no-only.js",
     "test:watch": "jest --watch",
