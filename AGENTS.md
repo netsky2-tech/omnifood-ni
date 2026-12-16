@@ -62,6 +62,9 @@ This document provides essential context and instructions for AI agents working 
 ### NestJS Backend
 - **Development**: `npm run start:dev`
 - **Testing**: `npm test` (Unit) / `npm run test:e2e` (E2E)
+- **Lint (check-only)**: `npm run lint` / `npm run lint:check` — never mutates the tree
+- **Lint (baseline ratchet, what CI runs)**: `npm run lint:ratchet` — fails on new drift and on stale entries
+- **Lint (mutating)**: `npm run lint:fix` — rewrites unrelated files that carry formatting drift; issue #510
 
 ### Audio Pipeline (`scripts/audio`)
 - **Install UI cues only (recommended)**: `bash scripts/audio/install_tools.sh --uisfx-only` (uisfx, ~14 MB; reuses the existing ffmpeg), then `source ~/.local/opt/nhilos-audio/env.sh`.
