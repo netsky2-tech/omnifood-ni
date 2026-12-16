@@ -1,4 +1,4 @@
-import { readFileSync } from 'fs';
+import { readFileSync, existsSync } from 'fs';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -158,6 +158,245 @@ describe('backend test harness scripts', () => {
 
   it('enforces the no-only guard in backend CI', () => {
     expect(backendWorkflow).toContain('npm run test:no-only');
+  });
+
+  it('exposes a non-mutating lint entry point and an explicit fixing variant', () => {
+    expect(packageJson.scripts['lint:check']).toBe(
+      'eslint "{src,apps,libs,test}/**/*.ts"',
+    );
+    expect(packageJson.scripts['lint:fix']).toBe(
+      'eslint "{src,apps,libs,test}/**/*.ts" --fix',
+    );
+    expect(packageJson.scripts.lint).toBe('npm run lint:check');
+  });
+
+  it('enforces the check-only lint ratchet in backend CI', () => {
+    expect(packageJson.scripts['lint:ratchet']).toBe(
+      'node scripts/lint-ratchet.js',
+    );
+    expect(backendWorkflow).toContain('npm run lint:ratchet');
+    expect(backendWorkflow).not.toMatch(/run: npm run lint(\s|$)/);
+    expect(
+      existsSync(
+        join(__dirname, '../../../scripts/lint-baseline-manifest.txt'),
+      ),
+    ).toBe(true);
+  });
+
+  describe('lint ratchet script', () => {
+    const scriptPath = join(__dirname, '../../../scripts/lint-ratchet.js');
+
+    const runRatchet = (input: {
+      results: Array<{
+        file: string;
+        errors: number;
+        warnings: number;
+        messages?: Array<{
+          line: number;
+          column: number;
+          message: string;
+          ruleId: string | null;
+          severity: number;
+        }>;
+      }>;
+      manifest?: string;
+      extraArgs?: string[];
+    }) => {
+      const root = mkdtempSync(join(tmpdir(), 'omnifood-lint-ratchet-'));
+      mkdirSync(join(root, 'scripts'), { recursive: true });
+      const eslintJson = join(root, 'eslint.json');
+      writeFileSync(
+        eslintJson,
+        JSON.stringify(
+          input.results.map((entry) => ({
+            filePath: join(root, entry.file),
+            errorCount: entry.errors,
+            warningCount: entry.warnings,
+            messages: entry.messages ?? [],
+          })),
+        ),
+      );
+      const manifestPath = join(root, 'scripts', 'lint-baseline-manifest.txt');
+      if (input.manifest !== undefined) {
+        writeFileSync(manifestPath, input.manifest);
+      }
+
+      const result = spawnSync(
+        process.execPath,
+        [
+          scriptPath,
+          '--root',
+          root,
+          '--eslint-json',
+          eslintJson,
+          ...(input.extraArgs ?? []),
+        ],
+        { encoding: 'utf8' },
+      );
+
+      return { root, manifestPath, result };
+    };
+
+    it('holds when every file matches its baseline budget', () => {
+      const manifest = '# baseline\n2 1 src/listed.ts\n';
+      const { root, manifestPath, result } = runRatchet({
+        results: [
+          { file: 'src/clean.ts', errors: 0, warnings: 0 },
+          { file: 'src/listed.ts', errors: 2, warnings: 1 },
+        ],
+        manifest,
+      });
+
+      try {
+        expect(result.status).toBe(0);
+        expect(result.stdout).toBe(
+          'OK: lint ratchet holds — 2 file(s) scanned, 1 at budget, 2 error(s), 1 warning(s).\n',
+        );
+        expect(result.stderr).toBe('');
+        expect(readFileSync(manifestPath, 'utf8')).toBe(manifest);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it('fails on new drift inside a listed file and reports the problems', () => {
+      const manifest = '2 1 src/listed.ts\n';
+      const { root, manifestPath, result } = runRatchet({
+        results: [
+          {
+            file: 'src/listed.ts',
+            errors: 3,
+            warnings: 1,
+            messages: [
+              {
+                line: 7,
+                column: 3,
+                message: 'Insert `;`',
+                ruleId: 'prettier/prettier',
+                severity: 2,
+              },
+              {
+                line: 9,
+                column: 1,
+                message: 'some warning',
+                ruleId: 'no-console',
+                severity: 1,
+              },
+            ],
+          },
+        ],
+        manifest,
+      });
+
+      try {
+        expect(result.status).toBe(1);
+        expect(result.stdout).toBe('');
+        expect(result.stderr).toContain(
+          'DRIFT: src/listed.ts exceeds its budget: errors 3 > budget 2 (+1)',
+        );
+        expect(result.stderr).toContain('7:3  Insert `;`  (prettier/prettier)');
+        expect(result.stderr).not.toContain('some warning');
+        expect(readFileSync(manifestPath, 'utf8')).toBe(manifest);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it('fails on new drift in a file missing from the baseline manifest', () => {
+      const { root, manifestPath, result } = runRatchet({
+        results: [{ file: 'src/new-file.ts', errors: 0, warnings: 2 }],
+        manifest: '# empty baseline\n',
+      });
+
+      try {
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(
+          'DRIFT: src/new-file.ts is not in the baseline manifest: errors 0, warnings 2',
+        );
+        expect(readFileSync(manifestPath, 'utf8')).toBe('# empty baseline\n');
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it('fails on a stale entry whose file fell below its budget', () => {
+      const manifest = '2 1 src/listed.ts\n';
+      const { root, manifestPath, result } = runRatchet({
+        results: [{ file: 'src/listed.ts', errors: 0, warnings: 1 }],
+        manifest,
+      });
+
+      try {
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(
+          'STALE: src/listed.ts is below its budget (errors 0 < budget 2 or warnings 1 < budget 1) — tighten the line in lint-baseline-manifest.txt',
+        );
+        expect(readFileSync(manifestPath, 'utf8')).toBe(manifest);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it('fails on a stale entry whose file is clean or gone', () => {
+      const manifest = '2 1 src/listed.ts\n';
+      const { root, manifestPath, result } = runRatchet({
+        results: [{ file: 'src/listed.ts', errors: 0, warnings: 0 }],
+        manifest,
+      });
+
+      try {
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(
+          'STALE: src/listed.ts no longer has lint problems (budget errors 2, warnings 1) — delete its line from lint-baseline-manifest.txt',
+        );
+        expect(readFileSync(manifestPath, 'utf8')).toBe(manifest);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it('fails closed when the baseline manifest is missing', () => {
+      const { root, manifestPath, result } = runRatchet({
+        results: [{ file: 'src/clean.ts', errors: 0, warnings: 0 }],
+      });
+
+      try {
+        expect(result.status).toBe(1);
+        expect(result.stderr).toBe(
+          `FAIL: lint baseline manifest not found: ${manifestPath}\n`,
+        );
+        expect(existsSync(manifestPath)).toBe(false);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it('prints the baseline body without writing to the tree', () => {
+      const { root, manifestPath, result } = runRatchet({
+        results: [
+          { file: 'src/zeta.ts', errors: 0, warnings: 2 },
+          { file: 'src/clean.ts', errors: 0, warnings: 0 },
+          { file: 'src/alpha.ts', errors: 1, warnings: 0 },
+        ],
+        extraArgs: ['--print-baseline'],
+      });
+
+      try {
+        expect(result.status).toBe(0);
+        expect(result.stderr).toBe('');
+        const lines = result.stdout.trimEnd().split('\n');
+        expect(lines[0]).toBe(
+          '# Admin backend lint baseline for scripts/lint-ratchet.js (issue #510).',
+        );
+        expect(lines.slice(-2)).toEqual([
+          '1 0 src/alpha.ts',
+          '0 2 src/zeta.ts',
+        ]);
+        expect(existsSync(manifestPath)).toBe(false);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
   });
 
   it('rejects Jest focus aliases, concurrent-only, and table-only forms', () => {

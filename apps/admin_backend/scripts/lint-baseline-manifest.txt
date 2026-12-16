@@ -1,0 +1,81 @@
+# Admin backend lint baseline for scripts/lint-ratchet.js (issue #510).
+#
+# The ratchet fails when a listed file exceeds its budget (new drift), when a
+# file with problems is MISSING from this list (new drift), and when a listed
+# file is below its budget, clean, or gone (a stale entry, which means the
+# list was not tightened after the debt was paid down).
+#
+# Direction: downward only. Tighten or delete a line as the debt is paid, and
+# add a budget only with a separately approved baseline decision.
+#
+# Format, one entry per line, blank lines and # comments ignored:
+#
+#   <errors> <warnings> <path relative to apps/admin_backend>
+#
+# Regenerate the body with `node scripts/lint-ratchet.js --print-baseline`.
+0 3 src/migrations/1805000000000-AddAcceptedAtToInventorySyncReceipts.spec.ts
+0 2 src/migrations/1809350000000-AddTenantSlug.db.spec.ts
+11 0 src/migrations/1811700000000-AddMaxUsesToPromotions.spec.ts
+0 1 src/modules/identity/services/device-sync-credential.service.spec.ts
+0 3 src/modules/identity/services/user.service.spec.ts
+0 6 src/modules/inventory/controllers/regularization.controller.spec.ts
+0 4 src/modules/inventory/controllers/remediation.controller.spec.ts
+0 1 src/modules/inventory/kardex-retrocalculation-e2e.spec.ts
+0 2 src/modules/inventory/product.service.spec.ts
+0 8 src/modules/inventory/recipe-draft-lifecycle.spec.ts
+0 18 src/modules/inventory/services/inventory-reports.service.spec.ts
+0 5 src/modules/inventory/services/product-inventory-mapping.service.spec.ts
+0 1 src/modules/inventory/services/sale-inventory-remediation.service.spec.ts
+0 30 src/modules/onboarding/controllers/activation-device-provisioning.spec.ts
+0 20 src/modules/onboarding/controllers/activation.controller.spec.ts
+0 6 src/modules/onboarding/controllers/onboarding-catalog.controller.spec.ts
+0 5 src/modules/onboarding/controllers/onboarding-session.controller.spec.ts
+0 3 src/modules/onboarding/controllers/onboarding-telemetry.controller.spec.ts
+0 6 src/modules/onboarding/controllers/terminal-priming.controller.spec.ts
+0 42 src/modules/onboarding/services/activation.service.spec.ts
+0 11 src/modules/onboarding/services/industry-template-safe-cutover.spec.ts
+0 5 src/modules/onboarding/services/legacy-template-recipe-scan.service.spec.ts
+0 2 src/modules/onboarding/services/onboarding-customer-sale.observer.spec.ts
+0 2 src/modules/onboarding/services/onboarding-feature-rollout.service.spec.ts
+0 4 src/modules/onboarding/services/onboarding-session.service.spec.ts
+0 1 src/modules/onboarding/services/template-preview.service.spec.ts
+0 5 src/modules/onboarding/telemetry/onboarding-telemetry.service.spec.ts
+0 16 src/modules/sales/controllers/admin-invoices.controller.spec.ts
+0 1 src/modules/sales/services/inbound-sync.service.spec.ts
+0 2 src/modules/sales/services/invoices-dt09-s3.db.spec.ts
+0 1 src/modules/sales/services/invoices.service.admin-void.spec.ts
+0 1 src/modules/sales/services/payment-reconciliation-sync-ingestion.service.spec.ts
+0 15 src/modules/sales/services/sale-ack-idempotency.spec.ts
+0 1 src/modules/sales/services/sale-time-v1-sync.spec.ts
+0 1 src/scripts/seed-general-demo-tenant.ts
+0 14 test/inventory/catalog-routes.db.e2e-spec.ts
+0 3 test/inventory/count-session-tenant-binding.db.e2e-spec.ts
+0 7 test/inventory/kardex-regularization-tenant-binding.db.e2e-spec.ts
+0 16 test/inventory/product-routes.db.e2e-spec.ts
+0 34 test/inventory/product-routes.e2e-spec.ts
+0 15 test/inventory/recipe-routes.e2e-spec.ts
+0 11 test/inventory/sync-down-contract.db.e2e-spec.ts
+0 12 test/loyalty/loyalty-cutover-e2e.db.e2e-spec.ts
+0 3 test/loyalty/loyalty-profit-aware.db.e2e-spec.ts
+0 1 test/loyalty/release-probes/sync-boundary-baseline.e2e.probe.spec.ts
+0 16 test/modifiers/modifier-decimals.db.e2e-spec.ts
+0 10 test/onboarding/activation-flow.db.e2e-spec.ts
+0 13 test/onboarding/install-kit-and-mock-printer.db.e2e-spec.ts
+0 1 test/onboarding/migration-report.db.e2e-spec.ts
+0 27 test/onboarding/onboarding-74-scenarios-normative.db.e2e-spec.ts
+0 17 test/onboarding/onboarding-import-cutover.db.e2e-spec.ts
+0 21 test/onboarding/onboarding-readiness.db.e2e-spec.ts
+0 1 test/onboarding/onboarding-rollback-rehearsal.db.e2e-spec.ts
+0 6 test/onboarding/onboarding-rollout-cutover.db.e2e-spec.ts
+0 24 test/onboarding/onboarding-sale-ready-acquisition.db.e2e-spec.ts
+0 18 test/onboarding/onboarding-security-isolation.db.e2e-spec.ts
+0 7 test/onboarding/onboarding-template-cutover.db.e2e-spec.ts
+0 10 test/onboarding/onboarding-w9.db.e2e-spec.ts
+0 26 test/onboarding/terminal-reactivation.db.e2e-spec.ts
+10 0 test/promotions/max-uses-947.db.e2e-spec.ts
+60 1 test/promotions/usage-trace-1132.db.e2e-spec.ts
+0 2 test/q80-reconnect-inventory-outcome.e2e-spec.ts
+0 1 test/reporting/low-rotation.db.e2e-spec.ts
+0 4 test/sales/admin-invoice-void.db.e2e-spec.ts
+0 2 test/sales/dashboard-v2-acceptance.db.e2e-spec.ts
+0 2 test/scripts/seed-prospect-demo.db.e2e-spec.ts
