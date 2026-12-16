@@ -26,8 +26,13 @@ fails on undeclared signatures and on stale entries. Full logs are uploaded only
   `errors: [{ "signature": "...", "reference": "path:line" }]` ordenado por `signature`. Un
   `postgresMajor` distinto del log es un fallo de toolchain (misma idea que el pin de eslint/prettier
   del ratchet de lint). JSON malformado, entradas duplicadas o log ausente/vacío = fail-closed.
-- **D3 — Normalización** (función pura `normalize(raw)`): quitar códigos ANSI; tomar la línea desde
-  `ERROR:`; colapsar espacios; quitar el sufijo ` at character <n>`; reemplazar UUIDs por `<uuid>`;
+- **D3 — Normalización** (función pura `normalize(raw)`): una línea sólo cuenta como error de
+  PostgreSQL si trae el prefijo de proceso por defecto (`%m [%p] `: `YYYY-MM-DD HH:MM:SS[.ms] TZ
+  [pid] ERROR:`), buscado en cualquier punto de la línea — así funcionan tanto `docker logs` como el
+  log descargado de GitHub y nunca se cuela una línea de aplicación (`code=PERSISTENCE_ERROR: …`) ni
+  una continuación `STATEMENT:`/`DETAIL:`/`HINT:` con `ERROR:` dentro del SQL (L6). Luego: quitar
+  códigos ANSI; cortar desde el marcador `ERROR:`; colapsar espacios; quitar el sufijo
+  ` at character <n>`; reemplazar UUIDs por `<uuid>`;
   reemplazar números standalone (`(?<![A-Za-z_])[0-9]+(?![A-Za-z_])`) por `<n>` — un `\d+` ingenuo
   rompe identificadores como `ck_loyalty_tx_v2_shape_residual`; reemplazar literales `'...'` por
   `'<v>'`. Los prefijos de timestamp/Nivel/proceso (`2026-12-16 21:32:38.906 UTC [123]`) quedan
@@ -44,10 +49,11 @@ fails on undeclared signatures and on stale entries. Full logs are uploaded only
   - Fallback `guard:<texto normalizado>` (cubre guardas append-only/immutability, `RAISE EXCEPTION`
     de migraciones y errores inyectados como `injected … failure` o `POISON: …`).
 - **D5 — Semilla**: el manifiesto se siembra desde el log real del último run verde de `main`
-  (`49908575149`, commit `57661abf`): **300 líneas `ERROR:`, 160 textos crudos distintos, 159 firmas
-  normalizadas**. Las referencias `file:line` se derivan buscando en `test/`/`src/` la assertion
-  `toThrow` que contiene el identificador o el texto normalizado (con ventana de líneas); las que no
-  se resuelvan quedan como `"reference": "unresolved"` y se reportan para revisión manual.
+  (`49908575149`, commit `57661abf`): **298 líneas `ERROR:` con prefijo de PostgreSQL, 158 textos
+  distintos, 157 firmas** (las 2 líneas `ERROR:` restantes del log completo son de aplicación y se
+  ignoran, L6). Las referencias `file:line` se derivan buscando en `test/`/`src/` la assertion
+  (`\.toThrow(` / `.rejects`) que contiene el identificador o un fragmento normalizado (ventana de
+  ±5 líneas); **93 resueltas / 64 `unresolved`**, que se reportan como tales y no se inventan.
 - **D6 — Dónde corre el step**: al final del job `lint-and-test`, después de `Verify the schema builds
   from an empty database` (que ya está después de `test:db`, `migration:run:ts` y `test:e2e`), porque
   el log del contenedor cubre todos los steps previos. La subida del artifact va después, con
@@ -97,8 +103,8 @@ tests existentes fuera de las aserciones de contrato.
 
 ## Verification observed
 
-- `npx jest src/core/app/db-error-signatures.spec.ts src/core/app/app.module.spec.ts --runInBand` → exit 0, 2 suites / 40 tests.
-- `node scripts/db-error-signatures.js --log /tmp/main-run-956.log` → exit 0: `OK: db error allowlist holds — 300 ERROR line(s), 160 distinct message(s), 158 signature(s), 158 declared, postgresMajor 15.`
+- `npx jest src/core/app/db-error-signatures.spec.ts src/core/app/app.module.spec.ts --runInBand` → exit 0, 2 suites / 42 tests.
+- `node scripts/db-error-signatures.js --log /tmp/main-run-956.log` → exit 0: `OK: db error allowlist holds — 298 ERROR line(s), 158 distinct message(s), 157 signature(s), 157 declared, postgresMajor 15.`
 - Camino rojo real (parent): copia del log con una línea `ERROR:` sintética añadida → exit 1, `FAIL: undeclared db error signature(s) — 1: UNDECLARED: guard:synthetic undeclared failure for parent proof (...)`, manifiesto sin cambios.
 - `npx eslint src/core/app/db-error-signatures.spec.ts src/core/app/app.module.spec.ts` → exit 0 (0 errores, 0 warnings); `npx tsc --noEmit -p tsconfig.json` → exit 0; `npm run lint:ratchet` → exit 0 (`1363` archivos escaneados, mismo presupuesto 93/190/559).
 - `--update` idempotente: segunda corrida reporta `0 resolved, 0 unresolved, 158 preserved` y el sha256 del manifiesto no cambia.
@@ -112,3 +118,4 @@ tests existentes fuera de las aserciones de contrato.
 - L4: Mapa del explorador: el workflow no tiene step `Stop containers` (es plumbing del runner que igual vuelca el log); pasos relevantes en `.github/workflows/admin-backend-ci.yml`: `:79` `Run DB-backed migration tests` (`npm run test:db`, `--runInBand`, 109 suites), `:88` `Run migrations for E2E database`, `:97` `Run E2E tests` (`npm run test:e2e`, `maxWorkers: 2`, 108 suites), `:115` `Verify the schema builds from an empty database`; ningùn `actions/upload-artifact` ni `if: failure()` en los 5 workflows; `paths` del workflow = `apps/admin_backend/**` + el propio workflow; patrón de contrato script↔CI en `src/core/app/app.module.spec.ts:135-161`; patrón de ratchet en dos direcciones y costura de test en `scripts/lint-ratchet.js`.
 - L5 (worker T1–T4 + follow-up): la medición de firmas da **158**, no 159: la regla de números standalone de D3 colapsa el par `stock_before 4.0000 / stock_after 5.0000` y su gemelo invertido en una sola firma, y la variante ANSI/Nest de `cash_shift_sessions_pkey` en otra. Se mantiene D3 tal cual (la regla manda). Referencias: primera pasada 92 resueltas / 66 sin resolver; segunda pasada por fragmentos literales (`fragmentTerms`, fragmentos ≥ 12 caracteres partidos por `<n>`/`<uuid>`/`<v>`, aserción `toThrow`/`rejects` a ±5 líneas) sube a **96 resueltas / 62 unresolved**, sin inventar ninguna; el spec del propio checker queda excluido del escaneo (`SELF_SPEC_PATH`) para que no se resuelva contra su propio fixture.
 - L6 (verificación real en CI): pendiente del run del PR; se registra acá con el conteo observado.
+- L6 (verificador independiente + fix del blocker): el primer intento de verificación marcó **BLOCKER**: el parser cortaba desde `ERROR:` en cualquier línea, así que `code=PERSISTENCE_ERROR: invalid input value for enum type` (línea de la app, `Run unit tests` del log completo) entraba como `invalid_input:enum`; CI lee sólo `docker logs`, cuyo contenido real son 298 líneas y 157 firmas → el gate habría fallado `STALE: invalid_input:enum` en un run verde. Corregido: sólo se aceptan líneas con prefijo de proceso de PostgreSQL y nivel `ERROR` (ni `STATEMENT:`/`DETAIL:`/`HINT:` con `ERROR:` en el SQL, ni líneas de aplicación), `ASSERTION_RE` exige el token real de la assertion (`\.toThrow(` / `.rejects`, no la palabra "rejects" en el título del `it`) y el manifiesto se re-sembró con `--update`: **298 líneas / 158 mensajes distintos / 157 firmas**, 93 referencias resueltas / 64 `unresolved`; las 5 referencias que apuntaban a títulos `it(...)` ahora apuntan a las assertions reales (`ExplicitChangeLogActor.db.spec.ts:143`, `change-log-forensic-rls.db.e2e-spec.ts:399`, `promotions-rls.db.e2e-spec.ts:295`, `recipe-catalog-rls.db.e2e-spec.ts:491`, `users-rls.db.e2e-spec.ts:413`). Verificación del parent: jest focal 42/42, compare exit 0, camino rojo exit 1 nombrando la firma, eslint 0, tsc 0.
