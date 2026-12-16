@@ -1,0 +1,637 @@
+{
+  "postgresMajor": 15,
+  "errors": [
+    {
+      "signature": "aborted_transaction",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "check:change_log.change_log_actor_exactly_one",
+      "reference": "src/migrations/1809170000000-ExplicitChangeLogActor.db.spec.ts:118"
+    },
+    {
+      "signature": "check:customer_point_transactions.ck_loyalty_tx_type_semantics",
+      "reference": "test/loyalty/release-probes/sync-boundary-baseline.e2e.probe.spec.ts:266"
+    },
+    {
+      "signature": "check:customer_point_transactions.ck_loyalty_tx_v1_shape_residual",
+      "reference": "src/migrations/1809750000000-EnforceLoyaltyLedgerV1ShapeResidualConstraints.db.spec.ts:13"
+    },
+    {
+      "signature": "check:insumos.chk_insumos_catalog_kind",
+      "reference": "src/migrations/1811400000000-AddDirectStockPolicyAndManagedResaleInsumo.db.spec.ts:205"
+    },
+    {
+      "signature": "check:invoice_items.chk_invoice_items_discount_origin_breakdown",
+      "reference": "src/modules/sales/services/invoices.service.db.spec.ts:1747"
+    },
+    {
+      "signature": "check:invoices.chk_invoices_contingency_manual_ref_complete",
+      "reference": "src/migrations/1811100000000-AddContingencyManualRefToInvoices.db.spec.ts:94"
+    },
+    {
+      "signature": "check:invoices.chk_invoices_contingency_not_same_as_system_number",
+      "reference": "src/migrations/1811100000000-AddContingencyManualRefToInvoices.db.spec.ts:126"
+    },
+    {
+      "signature": "check:invoices.chk_invoices_credit_note_origin_policy",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "check:invoices.chk_invoices_payment_condition",
+      "reference": "src/migrations/1811000000000-AddPaymentConditionToInvoices.db.spec.ts:109"
+    },
+    {
+      "signature": "check:onboarding_template_seed_links.rollback_probe_check",
+      "reference": "test/onboarding/industry-template-application.db.e2e-spec.ts:504"
+    },
+    {
+      "signature": "check:products.chk_products_inventory_policy",
+      "reference": "src/migrations/1811400000000-AddDirectStockPolicyAndManagedResaleInsumo.db.spec.ts:197"
+    },
+    {
+      "signature": "check:promotions.chk_promotions_max_uses_period_values",
+      "reference": "src/migrations/1811900000000-AddMaxUsesPeriodToPromotions.db.spec.ts:120"
+    },
+    {
+      "signature": "check:users.chk_users_security_version_positive",
+      "reference": "src/migrations/1783000000000-AddJwtSessionState.db.spec.ts:78"
+    },
+    {
+      "signature": "check_existing:users.chk_users_security_version_positive",
+      "reference": "src/migrations/1783000000000-AddJwtSessionState.db.spec.ts:78"
+    },
+    {
+      "signature": "fk:customer_loyalty_account_projection.fk_clap_program",
+      "reference": "test/loyalty/customer-loyalty-rls.db.e2e-spec.ts:538"
+    },
+    {
+      "signature": "fk:product_inventory_mapping_versions.fk_mapping_version_product_tenant",
+      "reference": "src/migrations/1802000000000-CreateProductInventoryMappingVersions.db.spec.ts:135"
+    },
+    {
+      "signature": "fk:promotion_redemptions.fk_promotion_redemptions_invoice",
+      "reference": "src/migrations/1811800000000-CreatePromotionRedemptions.db.spec.ts:170"
+    },
+    {
+      "signature": "fk:promotion_redemptions.fk_promotion_redemptions_promotion",
+      "reference": "src/migrations/1811800000000-CreatePromotionRedemptions.db.spec.ts:162"
+    },
+    {
+      "signature": "fk:promotions.fk_promotions_target_category_tenant",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "fk_delete:onboarding_activation_attempts.fk_device_sync_credentials_activation_attempt->device_sync_credentials",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:Cannot install inventory_kardex running balance invariant: existing history is corrupt for tenant tenant-a insumo <uuid> kardex id <n> (stock_before <n>.<n>, expected <n>.<n>, stock_after <n>.<n>, expected <n>.<n>)",
+      "reference": "src/migrations/1773000000000-EnforceInventoryKardexImmutability.db.spec.ts:133"
+    },
+    {
+      "signature": "guard:POISON: receipt insert denied for rollback proof",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:audit_logs is append-only: UPDATE/DELETE are forbidden",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:closed mapping history cannot be changed",
+      "reference": "src/migrations/1802000000000-CreateProductInventoryMappingVersions.db.spec.ts:200"
+    },
+    {
+      "signature": "guard:credit-note invoice item requires origin invoice item",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:credit-note invoice provenance is append-only",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:credit-note kardex provenance is append-only",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:credit-note kardex refund reason policy must match the credit-note invoice",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:credit-note kardex row requires origin invoice item",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:credit-note kardex row requires origin movement",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:credit-note kardex row requires refund reason policy",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:credit-note kardex source invoice must be a credit note",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:credit-note origin invoice item must belong to the credit-note origin invoice",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:credit-note origin invoice item was not found",
+      "reference": "src/modules/sales/services/invoices.service.spec.ts:1272"
+    },
+    {
+      "signature": "guard:credit-note origin invoice must be a regular active sale invoice",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:credit-note origin invoice was not found",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:credit-note origin movement must belong to the credit-note origin invoice",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:credit-note origin movement was not found",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:down migration forbidden: historical remediation receipts exist",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:down migration forbidden: historical sale correlation evidence exists",
+      "reference": "src/migrations/1804000000000-AddSaleCorrelationIdToInventoryKardex.db.spec.ts:169"
+    },
+    {
+      "signature": "guard:down migration forbidden: tenant topology revisions exist",
+      "reference": "src/migrations/1808000000000-RepairTenantTopologyRevisions.db.spec.ts:165"
+    },
+    {
+      "signature": "guard:human_auth_policy_snapshots is append-only: update and delete are forbidden",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:human_auth_terminal_ack_floor sequence regression from <n> to <n>",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:human_auth_terminal_ack_history is append-only: update and delete are forbidden",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:immutable mapping fields cannot be changed",
+      "reference": "src/migrations/1802000000000-CreateProductInventoryMappingVersions.db.spec.ts:186"
+    },
+    {
+      "signature": "guard:injected audit insert failure",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:injected profile persistence failure",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:injected publication-marking failure",
+      "reference": "src/modules/identity/services/user.service.db.spec.ts:312"
+    },
+    {
+      "signature": "guard:injected refresh revocation failure",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:inventory_kardex balance invariant violated: stock_after <n>.<n> does not match running balance <n>.<n> for tenant <uuid> insumo <uuid>",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:inventory_kardex balance invariant violated: stock_after <n>.<n> does not match running balance <n>.<n> for tenant tenant-a insumo <uuid>",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:inventory_kardex balance invariant violated: stock_before <n>.<n> does not match latest stock_after <n>.<n> for tenant tenant-a insumo <uuid>",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:inventory_kardex is append-only and cannot be updated or deleted",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:inventory_kardex is append-only: UPDATE/DELETE are forbidden",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:inventory_kardex rows are append-only: DELETE is forbidden",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:inventory_remediation_receipts is append-only",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:inventory_sync_receipts is append-only and cannot be updated or deleted",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:invoice_items are append-only: DELETE is forbidden",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:invoice_number is immutable: DT <n>-<n> ordinal <n>.<n> requires unalterable numbering",
+      "reference": "src/migrations/1810000000000-EnforceInvoiceNumberImmutability.db.spec.ts:93"
+    },
+    {
+      "signature": "guard:invoices are append-only: DELETE is forbidden",
+      "reference": "src/migrations/1809270000000-AddInvoiceNumberUniqueness.ts:22"
+    },
+    {
+      "signature": "guard:mapping version history is append-only",
+      "reference": "src/migrations/1802000000000-CreateProductInventoryMappingVersions.db.spec.ts:178"
+    },
+    {
+      "signature": "guard:non-credit invoice item cannot reference an origin invoice item",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:non-credit invoice provenance fields must be null",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:non-credit kardex provenance fields must be null",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:production_batch_history is immutable: UPDATE/DELETE are forbidden",
+      "reference": "src/migrations/1781000000000-CreateProductionBatchHistory.db.spec.ts:319"
+    },
+    {
+      "signature": "guard:refusing to remove product mapping history",
+      "reference": "src/migrations/1802000000000-CreateProductInventoryMappingVersions.db.spec.ts:206"
+    },
+    {
+      "signature": "guard:revision regression is forbidden on human_auth_tenant_publication_state (old <n>, new <n>)",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:sys_parametros_config is append-only: UPDATE and DELETE are forbidden",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:tenant re-identification is forbidden on human_auth_tenant_publication_state",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:tenant_capability_event is append-only",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:tenant_entitlement_change_history is append-only: DELETE is not allowed",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:tenant_entitlement_change_history is append-only: TRUNCATE is not allowed",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:tenant_entitlement_change_history is append-only: UPDATE is not allowed",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:tenant_license_events is append-only: DELETE is not allowed",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:tenant_license_events is append-only: UPDATE is not allowed",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "guard:tenant_topology_revisions is immutable",
+      "reference": "src/migrations/1808000000000-RepairTenantTopologyRevisions.db.spec.ts:140"
+    },
+    {
+      "signature": "invalid_input:enum",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "invalid_input:uuid",
+      "reference": "test/onboarding/readiness-tenant-binding.db.e2e-spec.ts:466"
+    },
+    {
+      "signature": "missing_column:mov.type",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "missing_function:hashtext(uuid)",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "missing_relation:change_logs",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "missing_relation:inventory_bcn_fx_rates",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "not_null:customer_point_transactions.legacy_imported",
+      "reference": "src/migrations/1809650000000-EnforceLoyaltyLedgerIdentityConstraints.db.spec.ts:16"
+    },
+    {
+      "signature": "not_null:tenants.slug",
+      "reference": "test/identity/users-rls.db.e2e-spec.ts:413"
+    },
+    {
+      "signature": "permission:inventory_kardex",
+      "reference": "src/core/database/tenant-rls-policy.spec.ts:232"
+    },
+    {
+      "signature": "permission:legacy_onboarding_migration_receipts",
+      "reference": "test/onboarding/legacy-template-recipe-scan.db.e2e-spec.ts:530"
+    },
+    {
+      "signature": "rls:audit_integrity_alerts",
+      "reference": "src/migrations/1811200000000-EnforceAuditLogsAndIntegrityAlertsRls.db.spec.ts:162"
+    },
+    {
+      "signature": "rls:audit_logs",
+      "reference": "src/migrations/1764000000000-EnforceAuditLogImmutability.spec.ts:86"
+    },
+    {
+      "signature": "rls:batches",
+      "reference": "test/inventory/recipe-catalog-rls.db.e2e-spec.ts:521"
+    },
+    {
+      "signature": "rls:cash_movements",
+      "reference": "test/cash/cash-shift-rls.db.e2e-spec.ts:355"
+    },
+    {
+      "signature": "rls:cash_shift_sessions",
+      "reference": "test/cash/cash-shift-rls.db.e2e-spec.ts:345"
+    },
+    {
+      "signature": "rls:cashier_sessions",
+      "reference": "src/migrations/1811300000000-EnforceCashierSessionsRls.db.spec.ts:132"
+    },
+    {
+      "signature": "rls:change_log",
+      "reference": "test/audit/change-log-forensic-rls.db.e2e-spec.ts:387"
+    },
+    {
+      "signature": "rls:customer_loyalty_account_projection",
+      "reference": "test/loyalty/customer-loyalty-rls.db.e2e-spec.ts:538"
+    },
+    {
+      "signature": "rls:customer_point_transactions",
+      "reference": "test/loyalty/customer-loyalty-rls.db.e2e-spec.ts:528"
+    },
+    {
+      "signature": "rls:customers",
+      "reference": "test/loyalty/customer-loyalty-rls.db.e2e-spec.ts:518"
+    },
+    {
+      "signature": "rls:datafonos_equipos",
+      "reference": "test/sales/datafonos-rls.db.e2e-spec.ts:312"
+    },
+    {
+      "signature": "rls:forensic_alerts",
+      "reference": "test/audit/change-log-forensic-rls.db.e2e-spec.ts:399"
+    },
+    {
+      "signature": "rls:human_auth_policy_snapshots",
+      "reference": "src/migrations/1809050000000-CreateHumanAuthorizationPolicySnapshots.spec.ts:171"
+    },
+    {
+      "signature": "rls:human_auth_tenant_publication_state",
+      "reference": "src/migrations/1809040000000-CreateHumanAuthorizationTenantPublicationState.spec.ts:128"
+    },
+    {
+      "signature": "rls:insumos",
+      "reference": "test/inventory/catalog-rls.db.e2e-spec.ts:342"
+    },
+    {
+      "signature": "rls:inventory_remediation_receipts",
+      "reference": "src/migrations/1806000000000-CreateInventoryRemediationReceipts.db.spec.ts:167"
+    },
+    {
+      "signature": "rls:inventory_sync_receipts",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "rls:invoice_item_modifiers",
+      "reference": "test/sales/parent-owned-rls.db.e2e-spec.ts:455"
+    },
+    {
+      "signature": "rls:invoice_payments",
+      "reference": "test/sales/parent-owned-rls.db.e2e-spec.ts:470"
+    },
+    {
+      "signature": "rls:legacy_import_integrity_reports",
+      "reference": "test/onboarding/legacy-import-integrity.db.e2e-spec.ts:446"
+    },
+    {
+      "signature": "rls:legacy_onboarding_migration_receipts",
+      "reference": "test/onboarding/legacy-template-recipe-scan.db.e2e-spec.ts:530"
+    },
+    {
+      "signature": "rls:loyalty_programs",
+      "reference": "test/loyalty/customer-loyalty-rls.db.e2e-spec.ts:498"
+    },
+    {
+      "signature": "rls:loyalty_rewards",
+      "reference": "test/loyalty/customer-loyalty-rls.db.e2e-spec.ts:508"
+    },
+    {
+      "signature": "rls:onboarding_activation_attempts",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "rls:onboarding_idempotency_records",
+      "reference": "test/onboarding/onboarding-session-rls.db.e2e-spec.ts:324"
+    },
+    {
+      "signature": "rls:onboarding_sessions",
+      "reference": "test/onboarding/onboarding-session-rls.db.e2e-spec.ts:313"
+    },
+    {
+      "signature": "rls:onboarding_template_applications",
+      "reference": "test/onboarding/industry-template-application.db.e2e-spec.ts:411"
+    },
+    {
+      "signature": "rls:onboarding_template_seed_links",
+      "reference": "test/onboarding/industry-template-application.db.e2e-spec.ts:504"
+    },
+    {
+      "signature": "rls:product_import_sessions",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "rls:production_batch_history",
+      "reference": "src/migrations/1781000000000-CreateProductionBatchHistory.db.spec.ts:293"
+    },
+    {
+      "signature": "rls:production_order_lines",
+      "reference": "test/inventory/parent-owned-rls.db.e2e-spec.ts:426"
+    },
+    {
+      "signature": "rls:production_orders",
+      "reference": "test/inventory/inventory-rls.db.e2e-spec.ts:416"
+    },
+    {
+      "signature": "rls:products",
+      "reference": "test/inventory/catalog-rls.db.e2e-spec.ts:332"
+    },
+    {
+      "signature": "rls:promotion_redemptions",
+      "reference": "src/migrations/1811800000000-CreatePromotionRedemptions.db.spec.ts:142"
+    },
+    {
+      "signature": "rls:promotions",
+      "reference": "test/promotions/promotions-rls.db.e2e-spec.ts:285"
+    },
+    {
+      "signature": "rls:recipe_details",
+      "reference": "test/inventory/recipe-catalog-rls.db.e2e-spec.ts:501"
+    },
+    {
+      "signature": "rls:recipe_versions",
+      "reference": "test/inventory/recipe-catalog-rls.db.e2e-spec.ts:466"
+    },
+    {
+      "signature": "rls:recipes",
+      "reference": "test/inventory/recipe-catalog-rls.db.e2e-spec.ts:481"
+    },
+    {
+      "signature": "rls:security_profiles",
+      "reference": "test/identity/security-profile-rls.db.e2e-spec.ts:46"
+    },
+    {
+      "signature": "rls:shrinkage_details",
+      "reference": "test/inventory/parent-owned-rls.db.e2e-spec.ts:440"
+    },
+    {
+      "signature": "rls:shrinkages",
+      "reference": "test/inventory/inventory-rls.db.e2e-spec.ts:406"
+    },
+    {
+      "signature": "rls:staging_importacion_productos",
+      "reference": "test/onboarding/import-staging.db.e2e-spec.ts:666"
+    },
+    {
+      "signature": "rls:suppliers",
+      "reference": "test/inventory/inventory-rls.db.e2e-spec.ts:396"
+    },
+    {
+      "signature": "rls:tenant_entitlement_change_history",
+      "reference": "src/modules/entitlements/entities/tenant-entitlement-change-history.entity.ts:19"
+    },
+    {
+      "signature": "rls:tenant_entitlement_override",
+      "reference": "src/modules/entitlements/entitlement-overrides.db.spec.ts:300"
+    },
+    {
+      "signature": "rls:tenant_subscription",
+      "reference": "src/modules/entitlements/tenant-subscription.db.spec.ts:334"
+    },
+    {
+      "signature": "rls:tenant_topology_revisions",
+      "reference": "src/migrations/1808000000000-RepairTenantTopologyRevisions.db.spec.ts:140"
+    },
+    {
+      "signature": "rls:uom_conversions",
+      "reference": "test/inventory/recipe-catalog-rls.db.e2e-spec.ts:511"
+    },
+    {
+      "signature": "rls:users",
+      "reference": "test/identity/authoritative-routes.e2e-spec.ts:122"
+    },
+    {
+      "signature": "rls:warehouses",
+      "reference": "test/inventory/inventory-rls.db.e2e-spec.ts:386"
+    },
+    {
+      "signature": "rls_using:invoice_items",
+      "reference": "src/migrations/1809060000000-AlignInvoiceTenantPolicyPredicate.ts:15"
+    },
+    {
+      "signature": "serialization_failure",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "unique:cash_shift_sessions_pkey",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "unique:uq_device_linking_codes_active_hash",
+      "reference": "src/migrations/1809360000000-CreateDeviceLinkingCodes.db.spec.ts:310"
+    },
+    {
+      "signature": "unique:uq_human_auth_ack_history_accepted_sequence",
+      "reference": "src/modules/identity/human-authorization/runtime/staff-policy-epoch-acknowledgement.db.spec.ts:279"
+    },
+    {
+      "signature": "unique:uq_human_auth_recovery_events_expiry_observed",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "unique:uq_insumos_managed_product",
+      "reference": "src/migrations/1811400000000-AddDirectStockPolicyAndManagedResaleInsumo.db.spec.ts:221"
+    },
+    {
+      "signature": "unique:uq_inventory_kardex_sale_correlation",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "unique:uq_inventory_kardex_source_sequence",
+      "reference": "src/modules/sales/services/sync-batch-deltas.db.spec.ts:390"
+    },
+    {
+      "signature": "unique:uq_inventory_purchase_documents_tenant_supplier_invoice",
+      "reference": "src/migrations/1776000000000-CreateInventoryPurchaseDocuments.db.spec.ts:166"
+    },
+    {
+      "signature": "unique:uq_inventory_remediation_receipts_idempotency",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "unique:uq_inventory_remediation_receipts_source_command",
+      "reference": "unresolved"
+    },
+    {
+      "signature": "unique:uq_invoices_tenant_contingency_manual_ref",
+      "reference": "src/migrations/1811100000000-AddContingencyManualRefToInvoices.db.spec.ts:173"
+    },
+    {
+      "signature": "unique:uq_invoices_tenant_invoice_number",
+      "reference": "src/modules/sales/services/pilot-30day-volume-gate.db.spec.ts:452"
+    },
+    {
+      "signature": "unique:uq_loyalty_earn_ticket_program",
+      "reference": "src/migrations/1809650000000-EnforceLoyaltyLedgerIdentityConstraints.db.spec.ts:257"
+    },
+    {
+      "signature": "unique:uq_loyalty_redeem_ticket",
+      "reference": "src/migrations/1809650000000-EnforceLoyaltyLedgerIdentityConstraints.db.spec.ts:278"
+    },
+    {
+      "signature": "unique:uq_loyalty_reversal_original",
+      "reference": "src/migrations/1809650000000-EnforceLoyaltyLedgerIdentityConstraints.db.spec.ts:288"
+    },
+    {
+      "signature": "unique:uq_loyalty_tx_idempotency",
+      "reference": "src/migrations/1809650000000-EnforceLoyaltyLedgerIdentityConstraints.db.spec.ts:268"
+    },
+    {
+      "signature": "unique:uq_promotion_redemptions_tenant_idempotency_promotion",
+      "reference": "src/migrations/1811800000000-CreatePromotionRedemptions.db.spec.ts:150"
+    },
+    {
+      "signature": "unique:uq_promotion_redemptions_tenant_invoice_promotion",
+      "reference": "src/migrations/1811800000000-CreatePromotionRedemptions.db.spec.ts:142"
+    },
+    {
+      "signature": "unique:uq_tenants_slug",
+      "reference": "unresolved"
+    }
+  ]
+}
