@@ -72,6 +72,9 @@ const ProductPage = lazyWithRetry(() =>
 const PromotionsPage = lazyWithRetry(() =>
   import("@/features/promotions/promotions-page").then((m) => ({ default: m.PromotionsPage })),
 );
+const VouchersPage = lazyWithRetry(() =>
+  import("@/features/vouchers/vouchers-page").then((m) => ({ default: m.VouchersPage })),
+);
 const ModifiersPage = lazyWithRetry(() =>
   import("@/features/modifiers/modifiers-page").then((m) => ({ default: m.ModifiersPage })),
 );
@@ -281,6 +284,16 @@ export const router = createBrowserRouter([
           <ProtectedRoute requiredRoles={ROUTE_ROLE_PERMISSIONS["/promotions"]}>
             <SuspenseWrapper>
               <PromotionsPage />
+            </SuspenseWrapper>
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "vouchers",
+        element: (
+          <ProtectedRoute requiredRoles={ROUTE_ROLE_PERMISSIONS["/vouchers"]}>
+            <SuspenseWrapper>
+              <VouchersPage />
             </SuspenseWrapper>
           </ProtectedRoute>
         ),
