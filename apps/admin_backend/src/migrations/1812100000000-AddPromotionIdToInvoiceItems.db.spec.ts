@@ -235,6 +235,19 @@ describe('AddPromotionIdToInvoiceItems1812100000000 (real PG, NOSUPERUSER NOBYPA
             AND column_name = 'promotion_id'`,
       )) as unknown[];
       expect(columns).toHaveLength(0);
+
+      // D4 FORCE bracket on the failure path: both tables must still be
+      // forced (the missing-unique abort must not leave RLS lifted).
+      const forced = (await qr.query(
+        `SELECT c.relname, c.relforcerowsecurity
+           FROM pg_class c
+           JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = current_schema()
+            AND c.relname IN ('invoice_items', 'promotions')
+          ORDER BY c.relname`,
+      )) as Array<{ relname: string; relforcerowsecurity: boolean }>;
+      expect(forced).toHaveLength(2);
+      expect(forced.every((r) => r.relforcerowsecurity === true)).toBe(true);
     } finally {
       await qr.query(`RESET app.tenant_id`).catch(() => undefined);
       await qr.query(`SET search_path TO public`).catch(() => undefined);

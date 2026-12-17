@@ -107,6 +107,18 @@ void main() {
     categoryId: 'cat-comida',
   );
 
+  final pPizza = const Product(
+    id: 'prod-pizza',
+    name: 'Pizza Margarita',
+    uom: 'UND',
+    stock: 50,
+    averageCost: 80,
+    sellPrice: 200,
+    taxRate: 0.15,
+    category: 'Comida',
+    categoryId: 'cat-comida',
+  );
+
   setUpAll(() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
@@ -287,6 +299,49 @@ void main() {
           reason: 'two applied promotions with positive promotion weight on '
               'the same line and no per-promotion line evidence: NULL, '
               'never a guess');
+    });
+
+    test(
+        'two promotions targeting distinct products attribute each line its own promotionId (no cross-attribution)',
+        () async {
+      await database.promotionDao.savePromotion(
+        PromotionEntity(
+          id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+          name: '10% Hamburguesa',
+          type: 'percentageDiscount',
+          restrictionType: 'global',
+          targetProductId: 'prod-burger',
+          discountValue: 10.0,
+          priority: 5,
+          isActive: true,
+        ),
+      );
+      await database.promotionDao.savePromotion(
+        PromotionEntity(
+          id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+          name: '20% Pizza',
+          type: 'percentageDiscount',
+          restrictionType: 'global',
+          targetProductId: 'prod-pizza',
+          discountValue: 20.0,
+          priority: 5,
+          isActive: true,
+        ),
+      );
+      await viewModel.loadPromotions();
+
+      viewModel.addToCart(pBurger);
+      viewModel.addToCart(pPizza);
+      expect(viewModel.totalDiscounts, greaterThan(0));
+
+      await viewModel.processSale([PaymentMethod.cash]);
+
+      final items = salesRepo.lastSavedItems!;
+      expect(items, hasLength(2));
+      final burger = items.firstWhere((i) => i.productId == 'prod-burger');
+      final pizza = items.firstWhere((i) => i.productId == 'prod-pizza');
+      expect(burger.promotionId, 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee');
+      expect(pizza.promotionId, 'ffffffff-ffff-4fff-8fff-ffffffffffff');
     });
   });
 }

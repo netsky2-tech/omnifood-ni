@@ -2152,6 +2152,15 @@ describe('SalesReportsService', () => {
       mockPromotionRepo.find.mockResolvedValue([promotionA, promotionB]);
     });
 
+    it('rejects an inverted date range with a 400-mapped error', async () => {
+      await expect(
+        service.getConvenioReport(tenantId, {
+          startDate: '2026-12-31',
+          endDate: '2026-12-01',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
     it('groups by promotion_id and customer_id, joins code/name, and orders totalDiscountNio DESC', async () => {
       mockInvoiceRepo.find.mockResolvedValue([
         makeInvoice({

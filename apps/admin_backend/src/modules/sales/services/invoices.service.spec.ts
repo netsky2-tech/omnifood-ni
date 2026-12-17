@@ -1234,6 +1234,41 @@ describe('InvoicesService', () => {
       expect(paymentRepo.upsert).not.toHaveBeenCalled();
     });
 
+    it('#949: credit-note replay with promotionId ABSENT matches a stored NULL row (legacy hash symmetry)', async () => {
+      const legacyStored = {
+        ...creditNoteInvoice,
+        items: creditNoteInvoice.items.map(
+          ({ promotionId: _omitted, ...item }) => item,
+        ),
+      };
+      invoiceRepo.findOne.mockResolvedValueOnce({
+        ...legacyStored,
+        tenant_id: 'tenant-1',
+        created_at: new Date(creditNoteInvoice.createdAt),
+        payments: [],
+      });
+
+      const legacyIncoming = {
+        ...creditNoteInvoice,
+        items: creditNoteInvoice.items.map(
+          ({ promotionId: _omitted, ...item }) => item,
+        ),
+      };
+
+      await service.syncInvoices(
+        'tenant-1',
+        [legacyIncoming],
+        txManager as never,
+        {
+          allowCreditNotes: true,
+        },
+      );
+
+      expect(invoiceRepo.upsert).not.toHaveBeenCalled();
+      expect(itemRepo.upsert).not.toHaveBeenCalled();
+      expect(paymentRepo.upsert).not.toHaveBeenCalled();
+    });
+
     it('rejects a credit-note replay that differs ONLY in the per-line discountOrigin breakdown (provenance is part of the payload hash)', async () => {
       const stored = {
         ...creditNoteInvoice,
