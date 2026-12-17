@@ -109,6 +109,13 @@ mixin _$Invoice {
   /// incremente aunque no haya código presentado.
   List<String> get appliedPromotionIds => throw _privateConstructorUsedError;
 
+  /// Issue #954: snapshot JSON del bloque LEALTAD impreso en la primera
+  /// emisión (puntos ganados/canjeados y saldo resultante). Null = la
+  /// factura no llevó bloque o se emitió antes del snapshot; su reimpresión
+  /// lo omite, nunca lo recalcula. Local-only: NO viaja en
+  /// [SalesMapper.toSyncJson] (bloque no fiscal, sin espejo en backend).
+  String? get loyaltyFeedbackJson => throw _privateConstructorUsedError;
+
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
   @JsonKey(ignore: true)
   $InvoiceCopyWith<Invoice> get copyWith => throw _privateConstructorUsedError;
@@ -163,7 +170,8 @@ abstract class $InvoiceCopyWith<$Res> {
       String? contingencyManualNumber,
       String? contingencyManualIssuedAt,
       List<String> appliedPromotionCodes,
-      List<String> appliedPromotionIds});
+      List<String> appliedPromotionIds,
+      String? loyaltyFeedbackJson});
 }
 
 /// @nodoc
@@ -223,6 +231,7 @@ class _$InvoiceCopyWithImpl<$Res, $Val extends Invoice>
     Object? contingencyManualIssuedAt = freezed,
     Object? appliedPromotionCodes = null,
     Object? appliedPromotionIds = null,
+    Object? loyaltyFeedbackJson = freezed,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -401,6 +410,10 @@ class _$InvoiceCopyWithImpl<$Res, $Val extends Invoice>
           ? _value.appliedPromotionIds
           : appliedPromotionIds // ignore: cast_nullable_to_non_nullable
               as List<String>,
+      loyaltyFeedbackJson: freezed == loyaltyFeedbackJson
+          ? _value.loyaltyFeedbackJson
+          : loyaltyFeedbackJson // ignore: cast_nullable_to_non_nullable
+              as String?,
     ) as $Val);
   }
 }
@@ -456,7 +469,8 @@ abstract class _$$InvoiceImplCopyWith<$Res> implements $InvoiceCopyWith<$Res> {
       String? contingencyManualNumber,
       String? contingencyManualIssuedAt,
       List<String> appliedPromotionCodes,
-      List<String> appliedPromotionIds});
+      List<String> appliedPromotionIds,
+      String? loyaltyFeedbackJson});
 }
 
 /// @nodoc
@@ -514,6 +528,7 @@ class __$$InvoiceImplCopyWithImpl<$Res>
     Object? contingencyManualIssuedAt = freezed,
     Object? appliedPromotionCodes = null,
     Object? appliedPromotionIds = null,
+    Object? loyaltyFeedbackJson = freezed,
   }) {
     return _then(_$InvoiceImpl(
       id: null == id
@@ -692,6 +707,10 @@ class __$$InvoiceImplCopyWithImpl<$Res>
           ? _value._appliedPromotionIds
           : appliedPromotionIds // ignore: cast_nullable_to_non_nullable
               as List<String>,
+      loyaltyFeedbackJson: freezed == loyaltyFeedbackJson
+          ? _value.loyaltyFeedbackJson
+          : loyaltyFeedbackJson // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -743,7 +762,8 @@ class _$InvoiceImpl implements _Invoice {
       this.contingencyManualNumber,
       this.contingencyManualIssuedAt,
       final List<String> appliedPromotionCodes = const [],
-      final List<String> appliedPromotionIds = const []})
+      final List<String> appliedPromotionIds = const [],
+      this.loyaltyFeedbackJson})
       : _appliedPromotionCodes = appliedPromotionCodes,
         _appliedPromotionIds = appliedPromotionIds;
 
@@ -920,9 +940,17 @@ class _$InvoiceImpl implements _Invoice {
     return EqualUnmodifiableListView(_appliedPromotionIds);
   }
 
+  /// Issue #954: snapshot JSON del bloque LEALTAD impreso en la primera
+  /// emisión (puntos ganados/canjeados y saldo resultante). Null = la
+  /// factura no llevó bloque o se emitió antes del snapshot; su reimpresión
+  /// lo omite, nunca lo recalcula. Local-only: NO viaja en
+  /// [SalesMapper.toSyncJson] (bloque no fiscal, sin espejo en backend).
+  @override
+  final String? loyaltyFeedbackJson;
+
   @override
   String toString() {
-    return 'Invoice(id: $id, number: $number, createdAt: $createdAt, userId: $userId, subtotal: $subtotal, totalTax: $totalTax, total: $total, isCanceled: $isCanceled, voidReason: $voidReason, syncStatus: $syncStatus, paymentStatus: $paymentStatus, paymentCondition: $paymentCondition, type: $type, customerId: $customerId, customerName: $customerName, customerTaxId: $customerTaxId, globalTaxOverride: $globalTaxOverride, relatedInvoiceId: $relatedInvoiceId, originInvoiceId: $originInvoiceId, refundReasonPolicy: $refundReasonPolicy, refundReasonCode: $refundReasonCode, authorizedByUserId: $authorizedByUserId, authorizedByRole: $authorizedByRole, terminalId: $terminalId, shiftId: $shiftId, localIssueDate: $localIssueDate, tipAmountNio: $tipAmountNio, tipAmountUsd: $tipAmountUsd, tipPercentage: $tipPercentage, tipEligibleBaseNio: $tipEligibleBaseNio, sourceSequence: $sourceSequence, idempotencyKey: $idempotencyKey, payloadHash: $payloadHash, inventoryPolicyVersion: $inventoryPolicyVersion, inventoryOutcome: $inventoryOutcome, inventoryOutcomeReason: $inventoryOutcomeReason, bcnOfficialRate: $bcnOfficialRate, commercialRate: $commercialRate, totalUsd: $totalUsd, contingencyManualSeries: $contingencyManualSeries, contingencyManualNumber: $contingencyManualNumber, contingencyManualIssuedAt: $contingencyManualIssuedAt, appliedPromotionCodes: $appliedPromotionCodes, appliedPromotionIds: $appliedPromotionIds)';
+    return 'Invoice(id: $id, number: $number, createdAt: $createdAt, userId: $userId, subtotal: $subtotal, totalTax: $totalTax, total: $total, isCanceled: $isCanceled, voidReason: $voidReason, syncStatus: $syncStatus, paymentStatus: $paymentStatus, paymentCondition: $paymentCondition, type: $type, customerId: $customerId, customerName: $customerName, customerTaxId: $customerTaxId, globalTaxOverride: $globalTaxOverride, relatedInvoiceId: $relatedInvoiceId, originInvoiceId: $originInvoiceId, refundReasonPolicy: $refundReasonPolicy, refundReasonCode: $refundReasonCode, authorizedByUserId: $authorizedByUserId, authorizedByRole: $authorizedByRole, terminalId: $terminalId, shiftId: $shiftId, localIssueDate: $localIssueDate, tipAmountNio: $tipAmountNio, tipAmountUsd: $tipAmountUsd, tipPercentage: $tipPercentage, tipEligibleBaseNio: $tipEligibleBaseNio, sourceSequence: $sourceSequence, idempotencyKey: $idempotencyKey, payloadHash: $payloadHash, inventoryPolicyVersion: $inventoryPolicyVersion, inventoryOutcome: $inventoryOutcome, inventoryOutcomeReason: $inventoryOutcomeReason, bcnOfficialRate: $bcnOfficialRate, commercialRate: $commercialRate, totalUsd: $totalUsd, contingencyManualSeries: $contingencyManualSeries, contingencyManualNumber: $contingencyManualNumber, contingencyManualIssuedAt: $contingencyManualIssuedAt, appliedPromotionCodes: $appliedPromotionCodes, appliedPromotionIds: $appliedPromotionIds, loyaltyFeedbackJson: $loyaltyFeedbackJson)';
   }
 
   @override
@@ -1004,8 +1032,7 @@ class _$InvoiceImpl implements _Invoice {
                 other.totalUsd == totalUsd) &&
             (identical(other.contingencyManualSeries, contingencyManualSeries) ||
                 other.contingencyManualSeries == contingencyManualSeries) &&
-            (identical(
-                    other.contingencyManualNumber, contingencyManualNumber) ||
+            (identical(other.contingencyManualNumber, contingencyManualNumber) ||
                 other.contingencyManualNumber == contingencyManualNumber) &&
             (identical(other.contingencyManualIssuedAt,
                     contingencyManualIssuedAt) ||
@@ -1013,7 +1040,9 @@ class _$InvoiceImpl implements _Invoice {
             const DeepCollectionEquality()
                 .equals(other._appliedPromotionCodes, _appliedPromotionCodes) &&
             const DeepCollectionEquality()
-                .equals(other._appliedPromotionIds, _appliedPromotionIds));
+                .equals(other._appliedPromotionIds, _appliedPromotionIds) &&
+            (identical(other.loyaltyFeedbackJson, loyaltyFeedbackJson) ||
+                other.loyaltyFeedbackJson == loyaltyFeedbackJson));
   }
 
   @JsonKey(ignore: true)
@@ -1063,7 +1092,8 @@ class _$InvoiceImpl implements _Invoice {
         contingencyManualNumber,
         contingencyManualIssuedAt,
         const DeepCollectionEquality().hash(_appliedPromotionCodes),
-        const DeepCollectionEquality().hash(_appliedPromotionIds)
+        const DeepCollectionEquality().hash(_appliedPromotionIds),
+        loyaltyFeedbackJson
       ]);
 
   @JsonKey(ignore: true)
@@ -1125,7 +1155,8 @@ abstract class _Invoice implements Invoice {
       final String? contingencyManualNumber,
       final String? contingencyManualIssuedAt,
       final List<String> appliedPromotionCodes,
-      final List<String> appliedPromotionIds}) = _$InvoiceImpl;
+      final List<String> appliedPromotionIds,
+      final String? loyaltyFeedbackJson}) = _$InvoiceImpl;
 
   factory _Invoice.fromJson(Map<String, dynamic> json) = _$InvoiceImpl.fromJson;
 
@@ -1259,6 +1290,14 @@ abstract class _Invoice implements Invoice {
   /// receipted) para que `used_count` del convenio/customer/global se
   /// incremente aunque no haya código presentado.
   List<String> get appliedPromotionIds;
+  @override
+
+  /// Issue #954: snapshot JSON del bloque LEALTAD impreso en la primera
+  /// emisión (puntos ganados/canjeados y saldo resultante). Null = la
+  /// factura no llevó bloque o se emitió antes del snapshot; su reimpresión
+  /// lo omite, nunca lo recalcula. Local-only: NO viaja en
+  /// [SalesMapper.toSyncJson] (bloque no fiscal, sin espejo en backend).
+  String? get loyaltyFeedbackJson;
   @override
   @JsonKey(ignore: true)
   _$$InvoiceImplCopyWith<_$InvoiceImpl> get copyWith =>

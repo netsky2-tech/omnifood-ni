@@ -99,6 +99,13 @@ class Invoice with _$Invoice {
     /// receipted) para que `used_count` del convenio/customer/global se
     /// incremente aunque no haya código presentado.
     @Default([]) List<String> appliedPromotionIds,
+
+    /// Issue #954: snapshot JSON del bloque LEALTAD impreso en la primera
+    /// emisión (puntos ganados/canjeados y saldo resultante). Null = la
+    /// factura no llevó bloque o se emitió antes del snapshot; su reimpresión
+    /// lo omite, nunca lo recalcula. Local-only: NO viaja en
+    /// [SalesMapper.toSyncJson] (bloque no fiscal, sin espejo en backend).
+    String? loyaltyFeedbackJson,
   }) = _Invoice;
 
   factory Invoice.fromJson(Map<String, dynamic> json) =>

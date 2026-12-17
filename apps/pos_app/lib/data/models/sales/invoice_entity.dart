@@ -203,6 +203,13 @@ class InvoiceEntity {
   @ColumnInfo(name: 'applied_promotion_ids')
   final String? appliedPromotionIds;
 
+  /// Issue #954: snapshot JSON del bloque LEALTAD impreso en la primera
+  /// emisión (puntos ganados/canjeados y saldo resultante). Null = la factura
+  /// no llevó bloque o se emitió antes del snapshot; su reimpresión lo omite,
+  /// nunca lo recalcula. NO viaja en el payload de sync (bloque no fiscal).
+  @ColumnInfo(name: 'loyalty_feedback_json')
+  final String? loyaltyFeedbackJson;
+
   InvoiceEntity({
     required this.id,
     required this.number,
@@ -250,5 +257,6 @@ class InvoiceEntity {
     this.contingencyManualIssuedAt,
     this.appliedPromotionCodes,
     this.appliedPromotionIds,
+    this.loyaltyFeedbackJson,
   });
 }

@@ -67,6 +67,19 @@ abstract class InvoiceDao {
     String outcome,
   );
 
+  /// Issue #954: snapshot JSON del bloque LEALTAD impreso en la primera
+  /// emisión. LOCAL-ONLY: no viaja en el payload de sync, y en la reimpresión
+  /// se lee tal cual — jamás se recalcula con el saldo ACTUAL del cliente.
+  /// La fila nace con NULL (Floor exige parámetros no-nullable): una venta sin
+  /// bloque de lealtad simplemente no llama a este update.
+  @Query(
+    'UPDATE invoices SET loyalty_feedback_json = :snapshotJson WHERE id = :invoiceId',
+  )
+  Future<void> updateLoyaltyFeedbackJson(
+    String invoiceId,
+    String snapshotJson,
+  );
+
   /// Issue #1136 (S8/T5): conteo de facturas LOCALES que aplicaron una
   /// promoción dentro de la ventana vigente del cupo — el espejo con el
   /// que el POS evalúa el gate cuando el `max_uses_period` es 'day'/'month'
