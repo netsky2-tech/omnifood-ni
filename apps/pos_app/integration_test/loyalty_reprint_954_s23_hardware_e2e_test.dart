@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -36,9 +38,12 @@ import 'package:pos_app/domain/services/sales/post_paid_feedback_service.dart';
 import 'package:pos_app/domain/services/sales/table_order_service.dart';
 import 'package:pos_app/domain/usecases/inventory/process_sale_inventory_use_case.dart';
 import 'package:pos_app/domain/usecases/inventory/reverse_sale_inventory_use_case.dart';
+import 'package:pos_app/domain/usecases/sales/void_decision.dart';
 import 'package:pos_app/presentation/features/sales/view_models/sale_view_model.dart';
+import 'package:pos_app/presentation/features/sales/view_models/sales_history_view_model.dart';
 import 'package:pos_app/presentation/services/alert_service_impl.dart';
 import 'package:pos_app/ui/features/sales/sale_view.dart';
+import 'package:pos_app/ui/features/sales/sales_history_view.dart';
 import 'package:pos_app/ui/widgets/receipt_preview_dialog.dart';
 import 'package:provider/provider.dart';
 
@@ -49,7 +54,14 @@ import 'package:provider/provider.dart';
 /// pre-snapshot invoice (NULL column) reprints WITHOUT the block and never
 /// invents/recomputes a balance; the on-screen receipt preview renders the
 /// same block text as the paper (§24.2), on Samsung Galaxy S23 SM-S918B
-/// ARM64). Backed by REAL Floor SQLite `AppDatabase` (schema 92), the REAL
+/// ARM64). §24.2 is ALSO proven through the PRODUCTION invoice detail
+/// screen (`InvoiceDetailScreen` → `InvoiceDetailsPanel` from
+/// `sales_history_view.dart`), and the ANULADO path is proven end-to-end:
+/// a REAL `voidInvoice` through the repository preserves the snapshot in
+/// the rewritten row, the auto-printed ANULADO copy and a later REIMPRESIÓN
+/// keep the block byte-identical, and the production detail screen of the
+/// voided invoice still renders it. Backed by REAL Floor SQLite `AppDatabase`
+/// (schema 92), the REAL
 /// `SalesRepositoryImpl` + `InventoryRepositoryImpl` + real DGI numbering,
 /// the REAL `SaleViewModel` + real `LoyaltyService`, the REAL `ProductGrid`
 /// + `CartSummary` widgets from `sale_view.dart`, the REAL
@@ -66,7 +78,195 @@ import 'package:provider/provider.dart';
 ///   adb logcat -d | grep E2E-954
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const _HardwareE2E954TapApp());
+  // Bootstrap BEFORE runApp: the DB, the repositories, both view models and
+  // the capturing printer exist from frame 1, so the widget tree never
+  // changes type (a late type change above the Navigator with a GlobalKey
+  // froze the harness home route during development).
+  final harness = await _bootstrap954();
+  runApp(_HardwareE2E954TapApp(harness));
+}
+
+/// Everything the harness needs, built once over the REAL on-device SQLite.
+class _Harness954 {
+  _Harness954({
+    required this.db,
+    required this.salesRepo,
+    required this.inventoryRepo,
+    required this.vm,
+    required this.historyVm,
+    required this.printerPort,
+  });
+
+  final AppDatabase db;
+  final SalesRepositoryImpl salesRepo;
+  final InventoryRepositoryImpl inventoryRepo;
+  final SaleViewModel vm;
+  final SalesHistoryViewModel historyVm;
+  final _CapturingPrinterPort printerPort;
+
+  Future<void> dispose() async {
+    vm.dispose();
+    await db.close();
+  }
+}
+
+Future<_Harness954> _bootstrap954() async {
+  final db = await $FloorAppDatabase.inMemoryDatabaseBuilder().build();
+
+  // ---- Seed (real Floor SQLite) -----------------------------------------
+  await db.insumoDao.insertInsumos([
+    InsumoEntity(
+      id: 'ins-agua-954',
+      name: 'Agua Saborizada',
+      consumptionUom: 'UND',
+      stock: 50,
+      averageCost: 12,
+    ),
+  ]);
+  await db.productDao.insertProducts([
+    ProductEntity(
+      id: 'p-agua-954',
+      name: 'Agua Fresca',
+      uom: 'UND',
+      stock: 40,
+      averageCost: 12,
+      sellPrice: 120,
+      productType: 'SIMPLE',
+      inventoryPolicy: 'DIRECT_STOCK',
+      mappingVersionId: 'mv-agua-954',
+      insumoId: 'ins-agua-954',
+    ),
+  ]);
+
+  // Retail customer (PERSONA) with a redeemable balance, so the sale
+  // carries BOTH a redeem and an earn in its LEALTAD block.
+  final now = DateTime.now().millisecondsSinceEpoch;
+  await db.customerDao.saveCustomer(
+    CustomerEntity(
+      id: 'c-persona-954',
+      name: 'Persona Leal S23',
+      taxId: '001-120595-0005B',
+      customerType: 'PERSONA',
+      pointsBalance: 250.0,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    ),
+  );
+
+  // Terminal config: exchange rates + DGI series (processSale refuses to
+  // sell without them), the fiscal regime for the immutable header
+  // snapshot (reprint regime AS ISSUED) and the issuer header.
+  await db.localConfigDao.saveConfig(
+    LocalConfigEntity(key: 'commercial_exchange_rate', value: '36.50'),
+  );
+  await db.localConfigDao.saveConfig(
+    LocalConfigEntity(key: 'bcn_official_exchange_rate', value: '36.6241'),
+  );
+  await db.localConfigDao.saveConfig(
+    LocalConfigEntity(key: 'dgi_prefix', value: '001-001-01'),
+  );
+  await db.localConfigDao.saveConfig(
+    LocalConfigEntity(key: 'dgi_range_start', value: '1'),
+  );
+  await db.localConfigDao.saveConfig(
+    LocalConfigEntity(key: 'dgi_current_number', value: '1'),
+  );
+  await db.localConfigDao.saveConfig(
+    LocalConfigEntity(key: 'dgi_range_end', value: '500'),
+  );
+  await db.localConfigDao.saveConfig(
+    LocalConfigEntity(key: 'tax_regime', value: 'CUOTA_FIJA'),
+  );
+  await db.localConfigDao.saveConfig(
+    LocalConfigEntity(key: 'business_name', value: 'Café S23 Lealtad'),
+  );
+  await db.localConfigDao.saveConfig(
+    LocalConfigEntity(key: 'ruc', value: 'J0310000123456'),
+  );
+
+  // ---- REAL repositories on the REAL on-device SQLite -------------------
+  final dio = Dio(
+    BaseOptions(
+      baseUrl: 'http://127.0.0.1:3000',
+      connectTimeout: const Duration(seconds: 5),
+      receiveTimeout: const Duration(seconds: 5),
+      validateStatus: (status) => status != null && status < 500,
+    ),
+  );
+  final inventoryRepo = InventoryRepositoryImpl(
+    insumoDao: db.insumoDao,
+    recipeDao: db.recipeDao,
+    recipeVersionDocumentDao: db.recipeVersionDocumentDao,
+    countSessionDao: db.countSessionDao,
+    countLineDao: db.countLineDao,
+    forensicAlertDao: db.forensicAlertDao,
+    movementDao: db.movementDao,
+    movementSyncStateDao: db.movementSyncStateDao,
+    supplierDao: db.supplierDao,
+    warehouseDao: db.warehouseDao,
+    uomConversionDao: db.uomConversionDao,
+    batchDao: db.batchDao,
+    purchaseDao: db.purchaseDao,
+    productionOrderDocumentDao: db.productionOrderDocumentDao,
+    dio: dio,
+    database: db,
+  );
+  final movementEngine = MovementEngineImpl(
+    inventoryRepo,
+    AlertServiceImpl(inventoryRepo),
+  );
+  final salesRepo = SalesRepositoryImpl(
+    database: db,
+    invoiceDao: db.invoiceDao,
+    itemDao: db.invoiceItemDao,
+    paymentDao: db.paymentDao,
+    transactionDao: db.salesTransactionDao,
+    numberingService: DgiNumberingServiceImpl(
+      db.localConfigDao,
+      db.invoiceDao,
+    ),
+    movementEngine: movementEngine,
+    auditRepository: _LocalAuditRepository(),
+    processInventoryUseCase: ProcessSaleInventoryUseCase(movementEngine),
+    reverseInventoryUseCase: ReverseSaleInventoryUseCase(movementEngine),
+    inventoryRepository: inventoryRepo,
+  );
+
+  final printerPort = _CapturingPrinterPort();
+  // History view-model over the SAME real database, for the production
+  // detail screen (§24.2, section 5 below).
+  final historyVm = _DbHistoryViewModel(db);
+  final vm = SaleViewModel(
+    salesRepo,
+    inventoryRepo,
+    _StubAuthRepository(),
+    db,
+    TableOrderService(db),
+    false, // disable autoLoad to control catalog load in tests
+    TenantConfigService(db.localConfigDao),
+    KitchenOrderService(db),
+    PrinterConfigService(db.localConfigDao),
+    printerPort, // capturing printer port (thermal hardware boundary)
+    null, // syncService: the harness never drains the inbound loop
+    null, // promotionsEngine
+    const LoyaltyService(
+      earnRate: 0.1, // 1 pt por cada 10 NIO
+      redeemRate: 0.1, // 100 pts = C$ 10
+      minPointsToRedeem: 10.0,
+    ),
+  );
+  vm.setCompanyTaxRegime(TaxRegime.cuotaFija);
+  await vm.loadProducts();
+
+  return _Harness954(
+    db: db,
+    salesRepo: salesRepo,
+    inventoryRepo: inventoryRepo,
+    vm: vm,
+    historyVm: historyVm,
+    printerPort: printerPort,
+  );
 }
 
 /// Capturing PrinterPort. This is the harness's only stand-in: it sits
@@ -233,8 +433,63 @@ class _StubAuthRepository implements AuthRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// History view-model backed by the REAL on-device SQLite: `loadInvoices`
+/// reads the real rows, `getInvoiceItems` reads the real lines and
+/// `invoiceById` serves the D-12 live resolution `InvoiceDetailScreen`
+/// performs. Only the members the production detail panel never reads are
+/// no-ops — nothing that carries data is stubbed.
+class _DbHistoryViewModel extends ChangeNotifier
+    implements SalesHistoryViewModel {
+  _DbHistoryViewModel(this._db);
+  final AppDatabase _db;
+
+  List<Invoice> _invoices = const [];
+
+  @override
+  bool get isLoading => false;
+
+  @override
+  List<Invoice> get invoices => _invoices;
+
+  @override
+  List<Invoice> get filteredInvoices => _invoices;
+
+  @override
+  List<Invoice> get visibleInvoices => _invoices;
+
+  @override
+  Invoice? invoiceById(String id) {
+    for (final invoice in _invoices) {
+      if (invoice.id == id) return invoice;
+    }
+    return null;
+  }
+
+  @override
+  Future<void> loadInvoices() async {
+    final entities = await _db.invoiceDao.getAllInvoices();
+    _invoices = entities.map(SalesMapper.toInvoiceDomain).toList();
+    notifyListeners();
+  }
+
+  @override
+  Future<List<InvoiceItem>> getInvoiceItems(String invoiceId) async {
+    final entities =
+        await _db.invoiceItemDao.getItemsByInvoiceId(invoiceId);
+    return entities.map(SalesMapper.toItemDomain).toList();
+  }
+
+  @override
+  String userNameFor(String? userId) => 'Cajero S23';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _HardwareE2E954TapApp extends StatefulWidget {
-  const _HardwareE2E954TapApp();
+  const _HardwareE2E954TapApp(this.harness);
+
+  final _Harness954 harness;
 
   @override
   State<_HardwareE2E954TapApp> createState() => _HardwareE2E954TapAppState();
@@ -251,9 +506,9 @@ class _HardwareE2E954TapAppState extends State<_HardwareE2E954TapApp> {
   void Function(FlutterErrorDetails)? _previousOnError;
 
   String _status = 'RUNNING';
-  AppDatabase? _db;
-  SaleViewModel? _vm;
   int _nextPointer = 1;
+
+  _Harness954 get _h => widget.harness;
 
   @override
   void initState() {
@@ -269,8 +524,7 @@ class _HardwareE2E954TapAppState extends State<_HardwareE2E954TapApp> {
   @override
   void dispose() {
     FlutterError.onError = _previousOnError;
-    _vm?.dispose();
-    _db?.close();
+    unawaited(_h.dispose());
     super.dispose();
   }
 
@@ -311,7 +565,20 @@ class _HardwareE2E954TapAppState extends State<_HardwareE2E954TapApp> {
       return w is Text && w.data == text;
     });
     if (matches.isEmpty) {
-      throw StateError('Could not find text "$text" to tap');
+      final seen = <String>[];
+      void collect(Element el) {
+        final w = el.widget;
+        if (w is Text && w.data != null && seen.length < 40) {
+          seen.add(w.data!);
+        }
+        el.visitChildren(collect);
+      }
+
+      final root = WidgetsBinding.instance.rootElement;
+      if (root != null) collect(root);
+      throw StateError(
+        'Could not find text "$text" to tap. Texts seen: ${seen.join(' | ')}',
+      );
     }
     final el = matches.first;
     await Scrollable.ensureVisible(el, alignment: 0.5, duration: Duration.zero);
@@ -382,11 +649,87 @@ class _HardwareE2E954TapAppState extends State<_HardwareE2E954TapApp> {
     return true;
   }
 
-  Future<void> _runAll() async {
-    try {
-      final db = await $FloorAppDatabase.inMemoryDatabaseBuilder().build();
-      _db = db;
+  /// Whitespace-collapsed, non-empty line set — for cross-width CONTENT
+  /// parity (the 58mm paper and the 80mm detail lines differ only in
+  /// column padding, never in content).
+  List<String> _collapsedLines(List<String> lines) => lines
+      .map((l) => l.replaceAll(RegExp(r'\s+'), ' ').trim())
+      .where((l) => l.isNotEmpty)
+      .toList();
 
+  List<String> _blockFromHeading(List<String> block) {
+    final i = block.indexWhere((l) => l.trim() == 'LEALTAD');
+    if (i < 0) return block;
+    return block.sublist(i);
+  }
+
+  /// Extracts the LEALTAD block from an ordered list of rendered Text
+  /// data (the production detail panel renders ONE Text per canonical
+  /// line): the divider above the heading through the program Saldo line
+  /// (plus its trailing blank line). Empty list = no block rendered.
+  List<String> _loyaltyBlockFromTexts(List<String> texts) {
+    final headingIdx = texts.indexWhere((t) => t.trim() == 'LEALTAD');
+    if (headingIdx < 0) return const [];
+    final saldoIdx =
+        texts.indexWhere((t) => t.trim().startsWith('Saldo:'), headingIdx);
+    if (saldoIdx < 0) {
+      throw StateError('LEALTAD heading without a Saldo line on screen');
+    }
+    var start = headingIdx;
+    if (start > 0 && texts[start - 1].contains('---')) start -= 1;
+    var end = saldoIdx;
+    if (end + 1 < texts.length && texts[end + 1].trim().isEmpty) end += 1;
+    return texts.sublist(start, end + 1);
+  }
+
+  /// Pushes the PRODUCTION `InvoiceDetailScreen` for [invoice] (the same
+  /// route the sales-history list navigates to), lets the REAL
+  /// `InvoiceDetailsPanel` render against the real view models, and
+  /// returns every Text datum rendered UNDER the detail route in traversal
+  /// order. Pops the route afterwards.
+  Future<List<String>> _pushInvoiceDetailAndCollectTexts(
+    Invoice invoice,
+  ) async {
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) {
+      throw StateError('Navigator not ready for InvoiceDetailScreen');
+    }
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => InvoiceDetailScreen(invoice: invoice),
+        ),
+      ),
+    );
+    await _settle(800);
+    final detailElements =
+        _findAllElements((el) => el.widget is InvoiceDetailScreen);
+    if (detailElements.length != 1) {
+      throw StateError(
+        'Expected exactly one InvoiceDetailScreen on S23, '
+        'got ${detailElements.length}',
+      );
+    }
+    final texts = <String>[];
+    void visit(Element el) {
+      final w = el.widget;
+      if (w is Text && w.data != null) texts.add(w.data!);
+      el.visitChildren(visit);
+    }
+
+    visit(detailElements.single);
+    await _settle(200);
+    await navigator.maybePop();
+    await _settle(400);
+    return texts;
+  }
+
+  Future<void> _runAll() async {
+    final db = _h.db;
+    final vm = _h.vm;
+    final printerPort = _h.printerPort;
+    final historyVm = _h.historyVm;
+    try {
       // ---- Schema check: v92 carries the persisted snapshot column ------
       final columns = await db.database.rawQuery(
         'PRAGMA table_info(invoices)',
@@ -399,153 +742,6 @@ class _HardwareE2E954TapAppState extends State<_HardwareE2E954TapApp> {
         colNames.contains('loyalty_feedback_json'),
         'SQLite schema v92 exposes invoices.loyalty_feedback_json on S23',
       );
-
-      // ---- Seed (real Floor SQLite) -------------------------------------
-      await db.insumoDao.insertInsumos([
-        InsumoEntity(
-          id: 'ins-agua-954',
-          name: 'Agua Saborizada',
-          consumptionUom: 'UND',
-          stock: 50,
-          averageCost: 12,
-        ),
-      ]);
-      await db.productDao.insertProducts([
-        ProductEntity(
-          id: 'p-agua-954',
-          name: 'Agua Fresca',
-          uom: 'UND',
-          stock: 40,
-          averageCost: 12,
-          sellPrice: 120,
-          productType: 'SIMPLE',
-          inventoryPolicy: 'DIRECT_STOCK',
-          mappingVersionId: 'mv-agua-954',
-          insumoId: 'ins-agua-954',
-        ),
-      ]);
-
-      // Retail customer (PERSONA) with a redeemable balance, so the sale
-      // carries BOTH a redeem and an earn in its LEALTAD block.
-      final now = DateTime.now().millisecondsSinceEpoch;
-      await db.customerDao.saveCustomer(
-        CustomerEntity(
-          id: 'c-persona-954',
-          name: 'Persona Leal S23',
-          taxId: '001-120595-0005B',
-          customerType: 'PERSONA',
-          pointsBalance: 250.0,
-          isActive: true,
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
-
-      // Terminal config: exchange rates + DGI series (processSale refuses
-      // to sell without them), the fiscal regime for the immutable header
-      // snapshot (reprint regime AS ISSUED) and the issuer header.
-      await db.localConfigDao.saveConfig(
-        LocalConfigEntity(key: 'commercial_exchange_rate', value: '36.50'),
-      );
-      await db.localConfigDao.saveConfig(
-        LocalConfigEntity(key: 'bcn_official_exchange_rate', value: '36.6241'),
-      );
-      await db.localConfigDao.saveConfig(
-        LocalConfigEntity(key: 'dgi_prefix', value: '001-001-01'),
-      );
-      await db.localConfigDao.saveConfig(
-        LocalConfigEntity(key: 'dgi_range_start', value: '1'),
-      );
-      await db.localConfigDao.saveConfig(
-        LocalConfigEntity(key: 'dgi_current_number', value: '1'),
-      );
-      await db.localConfigDao.saveConfig(
-        LocalConfigEntity(key: 'dgi_range_end', value: '500'),
-      );
-      await db.localConfigDao.saveConfig(
-        LocalConfigEntity(key: 'tax_regime', value: 'CUOTA_FIJA'),
-      );
-      await db.localConfigDao.saveConfig(
-        LocalConfigEntity(key: 'business_name', value: 'Café S23 Lealtad'),
-      );
-      await db.localConfigDao.saveConfig(
-        LocalConfigEntity(key: 'ruc', value: 'J0310000123456'),
-      );
-
-      // ---- REAL repositories on the REAL on-device SQLite ---------------
-      final dio = Dio(
-        BaseOptions(
-          baseUrl: 'http://127.0.0.1:3000',
-          connectTimeout: const Duration(seconds: 5),
-          receiveTimeout: const Duration(seconds: 5),
-          validateStatus: (status) => status != null && status < 500,
-        ),
-      );
-      final inventoryRepo = InventoryRepositoryImpl(
-        insumoDao: db.insumoDao,
-        recipeDao: db.recipeDao,
-        recipeVersionDocumentDao: db.recipeVersionDocumentDao,
-        countSessionDao: db.countSessionDao,
-        countLineDao: db.countLineDao,
-        forensicAlertDao: db.forensicAlertDao,
-        movementDao: db.movementDao,
-        movementSyncStateDao: db.movementSyncStateDao,
-        supplierDao: db.supplierDao,
-        warehouseDao: db.warehouseDao,
-        uomConversionDao: db.uomConversionDao,
-        batchDao: db.batchDao,
-        purchaseDao: db.purchaseDao,
-        productionOrderDocumentDao: db.productionOrderDocumentDao,
-        dio: dio,
-        database: db,
-      );
-      final movementEngine = MovementEngineImpl(
-        inventoryRepo,
-        AlertServiceImpl(inventoryRepo),
-      );
-      final salesRepo = SalesRepositoryImpl(
-        database: db,
-        invoiceDao: db.invoiceDao,
-        itemDao: db.invoiceItemDao,
-        paymentDao: db.paymentDao,
-        transactionDao: db.salesTransactionDao,
-        numberingService: DgiNumberingServiceImpl(
-          db.localConfigDao,
-          db.invoiceDao,
-        ),
-        movementEngine: movementEngine,
-        auditRepository: _LocalAuditRepository(),
-        processInventoryUseCase: ProcessSaleInventoryUseCase(movementEngine),
-        reverseInventoryUseCase: ReverseSaleInventoryUseCase(movementEngine),
-        inventoryRepository: inventoryRepo,
-      );
-
-      final printerPort = _CapturingPrinterPort();
-      final vm = SaleViewModel(
-        salesRepo,
-        inventoryRepo,
-        _StubAuthRepository(),
-        db,
-        TableOrderService(db),
-        false, // disable autoLoad to control catalog load in tests
-        TenantConfigService(db.localConfigDao),
-        KitchenOrderService(db),
-        PrinterConfigService(db.localConfigDao),
-        printerPort, // capturing printer port (thermal hardware boundary)
-        null, // syncService: the harness never drains the inbound loop
-        null, // promotionsEngine
-        const LoyaltyService(
-          earnRate: 0.1, // 1 pt por cada 10 NIO
-          redeemRate: 0.1, // 100 pts = C$ 10
-          minPointsToRedeem: 10.0,
-        ),
-      );
-      vm.setCompanyTaxRegime(TaxRegime.cuotaFija);
-      _vm = vm;
-
-      await vm.loadProducts();
-      if (mounted) setState(() {});
-      await _settle(400);
 
       // ---- 1. Loyalty sale: LEALTAD printed AND persisted ----------------
       const persona = Customer(
@@ -750,6 +946,146 @@ class _HardwareE2E954TapAppState extends State<_HardwareE2E954TapApp> {
       await dialogFuture;
       await _settle(300);
 
+      // ---- 5. §24.2 through the PRODUCTION detail screen ----------------
+      // The sales-history detail (InvoiceDetailScreen →
+      // InvoiceDetailsPanel) renders the canonical LEALTAD lines the paper
+      // prints, from the persisted snapshot only.
+      await historyVm.loadInvoices();
+      final detailTexts1 =
+          await _pushInvoiceDetailAndCollectTexts(invoiceDomain);
+      final screenBlock1 = _loyaltyBlockFromTexts(detailTexts1);
+      _assert(
+        screenBlock1.isNotEmpty,
+        'PRODUCTION detail screen renders a LEALTAD block for the persisted '
+        'snapshot (§24.2)',
+      );
+
+      // The panel renders the canonical 80mm lines: compare them against
+      // the text the 80mm paper renderer prints for the same snapshot.
+      final formatter80 = ReceiptLayoutFormatter.fromPaperWidth(80);
+      final paper80Doc = ReceiptDocument.fromInvoice(
+        invoiceDomain,
+        items: domainItems,
+        payments: domainPayments,
+        taxRegime: TaxRegime.cuotaFija,
+        loyaltyFeedback: decoded,
+      );
+      final paper80Block =
+          _extractLoyaltyBlock(formatter80.formatReceiptDocumentText(paper80Doc));
+      _log('E2E-954 BLOCK_DETAIL: ${screenBlock1.join(' ¦ ')}');
+      _assert(
+        _sameLines(screenBlock1, paper80Block),
+        'PRODUCTION detail block == 80mm paper block, line for line '
+        '(§24.2 1:1): [${screenBlock1.join(' ¦ ')}]',
+      );
+      _assert(
+        _sameLines(
+          _collapsedLines(_blockFromHeading(screenBlock1)),
+          _collapsedLines(_blockFromHeading(firstBlock)),
+        ),
+        'PRODUCTION detail block content == first-emission paper content '
+        '(cross-width §24.2 parity)',
+      );
+
+      // The pre-snapshot invoice renders NO block on the production detail
+      // screen either — and invents no balance.
+      final row2Domain = SalesMapper.toInvoiceDomain(row2After!);
+      final detailTexts2 =
+          await _pushInvoiceDetailAndCollectTexts(row2Domain);
+      _assert(
+        _loyaltyBlockFromTexts(detailTexts2).isEmpty &&
+            !detailTexts2.any((t) => t.contains('LEALTAD')) &&
+            !detailTexts2.any((t) => t.trim().startsWith('Saldo:')),
+        'PRODUCTION detail screen renders NO loyalty block for the '
+        'pre-snapshot invoice and invents NO balance (§24.2 / S9)',
+      );
+
+      // ---- 6. ANULADO: the void keeps the snapshot everywhere -----------
+      // Real repository void through the REAL SaleViewModel.voidInvoice
+      // (the same call the production void dialog makes): flag flip +
+      // compensating inventory/loyalty reversal + the auto-printed ANULADO
+      // copy on the same printer path.
+      final voidOk = await vm.voidInvoice(
+        inv1.id,
+        VoidReasonCodes.clienteDesiste,
+        reasonDetail: 'Cliente desistio antes de salir (S23 E2E)',
+      );
+      _assert(voidOk, 'REAL voidInvoice committed the cancellation');
+      final row1AfterVoid = await db.invoiceDao.getInvoiceById(inv1.id);
+      _assert(
+        row1AfterVoid != null && row1AfterVoid!.isCanceled,
+        'Voided row is flagged isCanceled on the real SQLite',
+      );
+      _assert(
+        row1AfterVoid!.loyaltyFeedbackJson == row1.loyaltyFeedbackJson,
+        'The invoice REWRITE (void) preserves loyalty_feedback_json '
+        'byte-for-byte (a14e49fd fix under test)',
+      );
+
+      // The ANULADO copy is the auto-print the production void path emits.
+      _assert(
+        printerPort.texts.length == 5,
+        'The void path printed the ANULADO copy '
+        '(${printerPort.texts.length} prints so far)',
+      );
+      final anuladoText = printerPort.texts[4];
+      _assert(
+        anuladoText.contains('ANULADO'),
+        'The void copy carries the ANULADO banner',
+      );
+      final anuladoBlock = _extractLoyaltyBlock(anuladoText);
+      _log('E2E-954 BLOCK_ANULADO: ${anuladoBlock.join(' ¦ ')}');
+      _assert(
+        _sameLines(anuladoBlock, firstBlock),
+        'ANULADO copy LEALTAD block == first emission '
+        '[${anuladoBlock.join(' ¦ ')}]',
+      );
+
+      // Production detail screen of the VOIDED invoice: ANULADA badge and
+      // the SAME canonical block (the D-12 live row still carries the
+      // snapshot after the rewrite).
+      await historyVm.loadInvoices();
+      final voidedDetailTexts = await _pushInvoiceDetailAndCollectTexts(
+        SalesMapper.toInvoiceDomain(row1AfterVoid),
+      );
+      _assert(
+        voidedDetailTexts.any((t) => t.trim() == 'ANULADA'),
+        'PRODUCTION detail screen marks the voided invoice ANULADA',
+      );
+      final voidedScreenBlock = _loyaltyBlockFromTexts(voidedDetailTexts);
+      _log(
+        'E2E-954 BLOCK_DETAIL_VOIDED: ${voidedScreenBlock.join(' ¦ ')}',
+      );
+      _assert(
+        _sameLines(voidedScreenBlock, paper80Block),
+        'PRODUCTION detail screen of the VOIDED invoice still renders the '
+        'same canonical block (snapshot preserved through the rewrite)',
+      );
+
+      // A later reprint of the canceled document: ANULADO + REIMPRESIÓN
+      // together (#547), same block.
+      final reprintVoided = await vm.reprintInvoice(inv1.id, 'COPIA_CLIENTE');
+      _assert(reprintVoided, 'Reprint of the voided invoice accepted');
+      await _settle(300);
+      _assert(
+        printerPort.texts.length == 6,
+        'The reprint of the voided invoice rendered on the printer',
+      );
+      final reprintVoidedText = printerPort.texts[5];
+      _assert(
+        reprintVoidedText.contains('REIMPRESIÓN'),
+        'The later reprint carries the REIMPRESIÓN banner',
+      );
+      final reprintVoidedBlock = _extractLoyaltyBlock(reprintVoidedText);
+      _log(
+        'E2E-954 BLOCK_REPRINT_VOIDED: ${reprintVoidedBlock.join(' ¦ ')}',
+      );
+      _assert(
+        _sameLines(reprintVoidedBlock, firstBlock),
+        'Reprint after the void keeps the block byte-identical to first '
+        'emission',
+      );
+
       _assert(_capturedErrors.isEmpty, 'Zero FlutterErrors captured on S23');
 
       if (mounted) {
@@ -769,35 +1105,43 @@ class _HardwareE2E954TapAppState extends State<_HardwareE2E954TapApp> {
 
   @override
   Widget build(BuildContext context) {
-    final vm = _vm;
+    debugPrint('[E2E-954][BUILD] status=$_status');
     return MaterialApp(
       navigatorKey: _navigatorKey,
       theme: ThemeData.light(useMaterial3: true),
       home: Scaffold(
         appBar: AppBar(title: Text('E2E #954 Tap: $_status')),
-        body: vm == null
-            ? const Center(child: CircularProgressIndicator())
-            : ChangeNotifierProvider<SaleViewModel>.value(
-                value: vm,
-                child: Consumer<SaleViewModel>(
-                  builder: (context, model, _) => Column(
-                    children: [
-                      Expanded(
-                        child: ProductGrid(
-                          products: model.products,
-                          promotions: model.promotions,
-                          onProductTap: (p) => model.addToCart(p),
-                        ),
-                      ),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          child: CartSummary(),
-                        ),
-                      ),
-                    ],
-                  ),
+        body: Consumer<SaleViewModel>(
+          builder: (context, model, _) => Column(
+            children: [
+              Expanded(
+                child: ProductGrid(
+                  products: model.products,
+                  promotions: model.promotions,
+                  onProductTap: (p) => model.addToCart(p),
                 ),
               ),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: CartSummary(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      // The providers wrap the NAVIGATOR (not the home route) so the
+      // PRODUCTION detail route pushed for §24.2 resolves both view models
+      // from context, exactly like the app wiring. Both are created before
+      // runApp, so nothing in this tree ever changes type.
+      builder: (context, child) => MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SaleViewModel>.value(value: _h.vm),
+          ChangeNotifierProvider<SalesHistoryViewModel>.value(
+            value: _h.historyVm,
+          ),
+        ],
+        child: child!,
       ),
     );
   }
