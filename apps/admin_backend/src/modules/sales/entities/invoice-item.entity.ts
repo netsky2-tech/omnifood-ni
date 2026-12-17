@@ -98,6 +98,17 @@ export class InvoiceItem {
   })
   discountOrigin?: DiscountOriginBreakdown | null;
 
+  /// WHICH promotion produced this line's positive `promotion` discount
+  /// portion (issue #949, S5/D5). Nullable: legacy rows and lines without
+  /// a promotion-originated discount carry no attribution and none is ever
+  /// fabricated (no backfill — same rule as `discount_origin`). The FK is
+  /// COMPOSITE (tenant_id, promotion_id) -> promotions(tenant_id, id),
+  /// added by 1812100000000-AddPromotionIdToInvoiceItems, so a line can
+  /// never point at another tenant's promotion. NULL is never enforced
+  /// (MATCH SIMPLE), so legacy rows stay untouched.
+  @Column({ name: 'promotion_id', type: 'uuid', nullable: true })
+  promotionId?: string | null;
+
   @Column({ name: 'variant_id', nullable: true })
   variantId: string;
 

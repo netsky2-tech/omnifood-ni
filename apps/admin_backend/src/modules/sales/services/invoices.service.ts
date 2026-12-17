@@ -3678,6 +3678,13 @@ export class InvoicesService {
         // differs only in discount origin is a materially different payload
         // and must conflict, not silently rewrite provenance.
         discountOrigin: item.discountOrigin ?? null,
+        // Issue #949 (S5/D5): per-line promotion traceability is part of the
+        // payload identity too. `?? null` keeps this mapping symmetric with
+        // the incoming-side mapping in calculateCreditNoteInvoiceHash: a
+        // stored NULL row and a payload without the key hash identically,
+        // while a rewritten promotionId conflicts instead of silently
+        // rewriting the attribution.
+        promotionId: item.promotionId ?? null,
         variantId: item.variantId,
         notes: item.notes,
         recipeVersionId: item.recipeVersionId,
@@ -4399,6 +4406,12 @@ export class InvoicesService {
               // skipMatchingCreditNoteReplay; `?? null` makes legacy payloads
               // (field absent) hash identically to their stored NULL rows.
               discountOrigin: item.discountOrigin ?? null,
+              // Issue #949 (S5/D5): symmetric with the stored-side mapping in
+              // skipMatchingCreditNoteReplay; a legacy payload without the key
+              // hashes identically to its stored NULL rows, and a replay whose
+              // promotionId was rewritten conflicts instead of silently
+              // rewriting the attribution.
+              promotionId: item.promotionId ?? null,
               variantId: item.variantId ?? null,
               notes: item.notes ?? null,
               recipeVersionId: item.recipeVersionId ?? null,

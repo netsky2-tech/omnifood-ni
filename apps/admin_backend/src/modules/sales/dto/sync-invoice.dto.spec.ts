@@ -637,3 +637,84 @@ describe('CreateModifierDto modifier quantity (SOHO P3)', () => {
     expect(errors.flatMap(flatten)).toContain('quantity');
   });
 });
+
+describe('SyncInvoiceDto item promotionId (issue #949 S5/D5)', () => {
+  const baseItem = {
+    id: 'item-1',
+    productId: 'prod-1',
+    productName: 'Burger',
+    quantity: 1,
+    unitPrice: 100,
+    originalTaxRate: 15,
+    appliedTaxRate: 15,
+    taxAmount: 15,
+    total: 115,
+    discount: 0,
+  };
+
+  const basePayload = {
+    id: 'inv-1',
+    number: '001',
+    createdAt: new Date().toISOString(),
+    userId: 'user-1',
+    subtotal: 100,
+    totalTax: 15,
+    total: 115,
+    paymentStatus: 'PAID',
+    items: [baseItem],
+    payments: [],
+  };
+
+  const validate = (payload: Record<string, unknown>) => {
+    const dto = plainToInstance(SyncInvoiceDto, payload);
+    const errors = validateSync(dto, {
+      whitelist: true,
+      forbidUnknownValues: false,
+    });
+    return { dto, errors };
+  };
+
+  it('accepts a per-line promotionId and keeps it after whitelist stripping', () => {
+    const promotionId = '0d2f9c1e-1234-4abc-9def-555555555555';
+    const { dto, errors } = validate({
+      ...basePayload,
+      items: [{ ...baseItem, promotionId }],
+    });
+
+    expect(errors).toEqual([]);
+    expect(dto.items[0].promotionId).toBe(promotionId);
+  });
+
+  it('accepts an explicit null: absent/null persists NULL, no fabricated value (D5)', () => {
+    const { dto, errors } = validate({
+      ...basePayload,
+      items: [{ ...baseItem, promotionId: null }],
+    });
+
+    expect(errors).toEqual([]);
+    expect(dto.items[0].promotionId).toBeNull();
+  });
+
+  it('rejects a non-UUID promotionId with the named isUuid constraint', () => {
+    const { errors } = validate({
+      ...basePayload,
+      items: [{ ...baseItem, promotionId: 'not-a-uuid' }],
+    });
+
+    expect(errors.map((error) => error.property)).toContain('items');
+    const itemErrors = (
+      errors
+        .find((error) => error.property === 'items')
+        ?.children?.flatMap((child) => child.children ?? []) ?? []
+    ).filter((child) => child.property === 'promotionId');
+    expect(itemErrors).toHaveLength(1);
+    expect(Object.keys(itemErrors[0].constraints ?? {})).toContain('isUuid');
+  });
+
+  it('leaves promotionId optional so legacy payloads still validate and stay key-absent', () => {
+    const { dto, errors } = validate(basePayload);
+
+    expect(errors).toEqual([]);
+    expect(dto.items[0].promotionId).toBeUndefined();
+  });
+});
