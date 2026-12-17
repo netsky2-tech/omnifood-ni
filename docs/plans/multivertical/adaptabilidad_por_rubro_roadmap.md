@@ -1,12 +1,23 @@
 # Roadmap de Adaptabilidad por Rubro (Multivertical) — OmniFood NI
 
-Plan de **fundamentos** para que OmniFood sirva a más de un rubro (cafetería, restaurante, minimarket, ferretería, retail electrónico) sin reescribir el dominio cada vez. **No es greenfield**: el producto ya tiene kardex inmutable, costeo CPP con FX BCN, proveedores, compras, conteos, mermas, sync offline determinista y multi-tenant con RLS. Lo que falta no es funcionalidad de rubro: son **las costuras** que permiten declarar un rubro en lugar de programarlo.
+Plan de **fundamentos** para que OmniFood sirva a **cualquier negocio de retail con inventario y ventas** —pulpería/minimarket, ferretería, ropa/calzado, farmacia, distribuidora, comida— sin reescribir el dominio cada vez. El retail serializado (celulares/electrónica) y los usados se mantienen como **capacidades opcionales**, no como ancla del producto. **No es greenfield**: el producto ya tiene kardex inmutable, costeo CPP con FX BCN, proveedores, compras, conteos, mermas, sync offline determinista y multi-tenant con RLS. Lo que falta no es funcionalidad de rubro: son **las costuras** que permiten declarar un rubro en lugar de programarlo.
 
-> Autoridad del documento: este roadmap **ordena la Fase 0 (cimientos) antes de cualquier épica de rubro**. La dirección de producto fue decidida el 2026-10-08: retail serializado **y** no serializado, con multi-sucursal y multi-bodega.
+> Autoridad del documento: este roadmap **ordena la Fase 0 (cimientos) antes de cualquier épica de rubro**. La dirección de producto fue decidida el 2026-10-08 y refinada el 2026-12-17 (D25): foco genérico en retail **no serializado** y serializado como capacidad opcional, con multi-sucursal y multi-bodega.
 
-Issues que este plan materializa: **#818** (dimensión de ubicación, multi-bodega, transferencias), **#819** (perfil de rubro, capas de capacidad, superficies declarativas) y **#820** (crédito a clientes, cartera y cobro). Alcance y capacidades todavía sin decidir: **#821** (módulos de industria del rubro).
+Issues que este plan materializa: **#818** (dimensión de ubicación, multi-bodega, transferencias), **#819** (perfil de rubro, capas de capacidad, superficies declarativas) y **#820** (crédito a clientes, cartera y cobro). Alcance y capacidades del rubro decididos en **#821** (Q1–Q7 → D18–D25).
 
-Benchmark de industria que fundamenta D14–D17 y el mapa de módulos: [`benchmark_industria_retail.md`](./benchmark_industria_retail.md).
+Benchmark de industria que fundamenta D14–D17, D25 y el mapa de módulos: [`benchmark_industria_retail.md`](./benchmark_industria_retail.md).
+
+---
+
+## Evidencia de mercado (investigación 2026-12-17)
+
+El foco se fija en el retail nicaragüense real, no en un rubro de nicho:
+
+- **Composición del mercado** (INIDE, Censo Económico Urbano 2010–2011, único conteo oficial por rubro disponible; puede subestimar el crecimiento posterior): 101,060 establecimientos de comercio minorista, 93.47% microempresas. Predominan alimentos/pulperías/minimarkets (**54,756**), ropa/calzado (**7,585**), otros especializados como papelerías y variedades (**7,782**), farmacias (**3,781**), artículos usados (**3,637**), ferreterías (**2,275**); electrodomésticos (**849**) y celulares/electrónica son una fracción menor. La cartografía del BCN (Managua, Granada) confirma el mismo orden.
+- **Necesidades transversales**: kardex y costo, SKU/código de barras, caja y arqueo, facturación DT 09-2007 (vigente; factura electrónica aún no obligatoria al 2026-09), proveedores/compras, reportes y **offline-first** (penetración de internet ~64%, trade.gov/DataReportal ene-2025). El **fiado/cartera con límite y abonos** es piso publicitado por la competencia local, no un extra; el efectivo domina (~87.9% de la población lo usó al menos una vez al mes, INIDE ENIF 2023).
+- **Competencia local** (precios publicados en sus sitios, dic-2026): Neox C$918.66–C$1,839.16/mes (cartera, sucursales, facturación electrónica), Cajilo C$375/mes con «funciona sin internet» y fiado como titulares, SistecPOS C$1,099/mes con DGI-NI. El piso es ancho y barato; la diferenciación sigue siendo offline-first determinista + kardex/costeo fiscal-grade + un motor para comida y retail.
+- **Conclusión de foco**: el plan prioriza retail **no serializado** genérico (variantes, lotes/vencimiento, multi-sucursal, fiado/cartera) y trata serialización, grado/condición, trade-in, garantía/RMA por unidad y activación con operadora como **capacidades opcionales capability-gated**. El proyecto Telcmax fue una hipótesis de viabilidad, no un ancla de producto (D25).
 
 ---
 
@@ -21,10 +32,10 @@ Cerradas antes de implementación. Los batches referencian estas reglas en lugar
 | **D3** | **Adaptabilidad = configuración de dominio + superficies declarativas.** `AGENTS.md` reserva Hexagonal para integraciones externas (DGI, bancos, hardware): los adaptadores de rubro viven en el borde (persistencia cloud del perfil, persistencia local del POS, renderizadores de superficie), nunca como puertos que atraviesan el dominio. | #819 |
 | **D4** | **El rubro es ortogonal a la fiscalidad.** IVA, ISC, numeración DT 09-2007 y obligaciones DGI **no** se parametrizan por rubro. Un rubro no cambia la corrección fiscal. | #539, #520 |
 | **D5** | **Ubicación es dimensión de primera clase del kardex.** La transferencia son **dos movimientos** (envío y entrada) con **estado en tránsito** explícito; nunca un UPDATE. | #818 |
-| **D6** | **No especulación.** Un seam se construye cuando hay **dos casos reales** que lo exigen y evidencia en código de que el modelo actual no puede representarlos. Tres casos ya lo exigen: SOHO (BOM/modificadores/KDS/mesas), Telcmax (identidad por unidad, ubicaciones, sin cocina), minimarket (nada de comida, sin serie). | Transversal |
-| **D7** | **El ítem declara sus dimensiones de control**: identidad por unidad (serie/IMEI), lote/vencimiento, ubicación, receta/BOM. Reemplaza booleanos dispersos por una taxonomía que un rubro nuevo declara. | #819, #818 |
+| **D6** | **No especulación.** Un seam se construye cuando hay **dos casos reales** que lo exigen y evidencia en código de que el modelo actual no puede representarlos. Tres casos reales lo exigen hoy: SOHO (BOM/modificadores/KDS/mesas), minimarket/pulpería (sin comida, sin serialización) y ferretería/distribuidora (multi-ubicación, crédito). El retail serializado (celulares/electrónica) y los usados **no son ancla**: entran como capacidades opcionales solo con dos tenants reales que lo exijan. | Transversal |
+| **D7** | **El ítem declara sus dimensiones de control**: identidad por unidad (serie o identificador único cuando el ítem lo requiere), lote/vencimiento, ubicación, receta/BOM. Reemplaza booleanos dispersos por una taxonomía que un rubro nuevo declara. | #819, #818 |
 | **D8** | **Serie y condición de pago son dimensiones del documento fiscal**, no convenciones de prefijo. `dgi_prefix` es libre, por dispositivo, y hoy nada impide que dos terminales usen la misma "serie". | #520, #532 |
-| **D9** | **IMEI/serie NO es requisito de la DGI** (research 2026-10-08: DT 09-2007 y FAQ de la DGI exigen "cantidad y clase de bienes", no identidad por unidad). La serialización es épica de **dominio**, sin reloj legal corriendo. | Fase 3 |
+| **D9** | **La identidad por unidad (serie/IMEI u otro identificador único) NO es requisito de la DGI** (research 2026-10-08: DT 09-2007 y FAQ de la DGI exigen "cantidad y clase de bienes", no identidad por unidad). La serialización es épica de **dominio**, sin reloj legal corriendo. | Fase 4 |
 | **D10** | **ISC no aplica a la reventa del minorista.** Art. 150 LCT / art. 104 Reglamento: el ISC afecta "únicamente su importación y su primera enajenación"; los sujetos pasivos son fabricante/productor, ensamblador e importador. Un minorista que compra a distribuidores regionales **no** lo traslada en su factura. Se vuelve requisito solo si servimos a un importador o primer enajenante. | Fase 5 (condicional) |
 | **D11** | **Un solo contrato canónico de movimientos entre POS y backend.** Hoy el backend declara 10 tipos y el POS 6: el POS no puede expresar `ENTRADA_COMPRA`, `SALE_CANCEL`, `CREDIT_NOTE_RESTOCK` ni `INITIAL_STOCK`. `ADJUSTMENT` conflaciona ambos signos. Un vocabulario distinto a cada lado del canal determinista es un defecto de contrato, no un detalle de nombres. | #818 |
 | **D12** | **"Defectuoso" no es un tipo de movimiento: es una ubicación/estado.** Un equipo defectuoso es un activo en otro estado, no una pérdida. Va a una ubicación de cuarentena; el reclamo al proveedor es un documento aparte y la baja, si ocurre, se registra cuando el proveedor responde. | #818 |
@@ -36,10 +47,11 @@ Cerradas antes de implementación. Los batches referencian estas reglas en lugar
 | **D18** | **El producto es POS de tienda física.** Multi-canal (web/marketplace sobre un stock compartido) queda **fuera de alcance** por decisión del 2026-10-08, no aplazado. Consecuencia de diseño: la disponibilidad **no** necesita nacer reservable entre canales, lo que simplifica la proyección de existencias de la Fase 2. | #821 Q1 |
 | **D19** | **Apartado con prima y cuotas es una capacidad propia**, no parte de cartera. Tiene ciclo de vida propio (reserva del equipo, prima, calendario de cuotas, vencimiento, mora) y por lo tanto superficie y roles propios. GS1 ya norma el hecho como bizStep `reserving`. Comparte el libro de cuenta corriente con cartera, pero no es un modo de ella. | #820, #821 Q2 |
 | **D20** | **Postventa se limita a garantía por unidad y RMA a proveedor.** El **servicio técnico** (ticket, técnico, repuestos, cotización) queda **fuera de alcance**: no es core ni plugin por ahora. Consecuencia: el estado de una unidad en garantía se modela con ubicación de cuarentena + bizStep `staging_outbound`/`shipping`/`receiving` y documento `rma`, sin un módulo de taller. | #818, #821 Q3 |
-| **D21** | **Trade-in / buy-back entra como capacidad propia de compra a cliente**, no como tipo de devolución. En Fase 4 convive con apartado/cuotas y cartera: documento de compra a cliente sobre instancia identificada con grado/condición (D17), pago o crédito en la cuenta corriente del cliente (#820). Nunca reutiliza la nota de crédito de una venta; las devoluciones siguen siendo reversión de venta. | #820, #821 Q4 |
+| **D21** | **Trade-in / buy-back entra como capacidad propia de compra a cliente**, no como tipo de devolución. Vive en la fase de serialización y usados (Fase 4): documento de compra a cliente sobre el ítem/instancia con grado/condición (D17, D23), pagado o acreditado en la cuenta corriente del cliente (#820). Aplica a usados en general (ropa, repuestos, electrodomésticos, electrónica; CIIU 5240 con 3,637 establecimientos en el censo), no solo a celulares. Nunca reutiliza la nota de crédito de una venta; las devoluciones siguen siendo reversión de venta. No es ancla ni guía la prioridad de fases. | #820, #821 Q4 |
 | **D22** | **CxP formal con documentos queda fuera de alcance por ahora**; basta el plazo de crédito del proveedor (`supplier.entity.ts`). No hay caso real que lo exija (D6) y no es obligación DGI. Se reabre solo con evidencia de un tenant real, reutilizando el libro append-only de #820. | #821 Q5 |
-| **D23** | **Grado/condición es universal, no exclusivo de usados.** Es un atributo de la instancia identificada (D17) disponible para cualquier unidad con identidad por unidad (`new`, `new_damaged_packaging`, `refurbished`, `used_*`), con valor por defecto `new`; no es un flag de capacidad ni un opt-in por rubro. En `ItemControlDimensions` (#819, slice 0.2) se modela como atributo ortogonal colgado de la dimensión de identidad por unidad, nunca como una dimensión/booleano aparte. Un ítem no serializado expresa empaque dañado por disposición/ubicación (D12). | #819, #821 Q6 |
+| **D23** | **Grado/condición es universal, no exclusivo de usados.** Es un atributo de la instancia identificada (D17) disponible para cualquier unidad con identidad por unidad (`new`, `new_damaged_packaging`, `refurbished`, `used_*`: ropa con etiqueta dañada, calzado fuera de caja, electrodoméstico refurbished, celular usado), con valor por defecto `new`; no es un flag de capacidad ni un opt-in por rubro. En `ItemControlDimensions` (#819, slice 0.2) se modela como atributo ortogonal colgado de la dimensión de identidad por unidad, nunca como una dimensión/booleano aparte. Un ítem no serializado expresa empaque dañado por disposición/ubicación (D12). | #819, #821 Q6 |
 | **D24** | **Activación con operadora y comisiones queda fuera de alcance confirmado**: es frontera de un rubro telecom que no se persigue. Si algún día entrara, entra como plugin de rubro (bundle de capacidades), nunca en el dominio; este plan no reserva seam para ello (D6). | #821 Q7 |
+| **D25** | **Enfoque genérico de retail nicaragüense; el rubro serializado no es ancla.** La prioridad de fases y el foco de capacidades se deciden por el mercado real (retail no serializado: pulpería/minimarket, ferretería, ropa/calzado, farmacia, distribuidora, comida). Serialización por unidad, grado/condición, trade-in, garantía/RMA y activación con operadora se mantienen como **capacidades opcionales capability-gated**; el proyecto Telcmax fue una hipótesis de viabilidad, no un ancla de producto. | #821 Q4–Q7, #819 |
 
 ---
 
@@ -65,10 +77,10 @@ Auditoría de solo lectura. Cada fila es evidencia leída, no supuesta.
 
 | Seam | Contrato | Dónde vive | Implementaciones |
 |------|----------|------------|------------------|
-| **VerticalProfile** | Documento de capacidades versionado y hasheable por tenant, con revisión y auditoría | Cloud (autoridad) + proyección al POS por el canal fiscal; persistencia local en el POS | Un bundle por rubro: `CAFETERIA`, `RESTAURANTE`, `MINIMARKET`, `FERRETERIA`, `RETAIL_ELECTRONICO` |
-| **ItemControlDimensions** | Cada ítem declara qué dimensiones controla: identidad por unidad (serie/IMEI + grado/condición de la instancia, D23), lote/vencimiento, ubicación, receta/BOM | Dominio (`product`/`insumo`), con validación por capacidad | Producto de cafetería (BOM, perecedero), celular (unidad + grado/condición + ubicación), abarrote (solo ubicación) |
+| **VerticalProfile** | Documento de capacidades versionado y hasheable por tenant, con revisión y auditoría | Cloud (autoridad) + proyección al POS por el canal fiscal; persistencia local en el POS | Un bundle por rubro: `CAFETERIA`, `RESTAURANTE`, `MINIMARKET_PULPERIA`, `FERRETERIA`, `ROPA_CALZADO`, `FARMACIA`, `DISTRIBUIDORA`, y `RETAIL_SERIALIZADO` (celulares/electrónica) como bundle **opcional**, no ancla |
+| **ItemControlDimensions** | Cada ítem declara qué dimensiones controla: identidad por unidad (serie/IMEI + grado/condición de la instancia, D23, solo si el ítem declara esa dimensión), lote/vencimiento, ubicación, receta/BOM | Dominio (`product`/`insumo`), con validación por capacidad | Producto de cafetería (BOM, perecedero), ropa/calzado (variantes talla/color), ferretería (ubicación), farmacia (lote/vencimiento), abarrote (solo ubicación), electrónica opcional (unidad + grado/condición + ubicación) |
 | **LocationModel** | Existencias como proyección `(ítem, ubicación)` reconstruible del kardex; transferencia = envío + entrada + tránsito | Dominio de inventario + sync offline | Un nodo (tenant actual), jerarquía central → sucursales → bodegas de sucursal |
-| **SurfaceProfile** | Mapa declarativo `capacidad → clave de superficie` para nav, KPI strip, drawer/rutas del POS, vocabulario de recibo | Cada app (dashboard, POS), leyendo el mismo perfil | Superficie de cafetería (KDS, mesas), superficie de retail (series, garantía, sin cocina) |
+| **SurfaceProfile** | Mapa declarativo `capacidad → clave de superficie` para nav, KPI strip, drawer/rutas del POS, vocabulario de recibo | Cada app (dashboard, POS), leyendo el mismo perfil | Superficie de cafetería (KDS, mesas), superficie de retail no serializado (variantes, sin cocina, sin series), superficie serializada opcional (series, garantía, sin cocina) |
 
 ---
 
@@ -128,7 +140,7 @@ Esta fase es exactamente lo pedido: dejar asentadas bases, interfaces y adaptado
 | # | Slice | Entregable | Issue | Talla |
 |---|-------|-----------|-------|-------|
 | 0.1 | **VerticalProfile + capacidades** | Campo canónico, documento versionado hasheable, capa de capacidades con revisión y auditoría, proyección al POS offline, reconciliación del triple actual | #819 | L |
-| 0.2 | **ItemControlDimensions** | Taxonomía declarada de dimensiones de control; migración de `product_type`/`inventoryPolicy`/`is_perishable` a declaración; validación por capacidad; grado/condición (D23) como atributo de la instancia identificada, universal y con default `new` | #819 | M |
+| 0.2 | **ItemControlDimensions** | Taxonomía declarada de dimensiones de control; migración de `product_type`/`inventoryPolicy`/`is_perishable` a declaración; validación por capacidad; grado/condición (D23) como atributo de la instancia identificada cuando el ítem declara identidad por unidad, universal y con default `new` | #819 | M |
 | 0.3 | **LocationModel (diseño + modelo)** | Diseño del kardex dimensional, jerarquía de ubicaciones, existencia como proyección `(ítem, ubicación)`, transferencia con tránsito, impacto en el contrato de sync | #818 | L |
 | 0.4 | **SurfaceProfile** | Filtrado declarativo de nav, KPI strip, drawer/rutas del POS y vocabulario de recibo; KDS deja de ser incondicional | #819 | M |
 | 0.5 | **Dimensiones fiscales** | `serie` por sucursal (DT 09-2007 3.1) y condición contado/crédito (1.7); endurecer inmutabilidad ante UPDATE; autoridad de numeración | #520, #532, #539, #533 | M |
@@ -140,29 +152,28 @@ Esta fase es exactamente lo pedido: dejar asentadas bases, interfaces y adaptado
 
 ### Fase 1 — Retail no serializado (una sucursal)
 
-El rubro más cercano a lo que ya existe: minimarket, ferretería, accesorios, repuestos. Habilita el primer cliente ancla sin multi-sucursal.
+El mercado primario: **pulpería/minimarket, ferretería, ropa/calzado, farmacia, distribuidora** y accesorios. Habilita el primer cliente ancla sin multi-sucursal.
 
-- Producto retail: marca/modelo y atributos estructurados; variantes con SKU y precio propios; **SKU/código de barras en la nube** (hoy solo existen en el POS local y el delta de sync los omite); imágenes; historial de precios.
+- Producto retail genérico: marca/modelo y atributos estructurados; **variantes con SKU y precio propios** (talla/color/presentación); **SKU/código de barras en la nube** (hoy solo existen en el POS local y el delta de sync los omite); imágenes; historial de precios; lotes/vencimiento cuando el rubro lo declara (farmacia, abarrotes).
 - Verificación funcional del flujo completo en un rubro sin receta: compra → costo CPP → traslado (cuando exista) → venta → kardex → reporte.
 
 ### Fase 2 — Multi-sucursal / multi-bodega operativo
 
-Implementación de #818 sobre el diseño de 0.3: **transferencia como agregado con estados** (DRAFT → DISPATCHED → IN_TRANSIT → RECEIVED → CLOSED, con conciliación de ambos tramos; un tramo sin pareja nunca se vuelve disponible en silencio), **ubicación de cuarentena** para equipos defectuosos o en garantía (D12), conteos por ubicación, políticas de stock negativo y umbrales por ubicación, reportes y valorización por ubicación.
+Implementación de #818 sobre el diseño de 0.3: **transferencia como agregado con estados** (DRAFT → DISPATCHED → IN_TRANSIT → RECEIVED → CLOSED, con conciliación de ambos tramos; un tramo sin pareja nunca se vuelve disponible en silencio), **ubicación de cuarentena** para unidades defectuosas o en garantía (D12), conteos por ubicación, políticas de stock negativo y umbrales por ubicación, reportes y valorización por ubicación.
 
-### Fase 3 — Serialización
+### Fase 3 — Crédito a clientes, cartera, apartado y cobro
 
-Identidad por unidad (IMEI/serie) sobre las dimensiones ya declaradas en 0.2: estado por unidad (en bodega / vendido / devuelto), grado/condición de la instancia (D17, D23 — universal, no solo usados), asociación a factura, garantía y trazabilidad de devolución, RMA de proveedor. Sin bloqueo legal (D9). El diseño debe mantener el kardex como libro de cantidades, con movimientos de cantidad 1 por unidad.
+Implementación de #820 sobre el seam declarado en Fase 0: cliente como entidad de crédito con límite, plazo y bloqueo; libro de cuenta corriente append-only con saldo como proyección reconstruible; abonos y recibos de caja con numeración propia (DT 3.2); vencimiento en el cargo y antigüedad de saldos; cobranza y mora como capacidades separadas. El **apartado con prima y las cuotas** entra acá como capacidad propia (GS1 lo normaría como `reserving`; D19). El **fiado/cartera** es piso del retail nicaragüense (pulperías, ferreterías, distribuidoras), por eso esta fase va **antes** que la serialización.
 
-### Fase 4 — Crédito a clientes, cartera y cobro
+### Fase 4 — Serialización y usados (capacidad opcional, gate: dos casos reales)
 
-Implementación de #820 sobre el seam declarado en Fase 0: cliente como entidad de crédito con límite, plazo y bloqueo; libro de cuenta corriente append-only con saldo como proyección reconstruible; abonos y recibos de caja con numeración propia (DT 3.2); vencimiento en el cargo y antigüedad de saldos; cobranza y mora como capacidades separadas. El **apartado con prima y las cuotas** entra acá como capacidad propia (GS1 lo normaría como `reserving`), igual que el **trade-in / buy-back** como compra a cliente con grado (confirmado en D21; #821, Q2 y Q4).
+**No es ancla ni arranca por defecto**: solo con dos tenants reales que lo exijan (D6, D25). Cubre identidad por unidad (serie/IMEI) sobre las dimensiones ya declaradas en 0.2: estado por unidad (en bodega / vendido / devuelto), **grado/condición de la instancia** (D17, D23 — universal cuando el ítem declara identidad por unidad, default `new`), asociación a factura, **trade-in / buy-back** como compra a cliente con grado (D21; usados en general, no solo celulares), garantía y trazabilidad de devolución, RMA de proveedor. Sin bloqueo legal (D9). El diseño debe mantener el kardex como libro de cantidades, con movimientos de cantidad 1 por unidad.
 
-### Fase 5 — Postventa y condicionales
+### Fase 5 — Condicionales de rubro
 
-- **Garantía por unidad y RMA a proveedor** (#821, M5 y M7): la garantía se registra sobre la instancia identificada de la Fase 3, y el RMA es un **documento** con seguimiento, no un movimiento de inventario. El servicio técnico queda fuera (D20), así que la unidad en garantía vive en cuarentena con trazabilidad de eventos.
 - **Listas de precios** por cliente, volumen y periodo (#821, M3).
 - **Kits comerciales** (D16). **CxP formal queda fuera de alcance** (D22); solo rige el plazo de crédito del proveedor.
-- **No-goals confirmados**: multi-canal (D18), activación con operadora más comisiones (D24) y CxP formal (D22) no entran en este plan.
+- **No-goals confirmados**: multi-canal (D18), activación con operadora más comisiones (D24), servicio técnico/taller (D20) y CxP formal (D22) no entran en este plan.
 
 - **ISC** (D10): solo si el tenant importa o es primer enajenante.
 - **Ciclo de orden de compra / recepción parcial**: decisión fundadora previa lo excluyó; reabrir solo con evidencia de un cliente que lo necesite.
@@ -173,20 +184,23 @@ Implementación de #820 sobre el seam declarado en Fase 0: cliente como entidad 
 
 ## Matriz de capacidades por rubro
 
-| Capacidad | Cafetería | Restaurante | Minimarket | Ferretería | Retail electrónico |
-|---|---|---|---|---|---|
-| Receta / BOM | Req. | Req. | — | — | — |
-| Modificadores | Req. | Req. | — | — | — |
-| KDS / cocina | Req. | Req. | — | — | — |
-| Mesas / salón | Opc. | Req. | — | — | — |
-| Propinas | Req. | Req. | — | — | — |
-| Lote / vencimiento | Req. | Req. | Opc. | Opc. | — |
-| Multi-ubicación | Opc. | Opc. | Req. | Req. | Req. |
-| Identidad por unidad (serie/IMEI) | — | — | — | Opc. | Req. |
-| Garantía / RMA | — | — | — | Opc. | Req. |
-| Crédito a clientes | — | — | Opc. | Req. | Req. |
+| Capacidad | Cafetería | Restaurante | Minimarket / Pulpería | Ferretería / Distribuidora | Ropa / Calzado | Farmacia / Abarrotes | Celulares / Electrónica (opcional) |
+|---|---|---|---|---|---|---|---|
+| Receta / BOM | Req. | Req. | — | — | — | — | — |
+| Modificadores | Req. | Req. | — | — | — | — | — |
+| KDS / cocina | Req. | Req. | — | — | — | — | — |
+| Mesas / salón | Opc. | Req. | — | — | — | — | — |
+| Propinas | Req. | Req. | — | — | — | — | — |
+| Variantes (talla/color/presentación) | Opc. | Opc. | Opc. | Opc. | Req. | Opc. | Opc. |
+| Lote / vencimiento | Req. | Req. | Opc. | Opc. | — | Req. | — |
+| Multi-ubicación | Opc. | Opc. | Req. | Req. | Opc. | Opc. | Req. |
+| Crédito a clientes (fiado/cartera) | — | — | Req. | Req. | Opc. | Opc. | Opc. |
+| Apartado / cuotas | — | — | Opc. | Opc. | Opc. | — | Opc. |
+| Identidad por unidad (serie/IMEI) | — | — | — | Opc. | — | — | Req. |
+| Grado / condición (instancia) | — | — | — | Opc. | Opc. | — | Req. |
+| Garantía / RMA por unidad | — | — | — | Opc. | — | — | Req. |
 
-Regla: cada fila es una **capacidad** (D1), y cada columna un **bundle declarado** (D2). Ninguna celda debe resolverse con código de dominio.
+Regla: cada fila es una **capacidad** (D1), y cada columna un **bundle declarado** (D2). Ninguna celda debe resolverse con código de dominio. La columna **Celulares / Electrónica** es un bundle serializado **opcional**: documenta un rubro que puede declararse, no el ancla ni la prioridad del plan (D25).
 
 ---
 
@@ -201,7 +215,7 @@ Regla: cada fila es una **capacidad** (D1), y cada columna un **bundle declarado
 | 0.5 Dimensiones fiscales | M | Tocar numeración fiscal de un tenant vivo | #532: hacerlo **ahora**, con un solo tenant y sin documentos que reconciliar; después es una migración sobre datos fiscales emitidos, y "los números impresos no se pueden des-duplicar" |
 | 0.6 Contrato de eventos | M | Adoptar vocabulario estándar sobre datos vivos | Mapeo con alias, sin renombrar historia: los valores existentes conservan su significado |
 | Fase 2 implementación | L | Romper el kardex append-only | D5: transferencia como agregado con estados; tramos sin pareja quedan en excepción, nunca disponibles |
-| Fase 4 cartera | L | Prometer crédito sin poder cobrar | Capacidades separadas: vender a crédito y cobrar son superficies y roles distintos |
+| Fase 3 cartera | L | Prometer crédito sin poder cobrar | Capacidades separadas: vender a crédito y cobrar son superficies y roles distintos |
 
 **Asimetría temporal (de #532):** dos de estos se vuelven **estrictamente más caros** más tarde, porque su corrección requiere migrar datos fiscales o maestros vivos: la autoridad de numeración (0.5) y el maestro de ítems versionado (0.2). El resto se puede posponer sin penalidad. Eso ordena la Fase 0 internamente: **0.5 y 0.2 primero**.
 
@@ -216,7 +230,7 @@ Regla: cada fila es una **capacidad** (D1), y cada columna un **bundle declarado
 - **No-goal:** reescribir el core en hexagonal (D3).
 - **No-goal:** divergencia fiscal por rubro (D4).
 - **Diferido:** multi-nivel de sub-recetas, empaques y aprobaciones (deuda ya registrada en el roadmap de inventario).
-- **Diferido:** precio por sucursal / listas de precios (abrir issue si un cliente lo pide).
+- **Diferido:** precio por sucursal (las listas de precios por cliente/volumen viven en Fase 5 condicional).
 
 ---
 
