@@ -164,6 +164,9 @@ export class InboundSyncService {
     const now = new Date();
     const sinceDate = this.parseSinceDate(query.since, query.sinceVersion);
     const requestedTypes = this.parseRequestedTypes(query.types);
+    // Issue #489 D4: the alert cursor is parsed once up front so a malformed
+    // value fails the whole pull closed (400) before ANY delta query runs.
+    const alertCursorRequest = this.parseAlertCursor(query.alertCursor);
 
     const includeFiscal =
       requestedTypes.has('fiscal') ||
@@ -215,6 +218,26 @@ export class InboundSyncService {
     const loyaltyPrograms = requestedTypes.has('loyaltyprograms')
       ? await this.fetchLoyaltyProgramDeltas(tenantId, sinceDate, entityManager)
       : [];
+
+    // Issue #489 D4: alerts get their own durable cursor. Legacy mode
+    // (alertCursor absent) keeps the existing inclusive `created_at` pull;
+    // cursor mode filters on `change_seq` and returns its own watermark.
+    let alertDeltas: InboundSyncForensicAlertDto[] = [];
+    let alertCursor = '0';
+    if (requestedTypes.has('alerts')) {
+      const alertResult = await this.fetchAlertDeltas(
+        tenantId,
+        sinceDate,
+        alertCursorRequest,
+        entityManager,
+      );
+      alertDeltas = alertResult.alerts;
+      alertCursor = alertResult.alertCursor;
+    } else if (alertCursorRequest !== null) {
+      // The alerts table was not queried: echo the request cursor so an
+      // unrequested-type pull still carries a consistent continuation value.
+      alertCursor = alertCursorRequest;
+    }
 
     const deltas: InboundSyncDeltasDto = {
       products: requestedTypes.has('products')
@@ -277,9 +300,7 @@ export class InboundSyncService {
         requestedTypes.has('product_modifier_groups')
           ? await this.fetchProductModifierGroupDeltas(tenantId, entityManager)
           : [],
-      alerts: requestedTypes.has('alerts')
-        ? await this.fetchAlertDeltas(tenantId, sinceDate, entityManager)
-        : [],
+      alerts: alertDeltas,
       creditNotes:
         requestedTypes.has('creditnotes') || requestedTypes.has('credit_notes')
           ? await this.fetchCreditNoteDeltas(tenantId, sinceDate, entityManager)
@@ -322,6 +343,9 @@ export class InboundSyncService {
       status: 'success',
       serverTime: now.toISOString(),
       currentVersion: now.getTime(),
+      // Issue #489 D4: always present, decimal string, independent of the
+      // shared currentVersion cursor (S5: non-alert deltas are untouched).
+      alertCursor,
       deltas,
       fiscalConfig,
       ...(bcnFx
@@ -1501,42 +1525,85 @@ export class InboundSyncService {
   }
 
   /**
+   * Issue #489 D4: validates the alert cursor a caller sent. `null` means
+   * absent — legacy mode. The DTO enforces the same shape at the HTTP
+   * boundary; this re-validation keeps direct (non-pipe) callers, e.g.
+   * terminal priming, from smuggling a malformed watermark into the query.
+   */
+  private parseAlertCursor(alertCursor?: string): string | null {
+    if (alertCursor === undefined || alertCursor === null) {
+      return null;
+    }
+    if (!/^\d{1,19}$/.test(alertCursor.trim())) {
+      throw new BadRequestException(
+        'alertCursor must be a decimal sequence watermark (0 to 19 digits)',
+      );
+    }
+    return alertCursor.trim();
+  }
+
+  /**
    * One-way cloud-to-POS projection of `forensic_alerts` (ST-05, issue #314).
-   * The table carries a tenant RLS policy (issue #512 T3 slice 7) and no
-   * `updated_at`, so tenant isolation comes from the bound transaction, the
-   * explicit `tenant_id` predicate, and the incremental cursor is
-   * `created_at` alone. The read must ride the bound
-   * transaction manager: without one there is no repository to read through
-   * (the entity is deliberately not registered forFeature — no module owns
-   * it), and an unbound pooled read would bypass tenant isolation. Every
-   * production caller (inbound controller, terminal priming) supplies one.
-   * Lifecycle state is reported, never fabricated: `resolved_at` is handed
-   * over verbatim for the terminal to derive status from.
+   * The table carries a tenant RLS policy (issue #512 T3 slice 7), so tenant
+   * isolation comes from the bound transaction, the explicit `tenant_id`
+   * predicate, and FORCED RLS. The read must ride the bound transaction
+   * manager: without one there is no repository to read through (the entity
+   * is deliberately not registered forFeature — no module owns it), and an
+   * unbound pooled read would bypass tenant isolation. Every production
+   * caller (inbound controller, terminal priming) supplies one. Lifecycle
+   * state is reported, never fabricated: `resolved_at` is handed over
+   * verbatim for the terminal to derive status from.
+   *
+   * Issue #489 (D2-D4): the incremental cursor is the durable, unique
+   * `change_seq` assignment sequence, no longer `created_at` alone.
+   * - Cursor mode (`alertCursor` present): strict `change_seq > :alertCursor`
+   *   ordered `change_seq ASC` — a stable total order where rows sharing a
+   *   timestamp are neither skipped nor replayed, and NO `sinceVersion`
+   *   filtering (a backfilled alert with an older `created_at` must still be
+   *   delivered). The returned cursor is the last delivered `change_seq`, or
+   *   the request cursor echoed when the page is empty.
+   * - Legacy mode (`alertCursor` absent, for not-yet-updated POS): the
+   *   existing INCLUSIVE `created_at >= :sinceDate` filter, now with the
+   *   deterministic `created_at ASC, id ASC` order; the returned cursor is
+   *   "0" so the client's next cursor pull replays the history losslessly.
    */
   private async fetchAlertDeltas(
     tenantId: string,
     sinceDate: Date | null,
+    alertCursor: string | null,
     entityManager?: EntityManager,
-  ): Promise<InboundSyncForensicAlertDto[]> {
+  ): Promise<{ alerts: InboundSyncForensicAlertDto[]; alertCursor: string }> {
     if (!entityManager) {
-      return [];
+      return { alerts: [], alertCursor: alertCursor ?? '0' };
     }
     const forensicAlertRepository = entityManager.getRepository(ForensicAlert);
     const qb = forensicAlertRepository
       .createQueryBuilder('alert')
       .where('alert.tenant_id = :tenantId', { tenantId });
 
-    if (sinceDate) {
-      // Inclusive on purpose: the terminal applies each delta insert-if-absent,
-      // so an alert already delivered re-inserts nothing and overlap is
-      // idempotent, while a strict comparison would silently drop an alert
-      // created exactly at the watermark. Other delta types keep their own
-      // cursor semantics; this applies to alerts only.
-      qb.andWhere('alert.created_at >= :sinceDate', { sinceDate });
+    if (alertCursor !== null) {
+      // Strict comparison on purpose (D3): change_seq is unique, so an alert
+      // is either strictly ahead of the cursor (deliver) or at/below it
+      // (already delivered) — overlap is impossible and a retry is exactly
+      // the same page.
+      qb.andWhere('alert.change_seq > :alertCursor', { alertCursor });
+      qb.orderBy('alert.change_seq', 'ASC');
+    } else {
+      if (sinceDate) {
+        // Legacy mode (D4): inclusive on purpose — the terminal applies each
+        // delta insert-if-absent, so an alert already delivered re-inserts
+        // nothing and overlap is idempotent, while a strict comparison would
+        // silently drop an alert created exactly at the watermark.
+        qb.andWhere('alert.created_at >= :sinceDate', { sinceDate });
+      }
+      // Legacy order is a deterministic total order (D2): rows sharing a
+      // created_at are separated by id, never by the database's arbitrary
+      // return order.
+      qb.orderBy('alert.created_at', 'ASC').addOrderBy('alert.id', 'ASC');
     }
 
     const items = await qb.getMany();
-    return items.map((a) => ({
+    const alerts = items.map((a) => ({
       id: a.id,
       alertType: a.alert_type,
       severity: a.severity,
@@ -1545,6 +1612,18 @@ export class InboundSyncService {
       resolvedAt: a.resolved_at ?? null,
       createdAt: a.created_at,
     }));
+    return {
+      alerts,
+      // D4: the continuation cursor is the last delivered change_seq in
+      // cursor mode (the request cursor echoed when the page is empty), and
+      // "0" in legacy mode so the next cursor pull replays from the start.
+      alertCursor:
+        alertCursor !== null
+          ? items.length > 0
+            ? String(items[items.length - 1].change_seq)
+            : alertCursor
+          : '0',
+    };
   }
 
   private async fetchUserDeltas(
