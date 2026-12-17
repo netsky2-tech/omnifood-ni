@@ -4,6 +4,7 @@ import 'package:mockito/mockito.dart';
 import 'package:pos_app/domain/models/sales/invoice.dart';
 import 'package:pos_app/domain/models/sales/invoice_item.dart';
 import 'package:pos_app/domain/services/printer/receipt_layout_formatter.dart';
+import 'package:pos_app/domain/services/sales/post_paid_feedback_service.dart';
 import 'package:pos_app/domain/models/printer/receipt_document.dart';
 import 'package:pos_app/domain/models/config/tax_regime.dart';
 import 'package:pos_app/presentation/features/sales/view_models/sale_view_model.dart';
@@ -13,7 +14,7 @@ import 'package:provider/provider.dart';
 
 import 'sale_view_security_flows_test.mocks.dart';
 
-Invoice _invoice({double? tip}) => Invoice(
+Invoice _invoice({double? tip, String? loyaltyFeedbackJson}) => Invoice(
       id: 'inv-tip',
       number: '001-001-01-00000042',
       createdAt: DateTime(2026, 10, 22, 20, 15),
@@ -25,6 +26,7 @@ Invoice _invoice({double? tip}) => Invoice(
       syncStatus: SyncStatus.synced,
       tipAmountNio: tip,
       tipPercentage: tip == null ? null : 10,
+      loyaltyFeedbackJson: loyaltyFeedbackJson,
     );
 
 const _items = [
@@ -134,6 +136,59 @@ void main() {
     await pumpDetail(tester, _invoice());
 
     expect(find.textContaining('Caja:'), findsNothing);
+  });
+
+  // Issue #954 / §24.2: the persisted LEALTAD block is part of the issued
+  // document. The detail renders the SAME canonical lines the 80 mm paper
+  // prints; an invoice without a snapshot renders none and never recomputes
+  // a balance from the customer's current one.
+  const loyaltySnapshot =
+      '{"programs":[{"programId":"p1","programName":"Puntos SOHO","programType":"spendPoints","unitsEarned":11,"unitsRedeemed":100,"newBalance":161,"unitsToNextReward":0,"rewardAvailable":false}]}';
+
+  testWidgets('a persisted loyalty snapshot renders the paper LEALTAD lines',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final invoice = _invoice(
+      tip: 28.75,
+      loyaltyFeedbackJson: loyaltySnapshot,
+    );
+    await pumpDetail(tester, invoice);
+
+    final feedback = PostPaidFeedback.tryFromJsonString(loyaltySnapshot)!;
+    // Same canonical lines verbatim (padding included): the screen must show
+    // the block the paper prints, not an approximation of it.
+    final lines = ReceiptLayoutFormatter.format80mm()
+        .formatLoyaltyBlock(feedback: feedback);
+    expect(lines.join('\n'), contains('LEALTAD'));
+    for (final line in lines) {
+      expect(find.text(line), findsWidgets, reason: line);
+    }
+
+    final paper = ReceiptLayoutFormatter.format80mm().formatReceiptDocumentText(
+      ReceiptDocument.fromInvoice(
+        invoice,
+        items: _items,
+        payments: const [],
+        taxRegime: TaxRegime.regimenGeneral,
+        loyaltyFeedback: feedback,
+      ),
+    );
+    expect(paper, contains(lines.join('\n')));
+  });
+
+  testWidgets('an invoice without a snapshot renders no LEALTAD block',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await pumpDetail(tester, _invoice(tip: 28.75));
+
+    expect(find.textContaining('LEALTAD'), findsNothing);
+    expect(find.textContaining('Saldo:'), findsNothing);
   });
 
   testWidgets('a sale without tip keeps the single TOTAL line',

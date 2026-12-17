@@ -22,6 +22,7 @@ void main() {
     double? tipAmountUsd,
     double? tipPercentage,
     bool isCanceled = false,
+    String? loyaltyFeedbackJson,
   }) => Invoice(
         id: 'inv-tip',
         number: '001-001-01-00000042',
@@ -38,6 +39,7 @@ void main() {
         tipAmountNio: tipAmountNio,
         tipAmountUsd: tipAmountUsd,
         tipPercentage: tipPercentage,
+        loyaltyFeedbackJson: loyaltyFeedbackJson,
       );
 
   const items = [
@@ -322,19 +324,84 @@ void main() {
       expect(text, contains('PROPINA (10%):'));
     });
 
-    test('the loyalty block is never rendered on a reprint (not persisted)',
-        () {
+    // Issue #954: the snapshot persisted at issuance is the single source for
+    // the reprint. These tests replace the pre-#954 pin ("never rendered on a
+    // reprint") with the new contract: identical to first emission, and a
+    // legacy/corrupt snapshot omits the block instead of inventing a balance.
+    test('a reprint renders the persisted loyalty snapshot verbatim', () {
+      final snapshot = feedback().toJsonString();
+      final doc = ReceiptDocument.fromInvoice(
+        invoice(
+          tipAmountNio: 28.75,
+          tipAmountUsd: 0.79,
+          tipPercentage: 10,
+          loyaltyFeedbackJson: snapshot,
+        ),
+        items: items,
+        payments: const [],
+        taxRegime: TaxRegime.regimenGeneral,
+        isReprint: true,
+        loyaltyFeedback: PostPaidFeedback.tryFromJsonString(snapshot),
+      );
+      final text = f80.formatReceiptDocumentText(doc);
+      // Byte-for-byte: the exact lines the canonical renderer emits for the
+      // decoded snapshot appear in the reprint, in order.
+      final block = f80
+          .formatLoyaltyBlock(
+            feedback: PostPaidFeedback.tryFromJsonString(snapshot)!,
+          )
+          .join('\n');
+      expect(block, contains('LEALTAD'));
+      expect(text, contains(block));
+      expect(text, contains('*** REIMPRESIÓN ***'));
+      expect(text, contains('PROPINA (10%):'));
+    });
+
+    test('the persisted loyalty block also reaches the ESC/POS reprint', () {
+      final snapshot = feedback().toJsonString();
+      final doc = ReceiptDocument.fromInvoice(
+        invoice(loyaltyFeedbackJson: snapshot),
+        items: items,
+        payments: const [],
+        taxRegime: TaxRegime.regimenGeneral,
+        isReprint: true,
+        loyaltyFeedback: PostPaidFeedback.tryFromJsonString(snapshot),
+      );
+      final text = latin1.decode(f80.formatReceiptDocumentEscPos(doc));
+      expect(text, contains('LEALTAD'));
+      expect(text, contains('Puntos SOHO'));
+    });
+
+    test('a reprint of an invoice without a snapshot omits the loyalty block '
+        '(never recomputed)', () {
       final doc = ReceiptDocument.fromInvoice(
         invoice(tipAmountNio: 28.75, tipAmountUsd: 0.79, tipPercentage: 10),
         items: items,
         payments: const [],
         taxRegime: TaxRegime.regimenGeneral,
         isReprint: true,
+        loyaltyFeedback: PostPaidFeedback.tryFromJsonString(null),
       );
       final text = f80.formatReceiptDocumentText(doc);
       expect(text, isNot(contains('LEALTAD')));
       expect(text, contains('*** REIMPRESIÓN ***'));
       expect(text, contains('PROPINA (10%):'));
+    });
+
+    test('a corrupt snapshot omits the block instead of printing a false '
+        'figure', () {
+      const corrupt = '{"programs":[{"programId":"p1","programType":"nope"}]}';
+      expect(PostPaidFeedback.tryFromJsonString(corrupt), isNull);
+      final doc = ReceiptDocument.fromInvoice(
+        invoice(loyaltyFeedbackJson: corrupt),
+        items: items,
+        payments: const [],
+        taxRegime: TaxRegime.regimenGeneral,
+        isReprint: true,
+        loyaltyFeedback: PostPaidFeedback.tryFromJsonString(corrupt),
+      );
+      final text = f80.formatReceiptDocumentText(doc);
+      expect(text, isNot(contains('LEALTAD')));
     });
   });
 

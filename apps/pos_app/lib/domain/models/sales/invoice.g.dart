@@ -63,6 +63,7 @@ _$InvoiceImpl _$$InvoiceImplFromJson(Map<String, dynamic> json) =>
               ?.map((e) => e as String)
               .toList() ??
           const [],
+      loyaltyFeedbackJson: json['loyaltyFeedbackJson'] as String?,
     );
 
 Map<String, dynamic> _$$InvoiceImplToJson(_$InvoiceImpl instance) =>
@@ -111,6 +112,7 @@ Map<String, dynamic> _$$InvoiceImplToJson(_$InvoiceImpl instance) =>
       'contingencyManualIssuedAt': instance.contingencyManualIssuedAt,
       'appliedPromotionCodes': instance.appliedPromotionCodes,
       'appliedPromotionIds': instance.appliedPromotionIds,
+      'loyaltyFeedbackJson': instance.loyaltyFeedbackJson,
     };
 
 const _$SyncStatusEnumMap = {

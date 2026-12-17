@@ -938,6 +938,11 @@ class SalesRepositoryImpl
       // Issue #1132: los ids de las promociones no-bearer aplicadas son
       // también dato de la factura y sobreviven a cualquier reescritura.
       appliedPromotionIds: entity.appliedPromotionIds,
+      // Issue #954: el snapshot del bloque LEALTAD es parte de lo que se
+      // emitió; una reescritura (void, markAsFailed, applyRemoteVoid) jamás
+      // lo borra, o la copia ANULADO y cualquier reimpresión posterior
+      // perderían el bloque.
+      loyaltyFeedbackJson: entity.loyaltyFeedbackJson,
     );
   }
 

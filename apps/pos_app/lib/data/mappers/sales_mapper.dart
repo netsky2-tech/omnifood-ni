@@ -371,6 +371,7 @@ class SalesMapper {
       contingencyManualIssuedAt: entity.contingencyManualIssuedAt,
       appliedPromotionCodes: _parseCodeList(entity.appliedPromotionCodes),
       appliedPromotionIds: _parseCodeList(entity.appliedPromotionIds),
+      loyaltyFeedbackJson: entity.loyaltyFeedbackJson,
     );
   }
 
@@ -428,6 +429,10 @@ class SalesMapper {
       appliedPromotionIds: domain.appliedPromotionIds.isEmpty
           ? null
           : domain.appliedPromotionIds.join(','),
+      // Issue #954: LOCAL-ONLY snapshot (non-fiscal marketing block). It is
+      // deliberately absent from toSyncJson so the sync payload and its hash
+      // stay byte-identical (no backend mirror, no contract change).
+      loyaltyFeedbackJson: domain.loyaltyFeedbackJson,
     );
   }
 

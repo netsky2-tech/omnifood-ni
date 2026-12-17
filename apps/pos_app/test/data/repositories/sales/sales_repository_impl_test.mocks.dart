@@ -1475,6 +1475,23 @@ class MockInvoiceDao extends _i1.Mock implements _i25.InvoiceDao {
       ) as _i53.Future<void>);
 
   @override
+  _i53.Future<void> updateLoyaltyFeedbackJson(
+    String? invoiceId,
+    String? snapshotJson,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #updateLoyaltyFeedbackJson,
+          [
+            invoiceId,
+            snapshotJson,
+          ],
+        ),
+        returnValue: _i53.Future<void>.value(),
+        returnValueForMissingStub: _i53.Future<void>.value(),
+      ) as _i53.Future<void>);
+
+  @override
   _i53.Future<int?> countInvoicesInPromotionWindow(
     int? windowStartMs,
     String? promotionId,

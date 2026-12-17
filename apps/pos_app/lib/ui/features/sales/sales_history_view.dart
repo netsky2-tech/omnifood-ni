@@ -8,6 +8,8 @@ import '../../../presentation/features/sales/view_models/sales_history_view_mode
 import '../../../presentation/features/sales/view_models/sale_view_model.dart';
 import '../../../domain/models/sales/invoice.dart';
 import '../../../domain/models/sales/invoice_item.dart';
+import '../../../domain/services/printer/receipt_layout_formatter.dart';
+import '../../../domain/services/sales/post_paid_feedback_service.dart';
 import '../../../domain/usecases/sales/void_decision.dart';
 import '../../../domain/models/config/supervision_policy.dart';
 import '../../../domain/repositories/auth_repository.dart';
@@ -883,9 +885,43 @@ class InvoiceDetailsPanel extends StatelessWidget {
               );
             },
           ),
-          
+
+          // Issue #954 / NHILOS §24.2: the persisted LEALTAD block is part of
+          // the issued document (non-fiscal), so the detail renders the SAME
+          // canonical lines the 80 mm paper prints. A NULL snapshot (invoice
+          // without the block, or issued before the snapshot existed) renders
+          // nothing — a balance is never recomputed on screen.
+          Builder(
+            builder: (context) {
+              final feedback = PostPaidFeedback.tryFromJsonString(
+                invoice.loyaltyFeedbackJson,
+              );
+              if (feedback == null || !feedback.hasContent) {
+                return const SizedBox.shrink();
+              }
+              final lines = ReceiptLayoutFormatter.format80mm()
+                  .formatLoyaltyBlock(feedback: feedback);
+              return Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final line in lines)
+                      Text(
+                        line,
+                        style: const TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+
           const SizedBox(height: 24),
-          
+
           // D-13: REIMPRIMIR is available for ANY invoice row — canceled
           // included; the paper then carries ANULADO and REIMPRESIÓN
           // together (#547). Permission-gated (SalesPermission).

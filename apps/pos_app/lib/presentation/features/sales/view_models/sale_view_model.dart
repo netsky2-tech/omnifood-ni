@@ -3001,6 +3001,24 @@ class SaleViewModel extends ChangeNotifier {
           earnedUnits: {'loyalty-default': earnedPts},
           redeemedUnits: {'loyalty-default': redeemPts},
         );
+
+        // Issue #954: persist the snapshot so a reprint reproduces the block
+        // exactly as printed. Only a block with content is stored: an invoice
+        // issued without loyalty feedback keeps NULL and its reprint omits the
+        // block — a balance is never recomputed from the CURRENT balance.
+        // Offline-first: the sale is already committed, so a snapshot write
+        // failure is observable but never blocks the print of the sale.
+        final feedbackSnapshot = _lastPostPaidFeedback;
+        if (feedbackSnapshot != null && feedbackSnapshot.hasContent) {
+          try {
+            await _database.invoiceDao.updateLoyaltyFeedbackJson(
+              invoiceId,
+              feedbackSnapshot.toJsonString(),
+            );
+          } catch (e) {
+            _recordLoyaltyFailure('feedback_snapshot', e);
+          }
+        }
       }
 
       // T7 (open-accounts slice): the per-payment `_sessionExpected`
@@ -3452,10 +3470,19 @@ class SaleViewModel extends ChangeNotifier {
       }
       notifyListeners();
 
+      // Issue #954: a reprint (and the ANULADO copy) reproduces the LEALTAD
+      // block from the snapshot persisted at issuance — identical to first
+      // emission. An invoice issued before the snapshot existed, or one that
+      // carried no loyalty block, stores NULL: the block is omitted and never
+      // recomputed from the customer's current balance.
+      final loyaltyFeedback =
+          PostPaidFeedback.tryFromJsonString(invoice.loyaltyFeedbackJson);
+
       final res = await activePrinterPort.printInvoice(
         invoice,
         items: domainItems,
         payments: domainPayments,
+        loyaltyFeedback: loyaltyFeedback,
         businessName: fromSnapshot
             ? fiscalHeader['businessName']
             : config.headerBusinessName,

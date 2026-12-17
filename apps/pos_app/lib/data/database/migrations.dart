@@ -3829,6 +3829,28 @@ final migration90_91 = Migration(90, 91, (database) async {
     );
   }
 });
+/// Issue #954: snapshot del bloque LEALTAD impreso en la primera emisión.
+/// Columna aditiva y nullable: las facturas emitidas antes del snapshot
+/// quedan con NULL y su reimpresión sigue omitiendo el bloque (nunca se
+/// recalcula un saldo histórico con el saldo ACTUAL del cliente).
+final migration91_92 = Migration(91, 92, (database) async {
+  final columns = await database.rawQuery('PRAGMA table_info(invoices)');
+  // Legacy fixtures pueden preceder la tabla `invoices` completa; onCreate
+  // la crea con todas las columnas. PRAGMA no devuelve filas si falta.
+  if (columns.isEmpty) {
+    return;
+  }
+  final existing = columns
+      .map((column) => column['name'] as String?)
+      .whereType<String>()
+      .toSet();
+  if (!existing.contains('loyalty_feedback_json')) {
+    await database.execute(
+      'ALTER TABLE invoices ADD COLUMN loyalty_feedback_json TEXT NULL',
+    );
+  }
+});
+
 final allMigrations = [
   migration10_11,
   migration11_12,
@@ -3911,6 +3933,7 @@ final allMigrations = [
   migration88_89,
   migration89_90,
   migration90_91,
+  migration91_92,
 ];
 
 /// B2e D-3 — reconciliation of rows invented at 15% by the old fail-open

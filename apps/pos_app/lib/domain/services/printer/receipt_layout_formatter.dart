@@ -1019,14 +1019,14 @@ class ReceiptLayoutFormatter {
     // Loyalty block — presentation only, inserted before the footer so the
     // fiscal document above is never affected.
     //
-    // DECISION (accepted 2026-10-22): first issuance only. The feedback
-    // snapshot (earned/redeemed + post-sale balance) is NOT persisted on the
-    // invoice, so a reprint cannot reproduce it. Recomputing it from the
-    // customer's CURRENT balance would print a false figure on a historical
-    // document — strictly worse than omitting a non-fiscal marketing block.
-    // Reprints therefore carry every fiscal line and no loyalty block. If the
-    // business ever requires identical reprints, persist the snapshot (JSON
-    // column) — never recompute it.
+    // DECISION (issue #954, supersedes the 2026-10-22 decision): the
+    // feedback snapshot (earned/redeemed + post-sale balance) IS persisted on
+    // the invoice (`loyalty_feedback_json`) at issuance, so a reprint renders
+    // the block identical to first emission. The snapshot is read back as
+    // stored and never recomputed: recomputing from the customer's CURRENT
+    // balance would print a false figure on a historical document. Invoices
+    // issued before the snapshot existed store NULL and keep omitting the
+    // block.
     if (doc.loyaltyFeedback?.hasContent ?? false) {
       for (final line in formatLoyaltyBlock(feedback: doc.loyaltyFeedback!)) {
         buffer.writeln(line);
@@ -1783,8 +1783,8 @@ class ReceiptLayoutFormatter {
       }
     }
 
-    // First issuance only — see the canonical text renderer for the decision
-    // and why reprints must never recompute the balance.
+    // Persisted snapshot (issue #954) — see the canonical text renderer for
+    // the decision and why reprints must never recompute the balance.
     if (doc.loyaltyFeedback?.hasContent ?? false) {
       for (final line in formatLoyaltyBlock(feedback: doc.loyaltyFeedback!)) {
         marginTextLine(builder, line);

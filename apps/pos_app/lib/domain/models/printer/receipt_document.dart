@@ -302,8 +302,10 @@ class ReceiptDocument {
 
   /// Post-paid loyalty feedback (points/stamps earned or redeemed). It is
   /// presentation-only: it never affects fiscal figures. Null or without
-  /// content renders no loyalty block. It is available only at first issuance
-  /// because it is not persisted on the invoice.
+  /// content renders no loyalty block. On first issuance it is the in-memory
+  /// compute; on a reprint it is decoded from the snapshot persisted on the
+  /// invoice (`invoices.loyalty_feedback_json`, issue #954), so the block
+  /// prints exactly as issued and is never recomputed.
   final PostPaidFeedback? loyaltyFeedback;
 
   /// Issue #957: false only for the activation test page. A non-fiscal

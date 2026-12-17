@@ -9,6 +9,7 @@ import '../../domain/ports/printer_port.dart';
 import '../../domain/services/printer/receipt_layout_formatter.dart';
 import '../../domain/services/printer/receipt_layout_metrics.dart';
 import '../../domain/services/sales/invoice_fiscal_calculator.dart';
+import '../../domain/services/sales/post_paid_feedback_service.dart';
 
 /// Modal dialog providing a live diagnostic preview of a thermal receipt.
 ///
@@ -104,6 +105,13 @@ class _ReceiptPreviewDialogState extends State<ReceiptPreviewDialog> {
         payments: widget.payments ?? const [],
         taxRegime: _taxRegime,
         fiscalAuthorizationNumber: widget.fiscalAuthorizationNumber,
+        // Issue #954 / §24.2: the screen preview renders the LEALTAD block
+        // from the same persisted snapshot the reprint reads, so screen and
+        // 80 mm paper stay 1:1. A NULL snapshot (invoice without the block or
+        // issued before the snapshot existed) renders no block — never a
+        // balance recomputed on screen.
+        loyaltyFeedback:
+            PostPaidFeedback.tryFromJsonString(widget.invoice!.loyaltyFeedbackJson),
       );
     }
 
