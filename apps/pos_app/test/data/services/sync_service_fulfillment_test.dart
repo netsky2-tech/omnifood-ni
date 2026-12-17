@@ -51,8 +51,6 @@ class _FakeInventoryRepository implements InventoryRepository {
   @override
   Future<List<RecipeVersionDocument>> getUnsyncedRecipeVersionDocuments() async => [];
 
-  @override
-  Future<List<ForensicAlert>> getUnsyncedForensicAlerts() async => [];
 }
 
 void main() {

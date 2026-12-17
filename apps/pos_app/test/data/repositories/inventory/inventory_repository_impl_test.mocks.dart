@@ -1491,17 +1491,6 @@ class MockForensicAlertDao extends _i1.Mock implements _i17.ForensicAlertDao {
       ) as _i59.Future<List<_i72.ForensicAlertEntity>>);
 
   @override
-  _i59.Future<List<_i72.ForensicAlertEntity>> findUnsyncedLifecycleAlerts() =>
-      (super.noSuchMethod(
-        Invocation.method(
-          #findUnsyncedLifecycleAlerts,
-          [],
-        ),
-        returnValue: _i59.Future<List<_i72.ForensicAlertEntity>>.value(
-            <_i72.ForensicAlertEntity>[]),
-      ) as _i59.Future<List<_i72.ForensicAlertEntity>>);
-
-  @override
   _i59.Future<void> upsertAlert(_i72.ForensicAlertEntity? entity) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -1572,16 +1561,6 @@ class MockForensicAlertDao extends _i1.Mock implements _i17.ForensicAlertDao {
         Invocation.method(
           #resolveActiveAuditTerminalAlert,
           [sourceDocumentId],
-        ),
-        returnValue: _i59.Future<void>.value(),
-        returnValueForMissingStub: _i59.Future<void>.value(),
-      ) as _i59.Future<void>);
-
-  @override
-  _i59.Future<void> markAsSynced(String? id) => (super.noSuchMethod(
-        Invocation.method(
-          #markAsSynced,
-          [id],
         ),
         returnValue: _i59.Future<void>.value(),
         returnValueForMissingStub: _i59.Future<void>.value(),

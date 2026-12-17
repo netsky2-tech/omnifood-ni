@@ -151,8 +151,6 @@ abstract class InventoryRepository {
 
   Future<List<ForensicAlert>> getForensicAlerts();
   Future<void> saveForensicAlert(ForensicAlert alert);
-  Future<List<ForensicAlert>> getUnsyncedForensicAlerts();
-  Future<void> markForensicAlertAsSynced(String id);
 
   Future<List<ProductionOrderDocument>> getProductionOrderDocuments();
   Future<int> reserveProductionSourceSequence(String terminalId);

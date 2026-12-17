@@ -109,7 +109,6 @@ void main() {
     when(mockInventoryRepo.getUnsyncedRecipeVersionDocuments()).thenAnswer((_) async => []);
     when(mockInventoryRepo.getUnsyncedProductionOrders()).thenAnswer((_) async => []);
     when(mockInventoryRepo.getUnsyncedCountSessionDocuments()).thenAnswer((_) async => []);
-    when(mockInventoryRepo.getUnsyncedForensicAlerts()).thenAnswer((_) async => []);
     when(mockProcessUseCase.execute(any)).thenAnswer((_) async => []);
 
     var seq = 1;

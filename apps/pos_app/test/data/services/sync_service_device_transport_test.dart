@@ -105,8 +105,6 @@ void main() {
         .thenAnswer((_) async => <CountSessionDocument>[]);
     when(() => inventoryRepo.getKardexCorrections())
         .thenAnswer((_) async => []);
-    when(() => inventoryRepo.getUnsyncedForensicAlerts())
-        .thenAnswer((_) async => <ForensicAlert>[]);
     when(() => inventoryRepo.getUnsyncedMovements())
         .thenAnswer((_) async => []);
 

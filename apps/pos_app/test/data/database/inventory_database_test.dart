@@ -436,13 +436,10 @@ void main() {
         );
 
         final alerts = await database.forensicAlertDao.findAllAlerts();
-        final unsynced = await database.forensicAlertDao
-            .findUnsyncedLifecycleAlerts();
 
         expect(alerts.single.status, 'acknowledged');
         expect(alerts.single.sourceMovementId, 'mov-1');
         expect(alerts.single.metadataJson, contains('Leche'));
-        expect(unsynced.single.id, 'alert-1');
 
         await database.forensicAlertDao.insertIfAbsentForensicAlert(
           'alert-1',
