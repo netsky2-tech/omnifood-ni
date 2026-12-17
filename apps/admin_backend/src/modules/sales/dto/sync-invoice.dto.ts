@@ -11,6 +11,7 @@ import {
   IsArray,
   IsInt,
   IsPositive,
+  IsUUID,
   Matches,
   MaxLength,
   Min,
@@ -154,6 +155,19 @@ export class CreateInvoiceItemDto {
   // "nothing recorded" nor a breakdown, so a PRESENT breakdown must name at
   // least one origin. Absence (or null) persists as NULL.
   discountOrigin?: DiscountOriginBreakdownDto | null;
+
+  @IsOptional()
+  @IsUUID('4')
+  // Issue #949 (S5/D5): WHICH promotion produced this line's positive
+  // `promotion` discount portion. OPTIONAL — every deployed terminal omits
+  // it, and forbidNonWhitelisted rejects the WHOLE batch on an unknown
+  // property, so the key is whitelisted BEFORE any terminal starts sending
+  // it (same pre-widening as discountOrigin). Absence (or explicit null)
+  // persists NULL — no attribution is ever fabricated. The DB FK is
+  // composite (tenant_id, promotion_id) -> promotions(tenant_id, id), so a
+  // cross-tenant id is rejected at persistence, not smuggled through
+  // validation.
+  promotionId?: string | null;
 
   @IsString()
   @IsOptional()

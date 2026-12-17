@@ -1094,6 +1094,146 @@ describe('InvoicesService', () => {
       expect(plainLine?.['discountOrigin']).toBeUndefined();
     });
 
+    it('persists the per-line promotionId and keeps an absent key absent (#949 S5/D5)', async () => {
+      const tenantId = 'tenant-1';
+      const promotionId = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed';
+      const dto: SyncInvoiceDto = {
+        id: 'inv-promotion-id',
+        number: '004',
+        createdAt: new Date().toISOString(),
+        userId: 'user-1',
+        subtotal: 150,
+        totalTax: 22.5,
+        total: 172.5,
+        paymentStatus: 'PAID',
+        items: [
+          {
+            id: 'item-promo',
+            productId: 'prod-1',
+            productName: 'Burger',
+            quantity: 1,
+            unitPrice: 100,
+            originalTaxRate: 15,
+            appliedTaxRate: 15,
+            taxAmount: 15,
+            total: 115,
+            discount: 10,
+            discountOrigin: { promotion: 10 },
+            promotionId,
+          },
+          {
+            id: 'item-legacy',
+            productId: 'prod-2',
+            productName: 'Salad',
+            quantity: 1,
+            unitPrice: 50,
+            originalTaxRate: 15,
+            appliedTaxRate: 15,
+            taxAmount: 7.5,
+            total: 57.5,
+            discount: 0,
+          },
+        ],
+        payments: [],
+      };
+
+      await service.syncInvoices(tenantId, [dto]);
+
+      expect(itemRepo.upsert).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: 'item-promo',
+            promotionId,
+          }),
+        ]),
+        ['id'],
+      );
+      const [[upsertCall]] = itemRepo.upsert.mock.calls as [
+        [Array<Record<string, unknown>>, string[]],
+      ];
+      const legacyLine = upsertCall.find((r) => r['id'] === 'item-legacy');
+      expect(legacyLine).toBeDefined();
+      // The absent key stays ABSENT in the persistence payload: injecting a
+      // key the payload never carried would desynchronize the payload the
+      // receipt hashed from the payload persisted.
+      expect(legacyLine).not.toHaveProperty('promotionId');
+    });
+
+    it('rejects a credit-note replay that differs ONLY in the per-line promotionId (traceability is part of the payload hash)', async () => {
+      const promotionIdA = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed';
+      const promotionIdB = 'c2327a5c-1d53-4f13-9ac4-cbc2a5a6d6f4';
+      const stored = {
+        ...creditNoteInvoice,
+        items: creditNoteInvoice.items.map((item) => ({
+          ...item,
+          promotionId: promotionIdA,
+        })),
+      };
+      invoiceRepo.findOne.mockResolvedValueOnce({
+        ...stored,
+        tenant_id: 'tenant-1',
+        created_at: new Date(creditNoteInvoice.createdAt),
+        payments: [],
+      });
+
+      await expect(
+        service.syncInvoices(
+          'tenant-1',
+          [
+            {
+              ...creditNoteInvoice,
+              items: creditNoteInvoice.items.map((item) => ({
+                ...item,
+                promotionId: promotionIdB,
+              })),
+            },
+          ],
+          txManager as never,
+          { allowCreditNotes: true },
+        ),
+      ).rejects.toThrow('conflicts with an existing credit-note invoice');
+
+      expect(invoiceRepo.upsert).not.toHaveBeenCalled();
+      expect(itemRepo.upsert).not.toHaveBeenCalled();
+      expect(paymentRepo.upsert).not.toHaveBeenCalled();
+    });
+
+    it('treats a credit-note replay carrying the SAME promotionId as idempotent (and a legacy replay without the key stays idempotent)', async () => {
+      const promotionId = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed';
+      const stored = {
+        ...creditNoteInvoice,
+        items: creditNoteInvoice.items.map((item) => ({
+          ...item,
+          promotionId,
+        })),
+      };
+      invoiceRepo.findOne.mockResolvedValueOnce({
+        ...stored,
+        tenant_id: 'tenant-1',
+        created_at: new Date(creditNoteInvoice.createdAt),
+        payments: [],
+      });
+
+      await service.syncInvoices(
+        'tenant-1',
+        [
+          {
+            ...creditNoteInvoice,
+            items: creditNoteInvoice.items.map((item) => ({
+              ...item,
+              promotionId,
+            })),
+          },
+        ],
+        txManager as never,
+        { allowCreditNotes: true },
+      );
+
+      expect(invoiceRepo.upsert).not.toHaveBeenCalled();
+      expect(itemRepo.upsert).not.toHaveBeenCalled();
+      expect(paymentRepo.upsert).not.toHaveBeenCalled();
+    });
+
     it('rejects a credit-note replay that differs ONLY in the per-line discountOrigin breakdown (provenance is part of the payload hash)', async () => {
       const stored = {
         ...creditNoteInvoice,
