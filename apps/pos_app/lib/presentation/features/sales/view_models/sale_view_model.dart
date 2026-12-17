@@ -1508,10 +1508,12 @@ class SaleViewModel extends ChangeNotifier {
   /// a value that belongs to ONE cart must not survive into the next
   /// (cleared in [clearCart]).
   Map<String, double> _promotionItemDiscounts = const {};
-  /// Qué promoción de convenio se aplicó en esta venta (para trazabilidad
-  /// de "qué empresas compran mediante convenio"). Null si no se aplicó
-  /// ningún convenio.
-  String? _appliedConvenioPromotionId;
+  /// Issue #949 (D6): la salida del engine de ESTE carrito — las promociones
+  /// aplicadas con descuento positivo — es la evidencia por-promoción para
+  /// atribuir `InvoiceItem.promotionId` por línea. Pertenece a UN solo
+  /// carrito: [clearCart] la limpia para que la atribución de una venta no
+  /// se filtre a la siguiente.
+  List<AppliedPromotionInfo> _appliedPromotionInfos = const [];
   /// Issue #946: códigos portadores presentados en caja para ESTA venta. Igual
   /// que el convenio aplicado, pertenece a un solo carrito: [clearCart] lo
   /// limpia para que el descuento de un cliente no se le regale al siguiente.
@@ -1575,6 +1577,79 @@ class SaleViewModel extends ChangeNotifier {
       for (final origin in DiscountOrigin.values)
         if (allocation.containsKey(origin)) origin.wire: allocation[origin]!,
     };
+  }
+
+  /// Issue #949 (D6): atribución por línea de la promoción que produjo la
+  /// porción positiva de descuento `promotion`.
+  ///
+  /// Regla (nunca adivinar):
+  /// - Solo una línea que RECIBIÓ una porción `promotion` positiva lleva id.
+  /// - Con la evidencia por-promoción del engine ([_appliedPromotionInfos]),
+  ///   si exactamente UNA promoción aplicada (con descuento positivo)
+  ///   cubre la línea, se le atribuye su id — sea convenio o cualquier otra
+  ///   promoción (el `promotion_id` es trazabilidad general de descuento).
+  /// - Una línea ambigua (dos o más promociones aplicadas la cubren, o la
+  ///   evidencia de alcance no es resoluble) queda NULL.
+  String? _linePromotionId({
+    required double? promotionPortion,
+    required FiscalLineCalculation line,
+    required CartItem cartItem,
+  }) {
+    if (promotionPortion == null || promotionPortion <= 0) return null;
+
+    final covering = <String>[];
+    for (final info in _appliedPromotionInfos) {
+      if (info.discountAmount <= 0) continue;
+      if (_promotionCoversLine(info, line, cartItem)) {
+        covering.add(info.promotionId);
+      }
+    }
+    return covering.length == 1 ? covering.single : null;
+  }
+
+  /// ¿La promoción aplicada [info] cubre (descuenta) esta línea? Derivado
+  /// del alcance declarado de la promoción + la línea del carrito — el
+  /// mismo criterio de emparejamiento del engine, sin duplicar su
+  /// aritmética. Una promoción cuyo alcance no se puede resolver (p. ej.
+  /// absent del catálogo cargado) no cubre NADA: la atribución falla
+  /// cerrada a null en vez de adivinar.
+  bool _promotionCoversLine(
+    AppliedPromotionInfo info,
+    FiscalLineCalculation line,
+    CartItem cartItem,
+  ) {
+    Promotion? promo;
+    for (final p in _promotions) {
+      if (p.id == info.promotionId) {
+        promo = p;
+        break;
+      }
+    }
+    final type = promo?.type;
+    if (type == null) return false;
+
+    switch (type) {
+      case PromotionType.convenio:
+        // El engine aplica un convenio como porcentaje sobre TODAS las
+        // líneas del carrito (su alcance es el cliente, no el producto).
+        return true;
+      case PromotionType.percentageDiscount:
+      case PromotionType.fixedDiscount:
+        final matchesProduct = info.targetProductId != null &&
+            line.productId == info.targetProductId;
+        // Identidad estricta de categoría (T0.5c), igual que el engine.
+        final matchesCategory = info.targetCategoryId != null &&
+            cartItem.categoryId == info.targetCategoryId;
+        final isGlobal =
+            info.targetProductId == null && info.targetCategoryId == null;
+        return matchesProduct || matchesCategory || isGlobal;
+      case PromotionType.buyXGetYFree:
+        return info.targetProductId != null &&
+            line.productId == info.targetProductId;
+      case PromotionType.comboPackage:
+        // El engine nunca le otorga descuento (case vacío).
+        return false;
+    }
   }
 
   TipType _tipType = TipType.none;
@@ -1828,11 +1903,11 @@ class SaleViewModel extends ChangeNotifier {
     );
     _promotionDiscount = result.totalDiscount;
     _promotionItemDiscounts = result.itemDiscounts;
-    // Trazabilidad: registrar qué promoción de convenio se aplicó (si aplica).
-    _appliedConvenioPromotionId = result.appliedPromotions
-        .where((p) => p.targetCustomerId != null)
-        .map((p) => p.promotionId)
-        .firstOrNull;
+    // Issue #949: la lista de promociones aplicadas (con descuento
+    // positivo) es la evidencia por-promoción del checkout.
+    _appliedPromotionInfos = List<AppliedPromotionInfo>.of(
+      result.appliedPromotions,
+    );
     // #946: solo los códigos presentados que de verdad descontaron.
     _appliedBearerCodes = result.appliedPromotions
         .map((p) => PromotionsEngine.normalizeCode(p.code))
@@ -2410,7 +2485,8 @@ class SaleViewModel extends ChangeNotifier {
     // map would smuggle the previous cart's promotion provenance into the
     // next sale.
     _promotionItemDiscounts = const {};
-    _appliedConvenioPromotionId = null;
+    // Issue #949: la evidencia por-promoción también es de este carrito.
+    _appliedPromotionInfos = const [];
     // #946: los códigos presentados son de este carrito y de nadie más.
     _presentedPromotionCodes.clear();
     _promotionCodeError = null;
@@ -2649,6 +2725,13 @@ class SaleViewModel extends ChangeNotifier {
           notes: cartItem.notes,
           selectedModifiers: cartItem.selectedModifiers,
           discountOrigin: discountOriginBreakdowns[i],
+          // Issue #949 (D6): atribución por línea de la promoción que
+          // produjo la porción positiva `promotion` del descuento.
+          promotionId: _linePromotionId(
+            promotionPortion: discountOriginBreakdowns[i]?['promotion'],
+            line: l,
+            cartItem: cartItem,
+          ),
         ),
       );
     }

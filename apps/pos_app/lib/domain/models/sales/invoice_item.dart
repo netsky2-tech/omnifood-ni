@@ -33,6 +33,12 @@ class InvoiceItem with _$InvoiceItem {
     // unit's business; producing the breakdown and sending it on the wire is
     // the NEXT unit.
     Map<String, double>? discountOrigin,
+    // Issue #949 (S5): per-line traceability of WHICH promotion produced the
+    // line's positive `promotion` discount portion. Null = unattributed
+    // (no convenio, ambiguous multi-promotion line, or legacy line) — never
+    // guessed. The sync payload key `promotionId` is omitted when null
+    // (same hash-safety rule as appliedPromotionIds).
+    String? promotionId,
   }) = _InvoiceItem;
 
   factory InvoiceItem.fromJson(Map<String, dynamic> json) =>
