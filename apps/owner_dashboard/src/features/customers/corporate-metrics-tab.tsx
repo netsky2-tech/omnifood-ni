@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Building2,
   Calendar,
@@ -22,9 +22,20 @@ import { useToast } from '@/hooks/use-toast';
 import { useSafeSearchParams } from '@/lib/safe-search-params';
 import {
   useCorporateMetrics,
+  useConvenioReport,
   downloadCorporateMetricsFile,
   type CorporateCustomerSummary,
 } from './corporate-metrics-api';
+import { ConvenioReportTable } from './convenio-report-table';
+
+type CompanySortKey = 'gross' | 'discount' | 'net';
+type SortDir = 'asc' | 'desc';
+
+const COMPANY_SORT_FIELD = {
+  gross: 'grossSalesNio',
+  discount: 'discountNio',
+  net: 'netSalesNio',
+} as const;
 
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('es-NI', {
@@ -60,6 +71,10 @@ export function CorporateMetricsTab() {
   // start and block a second click. One key per action target, so exporting a
   // company never disables the ranking export and vice versa.
   const [pendingExport, setPendingExport] = useState<string | null>(null);
+  // Company ranking sort (#949, D7): null keeps the backend's server order
+  // (totalDiscountNio-independent default) until the owner sorts a column.
+  const [companySortKey, setCompanySortKey] = useState<CompanySortKey | null>(null);
+  const [companySortDir, setCompanySortDir] = useState<SortDir>('desc');
 
   const updateDates = (newStart: string, newEnd: string) => {
     setSearchParams(
@@ -79,6 +94,11 @@ export function CorporateMetricsTab() {
   };
 
   const { data, isLoading, error, refetch } = useCorporateMetrics(
+    startDate || undefined,
+    endDate || undefined,
+  );
+
+  const convenioReport = useConvenioReport(
     startDate || undefined,
     endDate || undefined,
   );
@@ -184,6 +204,39 @@ export function CorporateMetricsTab() {
   const toggleExpand = (companyId: string) => {
     setExpandedCompanyId((prev) => (prev === companyId ? null : companyId));
   };
+
+  const toggleCompanySort = (key: CompanySortKey) => {
+    if (key === companySortKey) {
+      setCompanySortDir((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+    } else {
+      setCompanySortKey(key);
+      setCompanySortDir('desc');
+    }
+  };
+
+  // Client-side sort of the already-loaded ranking; the server order is kept
+  // untouched until the owner clicks a sortable header (D7: default order
+  // preserved). Ties keep the original relative order (Array.sort stability).
+  const sortedCompanies = useMemo<CorporateCustomerSummary[]>(() => {
+    if (!data) return [];
+    if (!companySortKey) return data.companies;
+    const field = COMPANY_SORT_FIELD[companySortKey];
+    return [...data.companies].sort((a, b) =>
+      companySortDir === 'desc'
+        ? b[field] - a[field]
+        : a[field] - b[field],
+    );
+  }, [data, companySortKey, companySortDir]);
+
+  const companyAriaSort = (key: CompanySortKey) =>
+    key === companySortKey
+      ? companySortDir === 'asc'
+        ? 'ascending'
+        : 'descending'
+      : ('none' as const);
+
+  const companyArrow = (key: CompanySortKey) =>
+    key === companySortKey ? (companySortDir === 'asc' ? '↑' : '↓') : '';
 
   return (
     <div className="space-y-6">
@@ -496,15 +549,42 @@ export function CorporateMetricsTab() {
                       <th className="px-4 py-3">Empresa</th>
                       <th className="px-4 py-3">Convenio Activo</th>
                       <th className="px-4 py-3 text-right">Tickets</th>
-                      <th className="px-4 py-3 text-right">Venta Bruta</th>
-                      <th className="px-4 py-3 text-right">Descuentos</th>
-                      <th className="px-4 py-3 text-right">Venta Neta</th>
+                      <th className="px-4 py-3 text-right" aria-sort={companyAriaSort('gross')}>
+                        <button
+                          type="button"
+                          onClick={() => toggleCompanySort('gross')}
+                          className="inline-flex items-center gap-1 font-medium hover:text-foreground text-muted-foreground cursor-pointer"
+                        >
+                          Venta Bruta
+                          <span aria-hidden="true">{companyArrow('gross')}</span>
+                        </button>
+                      </th>
+                      <th className="px-4 py-3 text-right" aria-sort={companyAriaSort('discount')}>
+                        <button
+                          type="button"
+                          onClick={() => toggleCompanySort('discount')}
+                          className="inline-flex items-center gap-1 font-medium hover:text-foreground text-muted-foreground cursor-pointer"
+                        >
+                          Descuentos
+                          <span aria-hidden="true">{companyArrow('discount')}</span>
+                        </button>
+                      </th>
+                      <th className="px-4 py-3 text-right" aria-sort={companyAriaSort('net')}>
+                        <button
+                          type="button"
+                          onClick={() => toggleCompanySort('net')}
+                          className="inline-flex items-center gap-1 font-medium hover:text-foreground text-muted-foreground cursor-pointer"
+                        >
+                          Venta Neta
+                          <span aria-hidden="true">{companyArrow('net')}</span>
+                        </button>
+                      </th>
                       <th className="px-4 py-3 text-right">% Efectivo</th>
                       <th className="px-4 py-3 text-right sm:pr-6">Ticket Prom.</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {data.companies.map((company) => {
+                    {sortedCompanies.map((company) => {
                       const isExpanded = expandedCompanyId === company.customerId;
 
                       return (
@@ -524,6 +604,18 @@ export function CorporateMetricsTab() {
             )}
           </div>
         </>
+      )}
+
+      {/* "Consumo por convenio" (#949, S8): shares the tab's date range and
+          lives beside the company ranking; hidden while the tab's primary
+          query is still on its first load so no empty state flashes. */}
+      {!isLoading && (
+        <ConvenioReportTable
+          report={convenioReport.data}
+          isLoading={convenioReport.isLoading}
+          error={convenioReport.error}
+          onRetry={convenioReport.refetch}
+        />
       )}
     </div>
   );
