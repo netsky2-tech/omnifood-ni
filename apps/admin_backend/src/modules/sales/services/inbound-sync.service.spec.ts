@@ -1541,6 +1541,8 @@ describe('InboundSyncService', () => {
         metadata: null,
         resolved_at: null,
         created_at: new Date('2026-09-01T10:00:00Z'),
+        // Cursor-mode rows (issue #489): TypeORM maps bigint to string.
+        change_seq: '101',
       },
       {
         id: 'alert-resolved-1',
@@ -1552,6 +1554,7 @@ describe('InboundSyncService', () => {
         metadata: null,
         resolved_at: new Date('2026-09-02T12:00:00Z'),
         created_at: new Date('2026-09-01T11:00:00Z'),
+        change_seq: '205',
       },
     ];
 
@@ -1606,7 +1609,7 @@ describe('InboundSyncService', () => {
       });
     });
 
-    it('filters incremental pulls by created_at >= sinceVersion', async () => {
+    it('keeps the legacy inclusive cursor and returns alertCursor "0" when no alertCursor param is sent', async () => {
       const alertRepo = {
         createQueryBuilder: jest
           .fn()
@@ -1625,16 +1628,239 @@ describe('InboundSyncService', () => {
         manager as never,
       );
 
-      // The cursor for alerts is created_at only: the table has no
-      // updated_at column, so no other timestamp can advance it. The
-      // comparison is INCLUSIVE because the terminal applies each delta
-      // insert-if-absent, so an overlapping row is idempotent there, while a
-      // strict comparison could silently drop an alert created exactly at
-      // the watermark.
+      // Legacy mode (issue #489 D4): a not-yet-updated POS sends no
+      // alertCursor, so alerts keep the `created_at >= sinceVersion`
+      // INCLUSIVE filter — the terminal applies each delta insert-if-absent,
+      // so overlap is idempotent there, while a strict comparison would
+      // silently drop an alert created exactly at the watermark.
       expect(alertRepo.createQueryBuilder().andWhere).toHaveBeenCalledWith(
         'alert.created_at >= :sinceDate',
         { sinceDate: new Date(1787745600000) },
       );
+    });
+
+    it('orders legacy alerts deterministically by created_at ASC then id ASC', async () => {
+      const alertRepo = {
+        createQueryBuilder: jest
+          .fn()
+          .mockReturnValue(createMockQueryBuilder(boundAlertRows)),
+      };
+      const manager = {
+        getRepository: jest.fn((entity: unknown) =>
+          entity === ForensicAlert ? alertRepo : undefined,
+        ),
+      };
+
+      await service.getInboundDeltas(
+        'tenant-abc',
+        { types: 'alerts' },
+        undefined,
+        manager as never,
+      );
+
+      // Issue #489 D2: the legacy projection must be a deterministic total
+      // order — rows sharing a created_at are separated by id, so a
+      // continuation can never depend on the database's arbitrary return
+      // order.
+      expect(alertRepo.createQueryBuilder().orderBy).toHaveBeenCalledWith(
+        'alert.created_at',
+        'ASC',
+      );
+      expect(alertRepo.createQueryBuilder().addOrderBy).toHaveBeenCalledWith(
+        'alert.id',
+        'ASC',
+      );
+    });
+
+    it('always returns the top-level alertCursor, "0" in legacy mode', async () => {
+      const alertRepo = {
+        createQueryBuilder: jest
+          .fn()
+          .mockReturnValue(createMockQueryBuilder(boundAlertRows)),
+      };
+      const manager = {
+        getRepository: jest.fn((entity: unknown) =>
+          entity === ForensicAlert ? alertRepo : undefined,
+        ),
+      };
+
+      const response = await service.getInboundDeltas(
+        'tenant-abc',
+        { types: 'alerts' },
+        undefined,
+        manager as never,
+      );
+
+      // Issue #489 D4: alertCursor is a top-level string next to
+      // currentVersion, always present. In legacy mode it is "0" so the
+      // client's next cursor pull replays the tenant's alert history once,
+      // losslessly (insert-if-absent makes the replay idempotent).
+      expect(response.alertCursor).toBe('0');
+    });
+
+    it('queries cursor mode strictly above the cursor and orders by change_seq ASC', async () => {
+      const alertRepo = {
+        createQueryBuilder: jest
+          .fn()
+          .mockReturnValue(createMockQueryBuilder(boundAlertRows)),
+      };
+      const manager = {
+        getRepository: jest.fn((entity: unknown) =>
+          entity === ForensicAlert ? alertRepo : undefined,
+        ),
+      };
+
+      await service.getInboundDeltas(
+        'tenant-abc',
+        { types: 'alerts', alertCursor: '42' },
+        undefined,
+        manager as never,
+      );
+
+      // Issue #489 D3: cursor mode is STRICT (`change_seq > :alertCursor`,
+      // unique sequence) and ignores sinceVersion entirely.
+      const qb = alertRepo.createQueryBuilder();
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'alert.change_seq > :alertCursor',
+        { alertCursor: '42' },
+      );
+      expect(qb.andWhere).not.toHaveBeenCalledWith(
+        'alert.created_at >= :sinceDate',
+        expect.anything(),
+      );
+      expect(qb.orderBy).toHaveBeenCalledWith('alert.change_seq', 'ASC');
+    });
+
+    it('returns the last delivered change_seq as the cursor in cursor mode', async () => {
+      const alertRepo = {
+        createQueryBuilder: jest
+          .fn()
+          .mockReturnValue(createMockQueryBuilder(boundAlertRows)),
+      };
+      const manager = {
+        getRepository: jest.fn((entity: unknown) =>
+          entity === ForensicAlert ? alertRepo : undefined,
+        ),
+      };
+
+      const response = await service.getInboundDeltas(
+        'tenant-abc',
+        { types: 'alerts', alertCursor: '42' },
+        undefined,
+        manager as never,
+      );
+
+      // The returned cursor is the LAST row's change_seq: continuing from it
+      // can never re-deliver what this page carried (D4).
+      expect(response.alertCursor).toBe('205');
+    });
+
+    it('echoes the request cursor when cursor mode matches no rows', async () => {
+      const alertRepo = {
+        createQueryBuilder: jest
+          .fn()
+          .mockReturnValue(createMockQueryBuilder([])),
+      };
+      const manager = {
+        getRepository: jest.fn((entity: unknown) =>
+          entity === ForensicAlert ? alertRepo : undefined,
+        ),
+      };
+
+      const response = await service.getInboundDeltas(
+        'tenant-abc',
+        { types: 'alerts', alertCursor: '999' },
+        undefined,
+        manager as never,
+      );
+
+      // An empty page must echo the request cursor, not "0" and not the last
+      // row (there is none): a retry stays idempotent and an empty
+      // continuation cannot rewind the terminal (D4).
+      expect(response.alertCursor).toBe('999');
+      expect(response.deltas.alerts).toEqual([]);
+    });
+
+    it('echoes an alertCursor sent without the alerts type instead of querying the table', async () => {
+      const alertRepo = {
+        createQueryBuilder: jest
+          .fn()
+          .mockReturnValue(createMockQueryBuilder(boundAlertRows)),
+      };
+      const manager = {
+        getRepository: jest.fn((entity: unknown) => {
+          if (entity === ForensicAlert) return alertRepo;
+          // Issue #512: products reads ride the bound manager too.
+          if (entity === Product) return mockProductRepo;
+          return undefined;
+        }),
+      };
+
+      const response = await service.getInboundDeltas(
+        'tenant-abc',
+        { types: 'products', alertCursor: '77' },
+        undefined,
+        manager as never,
+      );
+
+      expect(manager.getRepository).not.toHaveBeenCalledWith(ForensicAlert);
+      expect(response.deltas.alerts).toEqual([]);
+      expect(response.alertCursor).toBe('77');
+      expect(alertRepo.createQueryBuilder).not.toHaveBeenCalled();
+    });
+
+    it('rejects a malformed alertCursor with a 400 before any query runs', async () => {
+      const alertRepo = {
+        createQueryBuilder: jest
+          .fn()
+          .mockReturnValue(createMockQueryBuilder(boundAlertRows)),
+      };
+      const manager = {
+        getRepository: jest.fn((entity: unknown) =>
+          entity === ForensicAlert ? alertRepo : undefined,
+        ),
+      };
+
+      for (const malformed of ['abc', '-1', '1.5', ' ']) {
+        await expect(
+          service.getInboundDeltas(
+            'tenant-abc',
+            { types: 'alerts', alertCursor: malformed },
+            undefined,
+            manager as never,
+          ),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      }
+      expect(manager.getRepository).not.toHaveBeenCalledWith(ForensicAlert);
+    });
+
+    it('accepts alertCursor "0" as the beginning of the tenant alert history', async () => {
+      const alertRepo = {
+        createQueryBuilder: jest
+          .fn()
+          .mockReturnValue(createMockQueryBuilder(boundAlertRows)),
+      };
+      const manager = {
+        getRepository: jest.fn((entity: unknown) =>
+          entity === ForensicAlert ? alertRepo : undefined,
+        ),
+      };
+
+      const response = await service.getInboundDeltas(
+        'tenant-abc',
+        { types: 'alerts', alertCursor: '0' },
+        undefined,
+        manager as never,
+      );
+
+      // D3: "0" means "from the beginning" — cursor mode, strict above zero,
+      // which every assigned sequence satisfies. The mock rows carry the
+      // cursor-mode sequence values asserted by the cursor test above.
+      expect(alertRepo.createQueryBuilder().andWhere).toHaveBeenCalledWith(
+        'alert.change_seq > :alertCursor',
+        { alertCursor: '0' },
+      );
+      expect(response.alertCursor).toBe('205');
     });
 
     it('includes alerts in the default pull when the types parameter is omitted', async () => {
@@ -1702,6 +1928,7 @@ describe('InboundSyncService', () => {
       });
 
       expect(response.deltas.alerts).toEqual([]);
+      expect(response.alertCursor).toBe('0');
     });
   });
 

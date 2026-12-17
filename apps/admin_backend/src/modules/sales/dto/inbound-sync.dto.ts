@@ -1,4 +1,4 @@
-import { IsOptional, IsString } from 'class-validator';
+import { IsOptional, IsString, Matches } from 'class-validator';
 import { FiscalConfigSnapshot } from '../../onboarding/dto/fiscal-config-version.dto';
 import { ProductInventoryPolicy } from '../../inventory/entities/product.entity';
 
@@ -41,6 +41,24 @@ export class InboundSyncQueryDto {
   @IsOptional()
   @IsString()
   ohacFloorSequence?: string;
+
+  /**
+   * Forensic-alert continuation cursor (issue #489 D4). Optional: ABSENT
+   * keeps the legacy `created_at >= sinceVersion` alerts behaviour for
+   * not-yet-updated POS builds, while a PRESENT value switches the alerts
+   * projection to the durable `change_seq` cursor. The decimal-string shape
+   * (`^\d{1,19}$`) covers every bigint value the sequence can assign; the
+   * global ValidationPipe (forbidNonWhitelisted) answers 400 for a
+   * malformed or unknown query parameter, and the service re-validates the
+   * shape for direct (non-pipe) callers.
+   */
+  @IsOptional()
+  @Matches(/^\d{1,19}$/, {
+    message:
+      'alertCursor must be a decimal sequence watermark (0 to 19 digits)',
+  })
+  @IsString()
+  alertCursor?: string;
 }
 
 export interface InboundSyncSecurityProfileDto {
@@ -251,8 +269,11 @@ export interface InboundSyncRecipeVersionDto {
  * One-way cloud-to-POS projection of one backend `forensic_alerts` row
  * (ST-05). The terminal derives lifecycle state from `resolvedAt`; the
  * backend deliberately does not fabricate acknowledged/note metadata it
- * does not have. The table carries no `updated_at`, so `createdAt` is the
- * only cursor field.
+ * does not have. Issue #489: the cursor for alerts is the top-level
+ * `alertCursor` response member backed by the durable `change_seq`
+ * assignment sequence — `createdAt` is informational delivery metadata, no
+ * longer the continuation field (a backfilled alert with an older
+ * `created_at` must not become invisible).
  */
 export interface InboundSyncForensicAlertDto {
   id: string;
@@ -602,6 +623,18 @@ export interface InboundSyncResponseDto {
   status: 'success';
   serverTime: string;
   currentVersion: number;
+  /**
+   * Forensic-alert continuation cursor (issue #489 D4), always present as a
+   * decimal string next to `currentVersion`. Cursor mode (the terminal sent
+   * `alertCursor`): the last returned `change_seq`, or the request cursor
+   * echoed when the page is empty. Legacy mode (no `alertCursor` sent):
+   * "0", so the client's next cursor pull replays the tenant's alert
+   * history once, losslessly — the POS applies each alert insert-if-absent
+   * with its lifecycle guards, making that replay idempotent. Independent
+   * of `currentVersion`: the shared inbound timestamp cursor used by every
+   * other delta is untouched (S5).
+   */
+  alertCursor: string;
   deltas: InboundSyncDeltasDto;
   fiscalConfig?: FiscalConfigSnapshot | null;
   bcnOfficialExchangeRate?: number | null;

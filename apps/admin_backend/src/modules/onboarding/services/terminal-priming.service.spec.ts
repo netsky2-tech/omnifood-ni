@@ -21,6 +21,7 @@ function buildEnvelope(overrides: {
     status: 'success',
     serverTime: '2026-01-03T00:00:00.000Z',
     currentVersion: 1767400000000,
+    alertCursor: '0',
     deltas: {
       products: [
         {
