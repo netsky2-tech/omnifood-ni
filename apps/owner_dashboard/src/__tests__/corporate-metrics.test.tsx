@@ -21,6 +21,15 @@ function TestWrapper({ children }: { children: React.ReactNode }) {
 describe('CorporateMetricsTab (Backoffice Standard)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // The tab now owns a second query (consumo por convenio, #949); every
+    // existing test keeps its corporate-metrics scenario and leaves the
+    // convenio card idle.
+    vi.spyOn(metricsApiModule, 'useConvenioReport').mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as any);
   });
 
   it('renders loading state properly', () => {
@@ -262,6 +271,168 @@ describe('CorporateMetricsTab (Backoffice Standard)', () => {
     expect(retryBtn).toBeInTheDocument();
     retryBtn.click();
     expect(mockRefetch).toHaveBeenCalled();
+  });
+
+  it('renders the consumo por convenio table fed by its own query', () => {
+    const convenioRows = [
+      {
+        promotionId: 'promo-1',
+        promotionCode: 'CONV-949',
+        promotionName: 'Convenio Banco 949',
+        customerId: 'cust-1',
+        customerName: 'Banco 949 S.A.',
+        totalDiscountNio: 320.5,
+        usageCount: 2,
+        itemCount: 5,
+      },
+    ];
+    vi.spyOn(metricsApiModule, 'useConvenioReport').mockReturnValue({
+      data: {
+        startDate: '2026-08-01',
+        endDate: '2026-08-31',
+        generatedAt: '2026-08-31T23:59:59Z',
+        rows: convenioRows,
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as any);
+    vi.spyOn(metricsApiModule, 'useCorporateMetrics').mockReturnValue({
+      data: {
+        startDate: '2026-08-01',
+        endDate: '2026-08-31',
+        generatedAt: '2026-08-31T23:59:59Z',
+        kpis: {
+          totalCorporateGrossSalesNio: 0,
+          totalCorporateDiscountNio: 0,
+          totalCorporateNetSalesNio: 0,
+          totalCorporateTickets: 0,
+          overallAverageTicketNio: 0,
+          overallEffectiveDiscountRate: 0,
+          activeCompaniesCount: 0,
+        },
+        companies: [],
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as any);
+
+    render(
+      <TestWrapper>
+        <CorporateMetricsTab />
+      </TestWrapper>,
+    );
+
+    expect(screen.getByText('Consumo por convenio')).toBeInTheDocument();
+    expect(screen.getByText('Convenio Banco 949')).toBeInTheDocument();
+    expect(screen.getByText('CONV-949')).toBeInTheDocument();
+    expect(screen.getByText('Banco 949 S.A.')).toBeInTheDocument();
+    expect(screen.getByText('C$320.50')).toBeInTheDocument();
+  });
+
+  it('keeps the company ranking in server order by default and sorts the accumulated amount columns with aria-sort', () => {
+    const companies = [
+      {
+        customerId: 'cust-a',
+        customerName: 'Empresa Alfa',
+        customerTaxId: null,
+        customerType: 'EMPRESA',
+        convenioCode: null,
+        convenioName: null,
+        ticketCount: 3,
+        grossSalesNio: 300,
+        discountNio: 30,
+        netSalesNio: 270,
+        effectiveDiscountRate: 10,
+        averageTicketNio: 90,
+      },
+      {
+        customerId: 'cust-b',
+        customerName: 'Empresa Bravo',
+        customerTaxId: null,
+        customerType: 'EMPRESA',
+        convenioCode: null,
+        convenioName: null,
+        ticketCount: 5,
+        grossSalesNio: 900,
+        discountNio: 90,
+        netSalesNio: 810,
+        effectiveDiscountRate: 10,
+        averageTicketNio: 162,
+      },
+      {
+        customerId: 'cust-c',
+        customerName: 'Empresa Charlie',
+        customerTaxId: null,
+        customerType: 'EMPRESA',
+        convenioCode: null,
+        convenioName: null,
+        ticketCount: 1,
+        grossSalesNio: 100,
+        discountNio: 10,
+        netSalesNio: 90,
+        effectiveDiscountRate: 10,
+        averageTicketNio: 90,
+      },
+    ] as metricsApiModule.CorporateCustomerSummary[];
+    vi.spyOn(metricsApiModule, 'useCorporateMetrics').mockReturnValue({
+      data: {
+        startDate: '2026-08-01',
+        endDate: '2026-08-31',
+        generatedAt: '2026-08-31T23:59:59Z',
+        kpis: {
+          totalCorporateGrossSalesNio: 1300,
+          totalCorporateDiscountNio: 130,
+          totalCorporateNetSalesNio: 1170,
+          totalCorporateTickets: 9,
+          overallAverageTicketNio: 130,
+          overallEffectiveDiscountRate: 10,
+          activeCompaniesCount: 3,
+        },
+        companies,
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as any);
+
+    render(
+      <TestWrapper>
+        <CorporateMetricsTab />
+      </TestWrapper>,
+    );
+
+    // Default order preserved: the backend order (Alfa, Bravo, Charlie).
+    const companyCells = () =>
+      screen
+        .getAllByRole('row')
+        .map((r) => r.textContent ?? '')
+        .filter((t) => t.includes('Empresa '));
+    expect(companyCells()[0]).toContain('Empresa Alfa');
+    expect(companyCells()[2]).toContain('Empresa Charlie');
+
+    const netHeader = screen
+      .getByRole('button', { name: /venta neta/i })
+      .closest('th');
+    const grossHeader = screen
+      .getByRole('button', { name: /venta bruta/i })
+      .closest('th');
+    expect(netHeader).toHaveAttribute('aria-sort', 'none');
+    expect(grossHeader).toHaveAttribute('aria-sort', 'none');
+
+    fireEvent.click(screen.getByRole('button', { name: /venta neta/i }));
+    expect(netHeader).toHaveAttribute('aria-sort', 'descending');
+    expect(companyCells()[0]).toContain('Empresa Bravo');
+    expect(companyCells()[2]).toContain('Empresa Charlie');
+
+    fireEvent.click(screen.getByRole('button', { name: /venta neta/i }));
+    expect(netHeader).toHaveAttribute('aria-sort', 'ascending');
+    expect(companyCells()[0]).toContain('Empresa Charlie');
+
+    fireEvent.click(screen.getByRole('button', { name: /descuentos/i }));
+    expect(netHeader).toHaveAttribute('aria-sort', 'none');
+    expect(companyCells()[0]).toContain('Empresa Bravo');
   });
 
   it('acknowledges the export start and blocks a second download while it runs', async () => {

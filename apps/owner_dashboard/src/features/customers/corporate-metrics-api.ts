@@ -135,6 +135,45 @@ export async function downloadCorporateMetricsFile(params: {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+export interface ConvenioReportRow {
+  /** Promotion that produced the discount (null: legacy unattributed lines). */
+  promotionId: string | null;
+  promotionCode: string | null;
+  promotionName: string | null;
+  customerId: string | null;
+  customerName: string | null;
+  totalDiscountNio: number;
+  usageCount: number;
+  itemCount: number;
+}
+
+export interface ConvenioReport {
+  startDate?: string;
+  endDate?: string;
+  generatedAt: string;
+  rows: ConvenioReportRow[];
+}
+
+export function fetchConvenioReport(
+  startDate?: string,
+  endDate?: string,
+  opts?: ApiClientMethodOptions,
+): Promise<ConvenioReport> {
+  const url = `/sales/reports/convenios${toQueryParams({ startDate, endDate })}`;
+  return opts
+    ? api.get<ConvenioReport>(url, opts)
+    : api.get<ConvenioReport>(url);
+}
+
+export function useConvenioReport(startDate?: string, endDate?: string) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: ['customers', tenantId, 'convenio-report', startDate, endDate],
+    queryFn: ({ signal }) => fetchConvenioReport(startDate, endDate, { signal }),
+    staleTime: 2 * 60 * 1000,
+  });
+}
+
 export function useCorporateMetrics(startDate?: string, endDate?: string) {
   const tenantId = useTenantId();
   return useQuery({

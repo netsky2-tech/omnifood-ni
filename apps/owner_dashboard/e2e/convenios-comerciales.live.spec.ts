@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { createHmac, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
   resolveLiveApiBase,
@@ -52,11 +54,30 @@ const PASSWORD = process.env.NHILOS_LIVE_PASSWORD ?? "";
 /** The tenant the browser talks to, derived from the host it visits. */
 const TENANT_SLUG = new URL(BASE).hostname.split(".")[0] ?? "";
 
-/**
- * The login endpoint is throttled at 5 attempts per IP AND per account per
+/** The login endpoint is throttled at 5 attempts per IP AND per account per
  * 60s window (auth-throttle.config.ts).
  */
 const THROTTLE_TTL_MS = 60_000;
+
+/**
+ * Issue #949 (consumo por convenio) needs ONE real sale pushed through the
+ * production `/v1/sync/batch` transport, the exact path the POS uses. That
+ * requires a device-sync JWT minted against a provisioned
+ * `device_sync_credentials` row of the live tenant (same contract as
+ * e2e/promociones-redemptions-1136.live.spec.ts). The secret never travels in
+ * code: it comes ONLY from the environment, and the #949 scenario SKIPS
+ * without it (the rest of the suite keeps running).
+ *
+ *   NHILOS_LIVE_DEVICE_JWT_SECRET=<JWT_SECRET the live backend runs with>
+ *   NHILOS_LIVE_DEVICE_CREDENTIAL_ID=<provisioned credential uuid>
+ *   [NHILOS_LIVE_DEVICE_ID=<device bound to that credential, default RIG-DEVICE-949>]
+ *   [NHILOS_LIVE_RIG_PG=<psql DSN to continue the device's sequence across runs>]
+ */
+const DEVICE_JWT_SECRET = process.env.NHILOS_LIVE_DEVICE_JWT_SECRET ?? "";
+const DEVICE_CREDENTIAL_ID =
+  process.env.NHILOS_LIVE_DEVICE_CREDENTIAL_ID ?? "";
+const DEVICE_ID = process.env.NHILOS_LIVE_DEVICE_ID ?? "RIG-DEVICE-949";
+const RIG_PG_DSN = process.env.NHILOS_LIVE_RIG_PG ?? "";
 
 test.describe.configure({ mode: "serial" });
 
@@ -170,6 +191,168 @@ async function openNewPromotionForm(page: Page) {
  */
 function convenioRow(page: Page, code: string) {
   return page.locator("tr", { hasText: code });
+}
+
+/**
+ * Mints a device-sync access token the same way the identity module does:
+ * HS256 with the live backend's JWT_SECRET and the strict claims contract of
+ * `isDeviceSyncAccessTokenPayload` (device_sync_access token type,
+ * device_sync principal, allowlisted scopes, credential_version, jti).
+ */
+function mintDeviceToken(tenantId: string): string {
+  const b64u = (input: string | Buffer) =>
+    Buffer.from(input).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const header = { alg: "HS256", typ: "JWT" };
+  const payload = {
+    sub: DEVICE_CREDENTIAL_ID,
+    principal_type: "device_sync",
+    token_type: "device_sync_access",
+    tenant_id: tenantId,
+    device_id: DEVICE_ID,
+    scopes: ["sync:push"],
+    credential_version: 1,
+    jti: `convenios-949-${RUN_ID}-${now}`,
+    iss: "omnifood-admin",
+    aud: "omnifood-device-sync",
+    iat: now,
+    exp: now + 900,
+  };
+  const signingInput = `${b64u(JSON.stringify(header))}.${b64u(
+    JSON.stringify(payload),
+  )}`;
+  const signature = createHmac("sha256", DEVICE_JWT_SECRET)
+    .update(signingInput)
+    .digest("base64url");
+  return `${signingInput}.${signature}`;
+}
+
+/**
+ * The sync replay filter keys receipts on (device, flow, source_sequence),
+ * so a re-run must CONTINUE the device's ledger. When a psql DSN is
+ * provided the true last sequence is read from the database; a fresh device
+ * starts at 1.
+ */
+function nextDeviceSequence(): number {
+  if (!RIG_PG_DSN) return 1;
+  const last = execFileSync(
+    "psql",
+    [
+      RIG_PG_DSN,
+      "-tAc",
+      `SELECT coalesce(max(source_sequence::bigint), 0) FROM inventory_sync_receipts WHERE source_device_id = '${DEVICE_ID}';`,
+    ],
+    { encoding: "utf8" },
+  ).trim();
+  return Number(last) + 1;
+}
+
+interface ConvenioSaleOptions {
+  ownerId: string;
+  customerId: string;
+  promotionId: string;
+  productId: string;
+  invoiceNumber: string;
+}
+
+/**
+ * A real product of the tenant: the apply path rejects a sale whose item
+ * references a product the tenant does not own (BUSINESS_RULE_VALIDATION).
+ */
+async function getFirstProductId(
+  request: ApiRequest,
+  token: string,
+): Promise<string> {
+  const res = await request.get(`${API_BASE}/products?page=1&pageSize=1`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(res.status()).toBe(200);
+  const body = (await res.json()) as
+    | { data?: Array<{ id?: string }> }
+    | Array<{ id?: string }>;
+  const id = Array.isArray(body) ? body[0]?.id : body.data?.[0]?.id;
+  expect(id).toBeTruthy();
+  return id as string;
+}
+
+/**
+ * ONE real sale the apply path accepts: the item carries the convenio
+ * promotion's per-line attribution (D5 wire key `promotionId`, omitted when
+ * null) and the promotion part of its discount (D-A2 `discountOrigin`), and
+ * the invoice points at the convenio's target customer so the aggregation
+ * can group by (promotion_id, customer_id).
+ *
+ * NOTE: `promotionId` on the item is the #949 backend contract (T1); on a
+ * backend that predates it the whitelist rejects the payload — the scenario
+ * is only meaningful once the backend work of this feature is in place.
+ */
+function buildConvenioSaleRecord(
+  options: ConvenioSaleOptions,
+): Record<string, unknown> {
+  const now = new Date().toISOString();
+  const invoiceId = randomUUID();
+  const deviceId = DEVICE_ID;
+  return {
+    idempotencyKey: `sale:${deviceId}:${invoiceId}`,
+    sourceDeviceId: deviceId,
+    sourceSequence: nextDeviceSequence(),
+    flowType: "inventory",
+    documentType: "SALE",
+    aggregateId: invoiceId,
+    aggregateType: "invoice",
+    eventId: randomUUID(),
+    invoice: {
+      id: invoiceId,
+      number: options.invoiceNumber,
+      createdAt: now,
+      userId: options.ownerId,
+      customerId: options.customerId,
+      subtotal: 100.0,
+      totalTax: 12.75,
+      total: 97.75,
+      isCanceled: false,
+      paymentStatus: "paid",
+      type: "regular",
+      appliedPromotionIds: [options.promotionId],
+      payments: [
+        {
+          id: randomUUID(),
+          method: "cash",
+          amount: 97.75,
+          currency: "NIO",
+          exchangeRate: 1.0,
+        },
+      ],
+      items: [
+        {
+          id: randomUUID(),
+          productId: options.productId,
+          productName: "Almuerzo Convenio",
+          quantity: 1,
+          unitPrice: 100.0,
+          originalTaxRate: 15.0,
+          appliedTaxRate: 15.0,
+          taxAmount: 12.75,
+          discount: 15.0,
+          discountOrigin: { promotion: 15.0 },
+          promotionId: options.promotionId,
+          total: 97.75,
+        },
+      ],
+    },
+  };
+}
+
+async function syncConvenioSale(
+  request: ApiRequest,
+  deviceToken: string,
+  options: ConvenioSaleOptions,
+): Promise<number> {
+  const res = await request.post(`${API_BASE}/v1/sync/batch`, {
+    headers: { Authorization: `Bearer ${deviceToken}` },
+    data: { records: [buildConvenioSaleRecord(options)] },
+  });
+  return res.status();
 }
 
 test.describe("NHILOS — Convenios Comerciales (E2E real: backend + dashboard)", () => {
@@ -445,6 +628,73 @@ test.describe("NHILOS — Convenios Comerciales (E2E real: backend + dashboard)"
     await expect(page.getByTestId("entity-search-no-results")).toBeVisible({
       timeout: 10_000,
     });
+  });
+
+  test("E2E-949-01: venta real con convenio aparece en «Consumo por convenio» con monto > 0 y el orden por monto funciona", async ({
+    request,
+    page,
+  }) => {
+    test.skip(
+      !DEVICE_JWT_SECRET || !DEVICE_CREDENTIAL_ID,
+      "NHILOS_LIVE_DEVICE_JWT_SECRET + NHILOS_LIVE_DEVICE_CREDENTIAL_ID required for the real sync path",
+    );
+    test.setTimeout(120_000);
+
+    const claims = JSON.parse(
+      Buffer.from(token.split(".")[1] ?? "", "base64").toString("utf8"),
+    ) as { sub?: string; tenant_id?: string };
+    const customerName = `Convenio Consumo 949 ${RUN_ID}`;
+    const code = `CONV-949-${RUN_ID}`;
+    const promotionName = `Convenio ${code}`;
+
+    const customer = await createCustomer(request, token, customerName);
+    const createRes = await createConvenioPromotion(
+      request,
+      token,
+      customer.id,
+      code,
+    );
+    expect(createRes.status()).toBe(201);
+    const promotions = await getPromotions(request, token);
+    const convenio = promotions.find((p: any) => p.code === code);
+    expect(convenio).toBeDefined();
+
+    // ONE REAL sale through the production sync transport: the item's
+    // promotion portion (C$15 of a C$100 line) is attributed to the
+    // promotion id, the invoice to the convenio's target customer.
+    const status = await syncConvenioSale(request, mintDeviceToken(claims.tenant_id ?? ""), {
+      ownerId: claims.sub ?? "",
+      customerId: customer.id,
+      promotionId: convenio.id,
+      productId: await getFirstProductId(request, token),
+      invoiceNumber: `RIG-949-${RUN_ID}-000001`,
+    });
+    expect([200, 201]).toContain(status);
+
+    await performLogin(page);
+    await page.goto(`${BASE}/customers?tab=metrics`);
+    await expect(page.getByText("Consumo por convenio")).toBeVisible();
+
+    // The company row of the convenio table: accumulated amount > 0 and
+    // exactly 1 use. Scoped to this table so the company-ranking row (same
+    // customer name) cannot satisfy the assertions.
+    const table = page.getByRole("table", { name: "Consumo por convenio" });
+    const row = table.locator("tr", { hasText: customerName });
+    await expect(row).toBeVisible();
+    await expect(row).toContainText(promotionName);
+    await expect(row).toContainText(/C\$\s?15\.00/);
+    await expect(row.locator("td").last()).toHaveText("1");
+
+    // Default sort: Monto acumulado desc. One click toggles to ascending
+    // and the aria-sort contract follows (§15).
+    const montoHeader = table
+      .getByRole("columnheader", { name: /monto acumulado/i })
+      .first();
+    await expect(montoHeader).toHaveAttribute("aria-sort", "descending");
+    await table.getByRole("button", { name: /monto acumulado/i }).click();
+    await expect(montoHeader).toHaveAttribute("aria-sort", "ascending");
+    await table.getByRole("button", { name: /monto acumulado/i }).click();
+    await expect(montoHeader).toHaveAttribute("aria-sort", "descending");
   });
 
   test("E2E-10: limpiar convenios de prueba creados en los tests", async ({
