@@ -55,6 +55,9 @@ import {
   CorporateMetricsQueryDto,
   CorporateMetricsReportDto,
   CorporatePeakHourDto,
+  ConvenioReportDto,
+  ConvenioReportQueryDto,
+  ConvenioReportRowDto,
   DailySeriesQueryDto,
   DailySeriesReportDto,
   HourlySalesBucketDto,
@@ -1248,6 +1251,195 @@ export class SalesReportsService {
           overallTopProducts: buildTopProducts(globalProducts, 10),
           overallDayDistribution: globalTimePattern.daysOfWeek,
           overallPeakHours: globalTimePattern.peakHours,
+        };
+      },
+    );
+  }
+
+  /**
+   * Issue #949 (S1/S4/S7, D3): convenio consumption aggregation by
+   * `(invoice_items.promotion_id, invoices.customer_id)`. The dueño sees
+   * which companies buy the most under a commercial convenio, with the
+   * accumulated amount and usage count, so renewals/key accounts can be
+   * negotiated.
+   *
+   * Tenant scoping: the whole read runs inside `runInTenantTransaction`
+   * (bound `app.tenant_id`, RLS-evaluated) and every read is additionally
+   * tenant-predicated, mirroring `getCorporateMetrics`. Only completed
+   * documents (`isCanceled = false`) in the resolved reporting period
+   * aggregate.
+   *
+   * Amount convention: a line's promotion portion is
+   * `discount_origin.promotion` when positive, falling back to the line's
+   * `discount` when a positive promotion portion is absent — the SAME
+   * fallback convention as `getCorporateMetrics`. Only lines with a
+   * POSITIVE portion join a bucket, so a row's amounts are always discounts
+   * actually attributed to the convenio.
+   *
+   * Legacy rows: lines with `promotion_id` NULL but a positive promotion
+   * portion aggregate per customer under `promotionId: null` (no
+   * promotion code/name is fabricated for them), so no discount is lost
+   * from the report.
+   *
+   * Ordering: `totalDiscountNio` DESC with the stable tie-break
+   * promotionId then customerId (nulls sort first as ''), so pagination
+   * and dashboards see a deterministic order.
+   */
+  async getConvenioReport(
+    tenantId: string,
+    query?: ConvenioReportQueryDto,
+  ): Promise<ConvenioReportDto> {
+    const bounds = this.resolvePeriodBounds(query?.startDate, query?.endDate);
+    const start = bounds.startInclusiveUtc;
+    const end = bounds.endInclusiveUtc;
+
+    const whereClause: FindOptionsWhere<Invoice> = {
+      tenant_id: tenantId,
+      isCanceled: false,
+    };
+
+    if (start && end) {
+      whereClause.created_at = Between(start, end);
+    } else if (start) {
+      whereClause.created_at = MoreThanOrEqual(start);
+    } else if (end) {
+      whereClause.created_at = LessThanOrEqual(end);
+    }
+
+    return runInTenantTransaction(
+      this.dataSource,
+      tenantId,
+      async (manager) => {
+        const invoices = await manager.getRepository(Invoice).find({
+          where: whereClause,
+          relations: ['items'],
+        });
+
+        const customers = await manager.getRepository(Customer).find({
+          where: { tenant_id: tenantId },
+        });
+        const customerById = new Map<string, Customer>();
+        for (const customer of customers) {
+          customerById.set(customer.id, customer);
+        }
+
+        // NOT filtered by is_active: a convenio may be deactivated after
+        // the period; its historical lines must still resolve code/name.
+        const promotions = await manager.getRepository(Promotion).find({
+          where: { tenant_id: tenantId },
+        });
+        const promotionById = new Map<string, Promotion>();
+        for (const promotion of promotions) {
+          promotionById.set(promotion.id, promotion);
+        }
+
+        interface ConvenioBucket {
+          promotionId: string | null;
+          customerId: string | null;
+          customerName: string | null;
+          totalDiscountNio: number;
+          invoiceIds: Set<string>;
+          itemCount: number;
+        }
+
+        const LEGACY_PROMOTION_KEY = '__legacy_null_promotion__';
+        const NO_CUSTOMER_KEY = '__no_customer__';
+        const buckets = new Map<string, ConvenioBucket>();
+
+        const bucketKey = (
+          promotionId: string | null,
+          customerId: string | null,
+        ): string =>
+          `${promotionId ?? LEGACY_PROMOTION_KEY}|${customerId ?? NO_CUSTOMER_KEY}`;
+
+        for (const invoice of invoices) {
+          // Defense-in-depth with the `isCanceled = false` predicate: a
+          // canceled document must NEVER aggregate into a convenio row
+          // (same-day cancellation only, DGI norms).
+          if (invoice.isCanceled === true) continue;
+          const customerId = invoice.customerId?.trim() || null;
+          if (!invoice.items || invoice.items.length === 0) continue;
+
+          for (const item of invoice.items) {
+            // Same fallback convention as getCorporateMetrics: the
+            // promotion portion of the breakdown when present and
+            // positive, otherwise the line discount when positive.
+            let promotionPortion = 0;
+            if (
+              item.discountOrigin &&
+              typeof item.discountOrigin === 'object'
+            ) {
+              const promoVal = (item.discountOrigin as Record<string, unknown>)
+                .promotion;
+              if (typeof promoVal === 'number' && promoVal > 0) {
+                promotionPortion = promoVal;
+              }
+            }
+            if (promotionPortion === 0 && Number(item.discount || 0) > 0) {
+              promotionPortion = Number(item.discount || 0);
+            }
+            if (!(promotionPortion > 0)) continue;
+
+            const promotionId = item.promotionId?.trim() || null;
+            const key = bucketKey(promotionId, customerId);
+            let bucket = buckets.get(key);
+            if (!bucket) {
+              const customer = customerId
+                ? customerById.get(customerId)
+                : undefined;
+              bucket = {
+                promotionId,
+                customerId,
+                customerName: customer?.name || invoice.customerName || null,
+                totalDiscountNio: 0,
+                invoiceIds: new Set<string>(),
+                itemCount: 0,
+                // promotionCode/promotionName are resolved at row build
+                // time from the promotion map, never fabricated.
+              };
+              buckets.set(key, bucket);
+            }
+
+            bucket.totalDiscountNio += promotionPortion;
+            bucket.invoiceIds.add(invoice.id);
+            bucket.itemCount += 1;
+          }
+        }
+
+        const rows: ConvenioReportRowDto[] = Array.from(buckets.values()).map(
+          (bucket) => {
+            const promotion = bucket.promotionId
+              ? promotionById.get(bucket.promotionId)
+              : undefined;
+            return {
+              promotionId: bucket.promotionId,
+              promotionCode: promotion?.code ?? null,
+              promotionName: promotion?.name ?? null,
+              customerId: bucket.customerId,
+              customerName: bucket.customerName,
+              totalDiscountNio: round2(bucket.totalDiscountNio),
+              usageCount: bucket.invoiceIds.size,
+              itemCount: bucket.itemCount,
+            };
+          },
+        );
+
+        rows.sort((a, b) => {
+          if (b.totalDiscountNio !== a.totalDiscountNio) {
+            return b.totalDiscountNio - a.totalDiscountNio;
+          }
+          const promotionTie = (a.promotionId ?? '').localeCompare(
+            b.promotionId ?? '',
+          );
+          if (promotionTie !== 0) return promotionTie;
+          return (a.customerId ?? '').localeCompare(b.customerId ?? '');
+        });
+
+        return {
+          rows,
+          startDate: query?.startDate,
+          endDate: query?.endDate,
+          generatedAt: new Date().toISOString(),
         };
       },
     );
