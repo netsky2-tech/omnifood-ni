@@ -25,6 +25,8 @@ import {
   ExportLowRotationQueryDto,
   CorporateMetricsQueryDto,
   CorporateMetricsReportDto,
+  ConvenioReportQueryDto,
+  ConvenioReportDto,
   DailySeriesQueryDto,
   DailySeriesReportDto,
   HourlySalesQueryDto,
@@ -353,6 +355,26 @@ export class ReportsController {
     @Query() query: CorporateMetricsQueryDto,
   ): Promise<CorporateMetricsReportDto> {
     return this.salesReportsService.getCorporateMetrics(tenantId, query);
+  }
+
+  // Issue #949 (S7/D1): convenio consumption aggregation by promotion and
+  // customer. Mirrors the corporate-metrics decorators exactly (roles,
+  // tenant-budgeted throttle); no capability decorator here — the reports
+  // controller forbids it on these paths (entitlements-fiscal-paths.spec).
+  @Get('convenios')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({
+    [TENANT_REPORT_THROTTLER_NAME]: {
+      limit: REPORTS_PER_TENANT_LIMIT,
+      ttl: REPORT_THROTTLE_TTL_MS,
+    },
+  })
+  async getConvenioReport(
+    @GetTenantId() tenantId: string,
+    @Query() query: ConvenioReportQueryDto,
+  ): Promise<ConvenioReportDto> {
+    return this.salesReportsService.getConvenioReport(tenantId, query);
   }
 
   // T5 (S5, OWASP API6:2023): heavy fiscal/report reads are limited per

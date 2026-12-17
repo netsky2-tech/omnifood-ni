@@ -2106,4 +2106,282 @@ describe('SalesReportsService', () => {
       expect(result.kpis.activeCompaniesCount).toBe(1);
     });
   });
+
+  describe('getConvenioReport (issue #949, S1/S4/S7)', () => {
+    const promotionAId = 'promo-a-0000-0000-0000-000000000001';
+    const promotionBId = 'promo-b-0000-0000-0000-000000000002';
+    const customer1Id = 'cust-1';
+    const customer2Id = 'cust-2';
+
+    const promotionA = {
+      id: promotionAId,
+      tenant_id: tenantId,
+      code: 'CONV-A',
+      name: 'Convenio Alimentos',
+    };
+    const promotionB = {
+      id: promotionBId,
+      tenant_id: tenantId,
+      code: 'CONV-B',
+      name: 'Convenio Bebidas',
+    };
+    const customer1 = {
+      id: customer1Id,
+      tenant_id: tenantId,
+      name: 'Banco Atlántico',
+    };
+    const customer2 = {
+      id: customer2Id,
+      tenant_id: tenantId,
+      name: 'Mega Textil',
+    };
+
+    const makeInvoice = (overrides: Record<string, unknown>) => ({
+      id: 'inv-x',
+      tenant_id: tenantId,
+      isCanceled: false,
+      created_at: new Date('2026-12-01T16:00:00Z'),
+      customerId: customer1Id,
+      customerName: 'Banco Atlántico',
+      items: [],
+      ...overrides,
+    });
+
+    beforeEach(() => {
+      mockCustomerRepo.find.mockResolvedValue([customer1, customer2]);
+      mockPromotionRepo.find.mockResolvedValue([promotionA, promotionB]);
+    });
+
+    it('groups by promotion_id and customer_id, joins code/name, and orders totalDiscountNio DESC', async () => {
+      mockInvoiceRepo.find.mockResolvedValue([
+        makeInvoice({
+          id: 'inv-1',
+          items: [
+            {
+              id: 'item-1',
+              promotionId: promotionAId,
+              discount: 0,
+              discountOrigin: { promotion: 20 },
+            },
+            {
+              id: 'item-2',
+              promotionId: promotionBId,
+              discount: 0,
+              discountOrigin: { promotion: 10 },
+            },
+          ],
+        }),
+        makeInvoice({
+          id: 'inv-2',
+          items: [
+            {
+              id: 'item-3',
+              promotionId: promotionAId,
+              discount: 0,
+              discountOrigin: { promotion: 15 },
+            },
+          ],
+        }),
+        makeInvoice({
+          id: 'inv-3',
+          customerId: customer2Id,
+          customerName: 'Mega Textil',
+          items: [
+            {
+              id: 'item-4',
+              promotionId: promotionAId,
+              discount: 0,
+              discountOrigin: { promotion: 50 },
+            },
+          ],
+        }),
+      ]);
+
+      const result = await service.getConvenioReport(tenantId, {
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+      });
+
+      expect(result.rows).toHaveLength(3);
+      // Ordered by totalDiscountNio DESC.
+      expect(result.rows.map((r) => r.totalDiscountNio)).toEqual([50, 35, 10]);
+
+      const top = result.rows[0];
+      expect(top).toEqual({
+        promotionId: promotionAId,
+        promotionCode: 'CONV-A',
+        promotionName: 'Convenio Alimentos',
+        customerId: customer2Id,
+        customerName: 'Mega Textil',
+        totalDiscountNio: 50,
+        usageCount: 1,
+        itemCount: 1,
+      });
+
+      const second = result.rows[1];
+      expect(second.promotionId).toBe(promotionAId);
+      expect(second.customerId).toBe(customer1Id);
+      expect(second.customerName).toBe('Banco Atlántico');
+      // Two invoices in the bucket, two items total.
+      expect(second.usageCount).toBe(2);
+      expect(second.itemCount).toBe(2);
+      expect(second.totalDiscountNio).toBe(35);
+
+      expect(result.rows[2].promotionId).toBe(promotionBId);
+      expect(result.rows[2].promotionCode).toBe('CONV-B');
+      expect(result.rows[2].usageCount).toBe(1);
+
+      expect(result.generatedAt).toEqual(expect.any(String));
+      expect(result.startDate).toBe('2026-12-01');
+      expect(result.endDate).toBe('2026-12-31');
+    });
+
+    it('buckets legacy rows (promotion_id NULL, positive promotion portion) per customer under promotionId null', async () => {
+      mockInvoiceRepo.find.mockResolvedValue([
+        makeInvoice({
+          id: 'inv-legacy-1',
+          items: [
+            {
+              id: 'item-l1',
+              promotionId: null,
+              discount: 0,
+              discountOrigin: { promotion: 12 },
+            },
+          ],
+        }),
+        makeInvoice({
+          id: 'inv-legacy-2',
+          customerId: customer2Id,
+          customerName: 'Mega Textil',
+          items: [
+            {
+              id: 'item-l2',
+              // Absent promotionId: same legacy NULL bucket, per customer.
+              discount: 8,
+              // No breakdown: the same fallback convention as
+              // getCorporateMetrics promotes the line discount.
+              discountOrigin: null,
+            },
+          ],
+        }),
+      ]);
+
+      const result = await service.getConvenioReport(tenantId, {});
+
+      const legacyCustomer1 = result.rows.find(
+        (r) => r.promotionId === null && r.customerId === customer1Id,
+      );
+      expect(legacyCustomer1).toEqual({
+        promotionId: null,
+        promotionCode: null,
+        promotionName: null,
+        customerId: customer1Id,
+        customerName: 'Banco Atlántico',
+        totalDiscountNio: 12,
+        usageCount: 1,
+        itemCount: 1,
+      });
+
+      const legacyCustomer2 = result.rows.find(
+        (r) => r.promotionId === null && r.customerId === customer2Id,
+      );
+      expect(legacyCustomer2).toEqual({
+        promotionId: null,
+        promotionCode: null,
+        promotionName: null,
+        customerId: customer2Id,
+        customerName: 'Mega Textil',
+        totalDiscountNio: 8,
+        usageCount: 1,
+        itemCount: 1,
+      });
+    });
+
+    it('excludes canceled invoices and zero-portion lines from the aggregation', async () => {
+      mockInvoiceRepo.find.mockResolvedValue([
+        makeInvoice({
+          id: 'inv-canceled',
+          isCanceled: true,
+          items: [
+            {
+              id: 'item-cx',
+              promotionId: promotionAId,
+              discount: 0,
+              discountOrigin: { promotion: 99 },
+            },
+          ],
+        }),
+        makeInvoice({
+          id: 'inv-zero',
+          items: [
+            {
+              id: 'item-zx',
+              promotionId: promotionAId,
+              discount: 0,
+              discountOrigin: { manual: 5 },
+            },
+          ],
+        }),
+      ]);
+
+      const result = await service.getConvenioReport(tenantId, {});
+
+      expect(result.rows).toHaveLength(0);
+    });
+
+    it('scopes the read to the tenant, isCanceled=false and the resolved date range', async () => {
+      mockInvoiceRepo.find.mockResolvedValue([]);
+
+      await service.getConvenioReport(tenantId, {
+        startDate: '2026-08-01',
+        endDate: '2026-08-31',
+      });
+
+      expect(mockInvoiceRepo.find).toHaveBeenCalledWith({
+        where: {
+          tenant_id: tenantId,
+          isCanceled: false,
+          created_at: Between(expect.any(Date), expect.any(Date)),
+        },
+        relations: ['items'],
+      });
+      expect(setConfigQueries).toEqual([
+        { sql: TENANT_CONTEXT_SET_CONFIG_SQL, parameters: [tenantId] },
+      ]);
+    });
+
+    it('applies the stable tie-break promotionId then customerId on equal amounts', async () => {
+      mockInvoiceRepo.find.mockResolvedValue([
+        makeInvoice({
+          id: 'inv-t2',
+          items: [
+            {
+              id: 'item-t2',
+              promotionId: promotionBId,
+              discount: 0,
+              discountOrigin: { promotion: 30 },
+            },
+          ],
+        }),
+        makeInvoice({
+          id: 'inv-t1',
+          items: [
+            {
+              id: 'item-t1',
+              promotionId: promotionAId,
+              discount: 0,
+              discountOrigin: { promotion: 30 },
+            },
+          ],
+        }),
+      ]);
+
+      const result = await service.getConvenioReport(tenantId, {});
+
+      expect(result.rows.map((r) => r.promotionId)).toEqual([
+        promotionAId,
+        promotionBId,
+      ]);
+    });
+  });
 });

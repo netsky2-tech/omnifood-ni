@@ -477,3 +477,51 @@ export interface LowRotationReportDto {
   lowRotationProducts: LowRotationProductItemDto[];
   generatedAt: string;
 }
+
+/**
+ * Issue #949 (S7/D1) — convenio consumption query. Same validation/period
+ * resolution as `CorporateMetricsQueryDto`: optional `startDate`/`endDate`
+ * (absent side stays unbounded, never fabricated); the service resolves
+ * them through the shared `resolvePeriodBounds` and rejects inverted or
+ * invalid calendar dates with 400.
+ */
+export class ConvenioReportQueryDto {
+  @IsOptional()
+  @IsString()
+  startDate?: string;
+
+  @IsOptional()
+  @IsString()
+  endDate?: string;
+}
+
+/**
+ * One aggregation bucket of the convenio report (issue #949, D2): a
+ * `(invoice_items.promotion_id, invoices.customer_id)` pair over
+ * non-canceled invoices in the period.
+ */
+export interface ConvenioReportRowDto {
+  /** The promotion that produced the line's promotion discount; null for the legacy per-customer bucket. */
+  promotionId: string | null;
+  /** Promotion code (tenant-scoped join); null for the legacy bucket. */
+  promotionCode: string | null;
+  /** Promotion name (tenant-scoped join); null for the legacy bucket. */
+  promotionName: string | null;
+  /** `invoices.customer_id`; null when the sale carried no customer. */
+  customerId: string | null;
+  /** Customer name (tenant-scoped join); falls back to the invoice snapshot, null when neither exists. */
+  customerName: string | null;
+  /** Σ of the line's promotion discount portion (discount_origin->>'promotion' fallback convention, NIO). */
+  totalDiscountNio: number;
+  /** COUNT(DISTINCT invoices.id) that used the convenio in the bucket. */
+  usageCount: number;
+  /** Number of item lines in the bucket. */
+  itemCount: number;
+}
+
+export interface ConvenioReportDto {
+  rows: ConvenioReportRowDto[];
+  startDate?: string;
+  endDate?: string;
+  generatedAt: string;
+}
