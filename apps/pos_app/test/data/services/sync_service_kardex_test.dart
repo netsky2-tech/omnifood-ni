@@ -69,14 +69,6 @@ class MockInventoryRepository extends Mock implements InventoryRepository {
       );
 
   @override
-  Future<List<ForensicAlert>> getUnsyncedForensicAlerts() =>
-      super.noSuchMethod(
-        Invocation.method(#getUnsyncedForensicAlerts, []),
-        returnValue: Future.value(<ForensicAlert>[]),
-        returnValueForMissingStub: Future.value(<ForensicAlert>[]),
-      );
-
-  @override
   Future<List<InventoryMovement>> getUnsyncedMovements() =>
       super.noSuchMethod(
         Invocation.method(#getUnsyncedMovements, []),

@@ -924,17 +924,6 @@ class InventoryRepositoryImpl
   }
 
   @override
-  Future<List<ForensicAlert>> getUnsyncedForensicAlerts() async {
-    final entities = await forensicAlertDao.findUnsyncedLifecycleAlerts();
-    return entities.map(_toForensicAlert).toList(growable: false);
-  }
-
-  @override
-  Future<void> markForensicAlertAsSynced(String id) {
-    return forensicAlertDao.markAsSynced(id);
-  }
-
-  @override
   Future<List<ProductionOrderDocument>> getProductionOrderDocuments() async {
     final entities = await productionOrderDocumentDao.findAllDocuments();
     return entities.map(_toProductionOrderDocument).toList(growable: false);

@@ -57,9 +57,6 @@ void main() {
       () => inventoryRepository.getUnsyncedCountSessionDocuments(),
     ).thenAnswer((_) async => []);
     when(
-      () => inventoryRepository.getUnsyncedForensicAlerts(),
-    ).thenAnswer((_) async => []);
-    when(
       () => inventoryRepository.getUnsyncedMovements(),
     ).thenAnswer((_) async => []);
 

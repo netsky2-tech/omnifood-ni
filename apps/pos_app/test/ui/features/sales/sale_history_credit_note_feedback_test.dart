@@ -438,9 +438,6 @@ class _FakeInventoryRepo implements InventoryRepository {
       getUnsyncedRecipeVersionDocuments() async => [];
 
   @override
-  Future<List<ForensicAlert>> getUnsyncedForensicAlerts() async => [];
-
-  @override
   Future<List<KardexCorrectionEntity>> getKardexCorrections() async => [];
 }
 

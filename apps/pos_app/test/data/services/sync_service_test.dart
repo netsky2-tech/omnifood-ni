@@ -313,7 +313,6 @@ class FakeInventoryRepository
   List<RecipeVersionDocument> unsyncedRecipeVersions = [];
   List<ProductionOrderDocument> unsyncedProductionOrders = [];
   List<ForensicAlert> forensicAlerts = [];
-  List<ForensicAlert> unsyncedForensicAlerts = [];
   final List<String> syncedIds = [];
   final List<String> failedIds = [];
   final List<String> rejectedIds = [];
@@ -321,7 +320,6 @@ class FakeInventoryRepository
   final List<String> syncedCountSessionIds = [];
   final List<String> syncedRecipeVersionIds = [];
   final List<String> syncedProductionOrderIds = [];
-  final List<String> syncedForensicAlertIds = [];
   final List<String> syncMarkEvents = [];
   final Map<String, MovementSyncMetadata> syncMetadataByMovementId = {};
   final List<String> retriedIds = [];
@@ -457,15 +455,6 @@ class FakeInventoryRepository
       alert,
       ...forensicAlerts.where((existing) => existing.id != alert.id),
     ];
-  }
-
-  @override
-  Future<List<ForensicAlert>> getUnsyncedForensicAlerts() async =>
-      unsyncedForensicAlerts;
-
-  @override
-  Future<void> markForensicAlertAsSynced(String id) async {
-    syncedForensicAlertIds.add(id);
   }
 
   @override
@@ -2714,23 +2703,6 @@ void main() {
       // ST-05: the lifecycle POST (no backend route, always 404) and the
       // inbox refresh GET (incompatible stock-summary shape) are both gone.
       // Local acknowledgement/resolution stays enabled and terminal-local.
-      mockInventoryRepository.unsyncedForensicAlerts = [
-        ForensicAlert(
-          id: 'alert-1',
-          alertType: 'LOW_STOCK',
-          severity: 'high',
-          message: 'Stock bajo en leche.',
-          createdAt: DateTime(2026, 6, 2, 10),
-          status: 'acknowledged',
-          note: 'Revisado por gerente',
-          actorLabel: 'manager-1',
-          actedAt: DateTime(2026, 6, 2, 10, 5),
-          sourceMovementId: 'mov-1',
-          sourceDocumentId: 'purchase-1',
-          sourceDocumentType: 'PURCHASE',
-          isSynced: false,
-        ),
-      ];
       mockInventoryRepository.forensicAlerts = const <ForensicAlert>[];
       capturedGets['/inventory/alerts'] = {
         'alerts': [
@@ -2757,9 +2729,8 @@ void main() {
         capturedGetPaths.where((path) => path.startsWith('/inventory/alerts')),
         isEmpty,
       );
-      // The locally acknowledged alert was never uploaded nor overwritten:
-      // its lifecycle state is terminal-local and stays untouched.
-      expect(mockInventoryRepository.syncedForensicAlertIds, isEmpty);
+      // No retired alert route is targeted; lifecycle state stays
+      // terminal-local and no outbound upload path exists.
       expect(mockInventoryRepository.forensicAlerts, isEmpty);
     },
   );

@@ -686,27 +686,6 @@ class MockInventoryRepository extends _i1.Mock
       ) as _i4.Future<void>);
 
   @override
-  _i4.Future<List<_i18.ForensicAlert>> getUnsyncedForensicAlerts() =>
-      (super.noSuchMethod(
-        Invocation.method(
-          #getUnsyncedForensicAlerts,
-          [],
-        ),
-        returnValue:
-            _i4.Future<List<_i18.ForensicAlert>>.value(<_i18.ForensicAlert>[]),
-      ) as _i4.Future<List<_i18.ForensicAlert>>);
-
-  @override
-  _i4.Future<void> markForensicAlertAsSynced(String? id) => (super.noSuchMethod(
-        Invocation.method(
-          #markForensicAlertAsSynced,
-          [id],
-        ),
-        returnValue: _i4.Future<void>.value(),
-        returnValueForMissingStub: _i4.Future<void>.value(),
-      ) as _i4.Future<void>);
-
-  @override
   _i4.Future<List<_i19.ProductionOrderDocument>>
       getProductionOrderDocuments() => (super.noSuchMethod(
             Invocation.method(

@@ -1949,27 +1949,6 @@ class _$ForensicAlertDao extends ForensicAlertDao {
   }
 
   @override
-  Future<List<ForensicAlertEntity>> findUnsyncedLifecycleAlerts() async {
-    return _queryAdapter.queryList(
-        'SELECT * FROM forensic_alerts WHERE is_synced = 0 AND status != \'active\' ORDER BY created_at ASC',
-        mapper: (Map<String, Object?> row) => ForensicAlertEntity(
-            id: row['id'] as String,
-            alertType: row['alert_type'] as String,
-            severity: row['severity'] as String,
-            message: row['message'] as String,
-            createdAt: row['created_at'] as String,
-            status: row['status'] as String,
-            note: row['note'] as String?,
-            actorLabel: row['actor_label'] as String?,
-            actedAt: row['acted_at'] as String?,
-            sourceMovementId: row['source_movement_id'] as String?,
-            sourceDocumentId: row['source_document_id'] as String?,
-            sourceDocumentType: row['source_document_type'] as String?,
-            metadataJson: row['metadata_json'] as String?,
-            isSynced: (row['is_synced'] as int) != 0));
-  }
-
-  @override
   Future<void> insertIfAbsentForensicAlert(
     String id,
     String alertType,
@@ -2017,13 +1996,6 @@ class _$ForensicAlertDao extends ForensicAlertDao {
     await _queryAdapter.queryNoReturn(
         'UPDATE forensic_alerts SET status = \'resolved\' WHERE alert_type = \'AUDIT_BACKEND_TERMINAL_REJECTION\' AND source_document_id = ?1 AND status = \'active\'',
         arguments: [sourceDocumentId]);
-  }
-
-  @override
-  Future<void> markAsSynced(String id) async {
-    await _queryAdapter.queryNoReturn(
-        'UPDATE forensic_alerts SET is_synced = 1 WHERE id = ?1',
-        arguments: [id]);
   }
 
   @override

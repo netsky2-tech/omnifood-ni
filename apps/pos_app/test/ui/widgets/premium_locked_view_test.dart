@@ -213,7 +213,5 @@ class _FakeInventoryRepo implements InventoryRepository {
   Future<List<CountSessionDocument>> getUnsyncedCountSessionDocuments() async =>
       [];
   @override
-  Future<List<ForensicAlert>> getUnsyncedForensicAlerts() async => [];
-  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
