@@ -456,6 +456,9 @@ class SalesMapper {
       originInvoiceItemId: entity.originInvoiceItemId,
       selectedModifiers: modifiers,
       discountOrigin: _discountOriginFromEntity(entity),
+      // Issue #949: fail-safe decode — anything that is not a non-blank
+      // string reads as null. Null = unattributed, never fabricated.
+      promotionId: _promotionIdFromEntity(entity),
     );
   }
 
@@ -486,7 +489,34 @@ class SalesMapper {
       discountOriginJson: domain.discountOrigin == null
           ? null
           : jsonEncode(domain.discountOrigin!),
+      promotionId: _promotionIdFromDomain(domain),
     );
+  }
+
+  /// Shape of a server promotion id (`@IsUUID('4')` in the sync DTO).
+  static final RegExp _promotionUuidShape = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  /// Fail-safe decode of the per-line promotion attribution (#949). The
+  /// outbound payload is rebuilt from these rows at upload time, so anything
+  /// the backend would reject must never survive a read: only a non-blank
+  /// UUID-shaped string is a promotion id; null/blank/invalid reads as null.
+  static String? _promotionIdFromEntity(InvoiceItemEntity entity) {
+    final raw = entity.promotionId;
+    if (raw == null) return null;
+    final trimmed = raw.trim();
+    return _promotionUuidShape.hasMatch(trimmed) ? trimmed : null;
+  }
+
+  /// Encode side of the same contract: null, blank or non-UUID shape persists
+  /// as NULL — never an empty string, so legacy rows and unattributed lines
+  /// read alike and a corrupt id can never trip the backend whitelist.
+  static String? _promotionIdFromDomain(InvoiceItem domain) {
+    final raw = domain.promotionId;
+    if (raw == null) return null;
+    final trimmed = raw.trim();
+    return _promotionUuidShape.hasMatch(trimmed) ? trimmed : null;
   }
 
   static SaleTimeInventorySnapshot? _snapshotFromEntity(
@@ -826,6 +856,14 @@ class SalesMapper {
               // field and old terminals must keep hashing identically.
               if (item.discountOrigin != null && item.discountOrigin!.isNotEmpty)
                 'discountOrigin': item.discountOrigin,
+              // Issue #949 (D6): per-line promotion attribution. Emitted
+              // ONLY when populated — omitted entirely, never emitted as
+              // null — under the SAME hash-safety contract as #1132's
+              // appliedPromotionIds: a legacy/unattributed line must keep
+              // its payload byte-identical or a retried outbox event would
+              // be answered IDEMPOTENCY_MISMATCH.
+              if (item.promotionId != null && item.promotionId!.trim().isNotEmpty)
+                'promotionId': item.promotionId,
               'variantId': item.variantId,
               'notes': item.notes,
               'recipeVersionId': item.recipeVersionId,

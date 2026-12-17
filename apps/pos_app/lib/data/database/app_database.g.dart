@@ -182,7 +182,7 @@ class _$AppDatabase extends AppDatabase {
     Callback? callback,
   ]) async {
     final databaseOptions = sqflite.OpenDatabaseOptions(
-      version: 90,
+      version: 91,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
         await callback?.onConfigure?.call(database);
@@ -268,7 +268,7 @@ class _$AppDatabase extends AppDatabase {
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `invoices` (`id` TEXT NOT NULL, `invoice_number` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `user_id` TEXT NOT NULL, `subtotal` REAL NOT NULL, `total_tax` REAL NOT NULL, `total` REAL NOT NULL, `is_canceled` INTEGER NOT NULL, `void_reason` TEXT, `sync_status` TEXT NOT NULL, `payment_status` TEXT NOT NULL, `payment_condition` TEXT NOT NULL, `customer_id` TEXT, `customer_name` TEXT, `customer_tax_id` TEXT, `global_tax_override` INTEGER NOT NULL, `type` TEXT NOT NULL, `related_invoice_id` TEXT, `origin_invoice_id` TEXT, `refund_reason_policy` TEXT, `refund_reason_code` TEXT, `authorized_by_user_id` TEXT, `authorized_by_role` TEXT, `terminal_id` TEXT, `source_sequence` INTEGER, `idempotency_key` TEXT, `payload_hash` TEXT, `inventory_policy_version` TEXT, `inventory_outcome` TEXT, `inventory_outcome_reason` TEXT, `cloud_inventory_outcome` TEXT, `bcn_official_rate` REAL NOT NULL, `commercial_rate` REAL NOT NULL, `total_usd` REAL NOT NULL, `shift_id` TEXT, `local_issue_date` TEXT, `tip_amount_nio` REAL, `tip_amount_usd` REAL, `tip_percentage` REAL, `tip_eligible_base_nio` REAL, `fiscal_header_snapshot` TEXT, `contingency_manual_series` TEXT, `contingency_manual_number` TEXT, `contingency_manual_issued_at` TEXT, `applied_promotion_codes` TEXT, `applied_promotion_ids` TEXT, FOREIGN KEY (`shift_id`) REFERENCES `cashier_sessions` (`id`) ON UPDATE NO ACTION ON DELETE NO ACTION, PRIMARY KEY (`id`))');
         await database.execute(
-            'CREATE TABLE IF NOT EXISTS `invoice_items` (`id` TEXT NOT NULL, `invoice_id` TEXT NOT NULL, `product_id` TEXT NOT NULL, `product_name` TEXT NOT NULL, `quantity` REAL NOT NULL, `unit_price` REAL NOT NULL, `original_tax_rate` REAL NOT NULL, `applied_tax_rate` REAL NOT NULL, `tax_amount` REAL NOT NULL, `total` REAL NOT NULL, `discount` REAL NOT NULL, `variant_id` TEXT, `notes` TEXT, `recipe_version_id` TEXT, `inventory_snapshot_json` TEXT, `inventory_snapshot_version` TEXT, `origin_invoice_item_id` TEXT, `discount_origin_json` TEXT, FOREIGN KEY (`invoice_id`) REFERENCES `invoices` (`id`) ON UPDATE NO ACTION ON DELETE NO ACTION, PRIMARY KEY (`id`))');
+            'CREATE TABLE IF NOT EXISTS `invoice_items` (`id` TEXT NOT NULL, `invoice_id` TEXT NOT NULL, `product_id` TEXT NOT NULL, `product_name` TEXT NOT NULL, `quantity` REAL NOT NULL, `unit_price` REAL NOT NULL, `original_tax_rate` REAL NOT NULL, `applied_tax_rate` REAL NOT NULL, `tax_amount` REAL NOT NULL, `total` REAL NOT NULL, `discount` REAL NOT NULL, `variant_id` TEXT, `notes` TEXT, `recipe_version_id` TEXT, `inventory_snapshot_json` TEXT, `inventory_snapshot_version` TEXT, `origin_invoice_item_id` TEXT, `discount_origin_json` TEXT, `promotion_id` TEXT, FOREIGN KEY (`invoice_id`) REFERENCES `invoices` (`id`) ON UPDATE NO ACTION ON DELETE NO ACTION, PRIMARY KEY (`id`))');
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `invoice_item_modifiers` (`id` TEXT NOT NULL, `invoice_item_id` TEXT NOT NULL, `name` TEXT NOT NULL, `extra_price` REAL NOT NULL, `quantity` INTEGER NOT NULL, `option_id` TEXT, `group_id` TEXT, `inventory_effect` TEXT, `effect_insumo_id` TEXT, `effect_target_insumo_id` TEXT, `effect_quantity` REAL, `effect_factor` REAL, `effect_status` TEXT, `effect_skip_reason` TEXT, `effect_quantity_source` TEXT, `effect_authorized_by` TEXT, `effect_authorization_method` TEXT, `effect_authorization_reason` TEXT, FOREIGN KEY (`invoice_item_id`) REFERENCES `invoice_items` (`id`) ON UPDATE NO ACTION ON DELETE NO ACTION, PRIMARY KEY (`id`))');
         await database.execute(
@@ -4007,7 +4007,8 @@ class _$InvoiceItemDao extends InvoiceItemDao {
                   'inventory_snapshot_json': item.inventorySnapshotJson,
                   'inventory_snapshot_version': item.inventorySnapshotVersion,
                   'origin_invoice_item_id': item.originInvoiceItemId,
-                  'discount_origin_json': item.discountOriginJson
+                  'discount_origin_json': item.discountOriginJson,
+                  'promotion_id': item.promotionId
                 });
 
   final sqflite.DatabaseExecutor database;
@@ -4041,7 +4042,8 @@ class _$InvoiceItemDao extends InvoiceItemDao {
             inventorySnapshotVersion:
                 row['inventory_snapshot_version'] as String?,
             originInvoiceItemId: row['origin_invoice_item_id'] as String?,
-            discountOriginJson: row['discount_origin_json'] as String?),
+            discountOriginJson: row['discount_origin_json'] as String?,
+            promotionId: row['promotion_id'] as String?),
         arguments: [invoiceId]);
   }
 
@@ -4442,7 +4444,8 @@ class _$SalesTransactionDao extends SalesTransactionDao {
                   'inventory_snapshot_json': item.inventorySnapshotJson,
                   'inventory_snapshot_version': item.inventorySnapshotVersion,
                   'origin_invoice_item_id': item.originInvoiceItemId,
-                  'discount_origin_json': item.discountOriginJson
+                  'discount_origin_json': item.discountOriginJson,
+                  'promotion_id': item.promotionId
                 }),
         _invoiceItemModifierEntityInsertionAdapter = InsertionAdapter(
             database,

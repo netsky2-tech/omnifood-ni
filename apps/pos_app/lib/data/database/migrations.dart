@@ -3807,6 +3807,28 @@ final migration89_90 = Migration(89, 90, (database) async {
     );
   }
 });
+/// Issue #949 (S5): trazabilidad por línea de QUÉ promoción produjo la
+/// porción positiva de descuento `promotion` de la línea. Columna aditiva y
+/// nullable: las líneas históricas quedan sin atribución (null = nunca se
+/// fabrica un id), ningún dato fiscal se reescribe.
+final migration90_91 = Migration(90, 91, (database) async {
+  final columns = await database.rawQuery('PRAGMA table_info(invoice_items)');
+  // Legacy fixtures pueden preceder la tabla `invoice_items` completa;
+  // onCreate la crea con todas las columnas. PRAGMA no devuelve filas si
+  // falta.
+  if (columns.isEmpty) {
+    return;
+  }
+  final existing = columns
+      .map((column) => column['name'] as String?)
+      .whereType<String>()
+      .toSet();
+  if (!existing.contains('promotion_id')) {
+    await database.execute(
+      'ALTER TABLE invoice_items ADD COLUMN promotion_id TEXT NULL',
+    );
+  }
+});
 final allMigrations = [
   migration10_11,
   migration11_12,
@@ -3888,6 +3910,7 @@ final allMigrations = [
   migration87_88,
   migration88_89,
   migration89_90,
+  migration90_91,
 ];
 
 /// B2e D-3 — reconciliation of rows invented at 15% by the old fail-open

@@ -45,7 +45,13 @@ mixin _$InvoiceItem {
 // two states are null and a populated map. Persistence + decode are this
 // unit's business; producing the breakdown and sending it on the wire is
 // the NEXT unit.
-  Map<String, double>? get discountOrigin => throw _privateConstructorUsedError;
+  Map<String, double>? get discountOrigin =>
+      throw _privateConstructorUsedError; // Issue #949 (S5): per-line traceability of WHICH promotion produced the
+// line's positive `promotion` discount portion. Null = unattributed
+// (no convenio, ambiguous multi-promotion line, or legacy line) — never
+// guessed. The sync payload key `promotionId` is omitted when null
+// (same hash-safety rule as appliedPromotionIds).
+  String? get promotionId => throw _privateConstructorUsedError;
 
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
   @JsonKey(ignore: true)
@@ -78,7 +84,8 @@ abstract class $InvoiceItemCopyWith<$Res> {
       String? inventorySnapshotVersion,
       String? originInvoiceItemId,
       List<Modifier> selectedModifiers,
-      Map<String, double>? discountOrigin});
+      Map<String, double>? discountOrigin,
+      String? promotionId});
 }
 
 /// @nodoc
@@ -113,6 +120,7 @@ class _$InvoiceItemCopyWithImpl<$Res, $Val extends InvoiceItem>
     Object? originInvoiceItemId = freezed,
     Object? selectedModifiers = null,
     Object? discountOrigin = freezed,
+    Object? promotionId = freezed,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -191,6 +199,10 @@ class _$InvoiceItemCopyWithImpl<$Res, $Val extends InvoiceItem>
           ? _value.discountOrigin
           : discountOrigin // ignore: cast_nullable_to_non_nullable
               as Map<String, double>?,
+      promotionId: freezed == promotionId
+          ? _value.promotionId
+          : promotionId // ignore: cast_nullable_to_non_nullable
+              as String?,
     ) as $Val);
   }
 }
@@ -222,7 +234,8 @@ abstract class _$$InvoiceItemImplCopyWith<$Res>
       String? inventorySnapshotVersion,
       String? originInvoiceItemId,
       List<Modifier> selectedModifiers,
-      Map<String, double>? discountOrigin});
+      Map<String, double>? discountOrigin,
+      String? promotionId});
 }
 
 /// @nodoc
@@ -255,6 +268,7 @@ class __$$InvoiceItemImplCopyWithImpl<$Res>
     Object? originInvoiceItemId = freezed,
     Object? selectedModifiers = null,
     Object? discountOrigin = freezed,
+    Object? promotionId = freezed,
   }) {
     return _then(_$InvoiceItemImpl(
       id: null == id
@@ -333,6 +347,10 @@ class __$$InvoiceItemImplCopyWithImpl<$Res>
           ? _value._discountOrigin
           : discountOrigin // ignore: cast_nullable_to_non_nullable
               as Map<String, double>?,
+      promotionId: freezed == promotionId
+          ? _value.promotionId
+          : promotionId // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -359,7 +377,8 @@ class _$InvoiceItemImpl implements _InvoiceItem {
       this.inventorySnapshotVersion,
       this.originInvoiceItemId,
       final List<Modifier> selectedModifiers = const [],
-      final Map<String, double>? discountOrigin})
+      final Map<String, double>? discountOrigin,
+      this.promotionId})
       : _selectedModifiers = selectedModifiers,
         _discountOrigin = discountOrigin;
 
@@ -433,9 +452,17 @@ class _$InvoiceItemImpl implements _InvoiceItem {
     return EqualUnmodifiableMapView(value);
   }
 
+// Issue #949 (S5): per-line traceability of WHICH promotion produced the
+// line's positive `promotion` discount portion. Null = unattributed
+// (no convenio, ambiguous multi-promotion line, or legacy line) — never
+// guessed. The sync payload key `promotionId` is omitted when null
+// (same hash-safety rule as appliedPromotionIds).
+  @override
+  final String? promotionId;
+
   @override
   String toString() {
-    return 'InvoiceItem(id: $id, invoiceId: $invoiceId, productId: $productId, productName: $productName, quantity: $quantity, unitPrice: $unitPrice, originalTaxRate: $originalTaxRate, appliedTaxRate: $appliedTaxRate, taxAmount: $taxAmount, total: $total, discount: $discount, variantId: $variantId, notes: $notes, recipeVersionId: $recipeVersionId, inventorySnapshot: $inventorySnapshot, inventorySnapshotVersion: $inventorySnapshotVersion, originInvoiceItemId: $originInvoiceItemId, selectedModifiers: $selectedModifiers, discountOrigin: $discountOrigin)';
+    return 'InvoiceItem(id: $id, invoiceId: $invoiceId, productId: $productId, productName: $productName, quantity: $quantity, unitPrice: $unitPrice, originalTaxRate: $originalTaxRate, appliedTaxRate: $appliedTaxRate, taxAmount: $taxAmount, total: $total, discount: $discount, variantId: $variantId, notes: $notes, recipeVersionId: $recipeVersionId, inventorySnapshot: $inventorySnapshot, inventorySnapshotVersion: $inventorySnapshotVersion, originInvoiceItemId: $originInvoiceItemId, selectedModifiers: $selectedModifiers, discountOrigin: $discountOrigin, promotionId: $promotionId)';
   }
 
   @override
@@ -478,7 +505,9 @@ class _$InvoiceItemImpl implements _InvoiceItem {
             const DeepCollectionEquality()
                 .equals(other._selectedModifiers, _selectedModifiers) &&
             const DeepCollectionEquality()
-                .equals(other._discountOrigin, _discountOrigin));
+                .equals(other._discountOrigin, _discountOrigin) &&
+            (identical(other.promotionId, promotionId) ||
+                other.promotionId == promotionId));
   }
 
   @JsonKey(ignore: true)
@@ -503,7 +532,8 @@ class _$InvoiceItemImpl implements _InvoiceItem {
         inventorySnapshotVersion,
         originInvoiceItemId,
         const DeepCollectionEquality().hash(_selectedModifiers),
-        const DeepCollectionEquality().hash(_discountOrigin)
+        const DeepCollectionEquality().hash(_discountOrigin),
+        promotionId
       ]);
 
   @JsonKey(ignore: true)
@@ -540,7 +570,8 @@ abstract class _InvoiceItem implements InvoiceItem {
       final String? inventorySnapshotVersion,
       final String? originInvoiceItemId,
       final List<Modifier> selectedModifiers,
-      final Map<String, double>? discountOrigin}) = _$InvoiceItemImpl;
+      final Map<String, double>? discountOrigin,
+      final String? promotionId}) = _$InvoiceItemImpl;
 
   factory _InvoiceItem.fromJson(Map<String, dynamic> json) =
       _$InvoiceItemImpl.fromJson;
@@ -588,6 +619,12 @@ abstract class _InvoiceItem implements InvoiceItem {
 // unit's business; producing the breakdown and sending it on the wire is
 // the NEXT unit.
   Map<String, double>? get discountOrigin;
+  @override // Issue #949 (S5): per-line traceability of WHICH promotion produced the
+// line's positive `promotion` discount portion. Null = unattributed
+// (no convenio, ambiguous multi-promotion line, or legacy line) — never
+// guessed. The sync payload key `promotionId` is omitted when null
+// (same hash-safety rule as appliedPromotionIds).
+  String? get promotionId;
   @override
   @JsonKey(ignore: true)
   _$$InvoiceItemImplCopyWith<_$InvoiceItemImpl> get copyWith =>

@@ -47,6 +47,11 @@ class InvoiceItemEntity {
   // table. Null = legacy/unknown.
   @ColumnInfo(name: 'discount_origin_json')
   final String? discountOriginJson;
+  // Issue #949 (S5): nullable TEXT id of the promotion that produced the
+  // line's positive `promotion` discount portion. Null = unattributed
+  // (legacy rows, no convenio, ambiguous multi-promotion lines).
+  @ColumnInfo(name: 'promotion_id')
+  final String? promotionId;
 
   InvoiceItemEntity({
     required this.id,
@@ -67,5 +72,6 @@ class InvoiceItemEntity {
     this.inventorySnapshotVersion,
     this.originInvoiceItemId,
     this.discountOriginJson,
+    this.promotionId,
   });
 }

@@ -35,6 +35,7 @@ _$InvoiceItemImpl _$$InvoiceItemImplFromJson(Map<String, dynamic> json) =>
       discountOrigin: (json['discountOrigin'] as Map<String, dynamic>?)?.map(
         (k, e) => MapEntry(k, (e as num).toDouble()),
       ),
+      promotionId: json['promotionId'] as String?,
     );
 
 Map<String, dynamic> _$$InvoiceItemImplToJson(_$InvoiceItemImpl instance) =>
@@ -58,4 +59,5 @@ Map<String, dynamic> _$$InvoiceItemImplToJson(_$InvoiceItemImpl instance) =>
       'originInvoiceItemId': instance.originInvoiceItemId,
       'selectedModifiers': instance.selectedModifiers,
       'discountOrigin': instance.discountOrigin,
+      'promotionId': instance.promotionId,
     };
