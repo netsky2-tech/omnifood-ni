@@ -89,7 +89,10 @@ const mockCatalogCategories = [
   },
 ];
 
-const renderForm = (initialData?: Promotion | null) => {
+const renderForm = (
+  initialData?: Promotion | null,
+  prefill?: Partial<Promotion> | null,
+) => {
   return render(
     <Dialog open={true}>
       <DialogContent>
@@ -98,6 +101,7 @@ const renderForm = (initialData?: Promotion | null) => {
         </DialogHeader>
         <PromotionForm
           initialData={initialData}
+          prefill={prefill}
           onSuccess={vi.fn()}
           onCancel={vi.fn()}
         />
@@ -1245,6 +1249,96 @@ describe('max_uses_period — ventana del cupo (issue #1136, S8)', () => {
 
       const trigger = screen.getByRole('combobox', { name: 'Ventana del Cupo' });
       expect(trigger).toHaveTextContent('Acumulado (sin período)');
+    });
+  });
+
+  describe('prefill contract (#952)', () => {
+    const mockCreatePromotion = { mutateAsync: vi.fn() };
+    const mockUpdatePromotion = { mutateAsync: vi.fn() };
+
+    beforeEach(() => {
+      vi.clearAllMocks();
+      (useCreatePromotion as any).mockReturnValue(mockCreatePromotion);
+      (useUpdatePromotion as any).mockReturnValue(mockUpdatePromotion);
+      (useCatalogValues as any).mockReturnValue({ data: mockCatalogCategories });
+      (useProductSearch as any).mockReturnValue({ data: { data: [], total: 0 } });
+      (useProductById as any).mockReturnValue({ data: undefined });
+      (useCustomerSearch as any).mockReturnValue({ data: { data: [], total: 0 } });
+      (useCustomerById as any).mockReturnValue({
+        data: { id: '11111111-1111-4111-8111-111111111111', name: 'Empresa Convenio' },
+      });
+      (toast as any).mockImplementation(vi.fn());
+      (useQuery as any).mockReturnValue(undefined);
+    });
+
+    it('prefill only opens CREATE mode and submits create with prefill fields', async () => {
+      renderForm(null, {
+        type: PromotionType.CONVENIO,
+        target_customer_id: '11111111-1111-4111-8111-111111111111',
+        restriction_type: 'customer',
+        name: 'Convenio Empresa Probe',
+        priority: 10,
+        is_stackable: true,
+        discount_value: 12,
+        is_active: true,
+      });
+
+      expect(screen.getByRole('button', { name: /crear/i })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /actualizar/i })).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByLabelText('Nombre *')).toHaveValue('Convenio Empresa Probe'),
+      );
+      await waitFor(() =>
+        expect(document.querySelector('#discount_value')).toHaveValue(12),
+      );
+      fireEvent.change(document.querySelector('#code')!, {
+        target: { value: 'PROBE-952' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /crear/i }));
+
+      await waitFor(() =>
+        expect(mockCreatePromotion.mutateAsync).toHaveBeenCalledTimes(1),
+      );
+      expect(mockUpdatePromotion.mutateAsync).not.toHaveBeenCalled();
+      const payload = mockCreatePromotion.mutateAsync.mock.calls[0]![0];
+      expect(payload).toMatchObject({
+        type: PromotionType.CONVENIO,
+        name: 'Convenio Empresa Probe',
+        discount_value: 12,
+        priority: 10,
+        target_customer_id: '11111111-1111-4111-8111-111111111111',
+        restriction_type: 'customer',
+        code: 'PROBE-952',
+      });
+    });
+
+    it('initialData takes precedence over prefill and stays in EDIT mode', async () => {
+      renderForm(mockPromotion, {
+        type: PromotionType.CONVENIO,
+        target_customer_id: '11111111-1111-4111-8111-111111111111',
+        restriction_type: 'customer',
+        name: 'Prefill Must Not Win',
+        discount_value: 99,
+        is_active: true,
+      });
+
+      await waitFor(() =>
+        expect(screen.getByLabelText('Nombre *')).toHaveValue('Test Promotion'),
+      );
+      expect(screen.getByRole('button', { name: /actualizar/i })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /crear/i })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /actualizar/i }));
+
+      await waitFor(() =>
+        expect(mockUpdatePromotion.mutateAsync).toHaveBeenCalledTimes(1),
+      );
+      expect(mockCreatePromotion.mutateAsync).not.toHaveBeenCalled();
+      const call = mockUpdatePromotion.mutateAsync.mock.calls[0]![0];
+      expect(call.id).toBe('promo-1');
+      expect(call.dto).toMatchObject({
+        name: 'Test Promotion',
+        type: PromotionType.BUY_X_GET_Y_FREE,
+      });
     });
   });
 });

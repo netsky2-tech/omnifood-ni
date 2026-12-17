@@ -430,6 +430,27 @@ describe('LV1.3 — Redemption & Reversal (db)', () => {
       expect(balanceAfter.balanceUnits).toBe(balanceBefore.balanceUnits);
     });
 
+    it('rejects redemption for an EMPRESA customer even with sufficient balance (#952)', async () => {
+      const { program, reward } = await setupProgramWithReward();
+      const empresaId = randomUUID();
+      await h.bootstrap.query(
+        `INSERT INTO "${h.schema}".customers (id, tenant_id, name, is_active, customer_type)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [empresaId, TENANT_ID, 'Empresa Convenio', true, 'EMPRESA'],
+      );
+      await earnPoints(empresaId, program.id, 'ticket-earn-empresa-1', 100);
+
+      await expect(
+        h.redemptionService.createRedemptionIntent({
+          tenantId: TENANT_ID,
+          customerId: empresaId,
+          ticketId: 'ticket-redempt-empresa-1',
+          loyaltyProgramId: program.id,
+          rewardId: reward.id,
+        }),
+      ).rejects.toThrow(/EMPRESA/);
+    });
+
     it('rejects redemption for inactive customer', async () => {
       // Create inactive customer
       await h.dataSource.query(

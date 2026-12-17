@@ -73,6 +73,15 @@ export class RedemptionService {
           throw new NotFoundException('Customer not found or inactive');
         }
 
+        // Issue #952: corporate customers (EMPRESA) never redeem loyalty
+        // points — they operate under a commercial convenio. Legacy rows
+        // with NULL customer_type behave as PERSONA (retro-compatible).
+        if (customer.customer_type === 'EMPRESA') {
+          throw new BadRequestException(
+            'Corporate customers (EMPRESA) cannot redeem loyalty points',
+          );
+        }
+
         // 2. Program must be ACTIVE
         const program = await manager.getRepository(LoyaltyProgram).findOne({
           where: { id: loyaltyProgramId, tenant_id: tenantId },

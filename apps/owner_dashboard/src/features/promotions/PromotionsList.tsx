@@ -89,6 +89,9 @@ export function PromotionsList() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPromotion, setEditingPromotion] = useState<Promotion | null>(null);
+  // Contextual CREATE prefill (e.g. "Crear convenio" from a customer row):
+  // never an edit — the prefill has no server id to PATCH.
+  const [formPrefill, setFormPrefill] = useState<Partial<Promotion> | null>(null);
   const [viewingPromotion, setViewingPromotion] = useState<Promotion | null>(null);
   // Issue #1136 (S9): the promotion whose cap the operator is about to
   // renew (confirm dialog) and the one whose usage report is open.
@@ -99,7 +102,8 @@ export function PromotionsList() {
     const isNewConvenio = searchParams.get('new') === 'convenio';
     const customerId = searchParams.get('customerId');
     if (isNewConvenio && customerId) {
-      setEditingPromotion({
+      setEditingPromotion(null);
+      setFormPrefill({
         type: PromotionType.CONVENIO,
         target_customer_id: customerId,
         restriction_type: 'customer',
@@ -108,7 +112,7 @@ export function PromotionsList() {
         is_stackable: true,
         discount_value: 10,
         is_active: true,
-      } as Promotion);
+      });
       setIsFormOpen(true);
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('new');
@@ -161,6 +165,7 @@ export function PromotionsList() {
   };
 
   const handleEdit = (promotion: Promotion) => {
+    setFormPrefill(null);
     setEditingPromotion(promotion);
     setIsFormOpen(true);
   };
@@ -194,6 +199,7 @@ export function PromotionsList() {
   const handleFormClose = () => {
     setIsFormOpen(false);
     setEditingPromotion(null);
+    setFormPrefill(null);
     refetch();
   };
 
@@ -228,7 +234,7 @@ export function PromotionsList() {
           <p className="text-sm text-muted-foreground">Gestione promociones, descuentos y ofertas programadas</p>
         </div>
         {canWrite && (
-          <Button onClick={() => { setEditingPromotion(null); setIsFormOpen(true); }}>
+          <Button onClick={() => { setEditingPromotion(null); setFormPrefill(null); setIsFormOpen(true); }}>
             <Plus className="h-4 w-4 mr-2" />
             Nueva Promoción
           </Button>
@@ -465,6 +471,7 @@ export function PromotionsList() {
           </DialogHeader>
           <PromotionForm
             initialData={editingPromotion}
+            prefill={formPrefill}
             onSuccess={handleFormSuccess}
             onCancel={handleFormClose}
           />

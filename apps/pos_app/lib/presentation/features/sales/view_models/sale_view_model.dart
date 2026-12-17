@@ -403,6 +403,14 @@ class SaleViewModel extends ChangeNotifier {
   /// discount, never exceed the residual the customer pays).
   void selectReward(String rewardId) {
     if (_rewardInteraction == null || _currentEvaluation == null) return;
+    // Issue #952: a reward costs loyalty points (REDEEM), so corporate
+    // customers (EMPRESA) cannot select one either. Refusal mutates NO state.
+    if (_selectedCustomer?.customerType == 'EMPRESA') {
+      _errorMessage =
+          'Los clientes empresa (convenio) no pueden canjear recompensas de lealtad.';
+      notifyListeners();
+      return;
+    }
     RewardDefinitionLocal? reward;
     try {
       reward = _cachedRewards.firstWhere((r) => r.id == rewardId);
@@ -765,6 +773,14 @@ class SaleViewModel extends ChangeNotifier {
     if (_selectedCustomer == null) {
       return RedemptionValidationResult.failure(
         'Debe seleccionar un cliente para redimir puntos.',
+      );
+    }
+    // Issue #952: corporate customers (EMPRESA) never redeem loyalty points —
+    // they operate under a commercial convenio. Legacy rows without a type
+    // behave as PERSONA. Refusal mutates NO state.
+    if (_selectedCustomer!.customerType == 'EMPRESA') {
+      return RedemptionValidationResult.failure(
+        'Los clientes empresa (convenio) no pueden redimir puntos de lealtad.',
       );
     }
     // orderTotal acts ONLY as a ceiling on the redeemable amount, so it must
@@ -2884,12 +2900,20 @@ class SaleViewModel extends ChangeNotifier {
         final redeemProgramId =
             _selectedReward?.loyaltyProgramId ?? attributedProgramId;
 
+        // Issue #952: corporate customers (EMPRESA) neither redeem nor earn
+        // loyalty points — they receive convenio discounts instead. The
+        // redeem gate here is defense-in-depth: applyLoyaltyPoints/selectReward
+        // already refuse, and selectCustomer clears both selections.
+        final isCorporateCustomer =
+            _selectedCustomer?.customerType == 'EMPRESA';
+
         // 1. Process REDEEM from the selected reward or legacy points flow.
-        final redeemUnits =
-            (_rewardInteraction?.selectedRewardId != null &&
-                _selectedReward != null)
-            ? _selectedReward!.costUnits.toDouble()
-            : _pointsToRedeem;
+        final redeemUnits = isCorporateCustomer
+            ? 0.0
+            : (_rewardInteraction?.selectedRewardId != null &&
+                    _selectedReward != null)
+                ? _selectedReward!.costUnits.toDouble()
+                : _pointsToRedeem;
         if (redeemUnits > 0) {
           final currentBalance = _selectedCustomer!.pointsBalance;
           final newBalance = currentBalance - redeemUnits;
@@ -2922,8 +2946,6 @@ class SaleViewModel extends ChangeNotifier {
         // Corporate clients (EMPRESA) receive commercial agreement discounts
         // (convenios), not consumer loyalty points. Only personal retail
         // customers accumulate points.
-        final isCorporateCustomer =
-            _selectedCustomer?.customerType == 'EMPRESA';
         final pointsEarned = isCorporateCustomer
             ? 0.0
             : _loyaltyService.calculatePointsEarned(subtotal);

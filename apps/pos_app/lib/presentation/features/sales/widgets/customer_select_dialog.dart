@@ -849,7 +849,7 @@ class _CustomerSelectDialogState extends State<CustomerSelectDialog> {
                       Align(
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          'Empresa: no acumula puntos de lealtad.',
+                          'Empresa: no acumula ni redime puntos de lealtad.',
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.grey.shade600,
