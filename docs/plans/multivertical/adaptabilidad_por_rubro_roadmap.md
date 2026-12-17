@@ -36,6 +36,10 @@ Cerradas antes de implementación. Los batches referencian estas reglas en lugar
 | **D18** | **El producto es POS de tienda física.** Multi-canal (web/marketplace sobre un stock compartido) queda **fuera de alcance** por decisión del 2026-10-08, no aplazado. Consecuencia de diseño: la disponibilidad **no** necesita nacer reservable entre canales, lo que simplifica la proyección de existencias de la Fase 2. | #821 Q1 |
 | **D19** | **Apartado con prima y cuotas es una capacidad propia**, no parte de cartera. Tiene ciclo de vida propio (reserva del equipo, prima, calendario de cuotas, vencimiento, mora) y por lo tanto superficie y roles propios. GS1 ya norma el hecho como bizStep `reserving`. Comparte el libro de cuenta corriente con cartera, pero no es un modo de ella. | #820, #821 Q2 |
 | **D20** | **Postventa se limita a garantía por unidad y RMA a proveedor.** El **servicio técnico** (ticket, técnico, repuestos, cotización) queda **fuera de alcance**: no es core ni plugin por ahora. Consecuencia: el estado de una unidad en garantía se modela con ubicación de cuarentena + bizStep `staging_outbound`/`shipping`/`receiving` y documento `rma`, sin un módulo de taller. | #818, #821 Q3 |
+| **D21** | **Trade-in / buy-back entra como capacidad propia de compra a cliente**, no como tipo de devolución. En Fase 4 convive con apartado/cuotas y cartera: documento de compra a cliente sobre instancia identificada con grado/condición (D17), pago o crédito en la cuenta corriente del cliente (#820). Nunca reutiliza la nota de crédito de una venta; las devoluciones siguen siendo reversión de venta. | #820, #821 Q4 |
+| **D22** | **CxP formal con documentos queda fuera de alcance por ahora**; basta el plazo de crédito del proveedor (`supplier.entity.ts`). No hay caso real que lo exija (D6) y no es obligación DGI. Se reabre solo con evidencia de un tenant real, reutilizando el libro append-only de #820. | #821 Q5 |
+| **D23** | **Grado/condición es universal, no exclusivo de usados.** Es un atributo de la instancia identificada (D17) disponible para cualquier unidad con identidad por unidad (`new`, `new_damaged_packaging`, `refurbished`, `used_*`), con valor por defecto `new`; no es un flag de capacidad ni un opt-in por rubro. En `ItemControlDimensions` (#819, slice 0.2) se modela como atributo ortogonal colgado de la dimensión de identidad por unidad, nunca como una dimensión/booleano aparte. Un ítem no serializado expresa empaque dañado por disposición/ubicación (D12). | #819, #821 Q6 |
+| **D24** | **Activación con operadora y comisiones queda fuera de alcance confirmado**: es frontera de un rubro telecom que no se persigue. Si algún día entrara, entra como plugin de rubro (bundle de capacidades), nunca en el dominio; este plan no reserva seam para ello (D6). | #821 Q7 |
 
 ---
 
@@ -62,7 +66,7 @@ Auditoría de solo lectura. Cada fila es evidencia leída, no supuesta.
 | Seam | Contrato | Dónde vive | Implementaciones |
 |------|----------|------------|------------------|
 | **VerticalProfile** | Documento de capacidades versionado y hasheable por tenant, con revisión y auditoría | Cloud (autoridad) + proyección al POS por el canal fiscal; persistencia local en el POS | Un bundle por rubro: `CAFETERIA`, `RESTAURANTE`, `MINIMARKET`, `FERRETERIA`, `RETAIL_ELECTRONICO` |
-| **ItemControlDimensions** | Cada ítem declara qué dimensiones controla: identidad por unidad, lote/vencimiento, ubicación, receta/BOM | Dominio (`product`/`insumo`), con validación por capacidad | Producto de cafetería (BOM, perecedero), celular (unidad + ubicación), abarrote (solo ubicación) |
+| **ItemControlDimensions** | Cada ítem declara qué dimensiones controla: identidad por unidad (serie/IMEI + grado/condición de la instancia, D23), lote/vencimiento, ubicación, receta/BOM | Dominio (`product`/`insumo`), con validación por capacidad | Producto de cafetería (BOM, perecedero), celular (unidad + grado/condición + ubicación), abarrote (solo ubicación) |
 | **LocationModel** | Existencias como proyección `(ítem, ubicación)` reconstruible del kardex; transferencia = envío + entrada + tránsito | Dominio de inventario + sync offline | Un nodo (tenant actual), jerarquía central → sucursales → bodegas de sucursal |
 | **SurfaceProfile** | Mapa declarativo `capacidad → clave de superficie` para nav, KPI strip, drawer/rutas del POS, vocabulario de recibo | Cada app (dashboard, POS), leyendo el mismo perfil | Superficie de cafetería (KDS, mesas), superficie de retail (series, garantía, sin cocina) |
 
@@ -124,7 +128,7 @@ Esta fase es exactamente lo pedido: dejar asentadas bases, interfaces y adaptado
 | # | Slice | Entregable | Issue | Talla |
 |---|-------|-----------|-------|-------|
 | 0.1 | **VerticalProfile + capacidades** | Campo canónico, documento versionado hasheable, capa de capacidades con revisión y auditoría, proyección al POS offline, reconciliación del triple actual | #819 | L |
-| 0.2 | **ItemControlDimensions** | Taxonomía declarada de dimensiones de control; migración de `product_type`/`inventoryPolicy`/`is_perishable` a declaración; validación por capacidad | #819 | M |
+| 0.2 | **ItemControlDimensions** | Taxonomía declarada de dimensiones de control; migración de `product_type`/`inventoryPolicy`/`is_perishable` a declaración; validación por capacidad; grado/condición (D23) como atributo de la instancia identificada, universal y con default `new` | #819 | M |
 | 0.3 | **LocationModel (diseño + modelo)** | Diseño del kardex dimensional, jerarquía de ubicaciones, existencia como proyección `(ítem, ubicación)`, transferencia con tránsito, impacto en el contrato de sync | #818 | L |
 | 0.4 | **SurfaceProfile** | Filtrado declarativo de nav, KPI strip, drawer/rutas del POS y vocabulario de recibo; KDS deja de ser incondicional | #819 | M |
 | 0.5 | **Dimensiones fiscales** | `serie` por sucursal (DT 09-2007 3.1) y condición contado/crédito (1.7); endurecer inmutabilidad ante UPDATE; autoridad de numeración | #520, #532, #539, #533 | M |
@@ -147,18 +151,18 @@ Implementación de #818 sobre el diseño de 0.3: **transferencia como agregado c
 
 ### Fase 3 — Serialización
 
-Identidad por unidad (IMEI/serie) sobre las dimensiones ya declaradas en 0.2: estado por unidad (en bodega / vendido / devuelto), asociación a factura, garantía y trazabilidad de devolución, RMA de proveedor. Sin bloqueo legal (D9). El diseño debe mantener el kardex como libro de cantidades, con movimientos de cantidad 1 por unidad.
+Identidad por unidad (IMEI/serie) sobre las dimensiones ya declaradas en 0.2: estado por unidad (en bodega / vendido / devuelto), grado/condición de la instancia (D17, D23 — universal, no solo usados), asociación a factura, garantía y trazabilidad de devolución, RMA de proveedor. Sin bloqueo legal (D9). El diseño debe mantener el kardex como libro de cantidades, con movimientos de cantidad 1 por unidad.
 
 ### Fase 4 — Crédito a clientes, cartera y cobro
 
-Implementación de #820 sobre el seam declarado en Fase 0: cliente como entidad de crédito con límite, plazo y bloqueo; libro de cuenta corriente append-only con saldo como proyección reconstruible; abonos y recibos de caja con numeración propia (DT 3.2); vencimiento en el cargo y antigüedad de saldos; cobranza y mora como capacidades separadas. El **apartado con prima y las cuotas** entra acá como capacidad propia (GS1 lo normaría como `reserving`), igual que el **trade-in / buy-back** como compra a cliente con grado (#821, Q2 y Q4).
+Implementación de #820 sobre el seam declarado en Fase 0: cliente como entidad de crédito con límite, plazo y bloqueo; libro de cuenta corriente append-only con saldo como proyección reconstruible; abonos y recibos de caja con numeración propia (DT 3.2); vencimiento en el cargo y antigüedad de saldos; cobranza y mora como capacidades separadas. El **apartado con prima y las cuotas** entra acá como capacidad propia (GS1 lo normaría como `reserving`), igual que el **trade-in / buy-back** como compra a cliente con grado (confirmado en D21; #821, Q2 y Q4).
 
 ### Fase 5 — Postventa y condicionales
 
 - **Garantía por unidad y RMA a proveedor** (#821, M5 y M7): la garantía se registra sobre la instancia identificada de la Fase 3, y el RMA es un **documento** con seguimiento, no un movimiento de inventario. El servicio técnico queda fuera (D20), así que la unidad en garantía vive en cuarentena con trazabilidad de eventos.
 - **Listas de precios** por cliente, volumen y periodo (#821, M3).
-- **Kits comerciales** (D16) y **CxP formal** (#821, M4 y M8), según decidan Q5 y el alcance.
-- **No-goals confirmados**: multi-canal (D18) y activación con operadora más comisiones (#821, Q7) no entran en este plan.
+- **Kits comerciales** (D16). **CxP formal queda fuera de alcance** (D22); solo rige el plazo de crédito del proveedor.
+- **No-goals confirmados**: multi-canal (D18), activación con operadora más comisiones (D24) y CxP formal (D22) no entran en este plan.
 
 - **ISC** (D10): solo si el tenant importa o es primer enajenante.
 - **Ciclo de orden de compra / recepción parcial**: decisión fundadora previa lo excluyó; reabrir solo con evidencia de un cliente que lo necesite.
@@ -207,7 +211,7 @@ Regla: cada fila es una **capacidad** (D1), y cada columna un **bundle declarado
 
 - **No-goal confirmado por decisión (2026-10-08):** multi-canal — el producto es POS de tienda física (D18).
 - **No-goal confirmado por decisión (2026-10-08):** servicio técnico / taller. Postventa se limita a garantía por unidad y RMA (D20).
-- **No-goal confirmado por decisión (2026-10-08):** activación con operadora y comisiones; queda como frontera de un rubro telecom que no se persigue.
+- **No-goal confirmado por decisión (2026-10-08):** activación con operadora y comisiones; queda como frontera de un rubro telecom que no se persigue (D24).
 - **No-goal:** registro genérico de plugins, carga dinámica de módulos o rutas de código por tenant.
 - **No-goal:** reescribir el core en hexagonal (D3).
 - **No-goal:** divergencia fiscal por rubro (D4).

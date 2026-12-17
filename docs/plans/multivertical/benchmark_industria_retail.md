@@ -178,20 +178,20 @@ Leyenda: **✔ Existe** (verificado) · **◐ Parcial** · **✘ Ausente** · **
 | **D16** | **Kit comercial ≠ receta.** Un kit descarga componentes y tiene precio propio; una receta produce un ítem | Evita meter un concepto comercial en el motor de producción |
 | **D17** | **Grado/condición es atributo de la instancia, no de la clase** | Habilita usados, refurbished y mercancía con empaque dañado con un solo mecanismo |
 
-Ajustes de fase: **Fase 1** suma listas de precios; **Fase 2** toma la forma de agregado con estados de F2; **Fase 3** suma grado/condición y registro de garantía por unidad; **Fase 4** (cartera) suma apartado/cuotas y trade-in como capacidades separadas; **Fase 5** suma servicio técnico, CxP formal, multi-canal y plugins de rubro.
+Ajustes de fase: **Fase 1** suma listas de precios; **Fase 2** toma la forma de agregado con estados de F2; **Fase 3** suma grado/condición (D23) y registro de garantía por unidad; **Fase 4** (cartera) suma apartado/cuotas y trade-in como capacidades separadas (D19, D21); **Fase 5** suma listas de precios, kits comerciales (D16) y garantía/RMA. **Fuera de alcance:** multi-canal (D18), CxP formal (D22), activación con operadora y comisiones (D24), servicio técnico (D20).
 
 **Prioridad estratégica (F5):** el plan debe priorizar lo que la competencia local no puede copiar barato — offline-first verificable, costeo fiscal-grade, y un solo motor para comida y retail — antes que la paridad de módulos.
 
 ---
 
-## 4. Preguntas de alcance abiertas (decidir, no implementar)
+## 4. Preguntas de alcance resueltas (decididas, no implementadas)
 
-| # | Pregunta | Qué define |
-|---|---|---|
-| Q1 | ¿Multi-canal (web/marketplace sobre un mismo stock) entra algún día, o el producto es tienda? | Si entra, la proyección de disponibilidad debe ser reservable desde el inicio |
-| Q2 | ¿Apartado/cuotas es capacidad propia o parte de cartera? | Superficie, roles y ciclo de vida distintos |
-| Q3 | ¿Servicio técnico es core o plugin del rubro? | Exige técnico, repuestos, cotización y estados de reparación |
-| Q4 | ¿Trade-in / buy-back entra, o solo devoluciones? | Es compra a cliente con grado, no devolución |
-| Q5 | ¿CxP formal con documentos, o basta el plazo del proveedor? | Decisión de alcance financiero |
-| Q6 | ¿Grado/condición aplica solo a usados, o también a nuevos con empaque dañado? | Decide si es atributo opcional o universal |
-| Q7 | ¿Activación con operadora y comisiones entra si algún día el ancla es telecom? | Confirma el modelo de plugins de rubro |
+| # | Pregunta | Resolución | Decisión |
+|---|---|---|---|
+| Q1 | ¿Multi-canal (web/marketplace sobre un mismo stock) entra algún día, o el producto es tienda? | Tienda física; multi-canal fuera de alcance | D18 |
+| Q2 | ¿Apartado/cuotas es capacidad propia o parte de cartera? | Capacidad propia con ciclo de vida y superficie propios | D19 |
+| Q3 | ¿Servicio técnico es core o plugin del rubro? | Fuera de alcance; postventa = garantía por unidad + RMA | D20 |
+| Q4 | ¿Trade-in / buy-back entra, o solo devoluciones? | **Entra** como capacidad propia de compra a cliente con grado en Fase 4, no como devolución | D21 |
+| Q5 | ¿CxP formal con documentos, o basta el plazo del proveedor? | **Fuera de alcance por ahora**; basta el plazo de crédito del proveedor | D22 |
+| Q6 | ¿Grado/condición aplica solo a usados, o también a nuevos con empaque dañado? | **Universal**: atributo de la instancia identificada (default `new`), no exclusivo de usados; impacta `ItemControlDimensions` en #819 (slice 0.2) | D23 |
+| Q7 | ¿Activación con operadora y comisiones entra si algún día el ancla es telecom? | **No**; frontera de un rubro telecom que no se persigue (si entrara, plugin de rubro) | D24 |
