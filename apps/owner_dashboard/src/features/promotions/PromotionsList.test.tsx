@@ -12,12 +12,33 @@ import {
   usePromotionUsage,
 } from '@/hooks/use-promotions';
 import { useCatalogValues } from '@/features/catalog/use-catalog';
-import { useProductById } from '@/features/catalog/use-product-search';
+import {
+  useProductById,
+  useProductSearch,
+} from '@/features/catalog/use-product-search';
+import {
+  useCustomerSearch,
+  useCustomerById,
+} from '@/features/customers/use-customer-search';
 import { toast } from '@/hooks/use-toast';
 
 vi.mock('@/hooks/use-promotions');
 vi.mock('@/hooks/use-toast');
 vi.mock('@/features/catalog/use-catalog');
+vi.mock('@/features/customers/use-customer-search', () => ({
+  useCustomerSearch: vi.fn(),
+  useCustomerById: vi.fn(),
+}));
+// Stable search-params object per test: without a real Router the fallback
+// builds a NEW URLSearchParams each render, which re-fires the prefill effect
+// forever (setSearchParams is a no-op there).
+const searchParamsHolder = vi.hoisted(() => ({
+  params: new URLSearchParams(),
+  setParams: vi.fn(),
+}));
+vi.mock('@/lib/safe-search-params', () => ({
+  useSafeSearchParams: () => [searchParamsHolder.params, searchParamsHolder.setParams],
+}));
 // §17.6 display side: the list resolves a stored target_product_id through
 // the same S3 hook the selector uses (useProductById), so it must be mocked
 // here like every other query the component consumes.
@@ -122,6 +143,7 @@ describe('PromotionsList', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    searchParamsHolder.params = new URLSearchParams();
     (usePromotions as any).mockReturnValue({
       data: mockPromotions,
       isLoading: false,
@@ -150,11 +172,25 @@ describe('PromotionsList', () => {
     (useProductById as any).mockReturnValue({
       data: { id: 'prod-beer', name: 'Cerveza Victoria' },
     });
+    (useProductSearch as any).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    (useCustomerSearch as any).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    (useCustomerById as any).mockReturnValue({
+      data: { id: '11111111-1111-4111-8111-111111111111', name: 'Empresa Convenio' },
+    });
     (toast as any).mockImplementation(vi.fn());
   });
 
-  it('renders promotions table with data', () => {
-    render(<PromotionsList />);
+  it('renders promotions table with data', () => {    render(<PromotionsList />);
     
     expect(screen.getByText('Promociones')).toBeInTheDocument();
     expect(screen.getByText('Happy Hour 2x1')).toBeInTheDocument();
@@ -545,6 +581,41 @@ describe('PromotionsList', () => {
       const dialog = screen.getByRole('dialog');
       expect(within(dialog).getByText(/Error al cargar el reporte: network down/)).toBeInTheDocument();
       expect(within(dialog).getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    });
+  });
+
+  describe('contextual convenio prefill (new=convenio)', () => {
+    it('opens in CREATE mode prefilled and submits a create — never an update of a synthetic row', async () => {
+      searchParamsHolder.params = new URLSearchParams(
+        'new=convenio&customerId=11111111-1111-4111-8111-111111111111&customerName=Empresa%20Convenio',
+      );
+      render(<PromotionsList />);
+
+      expect(
+        screen.getByRole('heading', { name: 'Nueva Promoción' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Editar Promoción' }),
+      ).not.toBeInTheDocument();
+
+      const nameInput = document.querySelector('#name') as HTMLInputElement;
+      await waitFor(() =>
+        expect(nameInput?.value).toBe('Convenio Empresa Convenio'),
+      );
+
+      fireEvent.change(document.querySelector('#code')!, {
+        target: { value: 'CONV-PREFILL-1' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Crear' }));
+      await waitFor(() =>
+        expect(mockCreatePromotion.mutateAsync).toHaveBeenCalledTimes(1),
+      );
+      expect(mockUpdatePromotion.mutateAsync).not.toHaveBeenCalled();
+      const payload = mockCreatePromotion.mutateAsync.mock.calls[0]![0];
+      expect(payload.type).toBe(PromotionType.CONVENIO);
+      expect(payload.target_customer_id).toBe('11111111-1111-4111-8111-111111111111');
+      expect(payload.restriction_type).toBe('customer');
+      expect(payload.code).toBe('CONV-PREFILL-1');
     });
   });
 });

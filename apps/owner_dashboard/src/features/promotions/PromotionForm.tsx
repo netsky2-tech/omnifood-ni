@@ -54,11 +54,18 @@ import { surfacePremiumCapability } from '@/lib/rbac';
 
 interface PromotionFormProps {
   initialData?: Promotion | null;
+  /**
+   * Prefill for a NEW promotion opened from a contextual entry point (for
+   * example "Crear convenio" from a customer row). Unlike `initialData` it
+   * never switches the form into edit mode: there is no server id yet, so
+   * submitting must CREATE, never PATCH a synthetic row.
+   */
+  prefill?: Partial<Promotion> | null;
   onSuccess: () => void;
   onCancel: () => void;
 }
 
-export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFormProps) {
+export function PromotionForm({ initialData, prefill, onSuccess, onCancel }: PromotionFormProps) {
   const isEditing = !!initialData;
   const createPromotion = useCreatePromotion();
   const updatePromotion = useUpdatePromotion();
@@ -84,7 +91,8 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
     isError: isProductSearchError,
     refetch: refetchProducts,
   } = useProductSearch(productSearch);
-  const storedProductId = initialData?.target_product_id || undefined;
+  const storedProductId =
+    initialData?.target_product_id || prefill?.target_product_id || undefined;
   const { data: storedProduct } = useProductById(storedProductId);
 
   const [customerSearch, setCustomerSearch] = useState('');
@@ -94,7 +102,8 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
     isError: isCustomerSearchError,
     refetch: refetchCustomers,
   } = useCustomerSearch(customerSearch);
-  const storedCustomerId = initialData?.target_customer_id || undefined;
+  const storedCustomerId =
+    initialData?.target_customer_id || prefill?.target_customer_id || undefined;
   const { data: storedCustomer } = useCustomerById(storedCustomerId);
 
   const form = useForm<PromotionFormInput, unknown, PromotionFormData>({
@@ -167,8 +176,38 @@ export function PromotionForm({ initialData, onSuccess, onCancel }: PromotionFor
         // anything outside day/month (incl. null) reads as accumulated.
         max_uses_period: maxUsesPeriodDtoToFormValue(initialData.max_uses_period),
       });
+    } else if (prefill) {
+      // Contextual create prefill (issue #952 follow-up): keep every
+      // default and overlay only the fields the entry point pinned.
+      form.reset({
+        ...form.getValues(),
+        ...(prefill.name ? { name: prefill.name } : {}),
+        ...(prefill.type ? { type: prefill.type } : {}),
+        ...(prefill.discount_value !== undefined
+          ? { discount_value: prefill.discount_value }
+          : {}),
+        ...(prefill.priority !== undefined ? { priority: prefill.priority } : {}),
+        ...(prefill.is_stackable !== undefined
+          ? { is_stackable: prefill.is_stackable }
+          : {}),
+        ...(prefill.code ? { code: prefill.code } : {}),
+        ...(prefill.target_customer_id !== undefined
+          ? { target_customer_id: prefill.target_customer_id ?? '' }
+          : {}),
+        ...(prefill.restriction_type
+          ? { restriction_type: prefill.restriction_type }
+          : {}),
+        ...(prefill.max_uses !== undefined ? { max_uses: prefill.max_uses } : {}),
+        ...(prefill.max_uses_period !== undefined
+          ? {
+              max_uses_period: maxUsesPeriodDtoToFormValue(
+                prefill.max_uses_period,
+              ),
+            }
+          : {}),
+      });
     }
-  }, [initialData, form]);
+  }, [initialData, prefill, form]);
 
   const handleDayToggle = (day: string) => {
     const current = watchedDays || [];

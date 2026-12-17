@@ -424,7 +424,7 @@ test.describe("NHILOS — Convenios Comerciales (E2E real: backend + dashboard)"
     // 3. Completar formulario de cliente
     await page.locator("#customer-name").fill(customerName);
     await page.locator("#customer-type").selectOption("EMPRESA");
-    await page.locator("#customer-tax-id").fill("J0310000000888");
+    await page.locator("#customer-tax-number").fill("J0310000000888");
     await page.locator("#customer-phone").fill("2222-8888");
     await page.locator("#customer-email").fill(`e2e.${RUN_ID}@empresa.com.ni`);
     await page.locator("#customer-address").fill("Managua, Carretera a Masaya");
@@ -435,7 +435,7 @@ test.describe("NHILOS — Convenios Comerciales (E2E real: backend + dashboard)"
     // 4. Verificar que aparece en la tabla con tipo Empresa y Sin convenio
     const customerRow = page.locator("tr", { hasText: customerName });
     await expect(customerRow).toBeVisible();
-    await expect(customerRow.getByText("Empresa")).toBeVisible();
+    await expect(customerRow.getByText("Empresa", { exact: true })).toBeVisible();
     await expect(customerRow.getByText("Sin convenio")).toBeVisible();
 
     // 5. Clic en "Crear" convenio desde la fila del cliente en /customers
