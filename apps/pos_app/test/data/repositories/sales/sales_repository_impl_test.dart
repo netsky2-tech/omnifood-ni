@@ -2541,6 +2541,10 @@ void main() {
       // Issue #1132: los ids de las promociones aplicadas no-bearer son
       // también dato de la factura y sobreviven a cualquier reescritura.
       'applied_promotion_ids': 'promo-conv-1,promo-glob-2',
+      // Issue #954: el snapshot LEALTAD es dato de la factura y sobrevive a
+      // cualquier reescritura (void, markAsFailed, applyRemoteVoid).
+      'loyalty_feedback_json':
+          '{"programs":[{"programId":"p1","programType":"spendPoints","unitsEarned":10,"newBalance":120}]}',
     };
 
     late AppDatabase preservationDatabase;
