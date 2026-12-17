@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, Not } from 'typeorm';
@@ -309,9 +310,13 @@ describe('KardexRegularizationService', () => {
       save: jest.fn(async (entity) => entity),
     };
     const txMovementRepo = {
-      findOne: jest.fn(async () => {
+      findOne: jest.fn(async ({ where }: any) => {
         callOrder.push('movement-find');
-        return null;
+        return {
+          id: where.id,
+          tenant_id: 'tenant-test',
+          estadoCosteo: 40,
+        };
       }),
       save: jest.fn(async (entity) => entity),
     };
@@ -360,7 +365,11 @@ describe('KardexRegularizationService', () => {
       save: jest.fn(async (entity) => entity),
     };
     const txMovementRepo = {
-      findOne: jest.fn(async () => null),
+      findOne: jest.fn(async ({ where }: any) => ({
+        id: where.id,
+        tenant_id: 'tenant-test',
+        estadoCosteo: 40,
+      })),
       save: jest.fn(async (entity) => entity),
     };
 
@@ -619,7 +628,11 @@ describe('KardexRegularizationService', () => {
 
     it('persists absent actor fields as absent without fabricating identity or role', async () => {
       correctionRepo.findOne.mockResolvedValue(null);
-      movementRepo.findOne.mockResolvedValue(null);
+      movementRepo.findOne.mockResolvedValue({
+        id: '101',
+        tenant_id: 'tenant-test',
+        estadoCosteo: 40,
+      });
 
       await service.syncCorrections('tenant-test', [{ ...baseCorrection }]);
 
@@ -634,7 +647,11 @@ describe('KardexRegularizationService', () => {
 
     it('records present self-reported actor values exactly as sent', async () => {
       correctionRepo.findOne.mockResolvedValue(null);
-      movementRepo.findOne.mockResolvedValue(null);
+      movementRepo.findOne.mockResolvedValue({
+        id: '101',
+        tenant_id: 'tenant-test',
+        estadoCosteo: 40,
+      });
 
       await service.syncCorrections('tenant-test', [
         {
@@ -649,6 +666,127 @@ describe('KardexRegularizationService', () => {
       expect(saved.authorizedByUserId).toBe('pos-user-7');
       expect(saved.authorizedByRole).toBe('supervisor');
       expect(saved.authorizationMethod).toBe('PIN');
+    });
+  });
+
+  describe('syncCorrections movement visibility policy (issue #490)', () => {
+    const baseCorrection = {
+      id: 'corr-policy-1',
+      insumoId: 'ins-1',
+      originMovementId: '101',
+      triggerMovementId: '102',
+      previousUnitCostNio: 100,
+      recalculatedUnitCostNio: 120,
+      deltaUnitCostNio: 20,
+      totalDeltaCostNio: 200,
+      affectedQuantity: 10,
+      lineageHash: 'hash-policy-1',
+      createdAt: new Date().toISOString(),
+    };
+    const REJECTION_MESSAGE =
+      'Movimiento de origen o disparador no encontrado para regularización.';
+    const visibleMovement = (id: string) => ({
+      id,
+      tenant_id: 'tenant-test',
+      estadoCosteo: 40,
+      unitCostNio: 100,
+    });
+
+    it('rejects nonexistent and foreign-tenant origins with the same non-disclosing result', async () => {
+      correctionRepo.findOne.mockResolvedValue(null);
+      movementRepo.findOne.mockImplementation(
+        async ({ where }: { where: { id: string } }) =>
+          where.id === '101' || where.id === '102'
+            ? visibleMovement(where.id)
+            : null,
+      );
+
+      const missing = await service
+        .syncCorrections('tenant-test', [
+          { ...baseCorrection, originMovementId: '999' },
+        ])
+        .catch((error) => error);
+      const foreign = await service
+        .syncCorrections('tenant-test', [
+          {
+            ...baseCorrection,
+            lineageHash: 'hash-policy-2',
+            originMovementId: '201',
+          },
+        ])
+        .catch((error) => error);
+
+      expect(missing).toBeInstanceOf(NotFoundException);
+      expect(foreign).toBeInstanceOf(NotFoundException);
+      expect(missing.getStatus()).toBe(404);
+      expect(foreign.getStatus()).toBe(404);
+      expect(missing.message).toBe(REJECTION_MESSAGE);
+      expect(foreign.message).toBe(REJECTION_MESSAGE);
+      expect(movementRepo.findOne).toHaveBeenCalledWith({
+        where: { id: '201', tenant_id: 'tenant-test' },
+      });
+      expect(correctionRepo.save).not.toHaveBeenCalled();
+      expect(movementRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects a tenant-invisible trigger movement with the same result', async () => {
+      correctionRepo.findOne.mockResolvedValue(null);
+      movementRepo.findOne.mockImplementation(
+        async ({ where }: { where: { id: string } }) =>
+          where.id === '201' ? null : visibleMovement(where.id),
+      );
+
+      await expect(
+        service.syncCorrections('tenant-test', [
+          { ...baseCorrection, triggerMovementId: '201' },
+        ]),
+      ).rejects.toThrow(REJECTION_MESSAGE);
+      expect(movementRepo.findOne).toHaveBeenCalledWith({
+        where: { id: '201', tenant_id: 'tenant-test' },
+      });
+      expect(correctionRepo.save).not.toHaveBeenCalled();
+      expect(movementRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('propagates the rejection out of the transaction for a mixed batch', async () => {
+      correctionRepo.findOne.mockResolvedValue(null);
+      movementRepo.findOne.mockImplementation(
+        async ({ where }: { where: { id: string } }) =>
+          where.id === '201' ? null : visibleMovement(where.id),
+      );
+
+      await expect(
+        service.syncCorrections('tenant-test', [
+          { ...baseCorrection, lineageHash: 'hash-mixed-1' },
+          {
+            ...baseCorrection,
+            lineageHash: 'hash-mixed-2',
+            originMovementId: '201',
+          },
+        ]),
+      ).rejects.toThrow(REJECTION_MESSAGE);
+
+      expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+      // The second item never applies its transition; rollback of the first
+      // item is proven against real PostgreSQL in the FORCE-RLS e2e spec.
+      expect(movementRepo.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts a duplicate lineage as duplicate without re-validating its movements', async () => {
+      correctionRepo.findOne.mockResolvedValue({ id: 'existing-id' });
+      movementRepo.findOne.mockResolvedValue(null);
+
+      const result = await service.syncCorrections('tenant-test', [
+        {
+          ...baseCorrection,
+          originMovementId: '201',
+          triggerMovementId: '201',
+        },
+      ]);
+
+      expect(result).toEqual({ syncedCount: 0, duplicatesCount: 1 });
+      expect(movementRepo.findOne).not.toHaveBeenCalled();
+      expect(correctionRepo.save).not.toHaveBeenCalled();
     });
   });
 });

@@ -79,7 +79,7 @@
 1 0 src/scripts/seed-soho-catalog.spec.ts
 0 14 test/inventory/catalog-routes.db.e2e-spec.ts
 0 3 test/inventory/count-session-tenant-binding.db.e2e-spec.ts
-0 7 test/inventory/kardex-regularization-tenant-binding.db.e2e-spec.ts
+0 6 test/inventory/kardex-regularization-tenant-binding.db.e2e-spec.ts
 0 16 test/inventory/product-routes.db.e2e-spec.ts
 0 34 test/inventory/product-routes.e2e-spec.ts
 1 0 test/inventory/purchase-routes.e2e-spec.ts
