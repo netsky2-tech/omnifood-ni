@@ -4,6 +4,8 @@ import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { redeemThrottlers } from '../../src/modules/vouchers/security/redeem-throttle.config';
 import { DataSource } from 'typeorm';
 import * as request from 'supertest';
 import { App } from 'supertest/types';
@@ -298,6 +300,10 @@ describe('vouchers engine T2: template CRUD + batch issue (issue #924, real Post
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [
+        // T3 added a throttled route to VouchersController; harnesses
+        // compiling real modules with throttled routes must register the
+        // named throttlers those routes resolve (issue #896 pattern).
+        ThrottlerModule.forRoot(redeemThrottlers()),
         TypeOrmModule.forRoot({
           type: 'postgres',
           ...postgresConnection,

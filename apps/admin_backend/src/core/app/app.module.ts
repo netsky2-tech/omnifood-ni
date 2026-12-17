@@ -5,6 +5,7 @@ import { resolveDatabaseConnection } from '../config/database-connection.config'
 import { ThrottlerModule } from '@nestjs/throttler';
 import { authThrottlers } from '../../modules/identity/security/auth-throttle.config';
 import { reportThrottlers } from '../../modules/sales/security/report-throttle.config';
+import { redeemThrottlers } from '../../modules/vouchers/security/redeem-throttle.config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { IdentityModule } from '../../modules/identity/identity.module';
@@ -275,7 +276,13 @@ export const createTypeOrmOptions = (configService: ConfigService) => ({
     // forRoot calls shadow each other nondeterministically (the login
     // routes resolved the sales report budget and never throttled). Every
     // named throttler (ip, account, tenant-report) registers here once.
-    ThrottlerModule.forRoot([...authThrottlers(), ...reportThrottlers()]),
+    ThrottlerModule.forRoot([
+      ...authThrottlers(),
+      ...reportThrottlers(),
+      // Issue #924 (T3, S16/D8): the named tenant-scoped throttler of
+      // POST /vouchers/redeem, in the SINGLE forRoot of the app.
+      ...redeemThrottlers(),
+    ]),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
