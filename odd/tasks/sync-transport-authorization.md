@@ -255,6 +255,10 @@ Founder decisions, 2026-09-21:
 - [x] Retire the separate `GET /inventory/alerts` surface and remove the POS inbox refresh call that expected an incompatible payload shape.
 - [x] Record upward lifecycle sync as an explicit follow-up outside ST-05.
 
+### Amendment 2026-12-17 (issue #489) — alert cursor superseded by a durable change sequence
+
+The `created_at` cursor decision above is superseded for the `alerts` projection only: `forensic_alerts.change_seq` (sequence assigned on every insert and update) becomes the durable tenant-scoped cursor, `GET /v1/sync/inbound/deltas` gains the optional `alertCursor` query param and always returns the top-level `alertCursor` continuation string, and `currentVersion`/`sinceVersion` behavior for every other delta is unchanged. Legacy requests without `alertCursor` keep the inclusive `created_at` filter and receive `alertCursor: "0"`. Full contract and evidence: `odd/tasks/issue-489-forensic-alert-cursor.md`.
+
 Acceptance criteria:
 - No POS call targets either broken inventory-alert route.
 - Tenant-scoped forensic alerts reach the terminal only through the device-authenticated inbound delta envelope.
