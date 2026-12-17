@@ -385,43 +385,52 @@ async function withIsolatedSchema(
   }
 }
 
-const syncDocument = (
-  overrides: Partial<{
-    id: string;
-    insumoId: string;
-    originMovementId: string;
-    triggerMovementId: string;
-    lineageHash: string;
-    authorizedByUserId: string;
-    authorizedByRole: string;
-    authorizationMethod: string;
-  }> = {},
-) => ({
-  corrections: [
-    {
-      id: overrides.id ?? randomUUID(),
-      insumoId: overrides.insumoId ?? randomUUID(),
-      originMovementId: overrides.originMovementId ?? '101',
-      triggerMovementId: overrides.triggerMovementId ?? '102',
-      previousUnitCostNio: 100,
-      recalculatedUnitCostNio: 120,
-      deltaUnitCostNio: 20,
-      totalDeltaCostNio: 200,
-      affectedQuantity: 10,
-      lineageHash: overrides.lineageHash ?? randomUUID(),
-      createdAt: new Date().toISOString(),
-      ...(overrides.authorizedByUserId !== undefined
-        ? { authorizedByUserId: overrides.authorizedByUserId }
-        : {}),
-      ...(overrides.authorizedByRole !== undefined
-        ? { authorizedByRole: overrides.authorizedByRole }
-        : {}),
-      ...(overrides.authorizationMethod !== undefined
-        ? { authorizationMethod: overrides.authorizationMethod }
-        : {}),
-    },
-  ],
+type SyncItemOverrides = Partial<{
+  id: string;
+  insumoId: string;
+  originMovementId: string;
+  triggerMovementId: string;
+  lineageHash: string;
+  authorizedByUserId: string;
+  authorizedByRole: string;
+  authorizationMethod: string;
+}>;
+
+const syncItem = (overrides: SyncItemOverrides = {}) => ({
+  id: overrides.id ?? randomUUID(),
+  insumoId: overrides.insumoId ?? randomUUID(),
+  originMovementId: overrides.originMovementId ?? '101',
+  triggerMovementId: overrides.triggerMovementId ?? '102',
+  previousUnitCostNio: 100,
+  recalculatedUnitCostNio: 120,
+  deltaUnitCostNio: 20,
+  totalDeltaCostNio: 200,
+  affectedQuantity: 10,
+  lineageHash: overrides.lineageHash ?? randomUUID(),
+  createdAt: new Date().toISOString(),
+  ...(overrides.authorizedByUserId !== undefined
+    ? { authorizedByUserId: overrides.authorizedByUserId }
+    : {}),
+  ...(overrides.authorizedByRole !== undefined
+    ? { authorizedByRole: overrides.authorizedByRole }
+    : {}),
+  ...(overrides.authorizationMethod !== undefined
+    ? { authorizationMethod: overrides.authorizationMethod }
+    : {}),
 });
+
+const syncDocument = (overrides: SyncItemOverrides = {}) => ({
+  corrections: [syncItem(overrides)],
+});
+
+const REJECTION_MESSAGE =
+  'Movimiento de origen o disparador no encontrado para regularización.';
+
+const postSync = (app: INestApplication, deviceToken: string, body: object) =>
+  request(app.getHttpServer() as Parameters<typeof request>[0])
+    .post('/inventory/regularization/sync')
+    .set('Authorization', `Bearer ${deviceToken}`)
+    .send(body);
 
 describe('Kardex regularization sync tenant binding E2E — real PostgreSQL under FORCED RLS', () => {
   const TEST_TIMEOUT_MS = 30000;
@@ -540,33 +549,149 @@ describe('Kardex regularization sync tenant binding E2E — real PostgreSQL unde
     TEST_TIMEOUT_MS,
   );
 
+  // Issue #490 (reject and retry): a missing or tenant-invisible origin is
+  // an invalid correction. The batch fails atomically under the tenant-bound
+  // transaction with one non-disclosing 404: no correction row, no
+  // syncedCount, no movement transition — identical for a nonexistent id, a
+  // foreign-tenant id, and a retry of the rejected document.
   it(
-    'cannot observe or update another tenant\u2019s movement through the device tenant context',
+    'rejects nonexistent and foreign-tenant origins identically and commits nothing under FORCED RLS',
     async () => {
       await withIsolatedSchema(
-        'e2e_reg_sync_isolation',
-        async ({ app, admin, deviceToken, tenantId }) => {
-          // Tenant B's movement id, offered to tenant A's device session.
-          await request(app.getHttpServer())
-            .post('/inventory/regularization/sync')
-            .set('Authorization', `Bearer ${deviceToken}`)
-            .send(syncDocument({ originMovementId: '201' }))
-            .expect(201);
+        'e2e_reg_sync_origin_policy',
+        async ({ app, admin, deviceToken }) => {
+          const foreign = await postSync(
+            app,
+            deviceToken,
+            syncDocument({ originMovementId: '201' }),
+          ).expect(404);
+          const missing = await postSync(
+            app,
+            deviceToken,
+            syncDocument({ originMovementId: '999' }),
+          ).expect(404);
 
-          // Under the tenant-bound RLS context tenant B's movement is
-          // invisible, so its costing state must remain untouched.
-          const other = await admin.query(
-            `SELECT estado_costeo, unit_cost_nio FROM inventory_kardex WHERE id = 201`,
-          );
-          expect(other[0].estado_costeo).toBe(40);
-          expect(Number(other[0].unit_cost_nio)).toBe(100);
+          // Same answer for both: the response never discloses whether the id
+          // does not exist or is owned by another tenant.
+          expect(foreign.body.message).toBe(REJECTION_MESSAGE);
+          expect(missing.body.message).toBe(foreign.body.message);
 
-          // And the correction ledger holds only the device tenant's row.
+          // Retrying the rejected document yields the identical result.
+          const retry = await postSync(
+            app,
+            deviceToken,
+            syncDocument({ originMovementId: '201' }),
+          ).expect(404);
+          expect(retry.body.message).toBe(foreign.body.message);
+
+          // Nothing committed: no correction row, no movement transition for
+          // the tenant's own movement or for the other tenant's invisible one.
           const corrections = await admin.query(
-            `SELECT tenant_id FROM kardex_correction`,
+            `SELECT id FROM kardex_correction`,
           );
+          expect(corrections).toHaveLength(0);
+
+          const movements = await admin.query(
+            `SELECT id, estado_costeo, unit_cost_nio
+             FROM inventory_kardex ORDER BY id`,
+          );
+          const own = movements.find((row) => String(row.id) === '101');
+          expect(own.estado_costeo).toBe(40);
+          expect(Number(own.unit_cost_nio)).toBe(100);
+          const other = movements.find((row) => String(row.id) === '201');
+          expect(other.estado_costeo).toBe(40);
+          expect(Number(other.unit_cost_nio)).toBe(100);
+        },
+      );
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'rejects a tenant-invisible trigger movement under the same visibility policy',
+    async () => {
+      await withIsolatedSchema(
+        'e2e_reg_sync_trigger_policy',
+        async ({ app, admin, deviceToken }) => {
+          const res = await postSync(
+            app,
+            deviceToken,
+            syncDocument({
+              originMovementId: '101',
+              triggerMovementId: '201',
+            }),
+          ).expect(404);
+          expect(res.body.message).toBe(REJECTION_MESSAGE);
+
+          const corrections = await admin.query(
+            `SELECT id FROM kardex_correction`,
+          );
+          expect(corrections).toHaveLength(0);
+
+          const movements = await admin.query(
+            `SELECT id, estado_costeo, unit_cost_nio
+             FROM inventory_kardex ORDER BY id`,
+          );
+          const own = movements.find((row) => String(row.id) === '101');
+          expect(own.estado_costeo).toBe(40);
+          expect(Number(own.unit_cost_nio)).toBe(100);
+          const other = movements.find((row) => String(row.id) === '201');
+          expect(other.estado_costeo).toBe(40);
+          expect(Number(other.unit_cost_nio)).toBe(100);
+        },
+      );
+    },
+    TEST_TIMEOUT_MS,
+  );
+
+  it(
+    'rolls back a mixed batch atomically and succeeds once the unavailable origin is remediated',
+    async () => {
+      await withIsolatedSchema(
+        'e2e_reg_sync_mixed_batch',
+        async ({ app, admin, deviceToken }) => {
+          const valid = syncItem({ lineageHash: 'lineage-valid-1' });
+          const invalid = syncItem({
+            lineageHash: 'lineage-foreign-1',
+            originMovementId: '201',
+          });
+          const mixed = { corrections: [valid, invalid] };
+
+          await postSync(app, deviceToken, mixed).expect(404);
+          // Retry of the rejected batch is identical.
+          await postSync(app, deviceToken, mixed).expect(404);
+
+          // The whole batch rolled back, including the valid item's correction
+          // row and its movement costing transition.
+          let corrections = await admin.query(
+            `SELECT id FROM kardex_correction`,
+          );
+          expect(corrections).toHaveLength(0);
+          let own = await admin.query(
+            `SELECT estado_costeo, unit_cost_nio FROM inventory_kardex WHERE id = 101`,
+          );
+          expect(own[0].estado_costeo).toBe(40);
+          expect(Number(own[0].unit_cost_nio)).toBe(100);
+
+          // The remediated document (visible correction only) succeeds.
+          const res = await postSync(app, deviceToken, {
+            corrections: [valid],
+          }).expect(201);
+          expect(res.body).toEqual({ syncedCount: 1, duplicatesCount: 0 });
+
+          // Retrying the same lineage is a duplicate, not a second transition.
+          const retry = await postSync(app, deviceToken, {
+            corrections: [valid],
+          }).expect(201);
+          expect(retry.body).toEqual({ syncedCount: 0, duplicatesCount: 1 });
+
+          corrections = await admin.query(`SELECT id FROM kardex_correction`);
           expect(corrections).toHaveLength(1);
-          expect(corrections[0].tenant_id).toBe(tenantId);
+          own = await admin.query(
+            `SELECT estado_costeo, unit_cost_nio FROM inventory_kardex WHERE id = 101`,
+          );
+          expect(own[0].estado_costeo).toBe(30);
+          expect(Number(own[0].unit_cost_nio)).toBe(120);
         },
       );
     },

@@ -268,6 +268,26 @@ export class KardexRegularizationService {
           continue;
         }
 
+        // Issue #490 (reject and retry): both movement references must be
+        // visible under this tenant before anything is written. A missing or
+        // foreign-tenant movement is an invalid correction, and the answer is
+        // the same non-disclosing not-found the human approve route returns,
+        // so it never reveals whether another tenant owns the id. Throwing
+        // here rolls back the whole batch: no correction row is committed,
+        // syncedCount is never incremented, and the POS keeps the document
+        // pending until the origin is available or the document is remediated.
+        const origin = await movementRepo.findOne({
+          where: { id: item.originMovementId, tenant_id: tenantId },
+        });
+        const trigger = await movementRepo.findOne({
+          where: { id: item.triggerMovementId, tenant_id: tenantId },
+        });
+        if (!origin || !trigger) {
+          throw new NotFoundException(
+            'Movimiento de origen o disparador no encontrado para regularización.',
+          );
+        }
+
         const entity = correctionRepo.create({
           id: item.id,
           tenant_id: tenantId,
@@ -292,15 +312,11 @@ export class KardexRegularizationService {
 
         await correctionRepo.save(entity);
 
-        // Update movement costing state
-        const movement = await movementRepo.findOne({
-          where: { id: item.originMovementId, tenant_id: tenantId },
-        });
-        if (movement) {
-          movement.estadoCosteo = 30; // REGULARIZED
-          movement.unitCostNio = item.recalculatedUnitCostNio;
-          await movementRepo.save(movement);
-        }
+        // Apply the costing transition the correction claims on the validated
+        // origin movement (same-tenant, visible).
+        origin.estadoCosteo = 30; // REGULARIZED
+        origin.unitCostNio = item.recalculatedUnitCostNio;
+        await movementRepo.save(origin);
 
         syncedCount++;
       }

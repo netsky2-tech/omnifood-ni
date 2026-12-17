@@ -58,12 +58,17 @@ When a retrocalculation delta exceeds C$1,500.00 or belongs to a closed accounti
 - THEN the system SHALL record the authorization metadata in `kardex_corrections` and transition the movement to `30 (REGULARIZED)`
 
 ### Requirement: Outbox Synchronization & Idempotent Ingestion (Batch 6b)
-The POS system MUST dispatch local kardex corrections via `POST /inventory/regularization/sync`. The backend MUST enforce idempotent deduplication by `lineage_hash` and atomically update movement state to `REGULARIZED`.
+The POS system MUST dispatch local kardex corrections via `POST /inventory/regularization/sync`. The backend MUST enforce idempotent deduplication by `lineage_hash`, resolve `originMovementId` and `triggerMovementId` within the authenticated tenant, and atomically update movement state to `REGULARIZED` only when both movements are visible to that tenant.
 
 #### Scenario: Outbox sync pass with duplicate network retry
 - GIVEN a batch of local corrections sent from the POS terminal
 - WHEN the backend processes the batch
 - THEN the backend SHALL ingest new corrections, skip duplicate `lineage_hash` entries, and return `{ syncedCount, duplicatesCount }`
+
+#### Scenario: Correction referencing a missing or another tenant's movement
+- GIVEN a correction whose `originMovementId` or `triggerMovementId` does not exist or belongs to another tenant
+- WHEN the backend processes the batch
+- THEN the backend SHALL reject the whole batch atomically with the same non-disclosing not-found result, commit no correction row, not increment `syncedCount`, and leave the POS document pending for retry
 
 ### Requirement: Multi-Filter Kardex Reporting (Slice 4.3)
 The system MUST provide multi-filter querying across the kardex ledger by transaction type, insumo, warehouse, and date period with pagination, returning unit costs, line valuations, post-movement stock, and lineage traceability.
