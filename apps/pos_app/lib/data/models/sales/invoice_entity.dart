@@ -210,6 +210,19 @@ class InvoiceEntity {
   @ColumnInfo(name: 'loyalty_feedback_json')
   final String? loyaltyFeedbackJson;
 
+  /// Issue #924 (T4/D13): registro LOCAL del vale aplicado a esta venta.
+  /// Columnas aditivas y nullable (migración 92→93): las facturas históricas
+  /// quedan NULL (un hecho fiscal nunca se fabrica). El descuento del vale
+  /// viaja como origen propio «vale» del breakdown por línea y NO entra en
+  /// appliedPromotionCodes/Ids. LOCAL-ONLY: nunca viaja en
+  /// [SalesMapper.toSyncJson].
+  @ColumnInfo(name: 'voucher_code')
+  final String? voucherCode;
+  @ColumnInfo(name: 'voucher_id')
+  final String? voucherId;
+  @ColumnInfo(name: 'voucher_redemption_id')
+  final String? voucherRedemptionId;
+
   InvoiceEntity({
     required this.id,
     required this.number,
@@ -258,5 +271,8 @@ class InvoiceEntity {
     this.appliedPromotionCodes,
     this.appliedPromotionIds,
     this.loyaltyFeedbackJson,
+    this.voucherCode,
+    this.voucherId,
+    this.voucherRedemptionId,
   });
 }

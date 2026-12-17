@@ -2696,6 +2696,27 @@ class CartSummary extends StatelessWidget {
         // Issue #946: cupón abierto (código portador). Se canjea aquí,
         // sin exigir un cliente seleccionado.
         _PromotionCodeEntry(viewModel: viewModel),
+        // Issue #924 (T4/S10/S23/D13): entrada del vale en el resumen del
+        // carrito. Canje online-authoritative: sin conexión la venta
+        // continúa sin el vale (mensaje honesto); el descuento entra como
+        // origen propio «vale» y NO como promoción.
+        _VoucherCodeEntry(viewModel: viewModel),
+        if (viewModel.voucherDiscount > 0)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Vale',
+                style: TextStyle(color: NhilosColors.success),
+              ),
+              Text(
+                '-C\$ ${(viewModel.voucherDiscount).toStringAsFixed(2)}',
+                style: const TextStyle(
+                  color: NhilosColors.success,
+                ),
+              ),
+            ],
+          ),
         if (viewModel.promoDiscounts > 0)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3655,6 +3676,119 @@ class _PromotionCodeEntryState extends State<_PromotionCodeEntry> {
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               ),
             ],
+          ),
+      ],
+    );
+  }
+}
+
+/// Issue #924 (T4/S10/S22/S23/D13): entrada del vale en el resumen del
+/// carrito, junto al campo de código de promoción. El canje es
+/// online-authoritative (D9): sin conexión la venta continúa sin el vale
+/// con un mensaje honesto; el rechazo del backend se muestra verbatim; el
+/// descuento entra como origen propio «vale» — nunca como promoción.
+class _VoucherCodeEntry extends StatefulWidget {
+  const _VoucherCodeEntry({required this.viewModel});
+
+  final SaleViewModel viewModel;
+
+  @override
+  State<_VoucherCodeEntry> createState() => _VoucherCodeEntryState();
+}
+
+class _VoucherCodeEntryState extends State<_VoucherCodeEntry> {
+  final TextEditingController _controller = TextEditingController();
+  bool _isRedeeming = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _apply() async {
+    final code = _controller.text.trim();
+    if (code.isEmpty || _isRedeeming) return;
+    setState(() => _isRedeeming = true);
+    try {
+      final error = await widget.viewModel.applyVoucherCode(code);
+      if (error == null && mounted) {
+        _controller.clear();
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isRedeeming = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final viewModel = widget.viewModel;
+    final colorScheme = Theme.of(context).colorScheme;
+    final voucher = viewModel.appliedVoucher;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (voucher == null)
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('cart_voucher_code_field'),
+                  controller: _controller,
+                  enabled: !_isRedeeming,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    labelText: 'Vale / cupón de evento',
+                    hintText: 'Ej: ABCD-EFGH-JK',
+                  ),
+                  onSubmitted: (_) => _apply(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                key: const Key('cart_apply_voucher_code'),
+                onPressed: _isRedeeming ? null : _apply,
+                child: _isRedeeming
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Canjear vale'),
+              ),
+            ],
+          )
+        else ...[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Vale ${voucher.code}',
+                style: const TextStyle(color: NhilosColors.success),
+              ),
+              IconButton(
+                key: const Key('cart_remove_voucher'),
+                onPressed: viewModel.removeVoucher,
+                icon: const Icon(Icons.undo, size: 18),
+                color: NhilosColors.success,
+                tooltip: 'Quitar vale ${voucher.code}',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              ),
+            ],
+          ),
+        ],
+        if (viewModel.voucherError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              viewModel.voucherError!,
+              key: const Key('cart_voucher_error'),
+              style: TextStyle(color: colorScheme.error, fontSize: 12),
+            ),
           ),
       ],
     );

@@ -143,5 +143,41 @@ void main() {
       expect(totals.manual, 0);
       expect(totals.loyalty, 0);
     });
+
+    // Issue #924 (T4/D13): the voucher discount is its OWN summary category
+    // («vale»), so the on-screen detail stays 1:1 with the cart and the
+    // printed totals when a vale discounts the sale.
+    test('a sale discounted by a vale reports the «vale» category', () {
+      final totals = buildInvoiceDetailSummary(
+        _invoice(total: 100),
+        [
+          _item(
+            unitPrice: 125,
+            total: 100,
+            discountOrigin: const {'vale': 25.0},
+          ),
+        ],
+      );
+
+      expect(totals.vale, 25.0);
+      expect(totals.promotion, 0);
+      expect(totals.manual, 0);
+      expect(totals.loyalty, 0);
+      expect(
+        totals.base - totals.promotion - totals.manual - totals.loyalty -
+            totals.vale,
+        100,
+        reason: '125 gross - 25 vale = 100: the identity holds with the vale',
+      );
+    });
+
+    test('a sale without a vale keeps the vale category at 0', () {
+      final totals = buildInvoiceDetailSummary(
+        _invoice(total: 100),
+        [_item(unitPrice: 100, total: 100)],
+      );
+
+      expect(totals.vale, 0);
+    });
   });
 }

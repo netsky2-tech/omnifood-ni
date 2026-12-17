@@ -42,11 +42,16 @@ void _expectOriginTotalsExact(
   double promotionDiscount = 0.0,
   double manualDiscount = 0.0,
   double loyaltyDiscount = 0.0,
+  double voucherDiscount = 0.0,
 }) {
   final granted = <DiscountOrigin, int>{
     DiscountOrigin.promotion: _centsOf(promotionDiscount),
     DiscountOrigin.manual: _centsOf(manualDiscount),
     DiscountOrigin.loyalty: _centsOf(loyaltyDiscount),
+    // Issue #924 (T4/D13): the local-only «vale» origin. Every call in this
+    // file grants 0, so the pinned totals stay byte-for-byte the same ones
+    // this suite pinned before the fourth origin existed.
+    DiscountOrigin.vale: _centsOf(voucherDiscount),
   };
   for (final origin in DiscountOrigin.values) {
     var originSumCents = 0;
@@ -63,16 +68,20 @@ void _expectOriginTotalsExact(
 
 void main() {
   group('DiscountOrigin.wire literals', () {
-    test('pins wire values to the DB CHECK keys', () {
+    test('pins wire values to the DB CHECK keys (plus the local-only vale)', () {
+      // The three backend CHECK keys (chk_invoice_items_discount_origin_breakdown)
+      // stay pinned; «vale» is the issue #924 LOCAL-ONLY origin — the sync
+      // payload filters it out (pinned by sales_mapper_voucher_fields_test).
       expect(DiscountOrigin.promotion.wire, 'promotion');
       expect(DiscountOrigin.manual.wire, 'manual');
       expect(DiscountOrigin.loyalty.wire, 'loyalty');
+      expect(DiscountOrigin.vale.wire, 'vale');
     });
 
-    test('exposes exactly the three contract origins', () {
+    test('exposes exactly the three backend origins plus the local vale', () {
       expect(
         DiscountOrigin.values.map((o) => o.wire).toList(),
-        ['promotion', 'manual', 'loyalty'],
+        ['promotion', 'manual', 'loyalty', 'vale'],
       );
     });
   });
@@ -310,20 +319,22 @@ void main() {
       }
     });
 
-    test('map key order is promotion, manual, loyalty', () {
+    test('map key order is promotion, manual, loyalty, vale', () {
       final result = allocateDiscountOrigins(
         lineGrosses: [10.00],
-        lineDiscounts: [6.00],
+        lineDiscounts: [7.50],
         lineProductIds: ['A'],
-        promotionDiscount: 2.00,
-        manualDiscount: 2.00,
-        loyaltyDiscount: 2.00,
+        promotionDiscount: 1.50,
+        manualDiscount: 1.50,
+        loyaltyDiscount: 1.50,
+        voucherDiscount: 1.00,
       );
 
       expect(result.single.keys.toList(), [
         DiscountOrigin.promotion,
         DiscountOrigin.manual,
         DiscountOrigin.loyalty,
+        DiscountOrigin.vale,
       ]);
     });
   });

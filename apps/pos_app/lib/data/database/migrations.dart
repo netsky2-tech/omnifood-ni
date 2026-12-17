@@ -3851,6 +3851,58 @@ final migration91_92 = Migration(91, 92, (database) async {
   }
 });
 
+/// Issue #924 (T4/D13): el registro LOCAL del vale en la factura y el outbox
+/// durable de confirmaciones.
+///
+/// - `invoices` gana `voucher_code` / `voucher_id` / `voucher_redemption_id`
+///   (aditivas y nullable: las facturas históricas quedan NULL — un hecho
+///   fiscal nunca se fabrica). LOCAL-ONLY: nunca viajan en el payload de
+///   sync; el backend recibe la confirmación por POST /vouchers/confirm.
+/// - `voucher_confirm_outbox`: cola durable (una fila por factura, índice
+///   único) que reintenta POST /vouchers/confirm tras una caída de red
+///   inmediatamente posterior al commit (idempotente por factura en el
+///   backend). Una venta abortada nunca encola.
+final migration92_93 = Migration(92, 93, (database) async {
+  final columns = await database.rawQuery('PRAGMA table_info(invoices)');
+  // Legacy fixtures pueden preceder la tabla `invoices` completa; onCreate
+  // la crea con todas las columnas. PRAGMA no devuelve filas si falta.
+  if (columns.isNotEmpty) {
+    final existing = columns
+        .map((column) => column['name'] as String?)
+        .whereType<String>()
+        .toSet();
+    for (final column in const [
+      'voucher_code',
+      'voucher_id',
+      'voucher_redemption_id',
+    ]) {
+      if (!existing.contains(column)) {
+        await database.execute(
+          'ALTER TABLE invoices ADD COLUMN $column TEXT NULL',
+        );
+      }
+    }
+  }
+
+  await database.execute('''
+    CREATE TABLE IF NOT EXISTS voucher_confirm_outbox (
+      id TEXT NOT NULL PRIMARY KEY,
+      voucher_id TEXT NOT NULL,
+      voucher_code TEXT,
+      voucher_redemption_id TEXT,
+      invoice_id TEXT NOT NULL,
+      terminal_id TEXT,
+      created_at INTEGER NOT NULL,
+      sync_status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0
+    )
+  ''');
+  await database.execute(
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_voucher_confirm_outbox_invoice '
+    'ON voucher_confirm_outbox (invoice_id)',
+  );
+});
+
 final allMigrations = [
   migration10_11,
   migration11_12,
@@ -3934,6 +3986,7 @@ final allMigrations = [
   migration89_90,
   migration90_91,
   migration91_92,
+  migration92_93,
 ];
 
 /// B2e D-3 — reconciliation of rows invented at 15% by the old fail-open

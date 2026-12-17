@@ -26,6 +26,7 @@ import 'data/daos/local_config_dao.dart';
 import 'data/network/cloud_auth_interceptor.dart';
 import 'data/network/device_sync_auth_interceptor.dart';
 import 'data/network/dio_company_logo_port.dart';
+import 'data/network/dio_voucher_redemption_port.dart';
 import 'data/network/unconfigured_backend_interceptor.dart';
 import 'data/adapters/activation/dio_activation_priming_port.dart';
 import 'package:path_provider/path_provider.dart';
@@ -64,6 +65,7 @@ import 'data/services/local_auth_service.dart';
 import 'data/services/network_connectivity_service.dart';
 import 'data/services/sync_service.dart';
 import 'data/services/terminal_identity_service.dart';
+import 'data/services/vouchers/voucher_confirm_outbox.dart';
 import 'domain/services/entitlements/entitlement_snapshot_service.dart';
 import 'domain/services/licensing/offline_license_service.dart';
 import 'core/di/ota_providers.dart';
@@ -591,6 +593,21 @@ void main() async {
   );
 
   final connectivityService = NetworkConnectivityService(dio);
+  // Issue #924 (T4/D9/D13): the voucher redemption rides the SAME
+  // human-authenticated Dio client the activation flow uses (user JWT;
+  // the tenant context is credential-derived on the backend), and the
+  // durable confirm outbox retries POST /vouchers/confirm after a network
+  // failure right after a sale commits. Drains on connectivity regained
+  // and once at startup.
+  final voucherRedemptionPort = DioVoucherRedemptionPort(dio);
+  final voucherConfirmOutbox = VoucherConfirmOutbox(
+    dao: database.voucherConfirmOutboxDao,
+    port: voucherRedemptionPort,
+    terminalIdResolver: () => deviceId,
+  );
+  voucherConfirmOutbox.start(
+    connectivityStream: connectivityService.onConnectivityChanged,
+  );
   // NOTE: connectivityService.start() fires GET /v1/health. Like background
   // sync, it must stay gated until the terminal is linked (issue #556):
   // started below, alongside syncService.start(), only when linked.
@@ -882,6 +899,9 @@ void main() async {
             syncService: syncService,
             deviceId: deviceId,
             licenseService: offlineLicenseService,
+            voucherPort: voucherRedemptionPort,
+            voucherConfirmOutbox: voucherConfirmOutbox,
+            connectivityService: connectivityService,
           ),
         ),
         ChangeNotifierProvider(
