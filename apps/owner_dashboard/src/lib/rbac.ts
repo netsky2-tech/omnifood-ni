@@ -3,6 +3,7 @@ import type { UserRole } from "@/types";
 
 export type AppAction =
   | "promotions.write"
+  | "vouchers.write"
   | "modifiers.write"
   | "catalog.write"
   | "products.write"
@@ -32,6 +33,9 @@ export type AppAction =
  * - /catalog: OWNER, MANAGER
  * - /products: OWNER, MANAGER
  * - /promotions: OWNER, MANAGER, CASHIER, WAITER (Read-only for staff)
+ * - /vouchers: OWNER, MANAGER, CASHIER (issue #924, D7 — mirrors the backend
+ *   guard stack: reads also open to CASHIER; every write is OWNER/MANAGER via
+ *   vouchers.write, same role split as the backend's @Roles decorators)
  * - /modifiers: OWNER, MANAGER (management screen — pure configuration,
  *   every backend mutation requires OWNER or MANAGER and staff has no
  *   read-only job here, unlike /promotions)
@@ -56,6 +60,7 @@ export const ROUTE_ROLE_PERMISSIONS: Record<string, UserRole[]> = {
   "/catalog": ["OWNER", "MANAGER"],
   "/products": ["OWNER", "MANAGER"],
   "/promotions": ["OWNER", "MANAGER", "CASHIER", "WAITER"],
+  "/vouchers": ["OWNER", "MANAGER", "CASHIER"],
   "/modifiers": ["OWNER", "MANAGER"],
   "/recipes": ["OWNER", "MANAGER"],
   "/users": ["OWNER"],
@@ -70,6 +75,7 @@ export const ROUTE_ROLE_PERMISSIONS: Record<string, UserRole[]> = {
 
 export const ACTION_ROLE_PERMISSIONS: Record<AppAction, UserRole[]> = {
   "promotions.write": ["OWNER", "MANAGER"],
+  "vouchers.write": ["OWNER", "MANAGER"],
   "modifiers.write": ["OWNER", "MANAGER"],
   "catalog.write": ["OWNER", "MANAGER"],
   "products.write": ["OWNER", "MANAGER"],
@@ -115,6 +121,9 @@ export function normalizeRoutePath(path: string): string {
  */
 export const ROUTE_PREMIUM_CAPABILITIES: Record<string, string[]> = {
   "/promotions": ["promotions"],
+  // Issue #924 (D7): vouchers reuse the SAME backend capability as
+  // promotions (@RequireCapability('promotions')) — no new entitlement axis.
+  "/vouchers": ["promotions"],
   "/loyalty": ["loyalty"],
   "/recipes": ["inventory.cooking"],
   "/dish-margins": ["inventory.cooking"],
