@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UnauthorizedException,
   UseGuards,
   UseInterceptors,
@@ -28,6 +29,13 @@ import {
   VoidVoucherDto,
   VoucherRedemptionDescriptorDto,
 } from '../dto/redeem-voucher.dto';
+import {
+  ListVouchersQueryDto,
+  VoucherBatchesQueryDto,
+  VoucherBatchMetricsDto,
+  VoucherListResponseDto,
+  VoucherTransactionDto,
+} from '../dto/list-vouchers.dto';
 import {
   TENANT_VOUCHER_REDEEM_THROTTLER_NAME,
   VOUCHER_REDEEM_PER_TENANT_LIMIT,
@@ -69,6 +77,62 @@ export class VouchersController {
       throw new UnauthorizedException('Tenant context is required');
     }
     return tenantId;
+  }
+
+  // ------------------------------------------------------------------
+  // Dashboard reads (T6: S26/S25) — no writes, RLS-bound queries.
+  // ------------------------------------------------------------------
+
+  /**
+   * GET /vouchers (S26): the "lista de canjes" — issued vouchers with
+   * batch/template/status filters and limit/offset pagination. Reads are
+   * OWNER/MANAGER/CASHIER (D7); the query runs inside the tenant-bound
+   * transaction, so RLS is the last line of defence.
+   */
+  @Get()
+  @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER)
+  async listVouchers(
+    @Query() query: ListVouchersQueryDto,
+    @GetTenantId() tenantId?: string,
+  ): Promise<VoucherListResponseDto> {
+    return this.vouchersService.listVouchers(
+      this.requireTenant(tenantId),
+      query,
+    );
+  }
+
+  /**
+   * GET /vouchers/batches (S26/D2): per-batch metrics (emitidos/canjeados/
+   * vencidos/anulados/reservados) with the derivable campaign prefix.
+   * Declared BEFORE any `:id` route could shadow it.
+   */
+  @Get('batches')
+  @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER)
+  async findBatchMetrics(
+    @Query() query: VoucherBatchesQueryDto,
+    @GetTenantId() tenantId?: string,
+  ): Promise<VoucherBatchMetricsDto[]> {
+    return this.vouchersService.findBatchMetrics(
+      this.requireTenant(tenantId),
+      query.template_id,
+    );
+  }
+
+  /**
+   * GET /vouchers/:id/transactions (S25): the voucher's ledger rows in
+   * chronological order. A voucher that is not the tenant's (or unknown)
+   * is exactly a 404 under RLS.
+   */
+  @Get(':id/transactions')
+  @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER)
+  async findVoucherTransactions(
+    @Param('id') id: string,
+    @GetTenantId() tenantId?: string,
+  ): Promise<VoucherTransactionDto[]> {
+    return this.vouchersService.findVoucherTransactions(
+      this.requireTenant(tenantId),
+      id,
+    );
   }
 
   // ------------------------------------------------------------------
