@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
+import 'package:sqflite/sqflite.dart' as sqflite;
 import '../../domain/repositories/audit_repository.dart';
 import '../../domain/security/ohac_integrity_classifier.dart';
 import '../../domain/security/ohac_observability.dart';
@@ -221,6 +222,18 @@ class SyncService {
   /// from (or absent next to) the current build omits the cursor for one
   /// full re-emit per app release per device.
   static const String _lastInboundSyncBuildKey = 'last_inbound_sync_build';
+
+  /// Issue #489 (D6): durable forensic-alert inbound cursor, stored in
+  /// `local_configs` next to `last_inbound_sync_version`. It is an opaque
+  /// decimal `change_seq` string owned by the backend's alert projection;
+  /// the shared `last_inbound_sync_version` semantics are untouched (S5).
+  static const String _lastForensicAlertCursorKey = 'last_forensic_alert_cursor';
+
+  /// Issue #489 (D4): the wire `alertCursor` is a decimal string matching
+  /// `^\d{1,19}$`. Anything else (including a present-but-malformed value
+  /// from a newer backend) is ignored and the stored cursor is left
+  /// unchanged, exactly like an older backend that omits the key.
+  static final RegExp _alertCursorPattern = RegExp(r'^\d{1,19}$');
   final SyncRole _role;
   final AppDatabase? _database;
   final NetworkConnectivityService? _connectivityService;
@@ -4217,11 +4230,25 @@ class SyncService {
           readableBuild.isNotEmpty &&
           storedBuild != readableBuild;
 
+      // Issue #489 (D6): the forensic-alert cursor rides as its own query
+      // parameter and is sent ONLY when a stored cursor exists. Rollout is
+      // backend-first: an old backend whitelists only its own params
+      // (forbidNonWhitelisted) and would reject the unknown `alertCursor`,
+      // so a device without a stored cursor keeps talking legacy mode.
+      // Unlike `sinceVersion`, the alert cursor is independent of the
+      // build-reset logic: a fresh build replays alert rows losslessly
+      // because alert application is insert-if-absent (S3).
+      final storedAlertCursorConfig = await _database!.localConfigDao
+          .getConfigByKey(_lastForensicAlertCursorKey);
+      final storedAlertCursor = storedAlertCursorConfig?.value.trim();
+
       final queryParams = <String, dynamic>{
         if (sinceVersion != null &&
             sinceVersion.trim().isNotEmpty &&
             !buildChanged)
           'sinceVersion': sinceVersion.trim(),
+        if (storedAlertCursor != null && storedAlertCursor.isNotEmpty)
+          'alertCursor': storedAlertCursor,
         'terminalId': _auditRepository.deviceId,
       };
 
@@ -4856,100 +4883,138 @@ class SyncService {
         // comes only from the backend's `resolvedAt` (derived status) and
         // `actorRole` (mapped to the terminal's actor label); anything the
         // backend does not carry is not fabricated.
+        //
+        // Issue #489 (S8/D6): the whole alert step runs inside ONE SQLite
+        // transaction together with the new `alertCursor` persistence. The
+        // cursor becomes durable only when alert application succeeded; if
+        // any row fails mid-way the transaction rolls back and NOTHING from
+        // this step is persisted, so the next pull replays the same alert
+        // window instead of skipping past an unapplied row (S3). A response
+        // without a top-level `alertCursor` (older backend) leaves the
+        // stored cursor unchanged. Non-alert delta writes above keep their
+        // existing non-transactional behavior (S5).
         final rawAlerts = rawDeltas['alerts'] as List<dynamic>? ?? const [];
         var alertsCount = 0;
-        for (final row in rawAlerts) {
-          if (row is! Map) continue;
-          final map = Map<String, dynamic>.from(row);
-          final id = map['id']?.toString();
-          final alertType = map['alertType']?.toString();
-          final severity = map['severity']?.toString();
-          final message = map['message']?.toString();
-          final createdAt = map['createdAt'] != null
-              ? DateTime.tryParse(map['createdAt'].toString())
-              : null;
-
-          // Strict parsing: a row without its identity, type, severity,
-          // message, or cursor timestamp is skipped, never defaulted.
-          if (id == null ||
-              id.isEmpty ||
-              alertType == null ||
-              alertType.isEmpty ||
-              severity == null ||
-              severity.isEmpty ||
-              message == null ||
-              createdAt == null) {
-            developer.log(
-              '[SYNC_ALERTS] skipped malformed cloud alert row (id=$id)',
-              name: 'SyncService',
-            );
-            continue;
-          }
-
-          final resolvedRaw = map['resolvedAt'];
-          final hasResolvedRaw = resolvedRaw != null;
-          final resolvedAt = hasResolvedRaw
-              ? DateTime.tryParse(resolvedRaw.toString())
-              : null;
-          // A non-null but unparsable resolvedAt is malformed, never a
-          // downgrade to "active": skipping the row keeps the terminal from
-          // recording a lifecycle state the cloud did not state.
-          if (hasResolvedRaw && resolvedAt == null) {
-            developer.log(
-              '[SYNC_ALERTS] skipped cloud alert row with unparsable resolvedAt (id=$id)',
-              name: 'SyncService',
-            );
-            continue;
-          }
-          final actorRole = map['actorRole']?.toString();
-
-          // The existing DAO insert-if-absent statement cannot carry the
-          // actor label without Floor codegen, so the projection runs one
-          // parameterized INSERT OR IGNORE directly: a cloud row is written
-          // only when its id is absent, never overwriting terminal-local
-          // lifecycle state. `is_synced = 1` because nothing is uploaded.
-          await _database!.database.execute(
-            'INSERT OR IGNORE INTO forensic_alerts '
-            '(id, alert_type, severity, message, created_at, status, '
-            'actor_label, is_synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [
-              id,
-              alertType,
-              severity,
-              message,
-              createdAt.toIso8601String(),
-              resolvedAt != null ? 'resolved' : 'active',
-              actorRole,
-              1,
-            ],
+        final newAlertCursor = _parseAlertCursor(data['alertCursor']);
+        if (data['alertCursor'] != null && newAlertCursor == null) {
+          developer.log(
+            '[SYNC_ALERTS] ignored malformed response alertCursor '
+            '(raw=${data['alertCursor']})',
+            name: 'SyncService',
           );
-          // alertsCount must report rows actually inserted, not rows
-          // received. rawInsert cannot be used here: its ignored-insert
-          // result diverges per platform (sqflite_common_ffi returns null,
-          // iOS FMDB returns a stale lastInsertRowid), while execute() has
-          // no result. SQLite's changes() is exact and platform-independent,
-          // and sqflite serializes every operation on the same database
-          // through one queue, so no other statement can run between the
-          // INSERT and this read.
-          final changedRows = await _database!.database
-              .rawQuery('SELECT changes() AS changed');
-          final inserted =
-              (changedRows.first['changed'] as int? ?? 0) > 0;
-          if (inserted) {
-            alertsCount++;
+        }
+        await (_database!.database as sqflite.Database).transaction((txn) async {
+          for (final row in rawAlerts) {
+            if (row is! Map) continue;
+            final map = Map<String, dynamic>.from(row);
+            final id = map['id']?.toString();
+            final alertType = map['alertType']?.toString();
+            final severity = map['severity']?.toString();
+            final message = map['message']?.toString();
+            final createdAt = map['createdAt'] != null
+                ? DateTime.tryParse(map['createdAt'].toString())
+                : null;
+
+            // Strict parsing: a row without its identity, type, severity,
+            // message, or cursor timestamp is skipped, never defaulted.
+            if (id == null ||
+                id.isEmpty ||
+                alertType == null ||
+                alertType.isEmpty ||
+                severity == null ||
+                severity.isEmpty ||
+                message == null ||
+                createdAt == null) {
+              developer.log(
+                '[SYNC_ALERTS] skipped malformed cloud alert row (id=$id)',
+                name: 'SyncService',
+              );
+              continue;
+            }
+
+            final resolvedRaw = map['resolvedAt'];
+            final hasResolvedRaw = resolvedRaw != null;
+            final resolvedAt = hasResolvedRaw
+                ? DateTime.tryParse(resolvedRaw.toString())
+                : null;
+            // A non-null but unparsable resolvedAt is malformed, never a
+            // downgrade to "active": skipping the row keeps the terminal from
+            // recording a lifecycle state the cloud did not state.
+            if (hasResolvedRaw && resolvedAt == null) {
+              developer.log(
+                '[SYNC_ALERTS] skipped cloud alert row with unparsable resolvedAt (id=$id)',
+                name: 'SyncService',
+              );
+              continue;
+            }
+            final actorRole = map['actorRole']?.toString();
+
+            // The existing DAO insert-if-absent statement cannot carry the
+            // actor label without Floor codegen, so the projection runs one
+            // parameterized INSERT OR IGNORE directly on the transaction
+            // executor: a cloud row is written only when its id is absent,
+            // never overwriting terminal-local lifecycle state.
+            // `is_synced = 1` because nothing is uploaded.
+            await txn.execute(
+              'INSERT OR IGNORE INTO forensic_alerts '
+              '(id, alert_type, severity, message, created_at, status, '
+              'actor_label, is_synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+              [
+                id,
+                alertType,
+                severity,
+                message,
+                createdAt.toIso8601String(),
+                resolvedAt != null ? 'resolved' : 'active',
+                actorRole,
+                1,
+              ],
+            );
+            // alertsCount must report rows actually inserted, not rows
+            // received. rawInsert cannot be used here: its ignored-insert
+            // result diverges per platform (sqflite_common_ffi returns null,
+            // iOS FMDB returns a stale lastInsertRowid), while execute() has
+            // no result. SQLite's changes() is exact and platform-independent,
+            // and sqflite serializes every operation of the same transaction
+            // through one queue, so no other statement can run between the
+            // INSERT and this read.
+            final changedRows = await txn.rawQuery(
+              'SELECT changes() AS changed',
+            );
+            final inserted = (changedRows.first['changed'] as int? ?? 0) > 0;
+            if (inserted) {
+              alertsCount++;
+            }
+
+            // Issue #936: If the cloud resolved an alert, update active local state
+            // so terminal rejection alerts unblock audit synchronization.
+            // The promotion guard keeps the local row's lifecycle one-way:
+            // only `active` rows are promoted, so a locally
+            // acknowledged/resolved row (terminal-local state that outlives
+            // any replay, S3) is never demoted nor overwritten.
+            if (resolvedAt != null) {
+              await txn.execute(
+                "UPDATE forensic_alerts SET status = 'resolved' "
+                "WHERE (id = ? OR (alert_type = 'AUDIT_BACKEND_TERMINAL_REJECTION' AND ? = 'AUDIT_BACKEND_TERMINAL_REJECTION')) "
+                "AND status = 'active'",
+                [id, alertType],
+              );
+            }
           }
 
-          // Issue #936: If the cloud resolved an alert, update active local state
-          // so terminal rejection alerts unblock audit synchronization.
-          if (resolvedAt != null) {
-            await _database!.database.execute(
-              "UPDATE forensic_alerts SET status = 'resolved' "
-              "WHERE (id = ? OR (alert_type = 'AUDIT_BACKEND_TERMINAL_REJECTION' AND ? = 'AUDIT_BACKEND_TERMINAL_REJECTION')) "
-              "AND status = 'active'",
-              [id, alertType],
+          // D4/D6: persist the returned cursor INSIDE the same transaction.
+          // Legacy-mode responses (older backend) carry `alertCursor: "0"`:
+          // storing it is correct because the next cursor pull replays the
+          // tenant's alert history once, losslessly, through the same
+          // insert-if-absent and lifecycle guards above.
+          if (newAlertCursor != null) {
+            await txn.execute(
+              'INSERT OR REPLACE INTO local_configs (`key`, `value`) '
+              'VALUES (?, ?)',
+              [_lastForensicAlertCursorKey, newAlertCursor],
             );
           }
-        }
+        });
 
         // 5c. Loyalty programs & rewards (slice 5d, finding M1). Each
         // program row carries its FULL reward closure from the backend; the
@@ -5761,6 +5826,17 @@ class SyncService {
       rethrow;
     }
     return null;
+  }
+
+  /// Issue #489 (D4): parse the response's top-level `alertCursor`. The
+  /// wire contract is a decimal string matching `^\d{1,19}$`; a value in
+  /// any other shape (older backend omits the key, or a malformed value)
+  /// yields null and the stored cursor stays untouched.
+  static String? _parseAlertCursor(Object? raw) {
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    return _alertCursorPattern.hasMatch(trimmed) ? trimmed : null;
   }
 
   /// Issue #899 (S5, T3 — review R3-001 correction): defense in depth — the

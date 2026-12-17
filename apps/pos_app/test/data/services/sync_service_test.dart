@@ -4598,6 +4598,433 @@ void main() {
       },
     );
 
+    group('Issue #489 forensic alert cursor (D6, S3/S8/S9)', () {
+      // Captures the query parameters of every /v1/sync/inbound/deltas GET
+      // and answers with the response the holding closure currently returns,
+      // so a test can mutate the backend between pulls.
+      (Dio, List<Map<String, String?>>) capturingDioFor(
+        Map<String, Object?> Function() nextResponse,
+      ) {
+        final captured = <Map<String, String?>>[];
+        final testDio = Dio();
+        testDio.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              if (options.path == '/v1/sync/inbound/deltas') {
+                captured.add(
+                  Map<String, String?>.from(
+                    options.queryParameters.map(
+                      (key, value) => MapEntry(key, value?.toString()),
+                    ),
+                  ),
+                );
+                handler.resolve(
+                  Response<dynamic>(
+                    data: nextResponse(),
+                    statusCode: 200,
+                    requestOptions: options,
+                  ),
+                );
+                return;
+              }
+              handler.resolve(
+                Response<dynamic>(
+                  data: {'ok': true},
+                  statusCode: 200,
+                  requestOptions: options,
+                ),
+              );
+            },
+          ),
+        );
+        return (testDio, captured);
+      }
+
+      Map<String, Object?> alertResponse(
+        String alertCursor,
+        List<Map<String, Object?>> alerts, {
+        int currentVersion = 1787745600000,
+      }) =>
+          {
+            'status': 'success',
+            'serverTime': '2026-09-02T12:00:00.000Z',
+            'currentVersion': currentVersion,
+            'alertCursor': alertCursor,
+            'deltas': {'alerts': alerts},
+          };
+
+      Map<String, Object?> alertRow(
+        String id, {
+        String alertType = 'LOW_STOCK',
+        String severity = 'high',
+        String message = 'Stock bajo.',
+        String? actorRole,
+        Object? resolvedAt,
+        String createdAt = '2026-09-01T10:00:00.000Z',
+      }) =>
+          {
+            'id': id,
+            'alertType': alertType,
+            'severity': severity,
+            'message': message,
+            'actorRole': actorRole,
+            'resolvedAt': resolvedAt,
+            'createdAt': createdAt,
+          };
+
+      SyncService serviceWith(AppDatabase database, Dio testDio) => SyncService(
+            mockAuditRepository,
+            mockSalesRepository,
+            mockInventoryRepository,
+            testDio,
+            database: database,
+          );
+
+      test(
+        'stores the returned alertCursor and sends it as a query param on '
+        'the next pull, without touching last_inbound_sync_version',
+        () async {
+          final database = await $FloorAppDatabase
+              .inMemoryDatabaseBuilder()
+              .build();
+
+          try {
+            var response = alertResponse('1042', [
+              alertRow('alert-1'),
+            ]);
+            final (testDio, captured) = capturingDioFor(() => response);
+            final syncServiceWithDb = serviceWith(database, testDio);
+
+            // Rollout order backend-first (D6): a device with no stored
+            // cursor still talks legacy mode — no alertCursor param.
+            final first = await syncServiceWithDb.pullInboundDeltas();
+            expect(first, isNotNull);
+            expect(captured, hasLength(1));
+            expect(captured.single.containsKey('alertCursor'), isFalse);
+
+            final stored = await database.localConfigDao
+                .getConfigByKey('last_forensic_alert_cursor');
+            expect(stored?.value, '1042');
+
+            // S5: the shared inbound cursor semantics are untouched.
+            final version = await database.localConfigDao
+                .getConfigByKey('last_inbound_sync_version');
+            expect(version?.value, '1787745600000');
+
+            // Next pull carries the stored cursor as alertCursor.
+            response = alertResponse('1042', const [],
+                currentVersion: 1787745600001);
+            final second = await syncServiceWithDb.pullInboundDeltas();
+            expect(captured, hasLength(2));
+            expect(captured[1]['alertCursor'], '1042');
+            expect(second!.alertsCount, 0);
+          } finally {
+            await database.close();
+          }
+        },
+      );
+
+      test(
+        'applies every alert sharing the same timestamp (S9)',
+        () async {
+          final database = await $FloorAppDatabase
+              .inMemoryDatabaseBuilder()
+              .build();
+
+          try {
+            final (testDio, captured) = capturingDioFor(
+              () => alertResponse('1043', [
+                alertRow('alert-same-a', createdAt: '2026-09-01T10:00:00.000Z'),
+                alertRow('alert-same-b', createdAt: '2026-09-01T10:00:00.000Z'),
+              ]),
+            );
+            final syncServiceWithDb = serviceWith(database, testDio);
+
+            final result = await syncServiceWithDb.pullInboundDeltas();
+            expect(result!.alertsCount, 2);
+
+            final byId = {
+              for (final alert
+                  in await database.forensicAlertDao.findAllAlerts())
+                alert.id: alert,
+            };
+            expect(
+              byId.keys.toList(),
+              containsAllInOrder(['alert-same-a', 'alert-same-b']),
+            );
+            expect(byId['alert-same-a']!.createdAt,
+                '2026-09-01T10:00:00.000Z');
+            expect(byId['alert-same-b']!.createdAt,
+                '2026-09-01T10:00:00.000Z');
+            // Rows sharing a timestamp get distinct cursor positions, so
+            // the returned cursor is still stored.
+            expect(captured, hasLength(1));
+            expect(
+              (await database.localConfigDao
+                      .getConfigByKey('last_forensic_alert_cursor'))
+                  ?.value,
+              '1043',
+            );
+          } finally {
+            await database.close();
+          }
+        },
+      );
+
+      test(
+        'retry/restart with the returned cursor is idempotent and never '
+        'overwrites terminal-local lifecycle state (S3/S9)',
+        () async {
+          final database = await $FloorAppDatabase
+              .inMemoryDatabaseBuilder()
+              .build();
+
+          try {
+            // Terminal-local lifecycle state that any replay must respect.
+            await database.forensicAlertDao.upsertAlert(
+              ForensicAlertEntity(
+                id: 'alert-acked',
+                alertType: 'COUNT_VARIANCE',
+                severity: 'high',
+                message: 'Mensaje original.',
+                createdAt: '2026-09-01T09:00:00.000Z',
+                status: 'acknowledged',
+                note: 'Revisado por gerente',
+                actorLabel: 'local-manager',
+                actedAt: '2026-09-01T09:05:00.000Z',
+              ),
+            );
+            await database.forensicAlertDao.upsertAlert(
+              ForensicAlertEntity(
+                id: 'alert-local-resolved',
+                alertType: 'COUNT_VARIANCE',
+                severity: 'medium',
+                message: 'Cerrado localmente.',
+                createdAt: '2026-09-01T09:10:00.000Z',
+                status: 'resolved',
+                note: 'Cerrado local',
+                actorLabel: 'local-manager',
+                actedAt: '2026-09-01T09:15:00.000Z',
+              ),
+            );
+
+            responseWithReplay() => alertResponse('1044', [
+                  alertRow(
+                    'alert-acked',
+                    alertType: 'COUNT_VARIANCE',
+                    message: 'Mensaje actualizado de nube.',
+                    createdAt: '2026-09-01T09:00:00.000Z',
+                  ),
+                  alertRow(
+                    'alert-local-resolved',
+                    alertType: 'COUNT_VARIANCE',
+                    severity: 'medium',
+                    message: 'Cerrado localmente.',
+                    resolvedAt: '2026-09-02T12:00:00.000Z',
+                    createdAt: '2026-09-01T09:10:00.000Z',
+                  ),
+                  alertRow('alert-fresh'),
+                ]);
+            final (testDio, captured) =
+                capturingDioFor(responseWithReplay);
+            final syncServiceWithDb = serviceWith(database, testDio);
+
+            final first = await syncServiceWithDb.pullInboundDeltas();
+            // Only alert-fresh is genuinely new.
+            expect(first!.alertsCount, 1);
+            expect(
+              (await database.localConfigDao
+                      .getConfigByKey('last_forensic_alert_cursor'))
+                  ?.value,
+              '1044',
+            );
+
+            // Restart/retry: the same backend window replays with the same
+            // (echoed) cursor; nothing new is inserted and lifecycle state
+            // survives unchanged.
+            final second = await syncServiceWithDb.pullInboundDeltas();
+            expect(captured, hasLength(2));
+            expect(captured[1]['alertCursor'], '1044');
+            expect(second!.alertsCount, 0);
+
+            final byId = {
+              for (final alert
+                  in await database.forensicAlertDao.findAllAlerts())
+                alert.id: alert,
+            };
+            final acked = byId['alert-acked']!;
+            expect(acked.status, 'acknowledged');
+            expect(acked.note, 'Revisado por gerente');
+            expect(acked.actorLabel, 'local-manager');
+            expect(acked.actedAt, '2026-09-01T09:05:00.000Z');
+            expect(acked.message, 'Mensaje original.');
+
+            // Only active→resolved promotion is allowed; a locally resolved
+            // row is neither demoted nor rewritten.
+            final localResolved = byId['alert-local-resolved']!;
+            expect(localResolved.status, 'resolved');
+            expect(localResolved.note, 'Cerrado local');
+            expect(localResolved.actorLabel, 'local-manager');
+            expect(localResolved.actedAt, '2026-09-01T09:15:00.000Z');
+          } finally {
+            await database.close();
+          }
+        },
+      );
+
+      test(
+        'inserts a backfilled alert whose createdAt predates the shared '
+        'inbound cursor (S4/S9)',
+        () async {
+          final database = await $FloorAppDatabase
+              .inMemoryDatabaseBuilder()
+              .build();
+
+          try {
+            // The shared watermark is well past both alert timestamps.
+            await database.localConfigDao.saveConfig(
+              LocalConfigEntity(
+                key: 'last_inbound_sync_version',
+                value: '1787745600000',
+              ),
+            );
+
+            final (testDio, captured) = capturingDioFor(() => alertResponse(
+                  '1050',
+                  [
+                    alertRow(
+                      'alert-new',
+                      createdAt: '2026-09-01T10:00:00.000Z',
+                    ),
+                    alertRow(
+                      'alert-backfilled',
+                      createdAt: '2026-09-01T08:00:00.000Z',
+                    ),
+                  ],
+                  currentVersion: 1787745600000,
+                ));
+            final syncServiceWithDb = serviceWith(database, testDio);
+
+            final result = await syncServiceWithDb.pullInboundDeltas();
+            // Dedup is by identity, never by created_at: the backfilled row
+            // with the older timestamp is still inserted.
+            expect(result!.alertsCount, 2);
+            final byId = {
+              for (final alert
+                  in await database.forensicAlertDao.findAllAlerts())
+                alert.id: alert,
+            };
+            expect(byId['alert-backfilled']!.createdAt,
+                '2026-09-01T08:00:00.000Z');
+            expect(
+              (await database.localConfigDao
+                      .getConfigByKey('last_forensic_alert_cursor'))
+                  ?.value,
+              '1050',
+            );
+            expect(captured, hasLength(1));
+          } finally {
+            await database.close();
+          }
+        },
+      );
+
+      test(
+        'does NOT persist the alert cursor when alert application fails '
+        'mid-way (S8 atomicity)',
+        () async {
+          final database = await $FloorAppDatabase
+              .inMemoryDatabaseBuilder()
+              .build();
+
+          try {
+            // A real SQLite failure injected mid-window: any row with this
+            // id aborts its INSERT, so the whole alert transaction must
+            // roll back — the good row and the cursor included.
+            await database.database.execute(
+              "CREATE TRIGGER fail_alert_boom BEFORE INSERT ON forensic_alerts "
+              "WHEN NEW.id = 'alert-boom' BEGIN SELECT RAISE(ABORT, 'boom'); END;",
+            );
+
+            final (testDio, captured) = capturingDioFor(
+              () => alertResponse('1055', [
+                alertRow('alert-ok'),
+                alertRow('alert-boom'),
+              ]),
+            );
+            final syncServiceWithDb = serviceWith(database, testDio);
+
+            await expectLater(
+              syncServiceWithDb.pullInboundDeltas(),
+              throwsA(anything),
+            );
+
+            // Nothing from the alert step survived the rollback.
+            expect(await database.forensicAlertDao.findAllAlerts(), isEmpty);
+            expect(
+              await database.localConfigDao
+                  .getConfigByKey('last_forensic_alert_cursor'),
+              isNull,
+            );
+            expect(captured, hasLength(1));
+          } finally {
+            await database.close();
+          }
+        },
+      );
+
+      test(
+        'a response without alertCursor (older backend) leaves the stored '
+        'cursor unchanged; malformed cursors are ignored too',
+        () async {
+          final database = await $FloorAppDatabase
+              .inMemoryDatabaseBuilder()
+              .build();
+
+          try {
+            await database.localConfigDao.saveConfig(
+              LocalConfigEntity(
+                key: 'last_forensic_alert_cursor',
+                value: '7',
+              ),
+            );
+
+            var response = <String, Object?>{
+              'status': 'success',
+              'serverTime': '2026-09-02T12:00:00.000Z',
+              'currentVersion': 1787745600001,
+              'deltas': {'alerts': <dynamic>[]},
+            };
+            final (testDio, captured) = capturingDioFor(() => response);
+            final syncServiceWithDb = serviceWith(database, testDio);
+
+            // Older backend: no alertCursor in the response.
+            final first = await syncServiceWithDb.pullInboundDeltas();
+            expect(captured.single['alertCursor'], '7');
+            expect(first, isNotNull);
+            expect(
+              (await database.localConfigDao
+                      .getConfigByKey('last_forensic_alert_cursor'))
+                  ?.value,
+              '7',
+            );
+
+            // Malformed cursor in a newer response: ignored, cursor kept.
+            response = alertResponse('not-digits', const []);
+            await syncServiceWithDb.pullInboundDeltas();
+            expect(
+              (await database.localConfigDao
+                      .getConfigByKey('last_forensic_alert_cursor'))
+                  ?.value,
+              '7',
+            );
+          } finally {
+            await database.close();
+          }
+        },
+      );
+    });
+
     group('OHAC pull negotiation (design §11.5 decision 30)', () {
       test(
         'omits every negotiation parameter when the version read throws '
