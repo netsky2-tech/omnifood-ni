@@ -435,7 +435,7 @@ void main() {
       expect(find.text('Persona'), findsOneWidget);
       expect(find.text('Empresa'), findsOneWidget);
       expect(
-        find.text('Empresa: no acumula puntos de lealtad.'),
+        find.text('Empresa: no acumula ni redime puntos de lealtad.'),
         findsOneWidget,
       );
     });

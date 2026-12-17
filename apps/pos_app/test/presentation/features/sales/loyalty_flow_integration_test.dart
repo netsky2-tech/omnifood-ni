@@ -217,5 +217,64 @@ void main() {
       final updatedCust = await database.customerDao.getCustomerById('c-ana');
       expect(updatedCust?.pointsBalance, equals(119.0));
     });
+
+    test('rechaza redención de puntos para cliente EMPRESA (#952)', () {
+      const customer = Customer(
+        id: 'c-empresa',
+        name: 'Empresa Convenio',
+        pointsBalance: 250.0,
+        customerType: 'EMPRESA',
+      );
+
+      viewModel.addToCart(pBurger); // 200 NIO
+      viewModel.selectCustomer(customer);
+
+      final res = viewModel.applyLoyaltyPoints(100.0);
+      expect(res.isValid, isFalse);
+      expect(res.errorMessage, contains('empresa'));
+      expect(viewModel.pointsToRedeem, equals(0.0));
+      expect(viewModel.loyaltyDiscount, equals(0.0));
+    });
+
+    test('processSale no redime ni acumula puntos para cliente EMPRESA (#952)', () async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await database.customerDao.saveCustomer(
+        CustomerEntity(
+          id: 'c-empresa',
+          name: 'Empresa Convenio',
+          taxId: 'J0310000000888',
+          phone: '22228888',
+          email: 'empresa@convenio.ni',
+          address: 'Managua',
+          customerType: 'EMPRESA',
+          pointsBalance: 200.0,
+          isActive: true,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      const customer = Customer(
+        id: 'c-empresa',
+        name: 'Empresa Convenio',
+        pointsBalance: 200.0,
+        customerType: 'EMPRESA',
+      );
+
+      viewModel.addToCart(pBurger); // 200 NIO
+      viewModel.selectCustomer(customer);
+      // Even an attempted redemption must not reach the ledger.
+      viewModel.applyLoyaltyPoints(100.0);
+
+      await viewModel.processSale([PaymentMethod.cash]);
+
+      expect(salesRepo.lastSavedInvoice?.subtotal, equals(200.0));
+      final transactions = await database.customerPointTransactionDao
+          .getTransactionsByCustomer('c-empresa');
+      expect(transactions, isEmpty);
+      final updatedCust =
+          await database.customerDao.getCustomerById('c-empresa');
+      expect(updatedCust?.pointsBalance, equals(200.0));
+    });
   });
 }

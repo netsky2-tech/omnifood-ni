@@ -1852,6 +1852,88 @@ void main() {
           reason: 'the ticket context still rides the row');
     });
   });
+
+  // Issue #952: corporate customers (EMPRESA) neither earn nor redeem
+  // loyalty points; explicit PERSONA keeps both paths.
+  group('EMPRESA gating (#952)', () {
+    void arrangeLoyaltyCatalog() {
+      when(
+        mockProgramDao.getActivePrograms(tenantId),
+      ).thenAnswer((_) async => [testProgramEntity]);
+      when(
+        mockRewardDao.getActiveRewards(tenantId),
+      ).thenAnswer((_) async => [testRewardEntity]);
+    }
+
+    test('selectReward refuses EMPRESA with message and no state mutation',
+        () async {
+      arrangeLoyaltyCatalog();
+      const empresa = Customer(
+        id: customerId,
+        name: 'Empresa Convenio',
+        pointsBalance: 15.0,
+        isActive: true,
+        customerCode: 'DEF456ABC123',
+        customerType: 'EMPRESA',
+      );
+      final vm = buildSaleViewModel(
+        salesRepository: mockSalesRepo,
+        inventoryRepository: mockInventoryRepo,
+        authRepository: mockAuthRepo,
+        database: mockDb,
+        deviceId: 'probe-952',
+      );
+
+      await vm.selectCustomer(empresa);
+      expect(vm.currentEvaluation, isNotNull);
+      expect(vm.currentEvaluation!.hasAnyEligibleReward, isTrue);
+
+      vm.selectReward(rewardId);
+
+      expect(vm.errorMessage, contains('empresa'));
+      expect(vm.selectedReward, isNull);
+      expect(vm.loyaltyDiscount, 0.0);
+      expect(vm.pointsToRedeem, 0.0);
+      verifyNever(mockRewardInteraction.selectReward(any, any));
+    });
+
+    test('explicit PERSONA applyLoyaltyPoints and selectReward still work',
+        () async {
+      arrangeLoyaltyCatalog();
+      const persona = Customer(
+        id: customerId,
+        name: 'Persona Retail',
+        pointsBalance: 15.0,
+        isActive: true,
+        customerCode: 'DEF456ABC123',
+        customerType: 'PERSONA',
+      );
+      final vm = buildSaleViewModel(
+        salesRepository: mockSalesRepo,
+        inventoryRepository: mockInventoryRepo,
+        authRepository: mockAuthRepo,
+        database: mockDb,
+        deviceId: 'probe-952-persona',
+      );
+      vm.addToCart(const Product(
+        id: 'prod-1',
+        name: 'Smash Burger',
+        uom: 'UN',
+        stock: 100,
+        averageCost: 60.0,
+        sellPrice: 120.0,
+        category: 'Food',
+      ));
+
+      await vm.selectCustomer(persona);
+
+      expect(vm.applyLoyaltyPoints(10.0).isValid, isTrue);
+      expect(vm.pointsToRedeem, 10.0);
+      vm.clearLoyaltyPoints();
+      vm.selectReward(rewardId);
+      expect(vm.selectedReward, isNotNull);
+    });
+  });
 }
 
 // Helper extension to convert domain model for test assertions
