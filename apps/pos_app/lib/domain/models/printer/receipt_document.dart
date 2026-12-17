@@ -315,6 +315,22 @@ class ReceiptDocument {
   /// banner. Defaults to true so every existing sale path stays byte-identical.
   final bool isFiscalDocument;
 
+  /// Issue #924 (T5/S11/S24): content facts of the NON-FISCAL complementary
+  /// voucher slip (comprobante complementario) printed after a sale that
+  /// applied a vale commits. Null on every fiscal document AND on the test
+  /// page, so both keep rendering byte-identically. The slip is a separate
+  /// document — never extra lines on the DGI invoice — and the code is
+  /// disclosed as dash-grouped TEXT (S12/D10: no QR).
+  final String? voucherCode;
+
+  /// Presentation-only display label of the discount the vale granted
+  /// (amount + type, e.g. "C\$ 12.00 (10%)"), prebuilt by the view model:
+  /// the canonical renderer never recomputes fiscal figures.
+  final String? voucherDiscountLabel;
+
+  /// The committed sale's human invoice number the vale was redeemed in.
+  final String? voucherSaleReference;
+
   /// #539 S3 (DT 09-2007 3.3.b): manual contingency invoice back-entry
   /// cross-reference fields and copy banner ('ORIGINAL' /
   /// 'COPIA - ADJUNTAR COPIA MANUAL').
@@ -368,6 +384,9 @@ class ReceiptDocument {
     this.tipPercentage,
     this.loyaltyFeedback,
     this.isFiscalDocument = true,
+    this.voucherCode,
+    this.voucherDiscountLabel,
+    this.voucherSaleReference,
     this.contingencyManualSeries,
     this.contingencyManualNumber,
     this.contingencyManualIssuedAt,
@@ -377,6 +396,11 @@ class ReceiptDocument {
   bool get isControlInterno => taxRegime.isControlInterno;
   bool get isCuotaFija => taxRegime.isCuotaFija;
   bool get isGlobalTaxExempt => isTaxExempt || globalTaxOverride;
+
+  /// Issue #924 (T5): true when this non-fiscal document is the complementary
+  /// voucher slip. Routes the canonical renderer's non-fiscal branch: the
+  /// test page (no voucher content) keeps its exact prior rendering.
+  bool get isVoucherSlip => (voucherCode?.trim().isNotEmpty ?? false);
 
   /// True when a manual contingency cross-reference is present (DT 09-2007 3.3.b).
   bool get hasContingencyReference =>
@@ -444,6 +468,9 @@ class ReceiptDocument {
         tipPercentage: tipPercentage,
         loyaltyFeedback: loyaltyFeedback,
         isFiscalDocument: isFiscalDocument,
+        voucherCode: voucherCode,
+        voucherDiscountLabel: voucherDiscountLabel,
+        voucherSaleReference: voucherSaleReference,
         contingencyManualSeries: contingencyManualSeries,
         contingencyManualNumber: contingencyManualNumber,
         contingencyManualIssuedAt: contingencyManualIssuedAt,
@@ -491,6 +518,53 @@ class ReceiptDocument {
       logoRasterBytes: logoRasterBytes,
       footerMessage: footerMessage ?? 'Fin de la prueba de impresion',
       isFiscalDocument: false,
+    );
+  }
+
+  /// Issue #924 (T5/S11/S24/D10): the complementary NON-FISCAL voucher slip
+  /// (comprobante complementario) printed right after a sale that applied a
+  /// vale commits. It is a SEPARATE document — never extra lines on the DGI
+  /// invoice (S24) — carrying no fiscal element: no regime header, no document
+  /// number, no issuer RUC, no authorization code, no customer block and no
+  /// amounts grid. The formatter leads with the "NO ES FACTURA" banner and
+  /// discloses the dash-grouped code AS TEXT (S12/D10: no QR / `GS ( k`).
+  /// [discountLabel] and [disclosure] arrive display-ready; the renderer never
+  /// recomputes them.
+  factory ReceiptDocument.nonFiscalVoucherSlip({
+    required String businessName,
+    required TaxRegime taxRegime,
+    required DateTime date,
+    String? legalName,
+    String? address,
+    String? phone,
+    String? cajaLabel,
+    String? cashierName,
+    required String voucherCode,
+    required String discountLabel,
+    required String saleReference,
+    required String disclosure,
+  }) {
+    return ReceiptDocument(
+      businessName: businessName,
+      legalName: legalName,
+      taxRegime: taxRegime,
+      address: address,
+      phone: phone,
+      cajaLabel: cajaLabel,
+      documentTitle: 'VALE DE DESCUENTO',
+      documentNumber: '',
+      date: date,
+      cashierName: cashierName,
+      lines: const <ReceiptLine>[],
+      subtotal: 0,
+      totalTax: 0,
+      total: 0,
+      totalUsd: 0,
+      footerMessage: disclosure,
+      isFiscalDocument: false,
+      voucherCode: voucherCode,
+      voucherDiscountLabel: discountLabel,
+      voucherSaleReference: saleReference,
     );
   }
 

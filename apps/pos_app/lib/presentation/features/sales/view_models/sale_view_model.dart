@@ -2103,6 +2103,26 @@ class SaleViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Issue #924 (T5/S11): display label of the vale discount for the
+  /// complementary slip: amount + type, presentation-only (the canonical
+  /// renderer never recomputes fiscal figures). Same money copy as the
+  /// min_purchase message ('C\$ 12.00').
+  static String _voucherSlipDiscountLabel(
+    VoucherDescriptor voucher,
+    double amount,
+  ) {
+    final money = 'C\$ ${amount.toStringAsFixed(2)}';
+    switch (voucher.valueType) {
+      case VoucherValueType.percentageDiscount:
+        final valueText = voucher.value % 1 == 0
+            ? voucher.value.toStringAsFixed(0)
+            : voucher.value.toString();
+        return '$money ($valueText%)';
+      case VoucherValueType.fixedDiscount:
+        return '$money (monto fijo)';
+    }
+  }
+
   void _applyPromotions() {
     final result = _promotionsEngine.evaluate(
       cart: _cart,
@@ -2919,6 +2939,11 @@ class SaleViewModel extends ChangeNotifier {
     // persiste sus campos y confirma; un vale sin efecto (carrito bajo el
     // mínimo) no se confirma y expira por TTL en el backend.
     final checkoutVoucher = voucherDiscount > 0 ? _appliedVoucher : null;
+    // Issue #924 (T5/S11): the discount the vale actually granted at THIS
+    // checkout, snapshotted ONCE here for the complementary slip. The slip
+    // prints after the commit from this snapshot — never recomputed against
+    // a cart that is already cleared.
+    final checkoutVoucherDiscount = voucherDiscount;
     // SOHO P3: split the AUTHORITATIVE per-line discount back into the
     // origin amounts that produced it, ONCE, from this exact fiscal
     // snapshot. The breakdown must reach the persisted InvoiceItem (the
@@ -3473,6 +3498,47 @@ class SaleViewModel extends ChangeNotifier {
             buzzerNumber: int.tryParse(effectiveBuzzer ?? ''),
             tableName: liquidatedTicket?.name ?? _activeLoadedHoldTicket?.name,
           );
+        }
+
+        // Issue #924 (T5/S11/S12/S24/D10): complementary NON-FISCAL voucher
+        // slip, printed only when a vale actually discounted THIS sale and
+        // through the SAME printer path the invoice used (config + resolver +
+        // port). A SEPARATE document — never extra lines on the DGI invoice
+        // (S24) — disclosing the dash-grouped code as text (S12/D10: no QR).
+        // A print failure lands in the same non-blocking catch below: it
+        // never blocks nor rolls back the committed sale and never re-triggers
+        // the confirm outbox.
+        final slipVoucher = commitVoucher;
+        // Same auto-print decision as the invoice: with automatic printing off
+        // the terminal prints no slip alone at commit (the reprint path stays
+        // available for the operator).
+        if (slipVoucher != null &&
+            checkoutVoucherDiscount > 0 &&
+            printerConfig.autoPrintInvoice) {
+          final slipResult = await activePrinterPort.printReceiptDocument(
+            ReceiptDocument.nonFiscalVoucherSlip(
+              businessName: printerConfig.headerBusinessName,
+              legalName: printerConfig.headerLegalName,
+              address: printerConfig.headerAddress,
+              phone: printerConfig.headerPhone,
+              cajaLabel: _terminalCajaLabel,
+              cashierName: user.name,
+              date: invoiceToPrint.createdAt,
+              taxRegime: _companyTaxRegime!,
+              voucherCode: slipVoucher.code,
+              discountLabel:
+                  _voucherSlipDiscountLabel(slipVoucher, checkoutVoucherDiscount),
+              saleReference: invoiceToPrint.number,
+              disclosure:
+                  'Vale canjeado en esta venta; no es reutilizable. '
+                  'Documento sin validez fiscal.',
+            ),
+            paperWidthMm: printerConfig.paperWidthMm,
+          );
+          if (!slipResult.isSuccess) {
+            _lastPrintError =
+                slipResult.message ?? 'Error de impresión del vale';
+          }
         }
       } catch (e) {
         debugPrint('[SaleViewModel] Non-blocking hardware printing error: $e');
