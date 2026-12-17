@@ -25,12 +25,12 @@ import '../../design_system/design_system.dart';
 /// The stored `subtotal` is already net of the discounts, so trusting it is
 /// exactly what kept them invisible: the operator saw a total that could not
 /// be reconciled with the line prices. `base` is the GROSS so the identity
-/// `base - promotion - manual - loyalty + tip == invoice.total` holds.
+/// `base - promotion - manual - loyalty - vale + tip == invoice.total` holds.
 ///
 /// A credit note reverses a document whose discounts are not re-declared per
 /// line, so its base is the NET it reverses (never the gross it never
 /// charged).
-({double base, double promotion, double manual, double loyalty, double tip})
+({double base, double promotion, double manual, double loyalty, double vale, double tip})
     buildInvoiceDetailSummary(Invoice invoice, List<InvoiceItem> items) {
   double originTotal(String origin) => items.fold<double>(
         0,
@@ -54,6 +54,9 @@ import '../../design_system/design_system.dart';
     promotion: originTotal('promotion'),
     manual: originTotal('manual'),
     loyalty: originTotal('loyalty'),
+    // Issue #924 (T4/D13): el origen propio del vale — su categoría en el
+    // detalle para que lo en pantalla quede 1:1 con lo impreso.
+    vale: originTotal('vale'),
     tip: invoice.tipAmountNio ?? 0,
   );
 }
@@ -849,6 +852,12 @@ class InvoiceDetailsPanel extends StatelessWidget {
                         color: Colors.green.shade700),
                   if (totals.loyalty > 0)
                     _detailSummaryRow('Lealtad:', -totals.loyalty,
+                        color: Colors.green.shade700),
+                  // Issue #924 (T4/D13): el vale es una categoría propia del
+                  // detalle (mismo descuento que el carrito muestra como
+                  // «Vale»), no una promoción.
+                  if (totals.vale > 0)
+                    _detailSummaryRow('Vale:', -totals.vale,
                         color: Colors.green.shade700),
                   // D-3: under CUOTA_FIJA the tenant does not collect IVA — the
                   // row is omitted instead of contradicting the receipts.

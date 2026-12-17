@@ -106,6 +106,18 @@ class Invoice with _$Invoice {
     /// lo omite, nunca lo recalcula. Local-only: NO viaja en
     /// [SalesMapper.toSyncJson] (bloque no fiscal, sin espejo en backend).
     String? loyaltyFeedbackJson,
+
+    /// Issue #924 (T4/D13): registro LOCAL del vale aplicado a esta venta
+    /// (código presentado en formato legible, id del instrumento y id de la
+    /// fila RESERVED del ledger que la factura consumió). El descuento del
+    /// vale viaja como origen propio «vale» del breakdown por línea y NO
+    /// entra en appliedPromotionCodes/Ids (no existe promoción en el
+    /// backend para él). LOCAL-ONLY: nunca viaja en
+    /// [SalesMapper.toSyncJson]; la confirmación al backend va por
+    /// POST /vouchers/confirm con estos datos.
+    String? voucherCode,
+    String? voucherId,
+    String? voucherRedemptionId,
   }) = _Invoice;
 
   factory Invoice.fromJson(Map<String, dynamic> json) =>

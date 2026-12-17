@@ -1,6 +1,9 @@
 import 'package:pos_app/data/adapters/customer_identification_adapters.dart';
 import 'package:pos_app/data/database/app_database.dart';
+import 'package:pos_app/data/services/network_connectivity_service.dart';
 import 'package:pos_app/data/services/sync_service.dart';
+import 'package:pos_app/data/services/vouchers/voucher_confirm_outbox.dart';
+import 'package:pos_app/domain/ports/voucher_redemption_port.dart';
 import 'package:pos_app/domain/repositories/auth_repository.dart';
 import 'package:pos_app/domain/repositories/inventory/inventory_repository.dart';
 import 'package:pos_app/domain/repositories/sales/sales_repository.dart';
@@ -30,6 +33,13 @@ SaleViewModel buildSaleViewModel({
   SyncService? syncService,
   String deviceId = '',
   OfflineLicenseService? licenseService,
+  // Issue #924 (T4/D9): the online-authoritative voucher redemption surface,
+  // the durable confirm outbox and the advisory connectivity monitor. The
+  // production wiring test pins them: a null port silently disables the
+  // whole vale flow on the till.
+  VoucherRedemptionPort? voucherPort,
+  VoucherConfirmOutbox? voucherConfirmOutbox,
+  NetworkConnectivityService? connectivityService,
 }) {
   // One shared evaluation service: the reward interaction service reads the
   // evaluation through it, so both loyalty surfaces MUST receive the SAME
@@ -70,5 +80,14 @@ SaleViewModel buildSaleViewModel({
         LoyaltyRewardInteractionService(evaluationService),
     evaluationService: evaluationService,
     licenseService: licenseService,
+    // Issue #924 (T4/D9/D13): the vale flow rides the SAME human cloud
+    // client the activation flow uses (main.dart builds the port on it), the
+    // confirm outbox is the durable retry surface after commit, and the
+    // connectivity monitor drives the honest offline message BEFORE the
+    // redeem attempt (S23). Nulls fail closed: the VM answers with the
+    // honest "not available on this terminal" message instead of pretending.
+    voucherPort: voucherPort,
+    voucherConfirmQueue: voucherConfirmOutbox,
+    connectivityService: connectivityService,
   );
 }

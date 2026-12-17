@@ -2545,6 +2545,11 @@ void main() {
       // cualquier reescritura (void, markAsFailed, applyRemoteVoid).
       'loyalty_feedback_json':
           '{"programs":[{"programId":"p1","programType":"spendPoints","unitsEarned":10,"newBalance":120}]}',
+      // Issue #924 (T4/D13): el registro local del vale es dato de la
+      // factura y sobrevive a cualquier reescritura.
+      'voucher_code': 'ABCD-EFGH-JK',
+      'voucher_id': 'voucher-preserve-1',
+      'voucher_redemption_id': 'redemption-preserve-1',
     };
 
     late AppDatabase preservationDatabase;

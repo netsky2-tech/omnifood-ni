@@ -116,6 +116,18 @@ mixin _$Invoice {
   /// [SalesMapper.toSyncJson] (bloque no fiscal, sin espejo en backend).
   String? get loyaltyFeedbackJson => throw _privateConstructorUsedError;
 
+  /// Issue #924 (T4/D13): registro LOCAL del vale aplicado a esta venta
+  /// (código presentado en formato legible, id del instrumento y id de la
+  /// fila RESERVED del ledger que la factura consumió). El descuento del
+  /// vale viaja como origen propio «vale» del breakdown por línea y NO
+  /// entra en appliedPromotionCodes/Ids (no existe promoción en el
+  /// backend para él). LOCAL-ONLY: nunca viaja en
+  /// [SalesMapper.toSyncJson]; la confirmación al backend va por
+  /// POST /vouchers/confirm con estos datos.
+  String? get voucherCode => throw _privateConstructorUsedError;
+  String? get voucherId => throw _privateConstructorUsedError;
+  String? get voucherRedemptionId => throw _privateConstructorUsedError;
+
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
   @JsonKey(ignore: true)
   $InvoiceCopyWith<Invoice> get copyWith => throw _privateConstructorUsedError;
@@ -171,7 +183,10 @@ abstract class $InvoiceCopyWith<$Res> {
       String? contingencyManualIssuedAt,
       List<String> appliedPromotionCodes,
       List<String> appliedPromotionIds,
-      String? loyaltyFeedbackJson});
+      String? loyaltyFeedbackJson,
+      String? voucherCode,
+      String? voucherId,
+      String? voucherRedemptionId});
 }
 
 /// @nodoc
@@ -232,6 +247,9 @@ class _$InvoiceCopyWithImpl<$Res, $Val extends Invoice>
     Object? appliedPromotionCodes = null,
     Object? appliedPromotionIds = null,
     Object? loyaltyFeedbackJson = freezed,
+    Object? voucherCode = freezed,
+    Object? voucherId = freezed,
+    Object? voucherRedemptionId = freezed,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -414,6 +432,18 @@ class _$InvoiceCopyWithImpl<$Res, $Val extends Invoice>
           ? _value.loyaltyFeedbackJson
           : loyaltyFeedbackJson // ignore: cast_nullable_to_non_nullable
               as String?,
+      voucherCode: freezed == voucherCode
+          ? _value.voucherCode
+          : voucherCode // ignore: cast_nullable_to_non_nullable
+              as String?,
+      voucherId: freezed == voucherId
+          ? _value.voucherId
+          : voucherId // ignore: cast_nullable_to_non_nullable
+              as String?,
+      voucherRedemptionId: freezed == voucherRedemptionId
+          ? _value.voucherRedemptionId
+          : voucherRedemptionId // ignore: cast_nullable_to_non_nullable
+              as String?,
     ) as $Val);
   }
 }
@@ -470,7 +500,10 @@ abstract class _$$InvoiceImplCopyWith<$Res> implements $InvoiceCopyWith<$Res> {
       String? contingencyManualIssuedAt,
       List<String> appliedPromotionCodes,
       List<String> appliedPromotionIds,
-      String? loyaltyFeedbackJson});
+      String? loyaltyFeedbackJson,
+      String? voucherCode,
+      String? voucherId,
+      String? voucherRedemptionId});
 }
 
 /// @nodoc
@@ -529,6 +562,9 @@ class __$$InvoiceImplCopyWithImpl<$Res>
     Object? appliedPromotionCodes = null,
     Object? appliedPromotionIds = null,
     Object? loyaltyFeedbackJson = freezed,
+    Object? voucherCode = freezed,
+    Object? voucherId = freezed,
+    Object? voucherRedemptionId = freezed,
   }) {
     return _then(_$InvoiceImpl(
       id: null == id
@@ -711,6 +747,18 @@ class __$$InvoiceImplCopyWithImpl<$Res>
           ? _value.loyaltyFeedbackJson
           : loyaltyFeedbackJson // ignore: cast_nullable_to_non_nullable
               as String?,
+      voucherCode: freezed == voucherCode
+          ? _value.voucherCode
+          : voucherCode // ignore: cast_nullable_to_non_nullable
+              as String?,
+      voucherId: freezed == voucherId
+          ? _value.voucherId
+          : voucherId // ignore: cast_nullable_to_non_nullable
+              as String?,
+      voucherRedemptionId: freezed == voucherRedemptionId
+          ? _value.voucherRedemptionId
+          : voucherRedemptionId // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 }
@@ -763,7 +811,10 @@ class _$InvoiceImpl implements _Invoice {
       this.contingencyManualIssuedAt,
       final List<String> appliedPromotionCodes = const [],
       final List<String> appliedPromotionIds = const [],
-      this.loyaltyFeedbackJson})
+      this.loyaltyFeedbackJson,
+      this.voucherCode,
+      this.voucherId,
+      this.voucherRedemptionId})
       : _appliedPromotionCodes = appliedPromotionCodes,
         _appliedPromotionIds = appliedPromotionIds;
 
@@ -948,9 +999,24 @@ class _$InvoiceImpl implements _Invoice {
   @override
   final String? loyaltyFeedbackJson;
 
+  /// Issue #924 (T4/D13): registro LOCAL del vale aplicado a esta venta
+  /// (código presentado en formato legible, id del instrumento y id de la
+  /// fila RESERVED del ledger que la factura consumió). El descuento del
+  /// vale viaja como origen propio «vale» del breakdown por línea y NO
+  /// entra en appliedPromotionCodes/Ids (no existe promoción en el
+  /// backend para él). LOCAL-ONLY: nunca viaja en
+  /// [SalesMapper.toSyncJson]; la confirmación al backend va por
+  /// POST /vouchers/confirm con estos datos.
+  @override
+  final String? voucherCode;
+  @override
+  final String? voucherId;
+  @override
+  final String? voucherRedemptionId;
+
   @override
   String toString() {
-    return 'Invoice(id: $id, number: $number, createdAt: $createdAt, userId: $userId, subtotal: $subtotal, totalTax: $totalTax, total: $total, isCanceled: $isCanceled, voidReason: $voidReason, syncStatus: $syncStatus, paymentStatus: $paymentStatus, paymentCondition: $paymentCondition, type: $type, customerId: $customerId, customerName: $customerName, customerTaxId: $customerTaxId, globalTaxOverride: $globalTaxOverride, relatedInvoiceId: $relatedInvoiceId, originInvoiceId: $originInvoiceId, refundReasonPolicy: $refundReasonPolicy, refundReasonCode: $refundReasonCode, authorizedByUserId: $authorizedByUserId, authorizedByRole: $authorizedByRole, terminalId: $terminalId, shiftId: $shiftId, localIssueDate: $localIssueDate, tipAmountNio: $tipAmountNio, tipAmountUsd: $tipAmountUsd, tipPercentage: $tipPercentage, tipEligibleBaseNio: $tipEligibleBaseNio, sourceSequence: $sourceSequence, idempotencyKey: $idempotencyKey, payloadHash: $payloadHash, inventoryPolicyVersion: $inventoryPolicyVersion, inventoryOutcome: $inventoryOutcome, inventoryOutcomeReason: $inventoryOutcomeReason, bcnOfficialRate: $bcnOfficialRate, commercialRate: $commercialRate, totalUsd: $totalUsd, contingencyManualSeries: $contingencyManualSeries, contingencyManualNumber: $contingencyManualNumber, contingencyManualIssuedAt: $contingencyManualIssuedAt, appliedPromotionCodes: $appliedPromotionCodes, appliedPromotionIds: $appliedPromotionIds, loyaltyFeedbackJson: $loyaltyFeedbackJson)';
+    return 'Invoice(id: $id, number: $number, createdAt: $createdAt, userId: $userId, subtotal: $subtotal, totalTax: $totalTax, total: $total, isCanceled: $isCanceled, voidReason: $voidReason, syncStatus: $syncStatus, paymentStatus: $paymentStatus, paymentCondition: $paymentCondition, type: $type, customerId: $customerId, customerName: $customerName, customerTaxId: $customerTaxId, globalTaxOverride: $globalTaxOverride, relatedInvoiceId: $relatedInvoiceId, originInvoiceId: $originInvoiceId, refundReasonPolicy: $refundReasonPolicy, refundReasonCode: $refundReasonCode, authorizedByUserId: $authorizedByUserId, authorizedByRole: $authorizedByRole, terminalId: $terminalId, shiftId: $shiftId, localIssueDate: $localIssueDate, tipAmountNio: $tipAmountNio, tipAmountUsd: $tipAmountUsd, tipPercentage: $tipPercentage, tipEligibleBaseNio: $tipEligibleBaseNio, sourceSequence: $sourceSequence, idempotencyKey: $idempotencyKey, payloadHash: $payloadHash, inventoryPolicyVersion: $inventoryPolicyVersion, inventoryOutcome: $inventoryOutcome, inventoryOutcomeReason: $inventoryOutcomeReason, bcnOfficialRate: $bcnOfficialRate, commercialRate: $commercialRate, totalUsd: $totalUsd, contingencyManualSeries: $contingencyManualSeries, contingencyManualNumber: $contingencyManualNumber, contingencyManualIssuedAt: $contingencyManualIssuedAt, appliedPromotionCodes: $appliedPromotionCodes, appliedPromotionIds: $appliedPromotionIds, loyaltyFeedbackJson: $loyaltyFeedbackJson, voucherCode: $voucherCode, voucherId: $voucherId, voucherRedemptionId: $voucherRedemptionId)';
   }
 
   @override
@@ -1034,15 +1100,20 @@ class _$InvoiceImpl implements _Invoice {
                 other.contingencyManualSeries == contingencyManualSeries) &&
             (identical(other.contingencyManualNumber, contingencyManualNumber) ||
                 other.contingencyManualNumber == contingencyManualNumber) &&
-            (identical(other.contingencyManualIssuedAt,
-                    contingencyManualIssuedAt) ||
+            (identical(other.contingencyManualIssuedAt, contingencyManualIssuedAt) ||
                 other.contingencyManualIssuedAt == contingencyManualIssuedAt) &&
             const DeepCollectionEquality()
                 .equals(other._appliedPromotionCodes, _appliedPromotionCodes) &&
             const DeepCollectionEquality()
                 .equals(other._appliedPromotionIds, _appliedPromotionIds) &&
             (identical(other.loyaltyFeedbackJson, loyaltyFeedbackJson) ||
-                other.loyaltyFeedbackJson == loyaltyFeedbackJson));
+                other.loyaltyFeedbackJson == loyaltyFeedbackJson) &&
+            (identical(other.voucherCode, voucherCode) ||
+                other.voucherCode == voucherCode) &&
+            (identical(other.voucherId, voucherId) ||
+                other.voucherId == voucherId) &&
+            (identical(other.voucherRedemptionId, voucherRedemptionId) ||
+                other.voucherRedemptionId == voucherRedemptionId));
   }
 
   @JsonKey(ignore: true)
@@ -1093,7 +1164,10 @@ class _$InvoiceImpl implements _Invoice {
         contingencyManualIssuedAt,
         const DeepCollectionEquality().hash(_appliedPromotionCodes),
         const DeepCollectionEquality().hash(_appliedPromotionIds),
-        loyaltyFeedbackJson
+        loyaltyFeedbackJson,
+        voucherCode,
+        voucherId,
+        voucherRedemptionId
       ]);
 
   @JsonKey(ignore: true)
@@ -1156,7 +1230,10 @@ abstract class _Invoice implements Invoice {
       final String? contingencyManualIssuedAt,
       final List<String> appliedPromotionCodes,
       final List<String> appliedPromotionIds,
-      final String? loyaltyFeedbackJson}) = _$InvoiceImpl;
+      final String? loyaltyFeedbackJson,
+      final String? voucherCode,
+      final String? voucherId,
+      final String? voucherRedemptionId}) = _$InvoiceImpl;
 
   factory _Invoice.fromJson(Map<String, dynamic> json) = _$InvoiceImpl.fromJson;
 
@@ -1298,6 +1375,21 @@ abstract class _Invoice implements Invoice {
   /// lo omite, nunca lo recalcula. Local-only: NO viaja en
   /// [SalesMapper.toSyncJson] (bloque no fiscal, sin espejo en backend).
   String? get loyaltyFeedbackJson;
+  @override
+
+  /// Issue #924 (T4/D13): registro LOCAL del vale aplicado a esta venta
+  /// (código presentado en formato legible, id del instrumento y id de la
+  /// fila RESERVED del ledger que la factura consumió). El descuento del
+  /// vale viaja como origen propio «vale» del breakdown por línea y NO
+  /// entra en appliedPromotionCodes/Ids (no existe promoción en el
+  /// backend para él). LOCAL-ONLY: nunca viaja en
+  /// [SalesMapper.toSyncJson]; la confirmación al backend va por
+  /// POST /vouchers/confirm con estos datos.
+  String? get voucherCode;
+  @override
+  String? get voucherId;
+  @override
+  String? get voucherRedemptionId;
   @override
   @JsonKey(ignore: true)
   _$$InvoiceImplCopyWith<_$InvoiceImpl> get copyWith =>

@@ -154,6 +154,8 @@ class _$AppDatabase extends AppDatabase {
 
   LoyaltyRewardDao? _loyaltyRewardDaoInstance;
 
+  VoucherConfirmOutboxDao? _voucherConfirmOutboxDaoInstance;
+
   FiscalConfigLocalDao? _fiscalConfigLocalDaoInstance;
 
   ActivationAttemptLocalDao? _activationAttemptLocalDaoInstance;
@@ -182,7 +184,7 @@ class _$AppDatabase extends AppDatabase {
     Callback? callback,
   ]) async {
     final databaseOptions = sqflite.OpenDatabaseOptions(
-      version: 92,
+      version: 93,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
         await callback?.onConfigure?.call(database);
@@ -266,7 +268,7 @@ class _$AppDatabase extends AppDatabase {
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `catalog_values` (`id` TEXT NOT NULL, `catalog_type` TEXT NOT NULL, `code` TEXT NOT NULL, `name` TEXT NOT NULL, `is_active` INTEGER NOT NULL, `sort_order` INTEGER NOT NULL, PRIMARY KEY (`id`))');
         await database.execute(
-            'CREATE TABLE IF NOT EXISTS `invoices` (`id` TEXT NOT NULL, `invoice_number` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `user_id` TEXT NOT NULL, `subtotal` REAL NOT NULL, `total_tax` REAL NOT NULL, `total` REAL NOT NULL, `is_canceled` INTEGER NOT NULL, `void_reason` TEXT, `sync_status` TEXT NOT NULL, `payment_status` TEXT NOT NULL, `payment_condition` TEXT NOT NULL, `customer_id` TEXT, `customer_name` TEXT, `customer_tax_id` TEXT, `global_tax_override` INTEGER NOT NULL, `type` TEXT NOT NULL, `related_invoice_id` TEXT, `origin_invoice_id` TEXT, `refund_reason_policy` TEXT, `refund_reason_code` TEXT, `authorized_by_user_id` TEXT, `authorized_by_role` TEXT, `terminal_id` TEXT, `source_sequence` INTEGER, `idempotency_key` TEXT, `payload_hash` TEXT, `inventory_policy_version` TEXT, `inventory_outcome` TEXT, `inventory_outcome_reason` TEXT, `cloud_inventory_outcome` TEXT, `bcn_official_rate` REAL NOT NULL, `commercial_rate` REAL NOT NULL, `total_usd` REAL NOT NULL, `shift_id` TEXT, `local_issue_date` TEXT, `tip_amount_nio` REAL, `tip_amount_usd` REAL, `tip_percentage` REAL, `tip_eligible_base_nio` REAL, `fiscal_header_snapshot` TEXT, `contingency_manual_series` TEXT, `contingency_manual_number` TEXT, `contingency_manual_issued_at` TEXT, `applied_promotion_codes` TEXT, `applied_promotion_ids` TEXT, `loyalty_feedback_json` TEXT, FOREIGN KEY (`shift_id`) REFERENCES `cashier_sessions` (`id`) ON UPDATE NO ACTION ON DELETE NO ACTION, PRIMARY KEY (`id`))');
+            'CREATE TABLE IF NOT EXISTS `invoices` (`id` TEXT NOT NULL, `invoice_number` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `user_id` TEXT NOT NULL, `subtotal` REAL NOT NULL, `total_tax` REAL NOT NULL, `total` REAL NOT NULL, `is_canceled` INTEGER NOT NULL, `void_reason` TEXT, `sync_status` TEXT NOT NULL, `payment_status` TEXT NOT NULL, `payment_condition` TEXT NOT NULL, `customer_id` TEXT, `customer_name` TEXT, `customer_tax_id` TEXT, `global_tax_override` INTEGER NOT NULL, `type` TEXT NOT NULL, `related_invoice_id` TEXT, `origin_invoice_id` TEXT, `refund_reason_policy` TEXT, `refund_reason_code` TEXT, `authorized_by_user_id` TEXT, `authorized_by_role` TEXT, `terminal_id` TEXT, `source_sequence` INTEGER, `idempotency_key` TEXT, `payload_hash` TEXT, `inventory_policy_version` TEXT, `inventory_outcome` TEXT, `inventory_outcome_reason` TEXT, `cloud_inventory_outcome` TEXT, `bcn_official_rate` REAL NOT NULL, `commercial_rate` REAL NOT NULL, `total_usd` REAL NOT NULL, `shift_id` TEXT, `local_issue_date` TEXT, `tip_amount_nio` REAL, `tip_amount_usd` REAL, `tip_percentage` REAL, `tip_eligible_base_nio` REAL, `fiscal_header_snapshot` TEXT, `contingency_manual_series` TEXT, `contingency_manual_number` TEXT, `contingency_manual_issued_at` TEXT, `applied_promotion_codes` TEXT, `applied_promotion_ids` TEXT, `loyalty_feedback_json` TEXT, `voucher_code` TEXT, `voucher_id` TEXT, `voucher_redemption_id` TEXT, FOREIGN KEY (`shift_id`) REFERENCES `cashier_sessions` (`id`) ON UPDATE NO ACTION ON DELETE NO ACTION, PRIMARY KEY (`id`))');
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `invoice_items` (`id` TEXT NOT NULL, `invoice_id` TEXT NOT NULL, `product_id` TEXT NOT NULL, `product_name` TEXT NOT NULL, `quantity` REAL NOT NULL, `unit_price` REAL NOT NULL, `original_tax_rate` REAL NOT NULL, `applied_tax_rate` REAL NOT NULL, `tax_amount` REAL NOT NULL, `total` REAL NOT NULL, `discount` REAL NOT NULL, `variant_id` TEXT, `notes` TEXT, `recipe_version_id` TEXT, `inventory_snapshot_json` TEXT, `inventory_snapshot_version` TEXT, `origin_invoice_item_id` TEXT, `discount_origin_json` TEXT, `promotion_id` TEXT, FOREIGN KEY (`invoice_id`) REFERENCES `invoices` (`id`) ON UPDATE NO ACTION ON DELETE NO ACTION, PRIMARY KEY (`id`))');
         await database.execute(
@@ -311,6 +313,8 @@ class _$AppDatabase extends AppDatabase {
             'CREATE TABLE IF NOT EXISTS `loyalty_rewards` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `loyalty_program_id` TEXT NOT NULL, `name` TEXT NOT NULL, `reward_type` TEXT NOT NULL, `cost_units` INTEGER NOT NULL, `benefit_config_json` TEXT NOT NULL, `status` TEXT NOT NULL, `starts_at` INTEGER, `ends_at` INTEGER, `presentation_order` INTEGER NOT NULL, `config_version` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY (`id`))');
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `fiscal_config_local` (`tenant_id` TEXT NOT NULL, `revision` INTEGER NOT NULL, `fingerprint` TEXT NOT NULL, `payload` TEXT NOT NULL, `applied_at` TEXT NOT NULL, PRIMARY KEY (`tenant_id`))');
+        await database.execute(
+            'CREATE TABLE IF NOT EXISTS `voucher_confirm_outbox` (`id` TEXT NOT NULL, `voucher_id` TEXT NOT NULL, `voucher_code` TEXT, `voucher_redemption_id` TEXT, `invoice_id` TEXT NOT NULL, `terminal_id` TEXT, `created_at` INTEGER NOT NULL, `sync_status` TEXT NOT NULL, `attempts` INTEGER NOT NULL, PRIMARY KEY (`id`))');
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `activation_attempts_local` (`attempt_id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `candidate_terminal_id` TEXT NOT NULL, `local_status` TEXT NOT NULL, `required_fiscal_revision` INTEGER NOT NULL, `required_fiscal_fingerprint` TEXT NOT NULL, `verification_product_id` TEXT NOT NULL, `contract_version` INTEGER NOT NULL, `verification_ticket_id` TEXT, `server_time_anchor_at` TEXT, `anchor_monotonic_ticks` INTEGER, `boot_session_id` TEXT, `assigned_at` TEXT NOT NULL, `updated_at` TEXT NOT NULL, PRIMARY KEY (`attempt_id`))');
         await database.execute(
@@ -399,6 +403,8 @@ class _$AppDatabase extends AppDatabase {
             'CREATE INDEX `index_loyalty_rewards_loyalty_program_id` ON `loyalty_rewards` (`loyalty_program_id`)');
         await database.execute(
             'CREATE INDEX `index_loyalty_rewards_status` ON `loyalty_rewards` (`status`)');
+        await database.execute(
+            'CREATE UNIQUE INDEX `index_voucher_confirm_outbox_invoice_id` ON `voucher_confirm_outbox` (`invoice_id`)');
         await database.execute(
             'CREATE UNIQUE INDEX `index_activation_checks_local_tenant_id_activation_attempt_id_check_code` ON `activation_checks_local` (`tenant_id`, `activation_attempt_id`, `check_code`)');
         await database.execute(
@@ -645,6 +651,12 @@ class _$AppDatabase extends AppDatabase {
   LoyaltyRewardDao get loyaltyRewardDao {
     return _loyaltyRewardDaoInstance ??=
         _$LoyaltyRewardDao(database, changeListener);
+  }
+
+  @override
+  VoucherConfirmOutboxDao get voucherConfirmOutboxDao {
+    return _voucherConfirmOutboxDaoInstance ??=
+        _$VoucherConfirmOutboxDao(database, changeListener);
   }
 
   @override
@@ -3388,7 +3400,10 @@ class _$InvoiceDao extends InvoiceDao {
                       item.contingencyManualIssuedAt,
                   'applied_promotion_codes': item.appliedPromotionCodes,
                   'applied_promotion_ids': item.appliedPromotionIds,
-                  'loyalty_feedback_json': item.loyaltyFeedbackJson
+                  'loyalty_feedback_json': item.loyaltyFeedbackJson,
+                  'voucher_code': item.voucherCode,
+                  'voucher_id': item.voucherId,
+                  'voucher_redemption_id': item.voucherRedemptionId
                 }),
         _invoiceEntityUpdateAdapter = UpdateAdapter(
             database,
@@ -3442,7 +3457,10 @@ class _$InvoiceDao extends InvoiceDao {
                       item.contingencyManualIssuedAt,
                   'applied_promotion_codes': item.appliedPromotionCodes,
                   'applied_promotion_ids': item.appliedPromotionIds,
-                  'loyalty_feedback_json': item.loyaltyFeedbackJson
+                  'loyalty_feedback_json': item.loyaltyFeedbackJson,
+                  'voucher_code': item.voucherCode,
+                  'voucher_id': item.voucherId,
+                  'voucher_redemption_id': item.voucherRedemptionId
                 });
 
   final sqflite.DatabaseExecutor database;
@@ -3508,7 +3526,10 @@ class _$InvoiceDao extends InvoiceDao {
                 row['contingency_manual_issued_at'] as String?,
             appliedPromotionCodes: row['applied_promotion_codes'] as String?,
             appliedPromotionIds: row['applied_promotion_ids'] as String?,
-            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?),
+            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?,
+            voucherCode: row['voucher_code'] as String?,
+            voucherId: row['voucher_id'] as String?,
+            voucherRedemptionId: row['voucher_redemption_id'] as String?),
         arguments: [id]);
   }
 
@@ -3566,7 +3587,10 @@ class _$InvoiceDao extends InvoiceDao {
                 row['contingency_manual_issued_at'] as String?,
             appliedPromotionCodes: row['applied_promotion_codes'] as String?,
             appliedPromotionIds: row['applied_promotion_ids'] as String?,
-            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?),
+            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?,
+            voucherCode: row['voucher_code'] as String?,
+            voucherId: row['voucher_id'] as String?,
+            voucherRedemptionId: row['voucher_redemption_id'] as String?),
         arguments: [number]);
   }
 
@@ -3624,7 +3648,10 @@ class _$InvoiceDao extends InvoiceDao {
                 row['contingency_manual_issued_at'] as String?,
             appliedPromotionCodes: row['applied_promotion_codes'] as String?,
             appliedPromotionIds: row['applied_promotion_ids'] as String?,
-            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?));
+            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?,
+            voucherCode: row['voucher_code'] as String?,
+            voucherId: row['voucher_id'] as String?,
+            voucherRedemptionId: row['voucher_redemption_id'] as String?));
   }
 
   @override
@@ -3681,7 +3708,10 @@ class _$InvoiceDao extends InvoiceDao {
                 row['contingency_manual_issued_at'] as String?,
             appliedPromotionCodes: row['applied_promotion_codes'] as String?,
             appliedPromotionIds: row['applied_promotion_ids'] as String?,
-            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?),
+            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?,
+            voucherCode: row['voucher_code'] as String?,
+            voucherId: row['voucher_id'] as String?,
+            voucherRedemptionId: row['voucher_redemption_id'] as String?),
         arguments: [status]);
   }
 
@@ -3742,7 +3772,10 @@ class _$InvoiceDao extends InvoiceDao {
                 row['contingency_manual_issued_at'] as String?,
             appliedPromotionCodes: row['applied_promotion_codes'] as String?,
             appliedPromotionIds: row['applied_promotion_ids'] as String?,
-            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?),
+            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?,
+            voucherCode: row['voucher_code'] as String?,
+            voucherId: row['voucher_id'] as String?,
+            voucherRedemptionId: row['voucher_redemption_id'] as String?),
         arguments: [startTime, endTime]);
   }
 
@@ -3800,7 +3833,10 @@ class _$InvoiceDao extends InvoiceDao {
                 row['contingency_manual_issued_at'] as String?,
             appliedPromotionCodes: row['applied_promotion_codes'] as String?,
             appliedPromotionIds: row['applied_promotion_ids'] as String?,
-            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?),
+            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?,
+            voucherCode: row['voucher_code'] as String?,
+            voucherId: row['voucher_id'] as String?,
+            voucherRedemptionId: row['voucher_redemption_id'] as String?),
         arguments: [userId]);
   }
 
@@ -3865,7 +3901,10 @@ class _$InvoiceDao extends InvoiceDao {
                 row['contingency_manual_issued_at'] as String?,
             appliedPromotionCodes: row['applied_promotion_codes'] as String?,
             appliedPromotionIds: row['applied_promotion_ids'] as String?,
-            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?));
+            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?,
+            voucherCode: row['voucher_code'] as String?,
+            voucherId: row['voucher_id'] as String?,
+            voucherRedemptionId: row['voucher_redemption_id'] as String?));
   }
 
   @override
@@ -3938,7 +3977,10 @@ class _$InvoiceDao extends InvoiceDao {
                 row['contingency_manual_issued_at'] as String?,
             appliedPromotionCodes: row['applied_promotion_codes'] as String?,
             appliedPromotionIds: row['applied_promotion_ids'] as String?,
-            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?),
+            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?,
+            voucherCode: row['voucher_code'] as String?,
+            voucherId: row['voucher_id'] as String?,
+            voucherRedemptionId: row['voucher_redemption_id'] as String?),
         arguments: [key]);
   }
 
@@ -4442,7 +4484,10 @@ class _$SalesTransactionDao extends SalesTransactionDao {
                       item.contingencyManualIssuedAt,
                   'applied_promotion_codes': item.appliedPromotionCodes,
                   'applied_promotion_ids': item.appliedPromotionIds,
-                  'loyalty_feedback_json': item.loyaltyFeedbackJson
+                  'loyalty_feedback_json': item.loyaltyFeedbackJson,
+                  'voucher_code': item.voucherCode,
+                  'voucher_id': item.voucherId,
+                  'voucher_redemption_id': item.voucherRedemptionId
                 }),
         _invoiceItemEntityInsertionAdapter = InsertionAdapter(
             database,
@@ -4719,7 +4764,10 @@ class _$SalesTransactionDao extends SalesTransactionDao {
                       item.contingencyManualIssuedAt,
                   'applied_promotion_codes': item.appliedPromotionCodes,
                   'applied_promotion_ids': item.appliedPromotionIds,
-                  'loyalty_feedback_json': item.loyaltyFeedbackJson
+                  'loyalty_feedback_json': item.loyaltyFeedbackJson,
+                  'voucher_code': item.voucherCode,
+                  'voucher_id': item.voucherId,
+                  'voucher_redemption_id': item.voucherRedemptionId
                 }),
         _insumoEntityUpdateAdapter = UpdateAdapter(
             database,
@@ -4852,7 +4900,10 @@ class _$SalesTransactionDao extends SalesTransactionDao {
                 row['contingency_manual_issued_at'] as String?,
             appliedPromotionCodes: row['applied_promotion_codes'] as String?,
             appliedPromotionIds: row['applied_promotion_ids'] as String?,
-            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?),
+            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?,
+            voucherCode: row['voucher_code'] as String?,
+            voucherId: row['voucher_id'] as String?,
+            voucherRedemptionId: row['voucher_redemption_id'] as String?),
         arguments: [id]);
   }
 
@@ -4911,7 +4962,10 @@ class _$SalesTransactionDao extends SalesTransactionDao {
                 row['contingency_manual_issued_at'] as String?,
             appliedPromotionCodes: row['applied_promotion_codes'] as String?,
             appliedPromotionIds: row['applied_promotion_ids'] as String?,
-            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?),
+            loyaltyFeedbackJson: row['loyalty_feedback_json'] as String?,
+            voucherCode: row['voucher_code'] as String?,
+            voucherId: row['voucher_id'] as String?,
+            voucherRedemptionId: row['voucher_redemption_id'] as String?),
         arguments: [relatedId]);
   }
 
@@ -7530,6 +7584,89 @@ class _$LoyaltyRewardDao extends LoyaltyRewardDao {
   Future<void> saveRewards(List<LoyaltyRewardEntity> rewards) async {
     await _loyaltyRewardEntityInsertionAdapter.insertList(
         rewards, OnConflictStrategy.replace);
+  }
+}
+
+class _$VoucherConfirmOutboxDao extends VoucherConfirmOutboxDao {
+  _$VoucherConfirmOutboxDao(
+    this.database,
+    this.changeListener,
+  )   : _queryAdapter = QueryAdapter(database),
+        _voucherConfirmOutboxEntityInsertionAdapter = InsertionAdapter(
+            database,
+            'voucher_confirm_outbox',
+            (VoucherConfirmOutboxEntity item) => <String, Object?>{
+                  'id': item.id,
+                  'voucher_id': item.voucherId,
+                  'voucher_code': item.voucherCode,
+                  'voucher_redemption_id': item.voucherRedemptionId,
+                  'invoice_id': item.invoiceId,
+                  'terminal_id': item.terminalId,
+                  'created_at': item.createdAt,
+                  'sync_status': item.syncStatus,
+                  'attempts': item.attempts
+                });
+
+  final sqflite.DatabaseExecutor database;
+
+  final StreamController<String> changeListener;
+
+  final QueryAdapter _queryAdapter;
+
+  final InsertionAdapter<VoucherConfirmOutboxEntity>
+      _voucherConfirmOutboxEntityInsertionAdapter;
+
+  @override
+  Future<List<VoucherConfirmOutboxEntity>> getPendingConfirms() async {
+    return _queryAdapter.queryList(
+        'SELECT * FROM voucher_confirm_outbox WHERE sync_status = \'pending\' ORDER BY created_at ASC',
+        mapper: (Map<String, Object?> row) => VoucherConfirmOutboxEntity(
+            id: row['id'] as String,
+            voucherId: row['voucher_id'] as String,
+            voucherCode: row['voucher_code'] as String?,
+            voucherRedemptionId: row['voucher_redemption_id'] as String?,
+            invoiceId: row['invoice_id'] as String,
+            terminalId: row['terminal_id'] as String?,
+            createdAt: row['created_at'] as int,
+            syncStatus: row['sync_status'] as String,
+            attempts: row['attempts'] as int));
+  }
+
+  @override
+  Future<VoucherConfirmOutboxEntity?> getByInvoiceId(String invoiceId) async {
+    return _queryAdapter.query(
+        'SELECT * FROM voucher_confirm_outbox WHERE invoice_id = ?1',
+        mapper: (Map<String, Object?> row) => VoucherConfirmOutboxEntity(
+            id: row['id'] as String,
+            voucherId: row['voucher_id'] as String,
+            voucherCode: row['voucher_code'] as String?,
+            voucherRedemptionId: row['voucher_redemption_id'] as String?,
+            invoiceId: row['invoice_id'] as String,
+            terminalId: row['terminal_id'] as String?,
+            createdAt: row['created_at'] as int,
+            syncStatus: row['sync_status'] as String,
+            attempts: row['attempts'] as int),
+        arguments: [invoiceId]);
+  }
+
+  @override
+  Future<void> deleteById(String id) async {
+    await _queryAdapter.queryNoReturn(
+        'DELETE FROM voucher_confirm_outbox WHERE id = ?1',
+        arguments: [id]);
+  }
+
+  @override
+  Future<int?> countPending() async {
+    return _queryAdapter.query(
+        'SELECT COUNT(*) FROM voucher_confirm_outbox WHERE sync_status = \'pending\'',
+        mapper: (Map<String, Object?> row) => row.values.first as int);
+  }
+
+  @override
+  Future<void> insertConfirm(VoucherConfirmOutboxEntity confirm) async {
+    await _voucherConfirmOutboxEntityInsertionAdapter.insert(
+        confirm, OnConflictStrategy.ignore);
   }
 }
 

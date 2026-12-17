@@ -567,6 +567,13 @@ class MockSaleViewModel extends _i1.Mock implements _i13.SaleViewModel {
       ) as double);
 
   @override
+  double get voucherDiscount => (super.noSuchMethod(
+        Invocation.getter(#voucherDiscount),
+        returnValue: 0.0,
+        returnValueForMissingStub: 0.0,
+      ) as double);
+
+  @override
   _i4.TipType get tipType => (super.noSuchMethod(
         Invocation.getter(#tipType),
         returnValue: _i4.TipType.suggestedTenPercent,
@@ -1128,6 +1135,25 @@ class MockSaleViewModel extends _i1.Mock implements _i13.SaleViewModel {
         Invocation.method(
           #removePromotionCode,
           [rawCode],
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  _i20.Future<String?> applyVoucherCode(String? rawCode) => (super.noSuchMethod(
+        Invocation.method(
+          #applyVoucherCode,
+          [rawCode],
+        ),
+        returnValue: _i20.Future<String?>.value(),
+        returnValueForMissingStub: _i20.Future<String?>.value(),
+      ) as _i20.Future<String?>);
+
+  @override
+  void removeVoucher() => super.noSuchMethod(
+        Invocation.method(
+          #removeVoucher,
+          [],
         ),
         returnValueForMissingStub: null,
       );

@@ -12,12 +12,18 @@
 /// that still have capacity.
 library;
 
-/// The three discount origins persisted by the cloud (DB CHECK keys
-/// `manual | promotion | loyalty`).
+/// The discount origins persisted by the LOCAL per-line amounts breakdown.
+///
+/// `manual | promotion | loyalty` are the three wire keys of the backend
+/// breakdown (DB CHECK `chk_invoice_items_discount_origin_breakdown`);
+/// «vale» (issue #924, D13) is the voucher's OWN LOCAL-ONLY origin — the
+/// sync payload filters it out before emission (SalesMapper.toSyncJson),
+/// so the wire contract stays exactly those three keys.
 enum DiscountOrigin {
   promotion,
   manual,
-  loyalty;
+  loyalty,
+  vale;
 
   /// Exact wire literal persisted in the per-line amounts breakdown.
   /// Pinned by test: a rename here must break loudly, not silently.
@@ -29,6 +35,8 @@ enum DiscountOrigin {
         return 'manual';
       case DiscountOrigin.loyalty:
         return 'loyalty';
+      case DiscountOrigin.vale:
+        return 'vale';
     }
   }
 }
@@ -60,15 +68,15 @@ class _RemainderCandidate {
 
 /// Splits each line's AUTHORITATIVE discount (already computed by the fiscal
 /// path) back into origin components, apportioning the order-level
-/// promotion / manual / loyalty totals across lines.
+/// promotion / manual / loyalty / voucher totals across lines.
 ///
 /// Preconditions:
 /// - `lineGrosses`, `lineDiscounts` and `lineProductIds` must be parallel,
 ///   equal-length lists (the caller passes the fiscal result lines).
-/// - `promotion + manual + loyalty` (in cents) must be >= the sum of the
-///   per-line caps for invariant 1 to hold; the real caller satisfies this
-///   because the granted totals sum to the applied aggregate. Without that
-///   arithmetic precondition, lines cannot be filled to their caps and
+/// - `promotion + manual + loyalty + voucher` (in cents) must be >= the sum
+///   of the per-line caps for invariant 1 to hold; the real caller satisfies
+///   this because the granted totals sum to the applied aggregate. Without
+///   that arithmetic precondition, lines cannot be filled to their caps and
 ///   invariant 1 does NOT hold.
 /// - A non-finite (NaN/infinite) or negative grant or discount is read as 0
 ///   (defensive degradation, not an error).
@@ -80,19 +88,19 @@ class _RemainderCandidate {
 /// 2. For each origin, the sum over lines equals its granted order-level
 ///    total exactly — EXCEPT the documented truncation case. Allocation is
 ///    strictly sequential and greedy in the fixed order promotion -> manual
-///    -> loyalty: each origin places `min(granted, remaining capacity)`.
-///    When `promotion + manual + loyalty` exceeds the total applied
+///    -> loyalty -> vale: each origin places `min(granted, remaining
+///    capacity)`. When the granted totals exceed the total applied
 ///    capacity, the shortfall lands on the LAST origin in that fixed order
 ///    that still has a granted amount to place, and every origin processed
-///    after capacity is exhausted is dropped entirely. Loyalty is the sink
-///    ONLY when promotion + manual fit within the applied capacity (the
-///    reachable case: sum(grants) >= sum(caps) with promotion + manual
+///    after capacity is exhausted is dropped entirely. Vale is the sink
+///    ONLY when the earlier origins fit within the applied capacity (the
+///    reachable case: sum(grants) >= sum(caps) with the earlier origins
 ///    within gross). Example: caps 2.00 with promotion 1.00 / manual 3.00 /
 ///    loyalty 1.00 yields `promotion 1.00, manual 1.00` and loyalty 0.
 ///
 /// Each returned map contains ONLY origins whose allocation is > 0; a line
 /// with no discount yields an EMPTY map. Keys are inserted in the fixed order
-/// promotion, manual, loyalty so the serialized order is stable.
+/// promotion, manual, loyalty, vale so the serialized order is stable.
 List<Map<DiscountOrigin, double>> allocateDiscountOrigins({
   required List<double> lineGrosses,
   required List<double> lineDiscounts,
@@ -100,6 +108,9 @@ List<Map<DiscountOrigin, double>> allocateDiscountOrigins({
   required double promotionDiscount,
   required double manualDiscount,
   required double loyaltyDiscount,
+  // Issue #924 (T4/D13): the voucher's own origin amount. 0/absent = no
+  // vale on this sale (legacy callers unchanged).
+  double voucherDiscount = 0.0,
   Map<String, double>? promotionItemDiscounts,
 }) {
   final lineCount = lineGrosses.length;
@@ -128,11 +139,12 @@ List<Map<DiscountOrigin, double>> allocateDiscountOrigins({
     for (final origin in DiscountOrigin.values) origin: List<int>.filled(lineCount, 0),
   };
 
-  // 2-4. Process origins in the fixed order: promotion, manual, loyalty.
+  // 2-5. Process origins in the fixed order: promotion, manual, loyalty, vale.
   final grantedTotals = <DiscountOrigin, double>{
     DiscountOrigin.promotion: promotionDiscount,
     DiscountOrigin.manual: manualDiscount,
     DiscountOrigin.loyalty: loyaltyDiscount,
+    DiscountOrigin.vale: voucherDiscount,
   };
 
   for (final origin in DiscountOrigin.values) {
@@ -192,7 +204,7 @@ List<Map<DiscountOrigin, double>> allocateDiscountOrigins({
 ///   (largest remainder, tie-break gross desc -> index asc). Lines whose
 ///   productId is absent from the map get weight 0. Without the map, fall
 ///   back to line gross.
-/// - manual / loyalty: weight = line gross.
+/// - manual / loyalty / vale: weight = line gross.
 /// - If the total weight is 0 (all grosses 0, or the promotion map names
 ///   only products absent from the cart), fall back to [remaining].
 List<int> _weightsForOrigin(
