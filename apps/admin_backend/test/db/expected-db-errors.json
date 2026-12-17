@@ -66,6 +66,10 @@
       "reference": "test/loyalty/customer-loyalty-rls.db.e2e-spec.ts:538"
     },
     {
+      "signature": "fk:invoice_items.fk_invoice_items_promotion",
+      "reference": "src/migrations/1812100000000-AddPromotionIdToInvoiceItems.db.spec.ts:148"
+    },
+    {
       "signature": "fk:product_inventory_mapping_versions.fk_mapping_version_product_tenant",
       "reference": "src/migrations/1802000000000-CreateProductInventoryMappingVersions.db.spec.ts:135"
     },
