@@ -510,7 +510,9 @@ class ReceiptLayoutFormatter {
   /// per-call text size, e.g. iPOS/Nyx).
   List<ReceiptTextRun> formatReceiptDocumentTextRuns(ReceiptDocument doc) {
     if (!doc.isFiscalDocument) {
-      return _formatNonFiscalTestPageTextRuns(doc);
+      return doc.isVoucherSlip
+          ? _formatVoucherSlipTextRuns(doc)
+          : _formatNonFiscalTestPageTextRuns(doc);
     }
     final buffer = _ReceiptRunBuffer();
     final dateFormat = DateFormat('dd/MM/yyyy HH:mm');
@@ -1113,6 +1115,77 @@ class ReceiptLayoutFormatter {
     return buffer.build();
   }
 
+  /// Issue #924 (T5/S11/S24/D10): the complementary NON-FISCAL voucher slip
+  /// (comprobante complementario). A SEPARATE document rendered by the same
+  /// canonical engine — never extra lines on the DGI invoice. It carries no
+  /// fiscal element (no regime header, no document number, no RUC, no
+  /// authorization code, no amounts grid) and discloses the dash-grouped
+  /// voucher code AS TEXT (S12/D10: no QR / `GS ( k`) plus the discount the
+  /// vale granted and the invoice it was redeemed in.
+  List<ReceiptTextRun> _formatVoucherSlipTextRuns(ReceiptDocument doc) {
+    final buffer = _ReceiptRunBuffer();
+    final dateFormat = DateFormat('dd/MM/yyyy HH:mm');
+
+    if (doc.businessName.trim().isNotEmpty) {
+      buffer.writeln(center(doc.businessName));
+    }
+    if (doc.legalName != null && doc.legalName!.isNotEmpty) {
+      buffer.writeln(center(doc.legalName!));
+    }
+    if (doc.address != null && doc.address!.isNotEmpty) {
+      for (final line in wrap(doc.address!)) {
+        buffer.writeln(center(line));
+      }
+    }
+    if (doc.phone != null && doc.phone!.isNotEmpty) {
+      buffer.writeln(center('Tel: ${doc.phone!}'));
+    }
+    buffer.writeln(doubleDivider());
+    for (final line in centerLines('*** NO ES FACTURA ***')) {
+      buffer.writeln(line);
+    }
+    buffer.writeln(center(doc.documentTitle));
+    for (final line in centerLines('SIN VALIDEZ FISCAL')) {
+      buffer.writeln(line);
+    }
+    buffer.writeln(doubleDivider());
+    for (final l in formatKeyValue('Fecha:', dateFormat.format(doc.date))) {
+      buffer.writeln(l);
+    }
+    if (doc.cajaLabel != null && doc.cajaLabel!.isNotEmpty) {
+      for (final l in formatKeyValue('Caja:', doc.cajaLabel!)) {
+        buffer.writeln(l);
+      }
+    }
+    if (doc.cashierName != null && doc.cashierName!.isNotEmpty) {
+      for (final l in formatKeyValue('Atendido por:', doc.cashierName!)) {
+        buffer.writeln(l);
+      }
+    }
+    buffer.writeln(divider());
+    for (final l in formatKeyValue('Vale:', doc.voucherCode!.trim())) {
+      buffer.writeln(l);
+    }
+    final discountLabel = doc.voucherDiscountLabel?.trim() ?? '';
+    if (discountLabel.isNotEmpty) {
+      for (final l in formatKeyValue('Descuento:', discountLabel)) {
+        buffer.writeln(l);
+      }
+    }
+    final saleReference = doc.voucherSaleReference?.trim() ?? '';
+    if (saleReference.isNotEmpty) {
+      for (final l in formatKeyValue('Factura:', saleReference)) {
+        buffer.writeln(l);
+      }
+    }
+    buffer.writeln(doubleDivider());
+    for (final line in wrap(doc.footerMessage ?? 'Documento sin validez fiscal.')) {
+      buffer.writeln(center(line));
+    }
+    buffer.write('\n');
+    return buffer.build();
+  }
+
   /// Issue #957: ESC/POS twin of [_formatNonFiscalTestPageTextRuns]. Same
   /// lines in the same order; the banner is double-width and bold so it
   /// dominates the paper.
@@ -1178,9 +1251,86 @@ class ReceiptLayoutFormatter {
     return builder.toBytes();
   }
 
+  /// Issue #924 (T5): ESC/POS twin of [_formatVoucherSlipTextRuns]. Same lines
+  /// in the same order; the "NO ES FACTURA" banner and the code are bold so
+  /// they dominate the paper. No QR command: the code rides as text (S12/D10).
+  List<int> _formatVoucherSlipEscPos(ReceiptDocument doc) {
+    final builder = EscPosBuilder();
+    final dateFormat = DateFormat('dd/MM/yyyy HH:mm');
+
+    builder.align(EscPosAlign.center);
+    if (doc.businessName.trim().isNotEmpty) {
+      builder.bold(true).textLine(marginLine(doc.businessName)).bold(false);
+    }
+    if (doc.legalName != null && doc.legalName!.isNotEmpty) {
+      marginTextLine(builder, doc.legalName!);
+    }
+    if (doc.address != null && doc.address!.isNotEmpty) {
+      for (final line in wrap(doc.address!)) {
+        marginTextLine(builder, line);
+      }
+    }
+    if (doc.phone != null && doc.phone!.isNotEmpty) {
+      marginTextLine(builder, 'Tel: ${doc.phone!}');
+    }
+
+    marginTextLine(builder, doubleDivider());
+    builder
+        .bold(true)
+        .fontSize(EscPosFontSize.doubleWidth)
+        .textLine(marginLine('*** NO ES FACTURA ***'))
+        .fontSize(EscPosFontSize.normal)
+        .textLine(marginLine(doc.documentTitle))
+        .textLine(marginLine('SIN VALIDEZ FISCAL'))
+        .bold(false)
+        .align(EscPosAlign.left);
+
+    marginTextLine(builder, doubleDivider());
+    for (final l in formatKeyValue('Fecha:', dateFormat.format(doc.date))) {
+      marginTextLine(builder, l);
+    }
+    if (doc.cajaLabel != null && doc.cajaLabel!.isNotEmpty) {
+      for (final l in formatKeyValue('Caja:', doc.cajaLabel!)) {
+        marginTextLine(builder, l);
+      }
+    }
+    if (doc.cashierName != null && doc.cashierName!.isNotEmpty) {
+      for (final l in formatKeyValue('Atendido por:', doc.cashierName!)) {
+        marginTextLine(builder, l);
+      }
+    }
+    marginTextLine(builder, divider());
+    builder.bold(true);
+    for (final l in formatKeyValue('Vale:', doc.voucherCode!.trim())) {
+      marginTextLine(builder, l);
+    }
+    builder.bold(false);
+    final discountLabel = doc.voucherDiscountLabel?.trim() ?? '';
+    if (discountLabel.isNotEmpty) {
+      for (final l in formatKeyValue('Descuento:', discountLabel)) {
+        marginTextLine(builder, l);
+      }
+    }
+    final saleReference = doc.voucherSaleReference?.trim() ?? '';
+    if (saleReference.isNotEmpty) {
+      for (final l in formatKeyValue('Factura:', saleReference)) {
+        marginTextLine(builder, l);
+      }
+    }
+    marginTextLine(builder, doubleDivider()).align(EscPosAlign.center);
+    for (final line in wrap(doc.footerMessage ?? 'Documento sin validez fiscal.')) {
+      marginTextLine(builder, line);
+    }
+    builder.feedLines(3).cut();
+
+    return builder.toBytes();
+  }
+
   List<int> formatReceiptDocumentEscPos(ReceiptDocument doc) {
     if (!doc.isFiscalDocument) {
-      return _formatNonFiscalTestPageEscPos(doc);
+      return doc.isVoucherSlip
+          ? _formatVoucherSlipEscPos(doc)
+          : _formatNonFiscalTestPageEscPos(doc);
     }
     final builder = EscPosBuilder();
     final dateFormat = DateFormat('dd/MM/yyyy HH:mm');

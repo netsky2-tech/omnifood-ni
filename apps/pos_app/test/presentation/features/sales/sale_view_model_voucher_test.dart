@@ -6,12 +6,14 @@ import 'package:pos_app/data/models/local_config_entity.dart';
 import 'package:pos_app/data/services/network_connectivity_service.dart';
 import 'package:pos_app/data/services/sync_service.dart';
 import 'package:pos_app/domain/models/config/tax_regime.dart';
+import 'package:pos_app/domain/models/printer/receipt_document.dart';
 import 'package:pos_app/domain/models/inventory/product.dart';
 import 'package:pos_app/domain/models/sales/invoice.dart';
 import 'package:pos_app/domain/models/sales/invoice_item.dart';
 import 'package:pos_app/domain/models/sales/payment.dart';
 import 'package:pos_app/domain/models/user.dart';
 import 'package:pos_app/domain/models/fulfillment/fulfillment_checkout_context.dart';
+import 'package:pos_app/domain/ports/printer_port.dart';
 import 'package:pos_app/domain/ports/voucher_redemption_port.dart';
 import 'package:pos_app/domain/repositories/auth_repository.dart';
 import 'package:pos_app/domain/repositories/inventory/inventory_repository.dart';
@@ -19,7 +21,9 @@ import 'package:pos_app/domain/repositories/sales/sales_repository.dart';
 import 'package:pos_app/domain/services/config/printer_config_service.dart';
 import 'package:pos_app/domain/services/config/tenant_config_service.dart';
 import 'package:pos_app/domain/services/kitchen/kitchen_order_service.dart';
+import 'package:pos_app/domain/services/sales/post_paid_feedback_service.dart';
 import 'package:pos_app/domain/services/sales/table_order_service.dart';
+import 'package:pos_app/domain/services/printer/receipt_layout_formatter.dart';
 import 'package:pos_app/presentation/features/sales/view_models/sale_view_model.dart';
 import 'package:pos_app/data/database/app_database.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -177,8 +181,7 @@ VoucherDescriptor _descriptor({
   double value = 10.0,
   VoucherValueType valueType = VoucherValueType.percentageDiscount,
   double? minPurchase = 100.0,
-}) =>
-    VoucherDescriptor(
+}) =>    VoucherDescriptor(
       voucherId: 'voucher-uuid-1',
       code: 'ABCD-EFGH-JK',
       valueType: valueType,
@@ -190,6 +193,74 @@ VoucherDescriptor _descriptor({
       reservedUntil: DateTime(2026, 12, 18, 21, 0),
       redemptionId: 'redemption-uuid-1',
     );
+
+/// Issue #924 (T5/S11): controllable stand-in for the [PrinterPort] the sale
+/// prints through. Records every non-fiscal document (the complementary voucher
+/// slip is the only one on the regular sale path) and can fail exactly those,
+/// to prove a slip print failure never blocks or rolls back a committed sale.
+class FakeSlipPrinterPort implements PrinterPort {
+  FakeSlipPrinterPort({this.failNonFiscal = false});
+
+  final bool failNonFiscal;
+
+  final List<ReceiptDocument> nonFiscalDocuments = [];
+  int receiptDocumentCalls = 0;
+  int invoicePrintCalls = 0;
+
+  @override
+  Future<PrinterResult> printReceiptDocument(
+    ReceiptDocument document, {
+    int paperWidthMm = 58,
+  }) async {
+    receiptDocumentCalls++;
+    if (!document.isFiscalDocument) {
+      nonFiscalDocuments.add(document);
+      if (failNonFiscal) {
+        return PrinterResult.failure(
+          PrinterStatus.error,
+          'Impresora sin papel al imprimir el vale.',
+        );
+      }
+    }
+    return PrinterResult.success();
+  }
+
+  @override
+  Future<PrinterResult> printInvoice(
+    Invoice invoice, {
+    required List<InvoiceItem> items,
+    required List<Payment> payments,
+    String? businessName,
+    String? legalName,
+    String? ruc,
+    String? address,
+    String? phone,
+    String? cashierName,
+    String? cajaLabel,
+    String? customerName,
+    String? customerRuc,
+    List<int>? logoRasterBytes,
+    required TaxRegime taxRegime,
+    bool isTaxExempt = false,
+    int paperWidthMm = 58,
+    PostPaidFeedback? loyaltyFeedback,
+    String? fiscalAuthorizationNumber,
+    bool isReprint = false,
+    DateTime? reprintAt,
+    String? originDocumentReference,
+    String? footerMessage,
+    String? taxExemptionReason,
+  }) async {
+    invoicePrintCalls++;
+    return PrinterResult.success();
+  }
+
+  @override
+  Future<PrinterResult> openCashDrawer() async => PrinterResult.success();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   late AppDatabase database;
@@ -514,6 +585,121 @@ void main() {
       expect(port.redeemCalls, 1,
           reason: 'the second code is refused without touching the backend');
       expect(viewModel.appliedVoucher?.voucherId, 'voucher-uuid-1');
+    });
+  });
+
+  group('commit — complementary NON-FISCAL voucher slip (T5/S11/S12/S24)', () {
+    SaleViewModel slipVm(FakeSlipPrinterPort printerPort) => SaleViewModel(
+          salesRepo,
+          FakeInventoryRepository(),
+          FakeAuthRepository(),
+          database,
+          TableOrderService(database),
+          false,
+          TenantConfigService(database.localConfigDao),
+          KitchenOrderService(database),
+          PrinterConfigService(database.localConfigDao),
+          printerPort,
+          FakeSyncService(),
+          null,
+          null,
+          'TERM-01',
+          null,
+          port,
+          queue,
+          connectivity,
+        )..setCompanyTaxRegime(TaxRegime.cuotaFija);
+
+    test(
+        'a committed sale with a vale requests the slip on the SAME printer port, as a separate non-fiscal document',
+        () async {
+      final printerPort = FakeSlipPrinterPort();
+      final vm = slipVm(printerPort);
+      vm.addToCart(pBurger); // 120; vale 10% -> 12
+      await vm.applyVoucherCode('ABCD-EFGH-JK');
+
+      await vm.processSale([PaymentMethod.cash]);
+
+      expect(printerPort.nonFiscalDocuments, hasLength(1),
+          reason: 'exactly one complementary slip, nothing extra');
+      final slip = printerPort.nonFiscalDocuments.single;
+      expect(slip.isFiscalDocument, isFalse);
+      expect(slip.isVoucherSlip, isTrue);
+      expect(slip.voucherCode, 'ABCD-EFGH-JK');
+      expect(slip.voucherSaleReference, salesRepo.lastSavedInvoice!.number,
+          reason: 'the slip references the committed invoice number');
+      // The fiscal invoice still printed as its own document (S24: the slip
+      // never rides the invoice).
+      expect(printerPort.invoicePrintCalls, 1);
+
+      final text = ReceiptLayoutFormatter.format58mm()
+          .formatReceiptDocumentText(slip);
+      expect(text, contains('NO ES FACTURA'));
+      expect(text, contains('ABCD-EFGH-JK'));
+      expect(text, contains('C\$ 12.00 (10%)'));
+      expect(text, contains(salesRepo.lastSavedInvoice!.number));
+    });
+
+    test('a sale WITHOUT a vale requests no slip at all', () async {
+      final printerPort = FakeSlipPrinterPort();
+      final vm = slipVm(printerPort);
+      vm.addToCart(pBurger);
+
+      await vm.processSale([PaymentMethod.cash]);
+
+      expect(printerPort.nonFiscalDocuments, isEmpty,
+          reason: 'no voucher -> nothing extra printed');
+      expect(printerPort.invoicePrintCalls, 1);
+      expect(salesRepo.lastSavedInvoice, isNotNull);
+    });
+
+    test(
+        'auto-print OFF: the sale still commits and confirms, but NO slip is printed',
+        () async {
+      // Same flag that gates the automatic invoice print in processSale
+      // (printer_auto_invoice); read at print time, so it can be written
+      // any time before the commit.
+      await database.localConfigDao.saveConfig(
+        LocalConfigEntity(
+          key: 'printer_auto_invoice',
+          value: 'false',
+        ),
+      );
+      final printerPort = FakeSlipPrinterPort();
+      final vm = slipVm(printerPort);
+      vm.addToCart(pBurger);
+      await vm.applyVoucherCode('ABCD-EFGH-JK');
+
+      await vm.processSale([PaymentMethod.cash]);
+
+      expect(salesRepo.lastSavedInvoice, isNotNull,
+          reason: 'the sale stays committed');
+      expect(printerPort.nonFiscalDocuments, isEmpty,
+          reason: 'auto-print off -> no slip alone at commit');
+      expect(printerPort.invoicePrintCalls, 0,
+          reason: 'the invoice itself is also not auto-printed by this flag');
+      expect(queue.enqueued, hasLength(1),
+          reason: 'the confirm outbox is independent of printing');
+    });
+
+    test(
+        'a failing slip print never blocks nor rolls back the committed sale and never re-triggers the confirm',
+        () async {
+      final printerPort = FakeSlipPrinterPort(failNonFiscal: true);
+      final vm = slipVm(printerPort);
+      vm.addToCart(pBurger);
+      await vm.applyVoucherCode('ABCD-EFGH-JK');
+
+      await vm.processSale([PaymentMethod.cash]);
+
+      expect(salesRepo.lastSavedInvoice, isNotNull,
+          reason: 'the sale stays committed');
+      expect(printerPort.receiptDocumentCalls, 1,
+          reason: 'the failed slip is not retried inside the same sale');
+      expect(queue.enqueued, hasLength(1),
+          reason: 'the slip failure never re-triggers the confirm');
+      expect(vm.lastPrintError, isNotNull,
+          reason: 'the failure stays observable, same as every post-sale print');
     });
   });
 }
