@@ -23,8 +23,6 @@ import 'package:pos_app/domain/services/config/printer_config_service.dart';
 import 'package:pos_app/domain/services/config/tenant_config_service.dart';
 import 'package:pos_app/domain/services/kitchen/kitchen_order_service.dart';
 import 'package:pos_app/domain/services/sales/table_order_service.dart';
-import 'package:mockito/mockito.dart';
-import 'package:pos_app/data/services/sync_service.dart';
 import 'package:pos_app/presentation/features/sales/view_models/sale_view_model.dart';
 import 'package:pos_app/ui/features/sales/sale_view.dart';
 import 'package:provider/provider.dart';
@@ -112,8 +110,6 @@ class _DbInventoryRepository implements InventoryRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
-
-class _QuietSyncService extends Mock implements SyncService {}
 
 class _HardwareE2E949TapApp extends StatefulWidget {
   const _HardwareE2E949TapApp();
@@ -307,7 +303,7 @@ class _HardwareE2E949TapAppState extends State<_HardwareE2E949TapApp> {
         KitchenOrderService(db),
         PrinterConfigService(db.localConfigDao),
         null, // printerPort
-        _QuietSyncService(),
+        null, // syncService: the harness never drains the inbound loop
       );
       vm.setCompanyTaxRegime(TaxRegime.regimenGeneral);
       _vm = vm;
