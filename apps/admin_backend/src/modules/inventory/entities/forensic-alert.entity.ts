@@ -41,6 +41,19 @@ export class ForensicAlert {
   @Column({ type: 'timestamptz', nullable: true })
   resolved_at: Date | null;
 
+  /**
+   * Durable, tenant-universal assignment sequence (issue #489, D1): fed by
+   * `forensic_alerts_change_seq` through the BEFORE INSERT OR UPDATE
+   * trigger `forensic_alerts_assign_change_seq` (migration 1812000000000),
+   * which always OVERWRITES the value on every insert and update. A
+   * backfilled alert inserted later with an older `created_at`, and a
+   * `resolved_at` resolution, therefore both receive a strictly greater
+   * value and can never fall behind the inbound alert cursor. TypeORM maps
+   * bigint to string.
+   */
+  @Column({ type: 'bigint' })
+  change_seq: string;
+
   @CreateDateColumn({ type: 'timestamptz' })
   created_at: Date;
 }
