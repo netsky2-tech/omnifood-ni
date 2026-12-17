@@ -560,13 +560,13 @@ describe('InboundSyncController E2E — real PostgreSQL', () => {
             const resolvedAlertId = randomUUID();
 
             await admin.query(
-              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at)
-               VALUES ($1, $2, 'COUNT_VARIANCE', 'high', 'MANAGER', 'Conteo con variación relevante.', NULL, NULL, '2026-09-01T10:00:00Z')`,
+              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at, change_seq)
+               VALUES ($1, $2, 'COUNT_VARIANCE', 'high', 'MANAGER', 'Conteo con variación relevante.', NULL, NULL, '2026-09-01T10:00:00Z', 1)`,
               [activeAlertId, tenantId],
             );
             await admin.query(
-              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at)
-               VALUES ($1, $2, 'AUDIT_BACKEND_TERMINAL_REJECTION', 'critical', NULL, 'Rechazo de terminal registrado.', NULL, '2026-09-02T12:00:00Z', '2026-09-01T11:00:00Z')`,
+              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at, change_seq)
+               VALUES ($1, $2, 'AUDIT_BACKEND_TERMINAL_REJECTION', 'critical', NULL, 'Rechazo de terminal registrado.', NULL, '2026-09-02T12:00:00Z', '2026-09-01T11:00:00Z', 2)`,
               [resolvedAlertId, tenantId],
             );
 
@@ -619,14 +619,14 @@ describe('InboundSyncController E2E — real PostgreSQL', () => {
             const token = deviceToken;
 
             await admin.query(
-              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at)
-               VALUES ($1, $2, 'OLD_ALERT', 'low', NULL, 'Antiguo.', NULL, NULL, '1970-01-01T00:00:00Z')`,
+              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at, change_seq)
+               VALUES ($1, $2, 'OLD_ALERT', 'low', NULL, 'Antiguo.', NULL, NULL, '1970-01-01T00:00:00Z', 1)`,
               [randomUUID(), tenantId],
             );
             const newAlertId = randomUUID();
             await admin.query(
-              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at)
-               VALUES ($1, $2, 'NEW_ALERT', 'high', NULL, 'Reciente.', NULL, NULL, now())`,
+              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at, change_seq)
+               VALUES ($1, $2, 'NEW_ALERT', 'high', NULL, 'Reciente.', NULL, NULL, now(), 2)`,
               [newAlertId, tenantId],
             );
 
@@ -657,8 +657,8 @@ describe('InboundSyncController E2E — real PostgreSQL', () => {
 
             // Created strictly before the watermark: excluded.
             await admin.query(
-              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at)
-               VALUES ($1, $2, 'OLDER_ALERT', 'low', NULL, 'Anterior.', NULL, NULL, $3)`,
+              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at, change_seq)
+               VALUES ($1, $2, 'OLDER_ALERT', 'low', NULL, 'Anterior.', NULL, NULL, $3, 1)`,
               [randomUUID(), tenantId, new Date(1787745599000).toISOString()],
             );
             // Created exactly AT the watermark: the inclusive comparison is
@@ -666,8 +666,8 @@ describe('InboundSyncController E2E — real PostgreSQL', () => {
             // the POS projection is insert-if-absent.
             const boundaryAlertId = randomUUID();
             await admin.query(
-              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at)
-               VALUES ($1, $2, 'BOUNDARY_ALERT', 'high', NULL, 'En la marca.', NULL, NULL, $3)`,
+              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at, change_seq)
+               VALUES ($1, $2, 'BOUNDARY_ALERT', 'high', NULL, 'En la marca.', NULL, NULL, $3, 2)`,
               [
                 boundaryAlertId,
                 tenantId,
@@ -708,13 +708,13 @@ describe('InboundSyncController E2E — real PostgreSQL', () => {
             );
 
             await admin.query(
-              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at)
-               VALUES ($1, $2, 'TENANT_A_ALERT', 'high', NULL, 'De A.', NULL, NULL, now())`,
+              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at, change_seq)
+               VALUES ($1, $2, 'TENANT_A_ALERT', 'high', NULL, 'De A.', NULL, NULL, now(), 1)`,
               [randomUUID(), tenantId],
             );
             await admin.query(
-              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at)
-               VALUES ($1, $2, 'TENANT_B_ALERT', 'high', NULL, 'De B.', NULL, NULL, now())`,
+              `INSERT INTO forensic_alerts (id, tenant_id, alert_type, severity, actor_role, message, metadata, resolved_at, created_at, change_seq)
+               VALUES ($1, $2, 'TENANT_B_ALERT', 'high', NULL, 'De B.', NULL, NULL, now(), 2)`,
               [randomUUID(), otherTenantId],
             );
 
