@@ -27,7 +27,9 @@ class _StubAdapter implements HttpClientAdapter {
 }
 
 Dio _dioWith(Future<ResponseBody> Function(RequestOptions options) respond) {
-  final dio = Dio();
+  final dio = Dio(
+    BaseOptions(baseUrl: 'https://api.nhilospos.com/api'),
+  );
   dio.httpClientAdapter = _StubAdapter(respond);
   return dio;
 }
@@ -61,7 +63,10 @@ void main() {
         () async {
       final port = DioPromotionValidationPort(
         _dioWith((options) async {
-          expect(options.path, contains('promotions/validate'));
+          expect(
+            options.uri.toString(),
+            'https://api.nhilospos.com/api/promotions/validate',
+          );
           expect(options.method, 'POST');
           final body = options.data as Map<String, dynamic>;
           expect(body['code'], 'ALFA10');

@@ -26,7 +26,10 @@ class DioPromotionValidationPort implements PromotionValidationPort {
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
-        'promotions/validate',
+        // Leading slash: Dio 5 concatenates baseUrl + path literally, and the
+        // production baseUrl ('https://api.nhilospos.com/api') has no trailing
+        // slash — a relative path would resolve to '/apipromotions/validate'.
+        '/promotions/validate',
         data: <String, dynamic>{
           'code': code,
           'customerId': customerId,

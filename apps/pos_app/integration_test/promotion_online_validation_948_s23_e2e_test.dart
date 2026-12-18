@@ -379,6 +379,22 @@ class _HardwareE2E948TapAppState extends State<_HardwareE2E948TapApp> {
           isActive: true,
         ),
       );
+      // Second active local mirror code that was never rejected online, used
+      // for the offline fallback scenario (the code rejected online in step 3
+      // stays suppressed locally on purpose: a definitive revocation must not
+      // be re-admitted by going offline in the same session).
+      await db.promotionDao.savePromotion(
+        PromotionEntity(
+          id: 'promo-948-beta',
+          name: 'Convenio S23 Beta',
+          type: 'percentageDiscount',
+          code: 'BETA10',
+          restrictionType: 'bearer',
+          discountValue: 10.0,
+          priority: 10,
+          isActive: true,
+        ),
+      );
 
       final connectivity = _MutableConnectivity(true);
       final validationPort = _ControllableValidationPort();
@@ -451,11 +467,11 @@ class _HardwareE2E948TapAppState extends State<_HardwareE2E948TapApp> {
 
       // 4. Offline fallback with visible pending-confirmation badge
       connectivity.setOnline(false);
-      _enterPromotionCode('ALFA10');
+      _enterPromotionCode('BETA10');
       await _tapKey(const Key('cart_apply_promotion_code'));
       await _settle(300);
       _assert(
-        _hasKey(const Key('cart_promotion_code_pending_ALFA10')) &&
+        _hasKey(const Key('cart_promotion_code_pending_BETA10')) &&
             _hasText('Pendiente de confirmación'),
         'Offline fallback displays Pendiente de confirmación badge',
       );
