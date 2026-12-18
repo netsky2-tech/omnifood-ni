@@ -606,6 +606,7 @@ export const TRANSPORT_DECLARATIONS: TransportDeclaration[] = [
   { controller: 'OnboardingSessionController', transport: 'human' },
   { controller: 'TerminalPrimingController', transport: 'human' },
   { controller: 'FiscalSetupController', transport: 'human' },
+  { controller: 'VatExonerationCampaignController', transport: 'human' },
   {
     controller: 'SupervisionPolicyController',
     transport: 'human',

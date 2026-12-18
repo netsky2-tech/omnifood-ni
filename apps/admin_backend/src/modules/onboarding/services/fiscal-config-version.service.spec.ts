@@ -206,6 +206,7 @@ describe('FiscalConfigVersionService (Unit & Triangulation)', () => {
         // payload: unconfigured reads as null (the terminal keeps the
         // default for its operation mode).
         supervisionPolicy: null,
+        vatExonerationCampaigns: [],
       });
 
       const fingerprint = service.computeCanonicalFingerprint(payload);
@@ -698,6 +699,7 @@ describe('FiscalConfigVersionService (Unit & Triangulation)', () => {
         maxDiscountAmount: null,
         maxDiscountPercent: null,
         supervisionPolicy: null,
+        vatExonerationCampaigns: [],
       };
       const oldFingerprint = service.computeCanonicalFingerprint(oldPayload);
 
@@ -848,6 +850,7 @@ describe('FiscalConfigVersionService (Unit & Triangulation)', () => {
         maxDiscountAmount: null,
         maxDiscountPercent: null,
         supervisionPolicy: null,
+        vatExonerationCampaigns: [],
       };
       const withSeries: EffectiveFiscalPayload = {
         ...basePayload,

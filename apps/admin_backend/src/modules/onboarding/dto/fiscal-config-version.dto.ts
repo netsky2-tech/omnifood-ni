@@ -5,6 +5,13 @@ import {
 } from './fiscal-setup.dto';
 import type { SupervisionPolicy } from '../../supervision/contracts/supervision-policy.contract';
 
+export interface VatExonerationCampaignSnapshotItem {
+  id: string;
+  acuerdoMinisterial: string;
+  startsAt: string;
+  endsAt: string;
+}
+
 export interface FiscalConfigVersion {
   revision: number;
   fingerprint: string;
@@ -76,6 +83,11 @@ export interface EffectiveFiscalPayload {
    * dead-ends the shift close.
    */
   supervisionPolicy: SupervisionPolicy | null;
+  /**
+   * #1042: scheduled temporary VAT exoneration campaigns (MHCP–INTUR–DGI)
+   * active for this tenant, ordered by starts_at ASC. Empty array when none.
+   */
+  vatExonerationCampaigns: VatExonerationCampaignSnapshotItem[];
 }
 
 export interface FiscalConfigSnapshot {
@@ -114,6 +126,8 @@ export interface FiscalConfigSnapshot {
   maxDiscountPercent?: number | null;
   /** The tenant's supervision policy (null = never configured). */
   supervisionPolicy?: SupervisionPolicy | null;
+  /** #1042: scheduled temporary VAT exoneration campaigns for offline POS evaluation. */
+  vatExonerationCampaigns?: VatExonerationCampaignSnapshotItem[];
   configVersion: FiscalConfigVersion;
   generatedAt: string;
 }

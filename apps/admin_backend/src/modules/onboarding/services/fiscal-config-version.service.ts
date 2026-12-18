@@ -31,6 +31,7 @@ import {
   EffectiveFiscalPayload,
   FiscalConfigSnapshot,
   FiscalConfigVersion,
+  VatExonerationCampaignSnapshotItem,
 } from '../dto/fiscal-config-version.dto';
 import { computeJcsSha256 } from '../utils/canonical-jcs';
 import {
@@ -221,6 +222,31 @@ export class FiscalConfigVersionService {
       paramMap.get(SUPERVISION_POLICY_PARAM_KEY),
     );
 
+    const rawCampaignRows: unknown = await manager.query(
+      `SELECT id, acuerdo_ministerial, starts_at, ends_at
+       FROM vat_exoneration_campaigns
+       WHERE tenant_id = $1 AND is_active = true
+       ORDER BY starts_at ASC, id ASC`,
+      [trimmedTenantId],
+    );
+    const vatExonerationCampaigns: VatExonerationCampaignSnapshotItem[] =
+      Array.isArray(rawCampaignRows)
+        ? rawCampaignRows.map((rawRow: unknown) => {
+            const row = rawRow as {
+              id: string;
+              acuerdo_ministerial: string;
+              starts_at: Date | string;
+              ends_at: Date | string;
+            };
+            return {
+              id: row.id,
+              acuerdoMinisterial: row.acuerdo_ministerial,
+              startsAt: new Date(row.starts_at).toISOString(),
+              endsAt: new Date(row.ends_at).toISOString(),
+            };
+          })
+        : [];
+
     return {
       tenantId: tenant.id,
       businessName: tenant.name,
@@ -257,6 +283,7 @@ export class FiscalConfigVersionService {
       maxDiscountAmount,
       maxDiscountPercent,
       supervisionPolicy,
+      vatExonerationCampaigns,
     };
   }
 
@@ -402,6 +429,7 @@ export class FiscalConfigVersionService {
         maxDiscountAmount: payload.maxDiscountAmount,
         maxDiscountPercent: payload.maxDiscountPercent,
         supervisionPolicy: payload.supervisionPolicy,
+        vatExonerationCampaigns: payload.vatExonerationCampaigns,
         configVersion: version,
         generatedAt: new Date().toISOString(),
       };
@@ -429,6 +457,7 @@ export class FiscalConfigVersionService {
       maxDiscountAmount: payload.maxDiscountAmount,
       maxDiscountPercent: payload.maxDiscountPercent,
       supervisionPolicy: payload.supervisionPolicy,
+      vatExonerationCampaigns: payload.vatExonerationCampaigns,
       configVersion: {
         revision: latest.revision,
         fingerprint: latest.fingerprint,
