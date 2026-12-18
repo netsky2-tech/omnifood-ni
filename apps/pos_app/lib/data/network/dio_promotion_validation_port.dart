@@ -35,6 +35,7 @@ class DioPromotionValidationPort implements PromotionValidationPort {
           'customerId': customerId,
         },
         options: Options(
+          connectTimeout: validationTimeout,
           sendTimeout: validationTimeout,
           receiveTimeout: validationTimeout,
         ),

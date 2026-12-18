@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_app/core/config/production_transport_config.dart';
 import 'package:pos_app/data/network/dio_promotion_validation_port.dart';
 import 'package:pos_app/data/network/unconfigured_backend_interceptor.dart';
 import 'package:pos_app/data/services/api_base_url_service.dart';
@@ -27,8 +28,10 @@ class _StubAdapter implements HttpClientAdapter {
 }
 
 Dio _dioWith(Future<ResponseBody> Function(RequestOptions options) respond) {
+  // Mirrors the production transport options (connect/send/receive = 15s) so
+  // the per-call <=5s validation timeout is proven to override them.
   final dio = Dio(
-    BaseOptions(baseUrl: 'https://api.nhilospos.com/api'),
+    productionTransportOptions('https://api.nhilospos.com/api'),
   );
   dio.httpClientAdapter = _StubAdapter(respond);
   return dio;
@@ -71,6 +74,10 @@ void main() {
           final body = options.data as Map<String, dynamic>;
           expect(body['code'], 'ALFA10');
           expect(body['customerId'], 'cust-1');
+          expect(
+            options.connectTimeout,
+            DioPromotionValidationPort.validationTimeout,
+          );
           expect(
             options.sendTimeout,
             DioPromotionValidationPort.validationTimeout,

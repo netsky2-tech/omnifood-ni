@@ -423,4 +423,200 @@ void main() {
     expect(err, equals('El código «ALFA15» está inactivo'));
     expect(vm.totalDiscounts, equals(0.0));
   });
+
+  test('online valid snapshot overrides stale local schedule and validity (D7)',
+      () async {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    await database.promotionDao.savePromotion(
+      PromotionEntity(
+        id: 'promo-sched-1',
+        name: 'Verano Local',
+        type: 'percentageDiscount',
+        code: 'VERANO25',
+        restrictionType: 'bearer',
+        discountValue: 10.0,
+        priority: 10,
+        isActive: true,
+        daysOfWeek: '1',
+        startTime: '00:00',
+        endTime: '00:01',
+        startDate: nowMs - 10 * 24 * 3600 * 1000,
+        endDate: nowMs - 24 * 3600 * 1000,
+      ),
+    );
+    final port = _FakePromotionValidationPort((code, customerId) async {
+      return const PromotionValidationValid(
+        PromotionSnapshot(
+          id: 'promo-sched-1',
+          code: 'VERANO25',
+          name: 'Verano Local',
+          type: PromotionType.percentageDiscount,
+          restrictionType: 'bearer',
+          targetCustomerId: null,
+          discountValue: 25.0,
+          minPurchase: 0.0,
+          startDate: null,
+          endDate: null,
+          isActive: true,
+          maxUses: null,
+          maxUsesPeriod: null,
+          usedCount: 0,
+        ),
+      );
+    });
+    final vm = SaleViewModel(
+      _FakeSalesRepository(),
+      _FakeInventoryRepository(),
+      _FakeAuthRepository(),
+      database,
+      null,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      '',
+      null,
+      null,
+      null,
+      _FakeConnectivityService(true),
+      port,
+    );
+    await vm.loadPromotions();
+    vm.addToCart(burger);
+
+    // The stale local mirror (expired + bad schedule) would reject locally;
+    // the authoritative server snapshot validates and prices the sale at 25%.
+    expect(await vm.applyPromotionCode('VERANO25'), isNull);
+    expect(vm.totalDiscounts, equals(25.0));
+  });
+
+  test('online valid snapshot usage/quota overrides stale local mirror (D7)',
+      () async {
+    await database.promotionDao.savePromotion(
+      PromotionEntity(
+        id: 'promo-usage-1',
+        name: 'Cupo Local',
+        type: 'percentageDiscount',
+        code: 'CUPO20',
+        restrictionType: 'bearer',
+        discountValue: 10.0,
+        priority: 10,
+        isActive: true,
+        maxUses: 1,
+        usedCount: 999,
+      ),
+    );
+    final port = _FakePromotionValidationPort((code, customerId) async {
+      return const PromotionValidationValid(
+        PromotionSnapshot(
+          id: 'promo-usage-1',
+          code: 'CUPO20',
+          name: 'Cupo Local',
+          type: PromotionType.percentageDiscount,
+          restrictionType: 'bearer',
+          targetCustomerId: null,
+          discountValue: 20.0,
+          minPurchase: 0.0,
+          startDate: null,
+          endDate: null,
+          isActive: true,
+          maxUses: 10,
+          maxUsesPeriod: 'day',
+          usedCount: 0,
+        ),
+      );
+    });
+    final vm = SaleViewModel(
+      _FakeSalesRepository(),
+      _FakeInventoryRepository(),
+      _FakeAuthRepository(),
+      database,
+      null,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      '',
+      null,
+      null,
+      null,
+      _FakeConnectivityService(true),
+      port,
+    );
+    await vm.loadPromotions();
+    vm.addToCart(burger);
+
+    // Local mirror says exhausted (usedCount 999 / maxUses 1); the server
+    // snapshot (usedCount 0 / maxUses 10) is authoritative for this sale.
+    expect(await vm.applyPromotionCode('CUPO20'), isNull);
+    expect(vm.totalDiscounts, equals(20.0));
+  });
+
+  test('online PROMOTION_NOT_FOUND rejects and suppresses stale local convenio',
+      () async {
+    await database.promotionDao.savePromotion(
+      PromotionEntity(
+        id: 'promo-conv-ghost',
+        name: 'Convenio Fantasma',
+        type: 'convenio',
+        code: 'GHOST15',
+        restrictionType: 'customer',
+        targetCustomerId: 'cust-1',
+        discountValue: 15.0,
+        priority: 20,
+        isActive: true,
+      ),
+    );
+    final port = _FakePromotionValidationPort((code, customerId) async {
+      return const PromotionValidationRejected(
+        reasonCode: 'PROMOTION_NOT_FOUND',
+        promotion: null,
+      );
+    });
+    final vm = SaleViewModel(
+      _FakeSalesRepository(),
+      _FakeInventoryRepository(),
+      _FakeAuthRepository(),
+      database,
+      null,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      '',
+      null,
+      null,
+      null,
+      _FakeConnectivityService(true),
+      port,
+    );
+    await vm.loadPromotions();
+    vm.selectCustomer(
+      Customer(
+        id: 'cust-1',
+        name: 'Empresa Alfa',
+        isActive: true,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ),
+    );
+    vm.addToCart(burger);
+
+    final error = await vm.applyPromotionCode('GHOST15');
+    expect(error, equals('El código «GHOST15» no existe'));
+    // The stale local convenio must not auto-apply for the selected customer.
+    expect(vm.totalDiscounts, equals(0.0));
+  });
 }

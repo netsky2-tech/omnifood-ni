@@ -1585,6 +1585,10 @@ class SaleViewModel extends ChangeNotifier {
   /// Issue #948 (D6): promociones rechazadas definitivamente online (ej.
   /// revocadas) para suprimir cualquier espejo local obsoleto en esta venta.
   final Set<String> _onlineRejectedPromotionIds = <String>{};
+  /// Issue #948 (D6): códigos rechazados online sin snapshot (p. ej.
+  /// `PROMOTION_NOT_FOUND`) — suprime el espejo local stale por código para
+  /// que un convenio revocado/eliminado no se auto-aplique en esta venta.
+  final Set<String> _onlineRejectedPromotionCodes = <String>{};
   /// Issue #946: último rechazo al canjear un código (null = sin rechazo).
   String? _promotionCodeError;
   String? get promotionCodeError => _promotionCodeError;
@@ -1992,16 +1996,10 @@ class SaleViewModel extends ChangeNotifier {
             notifyListeners();
             return message;
           }
-          Promotion? localBase;
-          for (final existing in _allPromotions) {
-            if (existing.id == promotion.id) {
-              localBase = existing;
-              break;
-            }
-          }
           _onlineValidatedPromotions[promotion.id] =
-              promotion.toPromotion(base: localBase);
+              promotion.toPromotion();
           _onlineRejectedPromotionIds.remove(promotion.id);
+          _onlineRejectedPromotionCodes.remove(code);
           _pendingValidationPromotionCodes.remove(code);
           _presentedPromotionCodes.add(code);
           _promotionCodeError = null;
@@ -2012,6 +2010,7 @@ class SaleViewModel extends ChangeNotifier {
         case PromotionValidationRejected(:final reasonCode, :final promotion):
           _presentedPromotionCodes.remove(code);
           _pendingValidationPromotionCodes.remove(code);
+          _onlineRejectedPromotionCodes.add(code);
           if (promotion != null) {
             _onlineValidatedPromotions.remove(promotion.id);
             _onlineRejectedPromotionIds.add(promotion.id);
@@ -2267,11 +2266,35 @@ class SaleViewModel extends ChangeNotifier {
     }
   }
 
+  /// Issue #948 (D6): a promotion is suppressed for this sale when its id or
+  /// its normalized code was definitively rejected online.
+  bool _isOnlineRejected(Promotion promo) {
+    if (_onlineRejectedPromotionIds.contains(promo.id)) {
+      return true;
+    }
+    final rawCode = promo.code;
+    if (rawCode == null) return false;
+    final normalized = PromotionsEngine.normalizeCode(rawCode);
+    return normalized.isNotEmpty &&
+        _onlineRejectedPromotionCodes.contains(normalized);
+  }
+
+  /// Issue #948 (D7): an online-validated snapshot already carries the
+  /// server's authoritative quota (`usedCount`); the stale local window count
+  /// must not reject a code the server just validated.
+  int _effectiveWindowUsage(String promotionId) {
+    final online = _onlineValidatedPromotions[promotionId];
+    if (online != null) {
+      return online.usedCount;
+    }
+    return _promotionWindowUsageResolver(promotionId);
+  }
+
   void _applyPromotions() {
     final effectivePromotions = <Promotion>[];
     final seenIds = <String>{};
     for (final promo in _promotions) {
-      if (_onlineRejectedPromotionIds.contains(promo.id)) {
+      if (_isOnlineRejected(promo)) {
         continue;
       }
       final override = _onlineValidatedPromotions[promo.id];
@@ -2279,8 +2302,7 @@ class SaleViewModel extends ChangeNotifier {
       seenIds.add(promo.id);
     }
     for (final entry in _onlineValidatedPromotions.entries) {
-      if (!seenIds.contains(entry.key) &&
-          !_onlineRejectedPromotionIds.contains(entry.key)) {
+      if (!seenIds.contains(entry.key) && !_isOnlineRejected(entry.value)) {
         effectivePromotions.add(entry.value);
       }
     }
@@ -2291,7 +2313,8 @@ class SaleViewModel extends ChangeNotifier {
       selectedCustomerId: _selectedCustomer?.id,
       presentedCodes: _presentedPromotionCodes,
       // Issue #1136 (S8/T5): ver [_promotionWindowUsageResolver].
-      windowUsageCounter: _promotionWindowUsageResolver,
+      // Issue #948 (D7): los snapshots validados online usan su propio cupo.
+      windowUsageCounter: _effectiveWindowUsage,
     );
     _promotionDiscount = result.totalDiscount;
     _promotionItemDiscounts = result.itemDiscounts;
@@ -2893,6 +2916,7 @@ class SaleViewModel extends ChangeNotifier {
     _pendingValidationPromotionCodes.clear();
     _onlineValidatedPromotions.clear();
     _onlineRejectedPromotionIds.clear();
+    _onlineRejectedPromotionCodes.clear();
     _promotionCodeError = null;
     _appliedBearerCodes = const <String>{};
     // Issue #1132: los ids de promociones aplicadas son de este carrito.

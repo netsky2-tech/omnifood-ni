@@ -109,33 +109,34 @@ class PromotionSnapshot {
     );
   }
 
-  Promotion toPromotion({Promotion? base}) {
+  /// Issue #948 (D7): the server snapshot is authoritative for this sale.
+  /// Every field comes straight from the snapshot — no fallback to a stale
+  /// local mirror (an older local schedule would otherwise reject a code the
+  /// server just validated).
+  Promotion toPromotion() {
     return Promotion(
       id: id,
       name: name,
       type: type,
-      targetProductId: targetProductId ?? base?.targetProductId,
-      targetCategoryId: targetCategoryId ?? base?.targetCategoryId,
+      targetProductId: targetProductId,
+      targetCategoryId: targetCategoryId,
       targetCustomerId: targetCustomerId,
       code: code,
       restrictionType: restrictionType,
       usedCount: usedCount,
       maxUses: maxUses,
       maxUsesPeriod: maxUsesPeriod,
-      maxUsesWindowStartedAt:
-          maxUsesWindowStartedAt ?? base?.maxUsesWindowStartedAt,
-      buyQuantity: buyQuantity != 0 ? buyQuantity : (base?.buyQuantity ?? 0),
-      getQuantity: getQuantity != 0 ? getQuantity : (base?.getQuantity ?? 0),
+      maxUsesWindowStartedAt: maxUsesWindowStartedAt,
+      buyQuantity: buyQuantity,
+      getQuantity: getQuantity,
       discountValue: discountValue,
       minOrderAmount: minPurchase,
-      daysOfWeek: daysOfWeek.isNotEmpty
-          ? daysOfWeek
-          : (base?.daysOfWeek ?? const []),
-      startTime: startTime ?? base?.startTime,
-      endTime: endTime ?? base?.endTime,
+      daysOfWeek: daysOfWeek,
+      startTime: startTime,
+      endTime: endTime,
       startDate: startDate,
       endDate: endDate,
-      priority: priority != 0 ? priority : (base?.priority ?? 0),
+      priority: priority,
       isStackable: isStackable,
       isActive: isActive,
     );
