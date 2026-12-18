@@ -56,6 +56,7 @@ import 'dart:async';
 import '../../../../domain/services/sales/invoice_fiscal_calculator.dart';
 import '../../../../domain/services/sales/discount_origin_allocator.dart';
 import '../../../../domain/ports/printer_port.dart';
+import '../../../../domain/ports/promotion_validation_port.dart';
 import '../../../../domain/ports/voucher_redemption_port.dart';
 import '../../../../domain/services/kitchen/kitchen_order_service.dart';
 import '../../../../data/services/sync_service.dart';
@@ -136,6 +137,7 @@ class SaleViewModel extends ChangeNotifier {
   // Null = the terminal cannot redeem vales (fail-closed honest message).
   final VoucherRedemptionPort? _voucherPort;
   final VoucherConfirmQueue? _voucherConfirmQueue;
+  final PromotionValidationPort? _promotionValidationPort;
   final NetworkConnectivityService? _connectivityService;
   static const TheoreticalAvailabilityCalculator _availabilityCalculator =
       TheoreticalAvailabilityCalculator();
@@ -178,6 +180,7 @@ class SaleViewModel extends ChangeNotifier {
     VoucherRedemptionPort? voucherPort,
     VoucherConfirmQueue? voucherConfirmQueue,
     NetworkConnectivityService? connectivityService,
+    PromotionValidationPort? promotionValidationPort,
   ]) : _tableOrderService = tableOrderService ?? TableOrderService(_database),
        _tenantConfigService =
            tenantConfigService ?? TenantConfigService(_database.localConfigDao),
@@ -200,6 +203,7 @@ class SaleViewModel extends ChangeNotifier {
            TheoreticalAvailabilityRepository(_database),
        _voucherPort = voucherPort,
        _voucherConfirmQueue = voucherConfirmQueue,
+       _promotionValidationPort = promotionValidationPort,
        _connectivityService = connectivityService,
        _terminalId = terminalId {
     _syncService = syncService;
@@ -253,6 +257,7 @@ class SaleViewModel extends ChangeNotifier {
     VoucherRedemptionPort? voucherPort,
     VoucherConfirmQueue? voucherConfirmQueue,
     NetworkConnectivityService? connectivityService,
+    PromotionValidationPort? promotionValidationPort,
   }) : _tableOrderService = tableOrderService ?? TableOrderService(_database),
        _tenantConfigService =
            tenantConfigService ?? TenantConfigService(_database.localConfigDao),
@@ -276,6 +281,7 @@ class SaleViewModel extends ChangeNotifier {
            TheoreticalAvailabilityRepository(_database),
        _voucherPort = voucherPort,
        _voucherConfirmQueue = voucherConfirmQueue,
+       _promotionValidationPort = promotionValidationPort,
        _connectivityService = connectivityService,
        _terminalId = terminalId {
     _syncService = syncService;
@@ -1565,6 +1571,24 @@ class SaleViewModel extends ChangeNotifier {
   final Set<String> _presentedPromotionCodes = <String>{};
   Set<String> get presentedPromotionCodes =>
       Set<String>.unmodifiable(_presentedPromotionCodes);
+  /// Issue #948 (D6): códigos aplicados vía fallback local porque la
+  /// validación online no estuvo disponible (offline/timeout/5xx/401/403/429).
+  final Set<String> _pendingValidationPromotionCodes = <String>{};
+  Set<String> get pendingValidationPromotionCodes =>
+      Set<String>.unmodifiable(_pendingValidationPromotionCodes);
+  bool isPromotionCodeValidationPending(String rawCode) =>
+      _pendingValidationPromotionCodes
+          .contains(PromotionsEngine.normalizeCode(rawCode));
+  /// Issue #948 (D7): snapshots autoritativos devueltos por el servidor para
+  /// esta venta (sin mutar la tabla local de espejo).
+  final Map<String, Promotion> _onlineValidatedPromotions = <String, Promotion>{};
+  /// Issue #948 (D6): promociones rechazadas definitivamente online (ej.
+  /// revocadas) para suprimir cualquier espejo local obsoleto en esta venta.
+  final Set<String> _onlineRejectedPromotionIds = <String>{};
+  /// Issue #948 (D6): códigos rechazados online sin snapshot (p. ej.
+  /// `PROMOTION_NOT_FOUND`) — suprime el espejo local stale por código para
+  /// que un convenio revocado/eliminado no se auto-aplique en esta venta.
+  final Set<String> _onlineRejectedPromotionCodes = <String>{};
   /// Issue #946: último rechazo al canjear un código (null = sin rechazo).
   String? _promotionCodeError;
   String? get promotionCodeError => _promotionCodeError;
@@ -1937,13 +1961,78 @@ class SaleViewModel extends ChangeNotifier {
   // that never stuck. Activation/deactivation happens ONLY in the business
   // panel (web); the POS renders promotion state read-only.
 
-  /// Issue #946: canjea un código portador en el carrito actual. Valida
-  /// existencia, estado activo y vigencia SIN exigir un cliente seleccionado
-  /// (es justamente el caso de un cupón abierto de WhatsApp o folleto).
-  /// Devuelve null cuando el código quedó aplicado, o el mensaje operativo
-  /// del rechazo cuando no.
-  String? applyPromotionCode(String rawCode) {
+  /// Issue #946 / #948 (D6, D7): canjea un código de promoción/convenio en el
+  /// carrito actual. Cuando hay conectividad y [_promotionValidationPort] está
+  /// configurado, valida en tiempo real contra `POST /promotions/validate`:
+  /// - 2xx valid=true -> aplica usando el snapshot del servidor (D7).
+  /// - 2xx valid=false -> rechazo definitivo, NO cae a local (D6).
+  /// - Offline / fallo de transporte / 401/403/429 -> fallback local con
+  ///   bandera `validationPending: true` visible en el chip (D6).
+  Future<String?> applyPromotionCode(String rawCode) async {
     final code = PromotionsEngine.normalizeCode(rawCode);
+    if (code.isEmpty) {
+      return _applyLocalPromotionCode(code, markPending: false);
+    }
+
+    final port = _promotionValidationPort;
+    final isOnline = _connectivityService?.isOnline ?? true;
+    if (port != null && isOnline) {
+      final outcome = await port.validate(
+        code: code,
+        customerId: _selectedCustomer?.id,
+      );
+      switch (outcome) {
+        case PromotionValidationValid(:final promotion):
+          final gross = _cart.fold<double>(
+            0.0,
+            (sum, i) => sum + (i.unitPrice * i.quantity),
+          );
+          if (promotion.minPurchase > 0 && gross < promotion.minPurchase) {
+            final message = _promotionCodeRejectionMessage(
+              code,
+              PromotionCodeRejection.minOrderNotMet,
+            );
+            _promotionCodeError = message;
+            notifyListeners();
+            return message;
+          }
+          _onlineValidatedPromotions[promotion.id] =
+              promotion.toPromotion();
+          _onlineRejectedPromotionIds.remove(promotion.id);
+          _onlineRejectedPromotionCodes.remove(code);
+          _pendingValidationPromotionCodes.remove(code);
+          _presentedPromotionCodes.add(code);
+          _promotionCodeError = null;
+          _applyPromotions();
+          notifyListeners();
+          return null;
+
+        case PromotionValidationRejected(:final reasonCode, :final promotion):
+          _presentedPromotionCodes.remove(code);
+          _pendingValidationPromotionCodes.remove(code);
+          _onlineRejectedPromotionCodes.add(code);
+          if (promotion != null) {
+            _onlineValidatedPromotions.remove(promotion.id);
+            _onlineRejectedPromotionIds.add(promotion.id);
+          }
+          final message = _onlineReasonCodeMessage(code, reasonCode);
+          _promotionCodeError = message;
+          _applyPromotions();
+          notifyListeners();
+          return message;
+
+        case PromotionValidationUnavailable():
+          return _applyLocalPromotionCode(code, markPending: true);
+      }
+    }
+
+    return _applyLocalPromotionCode(code, markPending: port != null);
+  }
+
+  String? _applyLocalPromotionCode(
+    String code, {
+    required bool markPending,
+  }) {
     final gross = _cart.fold<double>(
       0.0,
       (sum, i) => sum + (i.unitPrice * i.quantity),
@@ -1952,6 +2041,8 @@ class SaleViewModel extends ChangeNotifier {
       code: code,
       promotions: _allPromotions,
       orderTotal: gross,
+      selectedCustomerId: _selectedCustomer?.id,
+      allowCustomerConvenio: true,
       // Issue #1136 (S8/T5): el gate evalúa el consumo de la ventana
       // vigente que ya precargó [_refreshPromotionWindowUsage].
       windowUsageCounter: _promotionWindowUsageResolver,
@@ -1966,6 +2057,11 @@ class SaleViewModel extends ChangeNotifier {
       return message;
     }
     _presentedPromotionCodes.add(code);
+    if (markPending) {
+      _pendingValidationPromotionCodes.add(code);
+    } else {
+      _pendingValidationPromotionCodes.remove(code);
+    }
     _promotionCodeError = null;
     _applyPromotions();
     notifyListeners();
@@ -1976,9 +2072,52 @@ class SaleViewModel extends ChangeNotifier {
   void removePromotionCode(String rawCode) {
     final code = PromotionsEngine.normalizeCode(rawCode);
     if (!_presentedPromotionCodes.remove(code)) return;
+    _pendingValidationPromotionCodes.remove(code);
     _promotionCodeError = null;
     _applyPromotions();
     notifyListeners();
+  }
+
+  String _onlineReasonCodeMessage(String code, String reasonCode) {
+    switch (reasonCode) {
+      case 'PROMOTION_NOT_FOUND':
+        return _promotionCodeRejectionMessage(
+          code,
+          PromotionCodeRejection.notFound,
+        );
+      case 'PROMOTION_INACTIVE':
+        return _promotionCodeRejectionMessage(
+          code,
+          PromotionCodeRejection.inactive,
+        );
+      case 'PROMOTION_NOT_YET_VALID':
+        return _promotionCodeRejectionMessage(
+          code,
+          PromotionCodeRejection.notStarted,
+        );
+      case 'PROMOTION_EXPIRED':
+        return _promotionCodeRejectionMessage(
+          code,
+          PromotionCodeRejection.expired,
+        );
+      case 'CUSTOMER_REQUIRED':
+        return _promotionCodeRejectionMessage(
+          code,
+          PromotionCodeRejection.customerRequired,
+        );
+      case 'CUSTOMER_MISMATCH':
+        return _promotionCodeRejectionMessage(
+          code,
+          PromotionCodeRejection.customerMismatch,
+        );
+      case 'USAGE_LIMIT_REACHED':
+        return _promotionCodeRejectionMessage(
+          code,
+          PromotionCodeRejection.usageLimitReached,
+        );
+      default:
+        return 'El código «$code» no pudo aplicarse ($reasonCode)';
+    }
   }
 
   String _promotionCodeRejectionMessage(
@@ -2000,6 +2139,10 @@ class SaleViewModel extends ChangeNotifier {
         return 'El código «$code» requiere un monto mínimo de compra';
       case PromotionCodeRejection.notBearer:
         return 'El código «$code» no es un código portador';
+      case PromotionCodeRejection.customerRequired:
+        return 'El código «$code» requiere seleccionar un cliente';
+      case PromotionCodeRejection.customerMismatch:
+        return 'El código «$code» no corresponde al cliente seleccionado';
       case PromotionCodeRejection.usageLimitReached:
         // Issue #947: el cupo del convenio está agotado; el admin debe
         // renovarlo desde el dashboard.
@@ -2123,14 +2266,55 @@ class SaleViewModel extends ChangeNotifier {
     }
   }
 
+  /// Issue #948 (D6): a promotion is suppressed for this sale when its id or
+  /// its normalized code was definitively rejected online.
+  bool _isOnlineRejected(Promotion promo) {
+    if (_onlineRejectedPromotionIds.contains(promo.id)) {
+      return true;
+    }
+    final rawCode = promo.code;
+    if (rawCode == null) return false;
+    final normalized = PromotionsEngine.normalizeCode(rawCode);
+    return normalized.isNotEmpty &&
+        _onlineRejectedPromotionCodes.contains(normalized);
+  }
+
+  /// Issue #948 (D7): an online-validated snapshot already carries the
+  /// server's authoritative quota (`usedCount`); the stale local window count
+  /// must not reject a code the server just validated.
+  int _effectiveWindowUsage(String promotionId) {
+    final online = _onlineValidatedPromotions[promotionId];
+    if (online != null) {
+      return online.usedCount;
+    }
+    return _promotionWindowUsageResolver(promotionId);
+  }
+
   void _applyPromotions() {
+    final effectivePromotions = <Promotion>[];
+    final seenIds = <String>{};
+    for (final promo in _promotions) {
+      if (_isOnlineRejected(promo)) {
+        continue;
+      }
+      final override = _onlineValidatedPromotions[promo.id];
+      effectivePromotions.add(override ?? promo);
+      seenIds.add(promo.id);
+    }
+    for (final entry in _onlineValidatedPromotions.entries) {
+      if (!seenIds.contains(entry.key) && !_isOnlineRejected(entry.value)) {
+        effectivePromotions.add(entry.value);
+      }
+    }
+
     final result = _promotionsEngine.evaluate(
       cart: _cart,
-      promotions: _promotions,
+      promotions: effectivePromotions,
       selectedCustomerId: _selectedCustomer?.id,
       presentedCodes: _presentedPromotionCodes,
       // Issue #1136 (S8/T5): ver [_promotionWindowUsageResolver].
-      windowUsageCounter: _promotionWindowUsageResolver,
+      // Issue #948 (D7): los snapshots validados online usan su propio cupo.
+      windowUsageCounter: _effectiveWindowUsage,
     );
     _promotionDiscount = result.totalDiscount;
     _promotionItemDiscounts = result.itemDiscounts;
@@ -2157,6 +2341,10 @@ class SaleViewModel extends ChangeNotifier {
   /// Issue #1132 (D1): una promoción aplicada cuenta como no-bearer cuando
   /// su `restrictionType` declarado no es 'bearer' — incluido el legacy/null.
   bool _isAppliedNonBearer(AppliedPromotionInfo info) {
+    final online = _onlineValidatedPromotions[info.promotionId];
+    if (online != null) {
+      return online.restrictionType != 'bearer';
+    }
     for (final promo in _promotions) {
       if (promo.id == info.promotionId) {
         return promo.restrictionType != 'bearer';
@@ -2725,6 +2913,10 @@ class SaleViewModel extends ChangeNotifier {
     _appliedPromotionInfos = const [];
     // #946: los códigos presentados son de este carrito y de nadie más.
     _presentedPromotionCodes.clear();
+    _pendingValidationPromotionCodes.clear();
+    _onlineValidatedPromotions.clear();
+    _onlineRejectedPromotionIds.clear();
+    _onlineRejectedPromotionCodes.clear();
     _promotionCodeError = null;
     _appliedBearerCodes = const <String>{};
     // Issue #1132: los ids de promociones aplicadas son de este carrito.

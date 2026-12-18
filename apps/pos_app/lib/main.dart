@@ -26,6 +26,7 @@ import 'data/daos/local_config_dao.dart';
 import 'data/network/cloud_auth_interceptor.dart';
 import 'data/network/device_sync_auth_interceptor.dart';
 import 'data/network/dio_company_logo_port.dart';
+import 'data/network/dio_promotion_validation_port.dart';
 import 'data/network/dio_voucher_redemption_port.dart';
 import 'data/network/unconfigured_backend_interceptor.dart';
 import 'data/adapters/activation/dio_activation_priming_port.dart';
@@ -606,6 +607,7 @@ void main() async {
   // failure right after a sale commits. Drains on connectivity regained
   // and once at startup.
   final voucherRedemptionPort = DioVoucherRedemptionPort(dio);
+  final promotionValidationPort = DioPromotionValidationPort(dio);
   final voucherConfirmOutbox = VoucherConfirmOutbox(
     dao: database.voucherConfirmOutboxDao,
     port: voucherRedemptionPort,
@@ -924,6 +926,7 @@ void main() async {
             voucherPort: voucherRedemptionPort,
             voucherConfirmOutbox: voucherConfirmOutbox,
             connectivityService: connectivityService,
+            promotionValidationPort: promotionValidationPort,
           ),
         ),
         ChangeNotifierProvider(

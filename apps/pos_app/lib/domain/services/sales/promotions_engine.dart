@@ -12,6 +12,8 @@ enum PromotionCodeRejection {
   outOfSchedule,
   minOrderNotMet,
   notBearer,
+  customerRequired,
+  customerMismatch,
   // Issue #947: el cupo de usos del convenio está agotado
   // (usedCount >= maxUses). Valores previos intactos.
   usageLimitReached,
@@ -145,14 +147,16 @@ class PromotionsEngine {
     return promo.usedCount;
   }
 
-  /// Valida un código presentado en caja sin exigir un cliente seleccionado
-  /// (issue #946): existencia, estado activo, vigencia (fechas y horario) y
-  /// monto mínimo de la promoción que lo porta.
+  /// Valida un código presentado en caja (issue #946 / #948): existencia,
+  /// estado activo, vigencia (fechas y horario), restricción de cliente (si
+  /// [allowCustomerConvenio] está habilitado) y monto mínimo.
   PromotionCodeValidation validateCode({
     required String code,
     required List<Promotion> promotions,
     DateTime? currentTime,
     double? orderTotal,
+    String? selectedCustomerId,
+    bool allowCustomerConvenio = false,
     // Issue #1136 (S8/T5): conteo de la ventana vigente aportado por el
     // caller. Ausente = cae al espejo `usedCount` (documentado arriba en
     // [_effectiveUsage]); nunca un 0 silencioso.
@@ -177,9 +181,18 @@ class PromotionsEngine {
         PromotionCodeRejection.notFound,
       );
     }
-    // Un código colgado de una promoción global o de cliente no es un código
-    // portador: no se canjea en caja sin cliente.
-    if (match.restrictionType != 'bearer') {
+    final isBearer = match.restrictionType == 'bearer';
+    final isCustomerConvenio = match.restrictionType == 'customer' ||
+        (match.type == PromotionType.convenio && !isBearer);
+    if (!allowCustomerConvenio && !isBearer) {
+      return const PromotionCodeValidation.rejected(
+        PromotionCodeRejection.notBearer,
+      );
+    }
+    if (allowCustomerConvenio &&
+        !isBearer &&
+        !isCustomerConvenio &&
+        match.restrictionType != 'global') {
       return const PromotionCodeValidation.rejected(
         PromotionCodeRejection.notBearer,
       );
@@ -188,6 +201,20 @@ class PromotionsEngine {
       return const PromotionCodeValidation.rejected(
         PromotionCodeRejection.inactive,
       );
+    }
+    if (allowCustomerConvenio && isCustomerConvenio) {
+      final customerId = selectedCustomerId?.trim() ?? '';
+      if (customerId.isEmpty) {
+        return const PromotionCodeValidation.rejected(
+          PromotionCodeRejection.customerRequired,
+        );
+      }
+      if (match.targetCustomerId == null ||
+          customerId != match.targetCustomerId) {
+        return const PromotionCodeValidation.rejected(
+          PromotionCodeRejection.customerMismatch,
+        );
+      }
     }
 
     final now = currentTime ?? DateTime.now();

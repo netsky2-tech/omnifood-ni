@@ -3599,6 +3599,7 @@ class _PromotionCodeEntry extends StatefulWidget {
 
 class _PromotionCodeEntryState extends State<_PromotionCodeEntry> {
   final TextEditingController _controller = TextEditingController();
+  bool _isValidating = false;
 
   @override
   void dispose() {
@@ -3606,12 +3607,19 @@ class _PromotionCodeEntryState extends State<_PromotionCodeEntry> {
     super.dispose();
   }
 
-  void _apply() {
+  Future<void> _apply() async {
     final code = _controller.text.trim();
-    if (code.isEmpty) return;
-    final error = widget.viewModel.applyPromotionCode(code);
-    if (error == null) {
-      _controller.clear();
+    if (code.isEmpty || _isValidating) return;
+    setState(() => _isValidating = true);
+    try {
+      final error = await widget.viewModel.applyPromotionCode(code);
+      if (error == null && mounted) {
+        _controller.clear();
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isValidating = false);
+      }
     }
   }
 
@@ -3663,9 +3671,37 @@ class _PromotionCodeEntryState extends State<_PromotionCodeEntry> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Código $code',
-                style: const TextStyle(color: NhilosColors.success),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Código $code',
+                      style: const TextStyle(color: NhilosColors.success),
+                    ),
+                    if (viewModel.isPromotionCodeValidationPending(code))
+                      Container(
+                        key: Key('cart_promotion_code_pending_$code'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.secondaryContainer,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'Pendiente de confirmación',
+                          style: TextStyle(
+                            color: colorScheme.onSecondaryContainer,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
               IconButton(
                 key: Key('cart_remove_promotion_code_$code'),
