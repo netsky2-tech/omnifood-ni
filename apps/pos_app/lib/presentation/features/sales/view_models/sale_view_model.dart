@@ -54,6 +54,7 @@ import '../../../../domain/services/printer/printer_resolver.dart';
 import '../../../../domain/services/printer/thermal_logo_processor.dart';
 import 'dart:async';
 import '../../../../domain/services/sales/invoice_fiscal_calculator.dart';
+import '../../../../domain/services/sales/vat_exoneration_schedule.dart';
 import '../../../../domain/services/sales/discount_origin_allocator.dart';
 import '../../../../domain/ports/printer_port.dart';
 import '../../../../domain/ports/promotion_validation_port.dart';
@@ -142,6 +143,7 @@ class SaleViewModel extends ChangeNotifier {
   static const TheoreticalAvailabilityCalculator _availabilityCalculator =
       TheoreticalAvailabilityCalculator();
   final String _terminalId;
+  final DateTime Function() _clock;
 
   /// The terminal identity the sale path stamps (same convention everywhere):
   /// the configured terminal id, or the TERM-01 fallback when unassigned.
@@ -181,6 +183,7 @@ class SaleViewModel extends ChangeNotifier {
     VoucherConfirmQueue? voucherConfirmQueue,
     NetworkConnectivityService? connectivityService,
     PromotionValidationPort? promotionValidationPort,
+    DateTime Function()? clock,
   ]) : _tableOrderService = tableOrderService ?? TableOrderService(_database),
        _tenantConfigService =
            tenantConfigService ?? TenantConfigService(_database.localConfigDao),
@@ -205,6 +208,7 @@ class SaleViewModel extends ChangeNotifier {
        _voucherConfirmQueue = voucherConfirmQueue,
        _promotionValidationPort = promotionValidationPort,
        _connectivityService = connectivityService,
+       _clock = clock ?? DateTime.now,
        _terminalId = terminalId {
     _syncService = syncService;
     if (syncService != null) {
@@ -258,6 +262,7 @@ class SaleViewModel extends ChangeNotifier {
     VoucherConfirmQueue? voucherConfirmQueue,
     NetworkConnectivityService? connectivityService,
     PromotionValidationPort? promotionValidationPort,
+    DateTime Function()? clock,
   }) : _tableOrderService = tableOrderService ?? TableOrderService(_database),
        _tenantConfigService =
            tenantConfigService ?? TenantConfigService(_database.localConfigDao),
@@ -283,6 +288,7 @@ class SaleViewModel extends ChangeNotifier {
        _voucherConfirmQueue = voucherConfirmQueue,
        _promotionValidationPort = promotionValidationPort,
        _connectivityService = connectivityService,
+       _clock = clock ?? DateTime.now,
        _terminalId = terminalId {
     _syncService = syncService;
     if (syncService != null) {
@@ -1030,6 +1036,28 @@ class SaleViewModel extends ChangeNotifier {
       );
       _pricesIncludeTax =
           pricesEntity?.value.trim().toLowerCase() == 'true';
+      final campaignsEntity = await _database.localConfigDao.getConfigByKey(
+        FiscalProjectionKeys.vatExonerationCampaignsJson,
+      );
+      _vatExonerationCampaigns = VatExonerationCampaign.parseListFromJson(
+        campaignsEntity?.value,
+      );
+      notifyListeners();
+    } catch (_) {
+      // Non-blocking fallback
+    }
+  }
+
+  /// #1042: reloads scheduled VAT exoneration campaigns from local_configs
+  /// without requiring an app restart.
+  Future<void> refreshVatExonerationCampaigns() async {
+    try {
+      final campaignsEntity = await _database.localConfigDao.getConfigByKey(
+        FiscalProjectionKeys.vatExonerationCampaignsJson,
+      );
+      _vatExonerationCampaigns = VatExonerationCampaign.parseListFromJson(
+        campaignsEntity?.value,
+      );
       notifyListeners();
     } catch (_) {
       // Non-blocking fallback
@@ -1239,8 +1267,37 @@ class SaleViewModel extends ChangeNotifier {
   // the Corte Z figure (CashShiftViewModel.effectiveExpectedNio/Usd), which
   // re-queries the DB at close time.
 
+  List<VatExonerationCampaign> _vatExonerationCampaigns = const [];
+
+  VatExonerationCampaign? get activeVatExonerationCampaign =>
+      VatExonerationSchedule.activeAt(_clock(), _vatExonerationCampaigns);
+
+  VatExonerationCampaign? get upcomingVatExonerationCampaign =>
+      VatExonerationSchedule.nextUpcomingAt(_clock(), _vatExonerationCampaigns);
+
+  bool get isManualTaxExemptionDisabled =>
+      VatExonerationSchedule.hasConfiguredCampaigns(_vatExonerationCampaigns);
+
   bool _isGlobalTaxExempt = false;
-  bool get isGlobalTaxExempt => _isGlobalTaxExempt;
+  bool get isGlobalTaxExempt {
+    if (activeVatExonerationCampaign != null) return true;
+    if (isManualTaxExemptionDisabled) return false;
+    return _isGlobalTaxExempt;
+  }
+
+  String? resolveEffectiveTaxExemptionReason(
+    String? manualReason, {
+    DateTime? at,
+  }) {
+    final campaign = VatExonerationSchedule.activeAt(
+      at ?? _clock(),
+      _vatExonerationCampaigns,
+    );
+    if (campaign != null) {
+      return campaign.acuerdoMinisterial;
+    }
+    return manualReason;
+  }
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
@@ -1471,7 +1528,7 @@ class SaleViewModel extends ChangeNotifier {
       return _fiscalCalculator.calculate(
         cart: _cart,
         taxRegime: _companyTaxRegime,
-        isGlobalTaxExempt: _isGlobalTaxExempt,
+        isGlobalTaxExempt: isGlobalTaxExempt,
         pricesIncludeTax: _pricesIncludeTax,
         totalDiscounts: totalDiscounts,
         // T2b/#67: the fiscal snapshot must carry the conversion actually
@@ -2525,7 +2582,7 @@ class SaleViewModel extends ChangeNotifier {
         waiterId: waiterId,
         waiterName: waiterName,
         guestCount: guestCount,
-        isGlobalTaxExempt: _isGlobalTaxExempt,
+        isGlobalTaxExempt: isGlobalTaxExempt,
         items: List.from(_cart),
       );
     }
@@ -2890,6 +2947,9 @@ class SaleViewModel extends ChangeNotifier {
   }
 
   void toggleGlobalTaxExempt() {
+    if (isManualTaxExemptionDisabled) {
+      return;
+    }
     _isGlobalTaxExempt = !_isGlobalTaxExempt;
     notifyListeners();
   }
@@ -3076,6 +3136,11 @@ class SaleViewModel extends ChangeNotifier {
       throw FiscalExchangeRateUnconfiguredError(fxBlockReason);
     }
 
+    // #1042 (B2): campaigns are re-read on every checkout so a fiscal sync
+    // that adds, edits or deactivates a campaign while the sale screen stays
+    // open governs the NEXT sale without restarting the app. Non-blocking:
+    // a failed re-read keeps the last projected list.
+    await refreshVatExonerationCampaigns();
     if (_companyTaxRegime == null) {
       await loadCompanyTaxRegime();
     }
@@ -3195,7 +3260,7 @@ class SaleViewModel extends ChangeNotifier {
       subtotal: calc.subtotal,
       totalTax: calc.totalTax,
       total: calc.total,
-      globalTaxOverride: _isGlobalTaxExempt,
+      globalTaxOverride: isGlobalTaxExempt,
       bcnOfficialRate: calc.bcnOfficialRate,
       commercialRate: calc.commercialRate,
       totalUsd: calc.totalUsd,
@@ -3562,6 +3627,10 @@ class SaleViewModel extends ChangeNotifier {
       _lastPrintError = null;
 
       try {
+        // #1042 (B2): a receipt printed after a fiscal sync must resolve the
+        // effective exemption reason from the LATEST projected campaigns,
+        // not from the list the screen loaded on entry. Non-blocking.
+        await refreshVatExonerationCampaigns();
         final printerConfig = await _printerConfigService.getPrinterConfig();
         final hasCashPayment = payments.any(
           (p) => p.method == PaymentMethod.cash,
@@ -3633,11 +3702,13 @@ class SaleViewModel extends ChangeNotifier {
                 customerRuc: invoiceToPrint.customerTaxId,
                 logoRasterBytes: logoRasterBytes,
                 taxRegime: _companyTaxRegime!,
-                isTaxExempt: _isGlobalTaxExempt,
+                isTaxExempt: isGlobalTaxExempt,
                 loyaltyFeedback: _lastPostPaidFeedback,
                 fiscalAuthorizationNumber: checkoutAuthNumber,
                 footerMessage: printerConfig.legalFooter,
-                taxExemptionReason: printerConfig.taxExemptionReason,
+                taxExemptionReason: resolveEffectiveTaxExemptionReason(
+                  printerConfig.taxExemptionReason,
+                ),
                 copyLabel: copyLabel,
               );
               final copyResult = await activePrinterPort.printReceiptDocument(
@@ -3663,12 +3734,14 @@ class SaleViewModel extends ChangeNotifier {
               customerRuc: invoiceToPrint.customerTaxId,
               logoRasterBytes: logoRasterBytes,
               taxRegime: _companyTaxRegime!,
-              isTaxExempt: _isGlobalTaxExempt,
+              isTaxExempt: isGlobalTaxExempt,
               paperWidthMm: printerConfig.paperWidthMm,
               loyaltyFeedback: _lastPostPaidFeedback,
               fiscalAuthorizationNumber: checkoutAuthNumber,
               footerMessage: printerConfig.legalFooter,
-              taxExemptionReason: printerConfig.taxExemptionReason,
+              taxExemptionReason: resolveEffectiveTaxExemptionReason(
+                printerConfig.taxExemptionReason,
+              ),
             );
 
             if (!printResult.isSuccess) {
@@ -3848,6 +3921,11 @@ class SaleViewModel extends ChangeNotifier {
     String? originDocumentReference,
   }) async {
     try {
+      // #1042 (B2): re-read the projected campaigns before resolving the
+      // effective exemption reason so a reprint or ANULADO copy printed
+      // after a fiscal sync picks up the campaign acuerdo without an app
+      // restart. Non-blocking: a failed re-read keeps the last list.
+      await refreshVatExonerationCampaigns();
       final config = await _printerConfigService.getPrinterConfig();
       // NHILOS §45.1: the Caja is an operator-assigned alias for THIS
       // terminal, read live (like the logo/paper width). Unset -> the print
@@ -4010,7 +4088,10 @@ class SaleViewModel extends ChangeNotifier {
         reprintAt: reprintAt,
         originDocumentReference: originDocumentReference,
         footerMessage: config.legalFooter,
-        taxExemptionReason: config.taxExemptionReason,
+        taxExemptionReason: resolveEffectiveTaxExemptionReason(
+          config.taxExemptionReason,
+          at: invoice.createdAt,
+        ),
       );
 
       if (!res.isSuccess) {

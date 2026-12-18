@@ -809,10 +809,10 @@ void main() {
         final outcome = await handler.handleFiscalEnvelope(envelope);
         expect(outcome.status, FiscalInboxStatus.applied);
 
-        expect(FiscalProjectionKeys.currentVersion, 2);
+        expect(FiscalProjectionKeys.currentVersion, 3);
         final versionMarker = await database.localConfigDao
             .getConfigByKey(FiscalProjectionKeys.fiscalProjectionVersion);
-        expect(versionMarker?.value, '2');
+        expect(versionMarker?.value, FiscalProjectionKeys.currentVersion.toString());
 
         // Conditional fields are NOT completeness obligations: a terminal with
         // cloud-managed modes and an otherwise complete projection is complete.
@@ -976,7 +976,7 @@ void main() {
       expect(tn?.value, q80BusinessName);
 
       final pv = await database.localConfigDao.getConfigByKey('fiscal_projection_version');
-      expect(pv?.value, '2');
+      expect(pv?.value, FiscalProjectionKeys.currentVersion.toString());
 
       final taxes = await database.taxConfigDao.getActiveTaxConfigs();
       expect(taxes, isNotEmpty);
@@ -1146,7 +1146,7 @@ void main() {
 
       final versionMarker =
           await database.localConfigDao.getConfigByKey('fiscal_projection_version');
-      expect(versionMarker?.value, '2');
+      expect(versionMarker?.value, FiscalProjectionKeys.currentVersion.toString());
 
       // Simulate accidental deletion of a required key (business_name) while the version marker stays current
       await database.localConfigDao.deleteConfig('business_name');
@@ -1471,7 +1471,7 @@ void main() {
 
       final completionMarker =
           await database.localConfigDao.getConfigByKey('fiscal_projection_version');
-      expect(completionMarker?.value, '2');
+      expect(completionMarker?.value, FiscalProjectionKeys.currentVersion.toString());
 
       // Second replay is idempotentNoOp
       final secondReplay = await handler.handleFiscalEnvelope(envelope);
@@ -1585,7 +1585,7 @@ void main() {
       expect(markerRev1?.value, '1');
       final markerVer1 =
           await database.localConfigDao.getConfigByKey('fiscal_projection_version');
-      expect(markerVer1?.value, '2');
+      expect(markerVer1?.value, FiscalProjectionKeys.currentVersion.toString());
 
       // 2. Apply Rev 2 (N+1)
       final rev2Envelope = {
@@ -1630,7 +1630,7 @@ void main() {
       expect(markerFp2?.value, '2222222222222222222222222222222222222222222222222222222222222222');
       final markerVer2 =
           await database.localConfigDao.getConfigByKey('fiscal_projection_version');
-      expect(markerVer2?.value, '2');
+      expect(markerVer2?.value, FiscalProjectionKeys.currentVersion.toString());
 
       final taxes2 = await database.taxConfigDao.getActiveTaxConfigs();
       expect(taxes2.first.rate, 0.15);

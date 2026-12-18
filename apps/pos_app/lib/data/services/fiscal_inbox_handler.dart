@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:developer' as developer;
+import '../../domain/services/sales/vat_exoneration_schedule.dart';
 import '../daos/fiscal_config_local_dao.dart';
 import '../database/app_database.dart';
 import '../models/fiscal_config_local_entity.dart';
@@ -74,7 +75,7 @@ class FiscalProjectionKeys {
   ///
   /// Increment this version whenever a mandatory local projection is added,
   /// removed, or changes semantics so existing installations are repaired.
-  static const int currentVersion = 2;
+  static const int currentVersion = 3;
   static const String fiscalProjectionVersion = 'fiscal_projection_version';
   static const String businessName = 'business_name';
   static const String tenantName = 'tenant_name';
@@ -166,6 +167,12 @@ class FiscalProjectionKeys {
   /// writes this key (the policy is the office's decision), so a clearing
   /// revision can safely remove it.
   static const String supervisionPolicy = 'supervision_policy';
+
+  /// #1042: scheduled temporary VAT exoneration campaigns (MHCP–INTUR–DGI)
+  /// projected from the fiscal snapshot (`vatExonerationCampaigns`). FULL
+  /// snapshot semantics: non-empty list writes JSON; empty/absent deletes.
+  static const String vatExonerationCampaignsJson =
+      'vat_exoneration_campaigns_json';
 
   /// Comma-joined local key names the cloud currently asserts for the
   /// business profile (deterministic order, no spaces, matched by token).
@@ -914,6 +921,21 @@ class FiscalInboxHandler {
       keysToDelete.add(FiscalProjectionKeys.supervisionPolicy);
     }
 
+    // #1042: VAT exoneration campaigns — full-snapshot semantics.
+    final parsedCampaigns = VatExonerationCampaign.tryParseEnvelopeList(
+      rawEnvelope['vatExonerationCampaigns'],
+    );
+    if (parsedCampaigns.isNotEmpty) {
+      projections.add(LocalConfigEntity(
+        key: FiscalProjectionKeys.vatExonerationCampaignsJson,
+        value: VatExonerationCampaign.encodeList(parsedCampaigns),
+        description:
+            'Projected VAT exoneration campaigns from fiscal snapshot',
+      ));
+    } else {
+      keysToDelete.add(FiscalProjectionKeys.vatExonerationCampaignsJson);
+    }
+
     if (assertedBusinessProfileKeys.isEmpty) {
       // R-3: no field asserted -> remove any stale marker so absence looks
       // like absence. The local values themselves are never deleted.
@@ -1207,6 +1229,20 @@ class FiscalInboxHandler {
         existing.isActive &&
         existing.isDefault;
 
+    final expectedCampaigns = VatExonerationCampaign.tryParseEnvelopeList(
+      rawEnvelope['vatExonerationCampaigns'],
+    );
+    final localCampaigns = await _database.localConfigDao
+        .getConfigByKey(FiscalProjectionKeys.vatExonerationCampaignsJson);
+    final bool campaignsMatch;
+    if (expectedCampaigns.isNotEmpty) {
+      campaignsMatch = localCampaigns != null &&
+          localCampaigns.value.trim() ==
+              VatExonerationCampaign.encodeList(expectedCampaigns);
+    } else {
+      campaignsMatch = localCampaigns == null;
+    }
+
     final isComplete = versionMatches &&
         revisionMatches &&
         fingerprintMatches &&
@@ -1226,6 +1262,7 @@ class FiscalInboxHandler {
         fxMatches &&
         amountCapMatches &&
         percentCapMatches &&
+        campaignsMatch &&
         taxMatches;
 
     developer.log(
