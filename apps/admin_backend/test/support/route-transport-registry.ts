@@ -689,6 +689,9 @@ export const TRANSPORT_DECLARATIONS: TransportDeclaration[] = [
   { controller: 'FulfillmentRetentionController', transport: 'human' },
   { controller: 'FulfillmentRolloutController', transport: 'human' },
   { controller: 'PromotionsController', transport: 'human' },
+  // Issue #924: motor de vales — misma pila de guards/capability que promotions
+  // (AuthGuard, RolesGuard, CapabilitiesGuard + TenantInterceptor).
+  { controller: 'VouchersController', transport: 'human' },
   { controller: 'CatalogController', transport: 'human' },
   // T1.2: modifier groups/options/attachments are owner-dashboard CRUD.
   { controller: 'ModifiersController', transport: 'human' },

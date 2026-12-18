@@ -20,9 +20,18 @@ const ALL_PREMIUM = [
 describe("ROUTE_PREMIUM_CAPABILITIES mapping", () => {
   it("maps exactly the premium routes (ENT-05b deliverable 4)", () => {
     expect(Object.keys(ROUTE_PREMIUM_CAPABILITIES).sort()).toEqual(
-      ["/dish-margins", "/kardex", "/loyalty", "/promotions", "/recipes"].sort(),
+      [
+        "/dish-margins",
+        "/kardex",
+        "/loyalty",
+        "/promotions",
+        "/recipes",
+        "/vouchers",
+      ].sort(),
     );
     expect(ROUTE_PREMIUM_CAPABILITIES["/promotions"]).toEqual(["promotions"]);
+    // Issue #924 (D7): vouchers reuse the promotions capability.
+    expect(ROUTE_PREMIUM_CAPABILITIES["/vouchers"]).toEqual(["promotions"]);
     expect(ROUTE_PREMIUM_CAPABILITIES["/loyalty"]).toEqual(["loyalty"]);
     expect(ROUTE_PREMIUM_CAPABILITIES["/recipes"]).toEqual(["inventory.cooking"]);
     expect(ROUTE_PREMIUM_CAPABILITIES["/dish-margins"]).toEqual(["inventory.cooking"]);
