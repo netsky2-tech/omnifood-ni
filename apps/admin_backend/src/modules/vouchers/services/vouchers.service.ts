@@ -43,6 +43,13 @@ import {
   VoucherRedemptionDescriptorDto,
 } from '../dto/redeem-voucher.dto';
 import {
+  ListVouchersQueryDto,
+  VoucherBatchMetricsDto,
+  VoucherListItemDto,
+  VoucherListResponseDto,
+  VoucherTransactionDto,
+} from '../dto/list-vouchers.dto';
+import {
   formatVoucherCode,
   generateVoucherCodeBody,
   normalizeVoucherCode,
@@ -405,6 +412,195 @@ export class VouchersService {
       (pgError.constraint === 'uq_vouchers_tenant_code' ||
         (pgError.detail ?? '').includes('uq_vouchers_tenant_code'))
     );
+  }
+
+  // ------------------------------------------------------------------
+  // Dashboard reads (T6: S26/S25)
+  // ------------------------------------------------------------------
+
+  /**
+   * GET /vouchers (S26, the dashboard's "lista de canjes"): the tenant's
+   * issued vouchers with free combination of batch_id / template_id /
+   * status filters and limit/offset pagination over a stable
+   * most-recent-first order (issued_at DESC, id DESC as the deterministic
+   * tiebreak — one batch shares one issued_at). Same shape as the repo's
+   * paginated lists (`{ data, total }`, customers.service). Every filter
+   * keeps the explicit `tenant_id` scoping; the RLS binding underneath is
+   * additive, never a replacement.
+   */
+  async listVouchers(
+    tenantId: string,
+    query: ListVouchersQueryDto,
+  ): Promise<VoucherListResponseDto> {
+    return runInTenantTransaction(
+      this.dataSource,
+      tenantId,
+      async (manager) => {
+        const qb = manager
+          .getRepository(Voucher)
+          .createQueryBuilder('v')
+          .where('v.tenant_id = :tenantId', { tenantId });
+        if (query.batch_id) {
+          qb.andWhere('v.batch_id = :batchId', { batchId: query.batch_id });
+        }
+        if (query.template_id) {
+          qb.andWhere('v.template_id = :templateId', {
+            templateId: query.template_id,
+          });
+        }
+        if (query.status) {
+          qb.andWhere('v.status = :status', { status: query.status });
+        }
+        qb.orderBy('v.issued_at', 'DESC')
+          .addOrderBy('v.id', 'DESC')
+          .take(query.limit ?? 20)
+          .skip(query.offset ?? 0);
+        const [rows, total] = await qb.getManyAndCount();
+        return {
+          data: rows.map((voucher) => this.toVoucherListItem(voucher)),
+          total,
+        };
+      },
+    );
+  }
+
+  /**
+   * GET /vouchers/batches (S26/D2): the dashboard's per-batch metrics —
+   * ONE grouped SQL pass over the tenant's batched vouchers (issued /
+   * redeemed / expired / void / reserved), joined to the template for the
+   * business-facing name, ordered most-recent batch first.
+   *
+   * The campaign prefix is DERIVED from the stored codes (D4: a stored
+   * code is `[A-Z0-9] prefix + 10 body chars`, so the prefix is the code
+   * minus its last 10 chars). The batch shares one prefix exactly when
+   * every code yields the same prefix substring — otherwise (mixed or no
+   * prefix) the field is null: the dashboard never gets an invented
+   * prefix.
+   */
+  async findBatchMetrics(
+    tenantId: string,
+    templateId?: string,
+  ): Promise<VoucherBatchMetricsDto[]> {
+    return runInTenantTransaction(
+      this.dataSource,
+      tenantId,
+      async (manager) => {
+        const params: unknown[] = [tenantId];
+        let templateFilter = '';
+        if (templateId) {
+          templateFilter = 'AND v.template_id = $2';
+          params.push(templateId);
+        }
+        const rows = asQueryRows<{
+          batch_id: string;
+          template_id: string;
+          template_name: string;
+          issued_count: number;
+          redeemed_count: number;
+          expired_count: number;
+          void_count: number;
+          reserved_count: number;
+          campaign_prefix: string | null;
+        }>(
+          await manager.query(
+            `SELECT v.batch_id,
+                   v.template_id,
+                   t.name AS template_name,
+                   count(*)::int AS issued_count,
+                   count(*) FILTER (WHERE v.status = 'REDEEMED')::int AS redeemed_count,
+                   count(*) FILTER (WHERE v.status = 'EXPIRED')::int AS expired_count,
+                   count(*) FILTER (WHERE v.status = 'VOID')::int AS void_count,
+                   count(*) FILTER (WHERE v.status = 'RESERVED')::int AS reserved_count,
+                   CASE WHEN count(DISTINCT substring(v.code FROM 1 FOR GREATEST(length(v.code) - 10, 0))) = 1
+                        THEN min(substring(v.code FROM 1 FOR GREATEST(length(v.code) - 10, 0)))
+                        ELSE NULL END AS campaign_prefix
+              FROM vouchers v
+              JOIN voucher_templates t
+                ON t.tenant_id = v.tenant_id AND t.id = v.template_id
+             WHERE v.tenant_id = $1 ${templateFilter}
+               AND v.batch_id IS NOT NULL
+             GROUP BY v.batch_id, v.template_id, t.name
+             ORDER BY max(v.issued_at) DESC, v.batch_id DESC`,
+            params,
+          ),
+        );
+        return rows.map((row) => ({
+          batch_id: row.batch_id,
+          template_id: row.template_id,
+          template_name: row.template_name,
+          issued_count: row.issued_count,
+          redeemed_count: row.redeemed_count,
+          expired_count: row.expired_count,
+          void_count: row.void_count,
+          reserved_count: row.reserved_count,
+          // An empty derived prefix means "no campaign prefix": report null,
+          // never ''.
+          campaign_prefix: row.campaign_prefix || null,
+        }));
+      },
+    );
+  }
+
+  /**
+   * GET /vouchers/:id/transactions (S9/S25): the voucher's append-only
+   * ledger in chronological order (created_at ASC), each row carrying the
+   * transition type, its actor (terminal/usuario), the consuming invoice
+   * when it has one, and the free metadata (idempotency key, void
+   * reason, ...). A voucher that is not the tenant's (RLS makes it
+   * indistinguishable from an unknown id) is exactly a 404 — the same
+   * message the confirm/void paths already answer, never a cross-tenant
+   * existence oracle.
+   */
+  async findVoucherTransactions(
+    tenantId: string,
+    voucherId: string,
+  ): Promise<VoucherTransactionDto[]> {
+    return runInTenantTransaction(
+      this.dataSource,
+      tenantId,
+      async (manager) => {
+        const voucher = await manager
+          .getRepository(Voucher)
+          .findOne({ where: { id: voucherId, tenant_id: tenantId } });
+        if (!voucher) {
+          throw new NotFoundException(`Voucher with ID ${voucherId} not found`);
+        }
+        const rows = await manager.getRepository(VoucherTransaction).find({
+          where: { tenant_id: tenantId, voucher_id: voucherId },
+          order: { created_at: 'ASC' },
+        });
+        return rows.map((row) => ({
+          id: row.id,
+          type: row.type,
+          actor_type: row.actor_type,
+          actor_id: row.actor_id ?? null,
+          terminal_id: row.terminal_id ?? null,
+          invoice_id: row.invoice_id ?? null,
+          metadata: row.metadata ?? null,
+          created_at: new Date(row.created_at).toISOString(),
+        }));
+      },
+    );
+  }
+
+  /** The ONE read-shape mapper of the voucher list (S26/S7). */
+  private toVoucherListItem(voucher: Voucher): VoucherListItemDto {
+    const isoOrNull = (value?: Date | null): string | null =>
+      value ? new Date(value).toISOString() : null;
+    return {
+      id: voucher.id,
+      // Presentation form (D4): dash-grouped, rebuilt on demand; the
+      // stored normalized code never leaves the backend.
+      code: formatVoucherCode(voucher.code),
+      template_id: voucher.template_id,
+      batch_id: voucher.batch_id ?? null,
+      status: voucher.status,
+      expires_at: isoOrNull(voucher.expires_at),
+      issued_at: isoOrNull(voucher.issued_at),
+      redeemed_at: isoOrNull(voucher.redeemed_at),
+      redeemed_invoice_id: voucher.redeemed_invoice_id ?? null,
+      redeemed_terminal_id: voucher.redeemed_terminal_id ?? null,
+    };
   }
 
   // ------------------------------------------------------------------
