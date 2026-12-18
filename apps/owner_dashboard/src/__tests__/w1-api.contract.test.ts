@@ -138,6 +138,39 @@ describe("W1 — API integration (fetch-level)", () => {
     expect(urls.filter((u) => u.endsWith("/identity/refresh"))).toHaveLength(1);
   });
 
+  it("concurrent failed refresh (#1195): one fetch, tokens cleared, notify once on 401 path", async () => {
+    apiModule.setTokens({ accessToken: "expired-at", refreshToken: "old-rt" });
+    const onExpired = vi.fn();
+    const off = apiModule.onAuthExpired(onExpired);
+    let release!: (response: Response) => void;
+    const gate = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    vi.mocked(globalThis.fetch).mockImplementation((input) =>
+      String(input).endsWith("/identity/refresh")
+        ? gate
+        : Promise.resolve({ ok: false, status: 401 } as Response),
+    );
+
+    const a = apiModule.api.get("/items").catch((error) => error);
+    const b = apiModule.api.get("/items").catch((error) => error);
+    const boot = apiModule.refreshAccessToken().catch((error) => error);
+    release({ ok: false, status: 401 } as Response);
+    const [ea, eb] = await Promise.all([a, b, boot]);
+
+    expect((ea as Error).message).toBe("Session expired");
+    expect((eb as Error).message).toBe("Session expired");
+    expect(onExpired).toHaveBeenCalledTimes(1);
+    expect(
+      vi
+        .mocked(globalThis.fetch)
+        .mock.calls.filter(([url]) => String(url).endsWith("/identity/refresh")),
+    ).toHaveLength(1);
+    expect(apiModule.getAccessToken()).toBeNull();
+    expect(apiModule.hasStoredRefreshToken()).toBe(false);
+    off();
+  });
+
   it("refreshAccessToken throws and clears tokens on non-ok response", async () => {
     apiModule.setTokens({ accessToken: "old-at", refreshToken: "old-rt" });
     vi.mocked(globalThis.fetch).mockResolvedValue({
