@@ -29,7 +29,6 @@
 11 0 src/migrations/1811700000000-AddMaxUsesToPromotions.spec.ts
 1 0 src/modules/entitlements/entitlement-overrides.controller.spec.ts
 1 0 src/modules/fulfillment/services/fulfillment-retention.service.ts
-1 0 src/modules/identity/security/permissions.enum.ts
 1 0 src/modules/identity/services/audit-integrity.service.spec.ts
 1 0 src/modules/identity/services/auth-audit.service.ts
 42 0 src/modules/identity/services/auth.service.ts
@@ -66,7 +65,6 @@
 0 5 src/modules/onboarding/telemetry/onboarding-telemetry.service.spec.ts
 1 0 src/modules/platform/services/platform-tenants.service.ts
 0 16 src/modules/sales/controllers/admin-invoices.controller.spec.ts
-1 0 src/modules/sales/dto/inbound-sync.dto.ts
 4 1 src/modules/sales/services/inbound-sync.service.spec.ts
 0 2 src/modules/sales/services/invoices-dt09-s3.db.spec.ts
 0 1 src/modules/sales/services/invoices.service.admin-void.spec.ts
@@ -111,4 +109,3 @@
 10 2 test/sales/dashboard-v2-acceptance.db.e2e-spec.ts
 0 2 test/scripts/seed-prospect-demo.db.e2e-spec.ts
 21 0 test/support/pooled-reads-rls.helper.ts
-1 0 test/support/route-transport-registry.ts

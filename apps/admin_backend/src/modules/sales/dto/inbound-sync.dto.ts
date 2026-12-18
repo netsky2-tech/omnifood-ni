@@ -281,6 +281,8 @@ export interface InboundSyncForensicAlertDto {
   severity: string;
   message: string;
   actorRole: string | null;
+  status?: string;
+  acknowledgedAt?: Date | null;
   resolvedAt: Date | null;
   createdAt: Date;
 }
@@ -606,7 +608,9 @@ export interface InboundSyncVoidedInvoiceDto {
 
 /** Statuses the negotiation answers an opted-in client with (design §12). */
 export type HumanAuthorizationDeliveryStatus =
-  'DISABLED' | 'UPGRADE_REQUIRED' | 'RECOVERY_REQUIRED';
+  | 'DISABLED'
+  | 'UPGRADE_REQUIRED'
+  | 'RECOVERY_REQUIRED';
 
 export interface HumanAuthorizationDeliveryDto {
   /**

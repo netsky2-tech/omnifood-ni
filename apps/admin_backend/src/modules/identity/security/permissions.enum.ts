@@ -26,6 +26,7 @@ export enum AppPermission {
   ONBOARDING_ACTIVATION_MANAGE = 'onboarding:activation:manage',
   ONBOARDING_SUPPORT_ASSIST = 'onboarding:support:assist',
   INVENTORY_REMEDIATION_EXECUTE = 'inventory.remediation.execute',
+  INVENTORY_ALERTS_LIFECYCLE_MANAGE = 'inventory.alerts.lifecycle.manage',
   DEVICE_SYNC_REVOKE = 'device_sync:revoke',
   /**
    * Configuring the tenant's SUPERVISION policy (who may authorize a
@@ -67,6 +68,8 @@ export const APP_PERMISSIONS = {
   ONBOARDING_ACTIVATION_MANAGE: AppPermission.ONBOARDING_ACTIVATION_MANAGE,
   ONBOARDING_SUPPORT_ASSIST: AppPermission.ONBOARDING_SUPPORT_ASSIST,
   INVENTORY_REMEDIATION_EXECUTE: AppPermission.INVENTORY_REMEDIATION_EXECUTE,
+  INVENTORY_ALERTS_LIFECYCLE_MANAGE:
+    AppPermission.INVENTORY_ALERTS_LIFECYCLE_MANAGE,
   DEVICE_SYNC_REVOKE: AppPermission.DEVICE_SYNC_REVOKE,
   SUPERVISION_CONFIGURE: AppPermission.SUPERVISION_CONFIGURE,
 } as const;
@@ -104,6 +107,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<
     AppPermission.ONBOARDING_PRODUCT_IMPORT_MANAGE,
     AppPermission.ONBOARDING_ACTIVATION_MANAGE,
     AppPermission.INVENTORY_REMEDIATION_EXECUTE,
+    AppPermission.INVENTORY_ALERTS_LIFECYCLE_MANAGE,
     AppPermission.DEVICE_SYNC_REVOKE,
     AppPermission.SUPERVISION_CONFIGURE,
   ],
@@ -122,6 +126,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<
     AppPermission.LOYALTY_HISTORY_READ,
     AppPermission.ONBOARDING_READ,
     AppPermission.INVENTORY_REMEDIATION_EXECUTE,
+    AppPermission.INVENTORY_ALERTS_LIFECYCLE_MANAGE,
     AppPermission.SUPERVISION_CONFIGURE,
   ],
   [UserRole.CASHIER]: [],
@@ -136,7 +141,9 @@ const VALID_PERMISSIONS_SET = new Set<string>(Object.values(AppPermission));
 export function resolveEffectivePermissions(
   role?: UserRole | string,
   customPermissions?:
-    (string | AppPermission)[] | readonly (string | AppPermission)[] | null,
+    | (string | AppPermission)[]
+    | readonly (string | AppPermission)[]
+    | null,
 ): AppPermission[] {
   const rolePermissions: AppPermission[] = isUserRole(role)
     ? [...DEFAULT_ROLE_PERMISSIONS[role]]

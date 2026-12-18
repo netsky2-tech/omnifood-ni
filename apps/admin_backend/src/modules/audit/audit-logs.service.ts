@@ -244,7 +244,10 @@ export class AuditLogsService {
       if (!alert) {
         throw new NotFoundException(`Forensic alert ${alertId} not found`);
       }
-      alert.resolved_at = new Date();
+      const now = new Date();
+      alert.resolved_at = now;
+      alert.lifecycle_status = 'resolved';
+      alert.last_lifecycle_acted_at = now;
       await repo.save(alert);
       return {
         status: 'success',
