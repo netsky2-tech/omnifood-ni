@@ -57,7 +57,7 @@
 - [x] `T4` (S5) [executing agent] Apply S5: if `Q-B1` duplicates > 0 stop and flag Scenario D; report gaps/`Q-A2`/telemetry without touching data — commit: none (`Q-B1=0`, `Q-B2=0` ⇒ no Scenario D; device rows of S5 not evaluable)
 - [x] `T5` (S7) [executing agent] Return the seven-item evidence report to the human for parent verification — commit: none (delivered 2026-12-18)
 - [x] `T6` (S6) [parent, after verification] Verify the evidence against the production backup, update `odd/tasks/founder-pilot-30day-gate.md` row `#534 Q-B1/Q-B2 (prod)` with the measured numbers — commit: working tree
-- [ ] `T7` (S6) [human decision] Comment verified evidence on `#534` and close (or keep open pending the SOHO tablet `Q-A1..Q-A6`) — commit: pending
+- [x] `T7` (S6) [human decision] Comment verified evidence on `#534` and close (or keep open pending the SOHO tablet `Q-A1..Q-A6`) — decided: comment + close; evidence comment `#issuecomment-7829378157`, issue `#534` CLOSED — docs PR `#1183`
 
 ## Operational details (verified against the script and repo — do not re-derive)
 
@@ -79,6 +79,8 @@
 - This run needs no test suite, no Flutter build, no backend server — only `psql` + the script (keeps WSL2 12 GiB limits untouched).
 
 ## Log
+
+- **L5 (Closure, 2026-12-18):** Human decision — comment evidence and close. Posted evidence comment `#534#issuecomment-7829378157`, closed `#534` (completed). Docs committed on `docs/534-field-diagnostics-run` (`fc338e2d`) and PR `#1183` opened against `main` (merge pending human decision).
 
 - **L1 (Original user request, verbatim):** "Vamos a continuar con:  2. #534 — Field queries (P2 → P1): la CLI ya está entregada; el pendiente es correr el diagnóstico
     contra el tenant real cuando esté provisionado (G3.1). Es el otro insumo de cierre del gate, y
