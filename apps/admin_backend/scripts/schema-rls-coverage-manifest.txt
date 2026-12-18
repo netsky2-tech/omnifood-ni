@@ -85,6 +85,7 @@ device_linking_codes|direct:SIUD
 device_sync_credential_events|direct:SI
 device_sync_credentials|direct:SIUD
 fiscal_config_revisions|direct:SIUD
+forensic_alert_lifecycle_events|direct:SI
 forensic_alerts|direct:SIUD
 human_auth_policy_epochs|direct:SI
 human_auth_policy_snapshots|direct:SI

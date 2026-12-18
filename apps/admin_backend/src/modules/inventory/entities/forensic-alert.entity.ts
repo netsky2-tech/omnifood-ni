@@ -41,6 +41,30 @@ export class ForensicAlert {
   @Column({ type: 'timestamptz', nullable: true })
   resolved_at: Date | null;
 
+  @Column({ type: 'varchar', length: 32, default: 'active' })
+  lifecycle_status: string;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  acknowledged_at: Date | null;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  acknowledged_note: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  acknowledged_by_actor_id: string | null;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  resolved_note: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  resolved_by_actor_id: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  last_lifecycle_event_id: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  last_lifecycle_acted_at: Date | null;
+
   /**
    * Durable, tenant-universal assignment sequence (issue #489, D1): fed by
    * `forensic_alerts_change_seq` through the BEFORE INSERT OR UPDATE
