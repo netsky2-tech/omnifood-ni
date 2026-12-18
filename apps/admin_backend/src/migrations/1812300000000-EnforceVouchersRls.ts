@@ -39,7 +39,10 @@ const TABLE_COMMANDS: ReadonlyArray<{
   table: 'voucher_templates' | 'vouchers' | 'voucher_transactions';
   commands: readonly PolicyCommand[];
 }> = [
-  { table: 'voucher_templates', commands: ['select', 'insert', 'update', 'delete'] },
+  {
+    table: 'voucher_templates',
+    commands: ['select', 'insert', 'update', 'delete'],
+  },
   { table: 'vouchers', commands: ['select', 'insert', 'update'] },
   { table: 'voucher_transactions', commands: ['select', 'insert'] },
 ];

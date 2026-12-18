@@ -90,9 +90,7 @@ describe('CreateVouchers1812200000000 (real PostgreSQL)', () => {
           )
           ORDER BY conname`,
       )) as Array<{ conname: string }>;
-      expect(
-        constraints.map((c) => c.conname).sort(),
-      ).toEqual(
+      expect(constraints.map((c) => c.conname).sort()).toEqual(
         [
           'fk_voucher_templates_tenant',
           'fk_voucher_transactions_tenant',
@@ -129,22 +127,26 @@ describe('CreateVouchers1812200000000 (real PostgreSQL)', () => {
       ).rejects.toThrow(/voucher_templates_value_check/i);
 
       // A valid template per tenant, seeded for the voucher probes.
-      const templateA = ((
-        await qr.query(
-          `INSERT INTO voucher_templates (tenant_id, name, value_type, value, validity_days)
+      const templateA = (
+        (
+          await qr.query(
+            `INSERT INTO voucher_templates (tenant_id, name, value_type, value, validity_days)
            VALUES ($1, 'Cupón de evento', 'PERCENTAGE_DISCOUNT', 10, 30)
            RETURNING id`,
-          [tenantA],
-        )
-      )[0] as { id: string }).id;
-      const templateB = ((
-        await qr.query(
-          `INSERT INTO voucher_templates (tenant_id, name, value_type, value, validity_days)
+            [tenantA],
+          )
+        )[0] as { id: string }
+      ).id;
+      const templateB = (
+        (
+          await qr.query(
+            `INSERT INTO voucher_templates (tenant_id, name, value_type, value, validity_days)
            VALUES ($1, 'Cupón de evento', 'PERCENTAGE_DISCOUNT', 10, 30)
            RETURNING id`,
-          [tenantB],
-        )
-      )[0] as { id: string }).id;
+            [tenantB],
+          )
+        )[0] as { id: string }
+      ).id;
 
       // 4) S7/D5 lifecycle CHECKs on vouchers.
       await expect(
@@ -191,18 +193,22 @@ describe('CreateVouchers1812200000000 (real PostgreSQL)', () => {
         ),
       ).rejects.toThrow(/fk_vouchers_template/);
 
-      const voucherA = ((
-        await qr.query(
-          `SELECT id FROM vouchers WHERE tenant_id = $1 LIMIT 1`,
-          [tenantA],
-        )
-      )[0] as { id: string }).id;
-      const voucherB = ((
-        await qr.query(
-          `SELECT id FROM vouchers WHERE tenant_id = $1 LIMIT 1`,
-          [tenantB],
-        )
-      )[0] as { id: string }).id;
+      const voucherA = (
+        (
+          await qr.query(
+            `SELECT id FROM vouchers WHERE tenant_id = $1 LIMIT 1`,
+            [tenantA],
+          )
+        )[0] as { id: string }
+      ).id;
+      const voucherB = (
+        (
+          await qr.query(
+            `SELECT id FROM vouchers WHERE tenant_id = $1 LIMIT 1`,
+            [tenantB],
+          )
+        )[0] as { id: string }
+      ).id;
 
       await qr.query(
         `INSERT INTO voucher_transactions (tenant_id, voucher_id, type, actor_type)

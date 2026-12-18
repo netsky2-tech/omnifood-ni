@@ -70,34 +70,42 @@ describe('EnforceVouchersRls1812300000000 (real PG, NOSUPERUSER NOBYPASSRLS)', (
       // template, one voucher with the SAME opaque code, one ledger entry
       // per tenant. The same-code pair is the vacuity guard: without RLS
       // both tenants' rows are mutually visible.
-      const templateA = ((
-        await qr.query(
-          `INSERT INTO voucher_templates (tenant_id, name, value_type, value)
+      const templateA = (
+        (
+          await qr.query(
+            `INSERT INTO voucher_templates (tenant_id, name, value_type, value)
            VALUES ($1, 'Cupón compartido', 'PERCENTAGE_DISCOUNT', 10) RETURNING id`,
-          [tenantA],
-        )
-      )[0] as { id: string }).id;
-      const templateB = ((
-        await qr.query(
-          `INSERT INTO voucher_templates (tenant_id, name, value_type, value)
+            [tenantA],
+          )
+        )[0] as { id: string }
+      ).id;
+      const templateB = (
+        (
+          await qr.query(
+            `INSERT INTO voucher_templates (tenant_id, name, value_type, value)
            VALUES ($1, 'Cupón compartido', 'PERCENTAGE_DISCOUNT', 10) RETURNING id`,
-          [tenantB],
-        )
-      )[0] as { id: string }).id;
-      const voucherA = ((
-        await qr.query(
-          `INSERT INTO vouchers (tenant_id, template_id, code, source)
+            [tenantB],
+          )
+        )[0] as { id: string }
+      ).id;
+      const voucherA = (
+        (
+          await qr.query(
+            `INSERT INTO vouchers (tenant_id, template_id, code, source)
            VALUES ($1, $2, 'SHARED-AB34', 'MANUAL') RETURNING id`,
-          [tenantA, templateA],
-        )
-      )[0] as { id: string }).id;
-      const voucherB = ((
-        await qr.query(
-          `INSERT INTO vouchers (tenant_id, template_id, code, source)
+            [tenantA, templateA],
+          )
+        )[0] as { id: string }
+      ).id;
+      const voucherB = (
+        (
+          await qr.query(
+            `INSERT INTO vouchers (tenant_id, template_id, code, source)
            VALUES ($1, $2, 'SHARED-AB34', 'MANUAL') RETURNING id`,
-          [tenantB, templateB],
-        )
-      )[0] as { id: string }).id;
+            [tenantB, templateB],
+          )
+        )[0] as { id: string }
+      ).id;
       await qr.query(
         `INSERT INTO voucher_transactions (tenant_id, voucher_id, type, actor_type)
          VALUES ($1, $2, 'ISSUED', 'SYSTEM')`,
@@ -165,7 +173,9 @@ describe('EnforceVouchersRls1812300000000 (real PG, NOSUPERUSER NOBYPASSRLS)', (
           'vouchers',
           'voucher_transactions',
         ]) {
-          const rows = (await unboundQr.query(`SELECT id FROM ${table}`)) as unknown[];
+          const rows = (await unboundQr.query(
+            `SELECT id FROM ${table}`,
+          )) as unknown[];
           expect(rows).toHaveLength(0);
         }
       } finally {
