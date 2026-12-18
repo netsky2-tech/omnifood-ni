@@ -11,6 +11,7 @@ import '../../../domain/models/config/supervision_policy.dart';
 import '../../../domain/services/config/tenant_config_service.dart';
 import '../../../domain/models/sales/cart_item.dart';
 import '../../../domain/services/config/discount_policy_service.dart';
+import '../../../domain/services/sales/vat_exoneration_schedule.dart';
 import '../../../domain/services/printer/kitchen_modifier_lines.dart';
 import '../../../domain/models/sales/hold_ticket.dart';
 import '../../../data/services/sync_service.dart';
@@ -2800,10 +2801,38 @@ class CartSummary extends StatelessWidget {
               const Spacer(),
               Switch(
                 value: viewModel.isGlobalTaxExempt,
-                onChanged: (_) => viewModel.toggleGlobalTaxExempt(),
+                onChanged: viewModel.isManualTaxExemptionDisabled
+                    ? null
+                    : (_) => viewModel.toggleGlobalTaxExempt(),
               ),
             ],
           ),
+          if (viewModel.activeVatExonerationCampaign != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'IVA 0% · ${viewModel.activeVatExonerationCampaign!.acuerdoMinisterial} '
+                '(hasta ${VatExonerationSchedule.formatManaguaInclusiveEndDdMm(viewModel.activeVatExonerationCampaign!.endsAt)})',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+            )
+          else if (viewModel.upcomingVatExonerationCampaign != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Próxima exoneración IVA 0%: '
+                '${VatExonerationSchedule.formatManaguaDdMm(viewModel.upcomingVatExonerationCampaign!.startsAt)}–'
+                '${VatExonerationSchedule.formatManaguaInclusiveEndDdMm(viewModel.upcomingVatExonerationCampaign!.endsAt)}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
         ],
         const SizedBox(height: 8),
         SizedBox(
