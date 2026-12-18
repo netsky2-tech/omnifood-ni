@@ -15,9 +15,11 @@ import '../../../domain/ports/voucher_redemption_port.dart';
 ///   immediately attempts `POST /vouchers/confirm`. A network failure right
 ///   after commit leaves the row pending.
 /// - [drainPending] retries every pending row (the confirm is idempotent
-///   server-side by invoice). ACCEPTED and REJECTED are both terminal — the
-///   sale already committed and the backend ledger governs the truth — so
-///   both disposition the row. OFFLINE keeps it queued.
+///   server-side by invoice). ACCEPTED deletes the row. REJECTED is terminal
+///   too but the row is KEPT as sync_status='rejected' (attempts + 1, never
+///   drained again) for operator reconciliation — the sale already committed
+///   and the backend ledger governs the truth (issue #1180, D14). OFFLINE
+///   increments attempts and keeps it queued.
 /// - Drains trigger: immediately after each enqueue, when connectivity is
 ///   regained and once at startup — so a confirm dropped by a red right
 ///   after the commit is retried without user action (offline-first).
