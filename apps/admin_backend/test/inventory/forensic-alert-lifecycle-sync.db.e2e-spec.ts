@@ -68,6 +68,10 @@ describe('forensic alert lifecycle sync (#492, real PostgreSQL + forced RLS + OH
   let fixture: Awaited<ReturnType<typeof createMigrationBuiltSchemaFixture>>;
   let admin: DataSource;
   let app: INestApplication<App>;
+  // Issue #492 (T7 verifier finding): production mounts the HTTP API under
+  // the `api` global prefix; this app proves the device route is reachable
+  // at `/api/v1/sync/forensic-alerts/lifecycle` in that configuration.
+  let apiApp: INestApplication<App>;
   let provisionedA: ProvisionedDeviceSyncCredential;
   let deviceTokenA: string;
 
@@ -343,12 +347,24 @@ describe('forensic alert lifecycle sync (#492, real PostgreSQL + forced RLS + OH
     );
     await app.init();
 
+    apiApp = moduleRef.createNestApplication();
+    apiApp.setGlobalPrefix('api');
+    apiApp.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    await apiApp.init();
+
     deviceTokenA = signDeviceSyncAccessToken(app, provisionedA);
   });
 
   afterAll(async () => {
     try {
       if (app) await app.close();
+      if (apiApp) await apiApp.close();
       if (admin?.isInitialized) {
         await admin.transaction(async (manager) => {
           await manager.query("SELECT set_config('app.tenant_id', $1, true)", [
@@ -642,5 +658,135 @@ describe('forensic alert lifecycle sync (#492, real PostgreSQL + forced RLS + OH
       outcome: 'rejected_permanent',
       reasonCode: 'INVALID_CANONICAL_OPERATION',
     });
+  });
+
+  it('serves the lifecycle route under the production /api global prefix', async () => {
+    const alertId = await seedAlert(tenantAId);
+    const record = buildEventRecord({
+      alertId,
+      transition: 'acknowledged',
+      note: 'Ruta con prefijo de produccion',
+    });
+
+    const mounted = await request(apiApp.getHttpServer())
+      .post('/api/v1/sync/forensic-alerts/lifecycle')
+      .set('Authorization', `Bearer ${deviceTokenA}`)
+      .send({ events: [record] });
+    expect(mounted.status).toBe(201);
+    expect(mounted.body.receipts[0]).toMatchObject({
+      outcome: 'applied',
+      projectedStatus: 'acknowledged',
+    });
+
+    // The unprefixed path is not mounted in the production configuration.
+    const unprefixed = await request(apiApp.getHttpServer())
+      .post('/v1/sync/forensic-alerts/lifecycle')
+      .set('Authorization', `Bearer ${deviceTokenA}`)
+      .send({ events: [record] });
+    expect(unprefixed.status).toBe(404);
+  });
+
+  it('ignores forged body-supplied actor labels; identity comes from the DeviceSync principal + OHAC', async () => {
+    const alertId = await seedAlert(tenantAId);
+    const lifecycleEventId = randomUUID();
+    // The operation body labels operator/authorizer as the CASHIER (who has
+    // no lifecycle permission); the signed OHAC assertion is the MANAGER.
+    // Body labels are never authority (S3): the backend must admit the
+    // operation through the verified assertion facts and store the
+    // assertion-derived actor identity.
+    const op = {
+      lifecycleEventId,
+      idempotencyKey: lifecycleEventId,
+      alertId,
+      requestedTransition: 'acknowledged' as const,
+      note: 'Etiquetas falsificadas en el cuerpo',
+      posActedAt: '2026-12-18T03:00:00Z',
+      localMonotonicSeq: String(localSeqCounter++),
+      operatorUserId: cashierUserId,
+      authorizerUserId: cashierUserId,
+      sourceAlertVersion: '1',
+    };
+    const built = buildForensicAlertLifecycleCanonicalPayload(op);
+    if (!built.ok) {
+      throw new Error('Invalid forged-label operation');
+    }
+    const record = {
+      operation: op,
+      assertion: buildSignedAssertion({
+        operationDigest: built.digest,
+        authorizerUserId: managerUserId,
+        operatorUserId: managerUserId,
+        authorizerRole: 'MANAGER' as const,
+      }),
+    };
+
+    const res = await request(app.getHttpServer())
+      .post('/v1/sync/forensic-alerts/lifecycle')
+      .set('Authorization', `Bearer ${deviceTokenA}`)
+      .send({ events: [record] });
+
+    expect(res.status).toBe(201);
+    expect(res.body.receipts[0]).toMatchObject({
+      outcome: 'applied',
+      projectedStatus: 'acknowledged',
+    });
+
+    const eventRow = (
+      await admin.query(
+        `SELECT operator_user_id, authorizer_user_id, authorizer_role, terminal_id
+           FROM forensic_alert_lifecycle_events
+          WHERE id = $1`,
+        [lifecycleEventId],
+      )
+    )[0];
+    // Persisted identity comes from the verified OHAC facts, not the body.
+    expect(eventRow['operator_user_id']).toBe(managerUserId);
+    expect(eventRow['authorizer_user_id']).toBe(managerUserId);
+    expect(eventRow['authorizer_role']).toBe('MANAGER');
+    expect(eventRow['terminal_id']).toBe(DEVICE_ID);
+
+    const alertRow = (
+      await admin.query(
+        `SELECT acknowledged_by_actor_id, lifecycle_status
+           FROM forensic_alerts WHERE id = $1`,
+        [alertId],
+      )
+    )[0];
+    expect(alertRow['acknowledged_by_actor_id']).toBe(managerUserId);
+    expect(alertRow['lifecycle_status']).toBe('acknowledged');
+  });
+
+  it('applies a direct active -> resolved transition without an intermediate acknowledgement', async () => {
+    const alertId = await seedAlert(tenantAId);
+    const record = buildEventRecord({
+      alertId,
+      transition: 'resolved',
+      note: 'Resolucion directa desde activa',
+    });
+
+    const res = await request(app.getHttpServer())
+      .post('/v1/sync/forensic-alerts/lifecycle')
+      .set('Authorization', `Bearer ${deviceTokenA}`)
+      .send({ events: [record] });
+
+    expect(res.status).toBe(201);
+    expect(res.body.receipts[0]).toMatchObject({
+      outcome: 'applied',
+      projectedStatus: 'resolved',
+    });
+
+    const alertRow = (
+      await admin.query(
+        `SELECT lifecycle_status, resolved_at, resolved_note, acknowledged_at, acknowledged_note
+           FROM forensic_alerts WHERE id = $1`,
+        [alertId],
+      )
+    )[0];
+    expect(alertRow['lifecycle_status']).toBe('resolved');
+    expect(alertRow['resolved_at']).not.toBeNull();
+    expect(alertRow['resolved_note']).toBe('Resolucion directa desde activa');
+    // No acknowledgement step ever happened.
+    expect(alertRow['acknowledged_at']).toBeNull();
+    expect(alertRow['acknowledged_note']).toBeNull();
   });
 });

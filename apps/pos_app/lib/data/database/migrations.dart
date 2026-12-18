@@ -3903,6 +3903,68 @@ final migration92_93 = Migration(92, 93, (database) async {
   );
 });
 
+/// Issue #492 (T3/S7): forensic alert lifecycle projection columns + durable
+/// append-only OHAC lifecycle outbox.
+final migration93_94 = Migration(93, 94, (database) async {
+  final cols = await database.rawQuery('PRAGMA table_info(forensic_alerts)');
+  final existing = cols.map((row) => row['name'] as String).toSet();
+  if (existing.isNotEmpty) {
+    final additions = <String, String>{
+      'acknowledged_at': 'TEXT',
+      'acknowledged_note': 'TEXT',
+      'resolved_at': 'TEXT',
+      'resolved_note': 'TEXT',
+      'last_lifecycle_event_id': 'TEXT',
+      'source_change_seq': 'TEXT',
+    };
+    for (final entry in additions.entries) {
+      if (!existing.contains(entry.key)) {
+        await database.execute(
+          'ALTER TABLE forensic_alerts ADD COLUMN ${entry.key} ${entry.value}',
+        );
+      }
+    }
+  }
+
+  await database.execute('''
+    CREATE TABLE IF NOT EXISTS forensic_alert_lifecycle_outbox (
+      id TEXT NOT NULL PRIMARY KEY,
+      idempotency_key TEXT NOT NULL,
+      alert_id TEXT NOT NULL,
+      requested_transition TEXT NOT NULL,
+      normalized_note TEXT NOT NULL,
+      pos_acted_at TEXT NOT NULL,
+      local_monotonic_seq INTEGER NOT NULL,
+      operator_user_id TEXT NOT NULL,
+      authorizer_user_id TEXT NOT NULL,
+      source_alert_version TEXT NOT NULL,
+      operation_digest TEXT NOT NULL,
+      assertion_id TEXT NOT NULL,
+      local_authorization_sequence INTEGER NOT NULL,
+      assertion_json TEXT NOT NULL,
+      delivery_status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      next_retry_at INTEGER,
+      last_reason_code TEXT,
+      receipt_outcome TEXT,
+      acceptance_seq TEXT,
+      created_at INTEGER NOT NULL
+    )
+  ''');
+  await database.execute(
+    'CREATE UNIQUE INDEX IF NOT EXISTS index_forensic_alert_lifecycle_outbox_idempotency_key '
+    'ON forensic_alert_lifecycle_outbox (idempotency_key)',
+  );
+  await database.execute(
+    'CREATE INDEX IF NOT EXISTS index_forensic_alert_lifecycle_outbox_delivery_status_local_monotonic_seq '
+    'ON forensic_alert_lifecycle_outbox (delivery_status, local_monotonic_seq)',
+  );
+  await database.execute(
+    'CREATE INDEX IF NOT EXISTS index_forensic_alert_lifecycle_outbox_alert_id_delivery_status '
+    'ON forensic_alert_lifecycle_outbox (alert_id, delivery_status)',
+  );
+});
+
 final allMigrations = [
   migration10_11,
   migration11_12,
@@ -3987,6 +4049,7 @@ final allMigrations = [
   migration90_91,
   migration91_92,
   migration92_93,
+  migration93_94,
 ];
 
 /// B2e D-3 — reconciliation of rows invented at 15% by the old fail-open
