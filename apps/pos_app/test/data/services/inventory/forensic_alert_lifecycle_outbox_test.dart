@@ -110,7 +110,7 @@ void main() {
       var now = 1000000;
       final dio = Dio()
         ..httpClientAdapter = _StubAdapter((options) async {
-          expect(options.path, 'v1/sync/forensic-alerts/lifecycle');
+          expect(options.uri.toString(), '/v1/sync/forensic-alerts/lifecycle');
           return ResponseBody.fromString(
             jsonEncode({
               'receipts': [

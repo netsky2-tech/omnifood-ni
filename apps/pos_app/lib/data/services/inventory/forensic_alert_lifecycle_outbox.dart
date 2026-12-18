@@ -137,7 +137,11 @@ class ForensicAlertLifecycleOutbox
 
     try {
       final response = await _syncDio.post<Map<String, dynamic>>(
-        'v1/sync/forensic-alerts/lifecycle',
+        // #492 fix (S2/S7): leading-slash path so Dio joins it against
+        // baseUrl (e.g. 'https://api.nhilospos.com/api') instead of
+        // concatenating a relative path into '/apiv1/...'. Matches every
+        // other POS sync call ('/v1/sync/batch', '/v1/sync/inbound/deltas').
+        '/v1/sync/forensic-alerts/lifecycle',
         data: <String, dynamic>{'events': eventsPayload},
       );
       final rawReceipts = response.data?['receipts'];
@@ -189,13 +193,21 @@ class ForensicAlertLifecycleOutbox
       }
     } on DioException catch (error) {
       final status = error.response?.statusCode;
-      if (status != null && status >= 400 && status < 500 && status != 429) {
-        // Transport-level 4xx (e.g. unrecoverable schema rejection).
+      // #492 fix (S7): only unrecoverable schema rejections (HTTP 400/413/422)
+      // quarantine the whole batch. Everything else — 401 after a failed
+      // device-token refresh, 403, 404, 408, 429, any 5xx, or a transport
+      // failure with no status — is transient and stays pending with bounded
+      // backoff.
+      if (status == 400 || status == 413 || status == 422) {
         for (final row in batch) {
           await _dao.markQuarantined(row.id, 'HTTP_$status');
         }
       } else {
-        await _markBatchRetryable(batch, now, 'TRANSPORT_UNAVAILABLE');
+        await _markBatchRetryable(
+          batch,
+          now,
+          status != null ? 'HTTP_$status' : 'TRANSPORT_UNAVAILABLE',
+        );
       }
     }
   }

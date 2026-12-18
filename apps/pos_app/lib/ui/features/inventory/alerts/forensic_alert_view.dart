@@ -85,34 +85,29 @@ class ForensicAlertView extends StatelessWidget {
                             return _ForensicAlertCard(
                               alert: alert,
                               status: status,
+                              // #492 fix (S4): lifecycle actions only for
+                              // states that may advance. 'Resuelta' and
+                              // 'Reemplazada' (system-only) expose no
+                              // acknowledge/resolve action, preventing a
+                              // rank 3 -> 2 local regression.
                               onAcknowledge: status == 'Activa'
                                   ? () => _showLifecycleDialog(
                                       context,
                                       alert: alert,
                                       requestedTransition: 'acknowledged',
                                       title: 'Reconocer alerta',
-                                      confirmLabel: 'CONFIRMAR RECONOCIMIENTO',
-                                      onFallbackLocal: (note, actorId) =>
-                                          viewModel.acknowledgeAlert(
-                                            alert.id,
-                                            note: note,
-                                            actorLabel: actorId,
-                                          ),
+                                      confirmLabel:
+                                          'CONFIRMAR RECONOCIMIENTO',
                                     )
                                   : null,
-                              onResolve: status != 'Resuelta'
+                              onResolve: status == 'Activa' ||
+                                      status == 'Reconocida'
                                   ? () => _showLifecycleDialog(
                                       context,
                                       alert: alert,
                                       requestedTransition: 'resolved',
                                       title: 'Resolver alerta',
                                       confirmLabel: 'CONFIRMAR RESOLUCIÓN',
-                                      onFallbackLocal: (note, actorId) =>
-                                          viewModel.resolveAlert(
-                                            alert.id,
-                                            note: note,
-                                            actorLabel: actorId,
-                                          ),
                                     )
                                   : null,
                             );
@@ -141,7 +136,6 @@ class ForensicAlertView extends StatelessWidget {
     required String requestedTransition,
     required String title,
     required String confirmLabel,
-    required Future<void> Function(String note, String actorId) onFallbackLocal,
   }) {
     final noteController = TextEditingController();
     final pinController = TextEditingController();
@@ -254,9 +248,24 @@ class ForensicAlertView extends StatelessWidget {
                               final credStore =
                                   _tryRead<DeviceSyncCredentialStore>(context);
 
-                              if (ohacPort != null &&
-                                  outbox != null &&
-                                  credStore != null) {
+                              // #492 fix (S3): fail closed. Without the full
+                              // OHAC stack (authorization port, lifecycle
+                              // outbox, device sync credential store) no
+                              // local-only lifecycle transition is ever
+                              // persisted; the operator sees an error and the
+                              // alert state stays untouched.
+                              if (ohacPort == null ||
+                                  outbox == null ||
+                                  credStore == null) {
+                                setState(() {
+                                  submitting = false;
+                                  errorText =
+                                      'Autorización OHAC no disponible.';
+                                });
+                                return;
+                              }
+
+                              {
                                 final credential =
                                     await credStore.readCredential();
                                 if (credential == null) {
@@ -401,11 +410,6 @@ class ForensicAlertView extends StatelessWidget {
                                       ?.hydrateInbox();
                                 }
                                 unawaited(outbox.drainSafely('local action'));
-                              } else {
-                                await onFallbackLocal(
-                                  normalizedNote,
-                                  currentUser.id,
-                                );
                               }
 
                               if (dialogContext.mounted) {
@@ -545,16 +549,21 @@ class _ForensicAlertCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                // #492 fix (S4): an alert that cannot advance a lifecycle
+                // state ('Resuelta', 'Reemplazada') renders no lifecycle
+                // action at all — not even a disabled one.
                 if (onResolve != null)
                   TextButton(
                     onPressed: onResolve,
                     child: const Text('RESOLVER'),
                   ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: onAcknowledge,
-                  child: const Text('RECONOCER'),
-                ),
+                if (onResolve != null && onAcknowledge != null)
+                  const SizedBox(width: 8),
+                if (onAcknowledge != null)
+                  ElevatedButton(
+                    onPressed: onAcknowledge,
+                    child: const Text('RECONOCER'),
+                  ),
               ],
             ),
           ],
