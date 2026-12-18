@@ -65,11 +65,11 @@ async function login(page: import("@playwright/test").Page) {
 }
 
 /**
- * Opens Settings → "Régimen fiscal". A full boot re-authenticates the session
- * (useAuthInitialization refreshes the access token). Since #1195 that refresh
- * is single-flight, so a boot can no longer drop the session to /login — this
- * helper intentionally has NO re-login retry: if the session drops, the test
- * must fail.
+ * Opens Settings → "Régimen fiscal". Since #1195 the boot initialization skips
+ * its refresh while the stored access token is still fresh and, when it does
+ * refresh, the exchange is single-flight — a full page boot no longer drops
+ * the session to /login. This helper intentionally has NO re-login retry: if
+ * the session drops, the test must fail.
  */
 async function openFiscalSettingsTab(page: import("@playwright/test").Page) {
   await page.goto(`${BASE}/settings`);
