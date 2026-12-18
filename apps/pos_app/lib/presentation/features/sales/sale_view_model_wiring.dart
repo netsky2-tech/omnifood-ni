@@ -3,6 +3,7 @@ import 'package:pos_app/data/database/app_database.dart';
 import 'package:pos_app/data/services/network_connectivity_service.dart';
 import 'package:pos_app/data/services/sync_service.dart';
 import 'package:pos_app/data/services/vouchers/voucher_confirm_outbox.dart';
+import 'package:pos_app/domain/ports/promotion_validation_port.dart';
 import 'package:pos_app/domain/ports/voucher_redemption_port.dart';
 import 'package:pos_app/domain/repositories/auth_repository.dart';
 import 'package:pos_app/domain/repositories/inventory/inventory_repository.dart';
@@ -40,6 +41,7 @@ SaleViewModel buildSaleViewModel({
   VoucherRedemptionPort? voucherPort,
   VoucherConfirmOutbox? voucherConfirmOutbox,
   NetworkConnectivityService? connectivityService,
+  PromotionValidationPort? promotionValidationPort,
 }) {
   // One shared evaluation service: the reward interaction service reads the
   // evaluation through it, so both loyalty surfaces MUST receive the SAME
@@ -89,5 +91,6 @@ SaleViewModel buildSaleViewModel({
     voucherPort: voucherPort,
     voucherConfirmQueue: voucherConfirmOutbox,
     connectivityService: connectivityService,
+    promotionValidationPort: promotionValidationPort,
   );
 }

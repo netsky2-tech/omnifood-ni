@@ -394,7 +394,7 @@ void main() {
       // Sin el codigo presentado la promocion bearer no existe para la venta.
       expect(viewModel.totalDiscounts, equals(0.0));
 
-      final error = viewModel.applyPromotionCode('verano25');
+      final error = await viewModel.applyPromotionCode('verano25');
 
       expect(error, isNull);
       expect(viewModel.promotionCodeError, isNull);
@@ -407,7 +407,7 @@ void main() {
       await viewModel.loadPromotions();
       viewModel.addToCart(pBurger);
 
-      final error = viewModel.applyPromotionCode('NOEXISTE');
+      final error = await viewModel.applyPromotionCode('NOEXISTE');
 
       expect(error, equals('El código «NOEXISTE» no existe'));
       expect(viewModel.promotionCodeError, equals('El código «NOEXISTE» no existe'));
@@ -420,7 +420,7 @@ void main() {
       viewModel.addToCart(pBurger);
 
       expect(
-        viewModel.applyPromotionCode('APAGADO'),
+        await viewModel.applyPromotionCode('APAGADO'),
         equals('El código «APAGADO» está inactivo'),
       );
       expect(viewModel.totalDiscounts, equals(0.0));
@@ -435,7 +435,7 @@ void main() {
       viewModel.addToCart(pBurger);
 
       expect(
-        viewModel.applyPromotionCode('VIEJO'),
+        await viewModel.applyPromotionCode('VIEJO'),
         equals('El código «VIEJO» está vencido'),
       );
       expect(viewModel.totalDiscounts, equals(0.0));
@@ -445,7 +445,7 @@ void main() {
       await database.promotionDao.savePromotion(bearer());
       await viewModel.loadPromotions();
       viewModel.addToCart(pBurger);
-      expect(viewModel.applyPromotionCode('VERANO25'), isNull);
+      expect(await viewModel.applyPromotionCode('VERANO25'), isNull);
       expect(viewModel.totalDiscounts, equals(24.0));
 
       viewModel.clearCart();
@@ -459,7 +459,7 @@ void main() {
       await database.promotionDao.savePromotion(bearer());
       await viewModel.loadPromotions();
       viewModel.addToCart(pBurger);
-      viewModel.applyPromotionCode('VERANO25');
+      await viewModel.applyPromotionCode('VERANO25');
       expect(viewModel.totalDiscounts, equals(24.0));
 
       viewModel.removePromotionCode('  verano25 ');
@@ -492,7 +492,7 @@ void main() {
       await viewModel.loadPromotions();
       viewModel.addToCart(pBurger); // 120 C$ -> sin descuento esperado
 
-      final error = viewModel.applyPromotionCode('CORPO10');
+      final error = await viewModel.applyPromotionCode('CORPO10');
 
       expect(error, equals('El código «CORPO10» agotó su cupo de usos'));
       expect(viewModel.promotionCodeError,
@@ -507,7 +507,7 @@ void main() {
       await viewModel.loadPromotions();
       viewModel.addToCart(pBurger); // 120 C$ -> 12 C$
 
-      final error = viewModel.applyPromotionCode('CORPO10');
+      final error = await viewModel.applyPromotionCode('CORPO10');
 
       expect(error, isNull);
       expect(viewModel.totalDiscounts, equals(12.0));
@@ -604,7 +604,7 @@ void main() {
       await viewModel.loadPromotions();
 
       viewModel.addToCart(pBurger);
-      expect(viewModel.applyPromotionCode('BEARER1132'), isNull);
+      expect(await viewModel.applyPromotionCode('BEARER1132'), isNull);
       expect(viewModel.totalDiscounts, equals(12.0));
 
       await viewModel.processSale([PaymentMethod.cash]);
@@ -732,7 +732,7 @@ void main() {
       await viewModel.loadPromotions();
       viewModel.addToCart(pBurger); // 120 C$ -> sin descuento esperado
 
-      final error = viewModel.applyPromotionCode('CORPO10');
+      final error = await viewModel.applyPromotionCode('CORPO10');
       expect(error, equals('El código «CORPO10» agotó su cupo de usos'));
       expect(viewModel.totalDiscounts, equals(0.0));
       expect(viewModel.subtotal, equals(120.0));
@@ -770,7 +770,7 @@ void main() {
       await viewModel.loadPromotions();
       viewModel.addToCart(pBurger); // 120 C$ -> 12 C$ de descuento
 
-      final error = viewModel.applyPromotionCode('CORPO10');
+      final error = await viewModel.applyPromotionCode('CORPO10');
       expect(error, isNull);
       expect(viewModel.totalDiscounts, equals(12.0));
       expect(viewModel.subtotal, equals(108.0));
@@ -811,7 +811,7 @@ void main() {
       await viewModel.loadPromotions();
       viewModel.addToCart(pBurger);
 
-      final error = viewModel.applyPromotionCode('CORPO10');
+      final error = await viewModel.applyPromotionCode('CORPO10');
       expect(error, isNull);
       expect(viewModel.totalDiscounts, equals(12.0));
     });
@@ -848,7 +848,7 @@ void main() {
       await viewModel.loadPromotions();
       viewModel.addToCart(pBurger); // 120 C$ -> 12 C$ de descuento
 
-      final error = viewModel.applyPromotionCode('CORPO10');
+      final error = await viewModel.applyPromotionCode('CORPO10');
       expect(error, isNull);
       expect(viewModel.totalDiscounts, equals(12.0));
       expect(viewModel.subtotal, equals(108.0));

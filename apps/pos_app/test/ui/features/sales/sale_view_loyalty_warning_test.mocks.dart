@@ -1122,13 +1122,24 @@ class MockSaleViewModel extends _i1.Mock implements _i13.SaleViewModel {
       ) as _i20.Future<void>);
 
   @override
-  String? applyPromotionCode(String? rawCode) => (super.noSuchMethod(
+  _i20.Future<String?> applyPromotionCode(String? rawCode) => (super.noSuchMethod(
         Invocation.method(
           #applyPromotionCode,
           [rawCode],
         ),
-        returnValueForMissingStub: null,
-      ) as String?);
+        returnValue: _i20.Future<String?>.value(),
+        returnValueForMissingStub: _i20.Future<String?>.value(),
+      ) as _i20.Future<String?>);
+
+  @override
+  bool isPromotionCodeValidationPending(String? rawCode) => (super.noSuchMethod(
+        Invocation.method(
+          #isPromotionCodeValidationPending,
+          [rawCode],
+        ),
+        returnValue: false,
+        returnValueForMissingStub: false,
+      ) as bool);
 
   @override
   void removePromotionCode(String? rawCode) => super.noSuchMethod(
