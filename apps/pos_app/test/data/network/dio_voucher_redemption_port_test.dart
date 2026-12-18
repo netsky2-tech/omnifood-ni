@@ -192,6 +192,7 @@ void main() {
           expect(body['voucher_id'], 'voucher-uuid-1');
           expect(body['invoice_id'], 'inv-1');
           expect(body['terminal_id'], 'TERM-01');
+          expect(body['redemption_id'], 'redemption-uuid-1');
           return ResponseBody.fromString(
             jsonEncode({
               ...descriptorBody,
@@ -209,6 +210,33 @@ void main() {
         voucherId: 'voucher-uuid-1',
         invoiceId: 'inv-1',
         terminalId: 'TERM-01',
+        redemptionId: 'redemption-uuid-1',
+      );
+
+      expect(outcome, isA<VoucherRedemptionAccepted>());
+    });
+
+    test('confirm omits redemption_id when null', () async {
+      final port = DioVoucherRedemptionPort(
+        _dioWith((options) async {
+          final body = options.data as Map<String, dynamic>;
+          expect(body.containsKey('redemption_id'), isFalse);
+          return ResponseBody.fromString(
+            jsonEncode({
+              ...descriptorBody,
+              'status': 'REDEEMED',
+            }),
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        }),
+      );
+
+      final outcome = await port.confirm(
+        voucherId: 'voucher-uuid-1',
+        invoiceId: 'inv-1',
       );
 
       expect(outcome, isA<VoucherRedemptionAccepted>());

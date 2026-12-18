@@ -49,6 +49,7 @@ class DioVoucherRedemptionPort implements VoucherRedemptionPort {
     required String voucherId,
     required String invoiceId,
     String? terminalId,
+    String? redemptionId,
   }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -58,6 +59,8 @@ class DioVoucherRedemptionPort implements VoucherRedemptionPort {
           'invoice_id': invoiceId,
           if (terminalId != null && terminalId.trim().isNotEmpty)
             'terminal_id': terminalId,
+          if (redemptionId != null && redemptionId.trim().isNotEmpty)
+            'redemption_id': redemptionId,
         },
       );
       return _descriptorFrom(response.data, orReject: 'confirmación');

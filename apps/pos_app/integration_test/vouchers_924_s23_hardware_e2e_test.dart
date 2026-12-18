@@ -13,6 +13,7 @@ import 'package:pos_app/data/network/dio_voucher_redemption_port.dart';
 import 'package:pos_app/data/repositories/inventory/inventory_repository_impl.dart';
 import 'package:pos_app/data/repositories/sales/sales_repository_impl.dart';
 import 'package:pos_app/data/services/sales/dgi_numbering_service_impl.dart';
+import 'package:pos_app/data/models/sales/voucher_confirm_outbox_entity.dart';
 import 'package:pos_app/data/services/vouchers/voucher_confirm_outbox.dart';
 import 'package:pos_app/domain/models/audit_log.dart';
 import 'package:pos_app/domain/models/config/tax_regime.dart';
@@ -38,6 +39,7 @@ import 'package:pos_app/domain/usecases/inventory/process_sale_inventory_use_cas
 import 'package:pos_app/domain/usecases/inventory/reverse_sale_inventory_use_case.dart';
 import 'package:pos_app/ui/features/sales/sale_view.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 
 /// Real Android Tap-Driven Hardware E2E Runner for Issue #924 (T8 — S10,
 /// S11, S19, S20, S22, S23, S24, S26: the ONLINE-AUTHORITATIVE voucher
@@ -138,6 +140,16 @@ const String _terminalId = 'TERM-S23-924';
 /// same client, so the wrapper must tolerate a null token).
 class _TokenHolder {
   String? token;
+}
+
+/// One REAL HTTP request captured on the harness Dio: which voucher path
+/// went out and with which body (issue #1180 follow-up: the POS confirm now
+/// carries `redemption_id`, and a rejected confirm must NOT be retried).
+class _RequestCapture {
+  _RequestCapture({required this.path, required this.body});
+
+  final String path;
+  final Map<String, dynamic> body;
 }
 
 /// One record per real print through the capturing port: which document
@@ -329,7 +341,9 @@ class _Harness924 {
     required this.printerPort,
     required this.dio,
     required this.accessToken,
-  });
+    required this.outbox,
+    required List<_RequestCapture> capturedRequests,
+  }) : _capturedRequests = capturedRequests;
 
   final AppDatabase db;
   final SaleViewModel vmOnline;
@@ -337,6 +351,13 @@ class _Harness924 {
   final _CapturingPrinterPort printerPort;
   final Dio dio;
   final _TokenHolder accessToken;
+
+  /// The REAL durable confirm outbox (same instance the accepted sale used).
+  final VoucherConfirmOutbox outbox;
+
+  /// Every captured POST to a voucher endpoint on the harness Dio.
+  List<_RequestCapture> get capturedRequests => _capturedRequests;
+  final List<_RequestCapture> _capturedRequests;
 
   Future<void> dispose() async {
     vmOnline.dispose();
@@ -424,12 +445,28 @@ Future<_Harness924> _bootstrap924() async {
     ),
   );
   final accessToken = _TokenHolder();
+  final capturedRequests = <_RequestCapture>[];
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) {
         final token = accessToken.token;
         if (token != null && token.isNotEmpty) {
           options.headers['Authorization'] = 'Bearer $token';
+        }
+        // Issue #1180 follow-up: capture the REAL request bodies of the
+        // voucher endpoints (redeem / confirm) on the SAME client the
+        // production ports use — no production code change.
+        final path = options.uri.path;
+        if (options.method == 'POST' &&
+            (path.contains('vouchers/redeem') ||
+                path.contains('vouchers/confirm')) &&
+            options.data is Map) {
+          capturedRequests.add(
+            _RequestCapture(
+              path: path,
+              body: Map<String, dynamic>.from(options.data as Map),
+            ),
+          );
         }
         handler.next(options);
       },
@@ -575,6 +612,8 @@ Future<_Harness924> _bootstrap924() async {
     printerPort: printerPort,
     dio: dio,
     accessToken: accessToken,
+    outbox: outbox,
+    capturedRequests: capturedRequests,
   );
 }
 
@@ -1192,6 +1231,43 @@ class _HardwareE2E924TapAppState extends State<_HardwareE2E924TapApp> {
         'send — the outbox is durable only while the truth is in flight',
       );
 
+      // Issue #1180 follow-up (A): the REAL confirm request the outbox sent
+      // over the SAME Dio the production ports use, captured harness-side.
+      final confirmRequests = widget.harness.capturedRequests
+          .where((r) => r.path.contains('vouchers/confirm'))
+          .toList();
+      _assert(
+        confirmRequests.length == 1,
+        '04',
+        'Exactly ONE confirm request went out for the accepted sale '
+        '(captured ${confirmRequests.length})',
+      );
+      final confirmBody = confirmRequests.single.body;
+      _assert(
+        confirmBody['voucher_id'] == activeVoucherId &&
+            confirmBody['invoice_id'] == invoiceId &&
+            confirmBody['terminal_id'] == _terminalId,
+        '04',
+        'The captured confirm body carries voucher_id/invoice_id/terminal_id '
+        '(voucher $activeVoucherId, invoice $invoiceId)',
+      );
+      _assert(
+        confirmBody['redemption_id'] == capturedRedemptionId,
+        '04',
+        'The captured confirm body carries redemption_id = '
+        '${confirmBody['redemption_id']} — equal to the redemption_id the '
+        'redeem call returned (#1180)',
+      );
+      final redeemRequests = widget.harness.capturedRequests
+          .where((r) => r.path.contains('vouchers/redeem'))
+          .toList();
+      _assert(
+        redeemRequests.length == 1 &&
+            redeemRequests.single.body['code'] == activeCode,
+        '04',
+        'The captured redeem body carried the issued code ($activeCode)',
+      );
+
       // ---- 05. Printed slip + unchanged DGI design ------------------------
       final newPrints = _newPrints;
       _assert(
@@ -1449,6 +1525,118 @@ class _HardwareE2E924TapAppState extends State<_HardwareE2E924TapApp> {
         '07',
         'The code is still ACTIVE on the backend (GET /vouchers?status=ACTIVE) '
         '— the voucher was never consumed (S23)',
+      );
+
+      // ---- 08. Rejected confirm retention (issue #1180, D14) -------------
+      // The accepted sale left the voucher REDEEMED with invoice #1. A
+      // confirm row for the SAME voucher with a DIFFERENT invoice id is the
+      // real double-confirmation the backend must refuse — and the REAL
+      // outbox must keep the row (sync_status='rejected') for operator
+      // reconciliation instead of silently deleting it, and never retry it.
+      final conflictingInvoiceId = const Uuid().v4();
+      final conflictRowId = const Uuid().v4();
+      await widget.harness.db.voucherConfirmOutboxDao.insertConfirm(
+        VoucherConfirmOutboxEntity(
+          id: conflictRowId,
+          voucherId: activeVoucherId,
+          voucherCode: activeCode,
+          voucherRedemptionId: capturedRedemptionId,
+          invoiceId: conflictingInvoiceId,
+          terminalId: _terminalId,
+          createdAt: DateTime.now().millisecondsSinceEpoch,
+          syncStatus: 'pending',
+          attempts: 0,
+        ),
+      );
+      final confirmsBeforeDrain = widget.harness.capturedRequests
+          .where((r) => r.path.contains('vouchers/confirm'))
+          .length;
+      await widget.harness.outbox.drainPending();
+      final confirmRequestsAfterDrain = widget.harness.capturedRequests
+          .where((r) => r.path.contains('vouchers/confirm'))
+          .toList();
+      _assert(
+        confirmRequestsAfterDrain.length == confirmsBeforeDrain + 1,
+        '08',
+        'The drain sent exactly ONE new confirm request for the conflicting '
+        'row (captured ${confirmRequestsAfterDrain.length} total)',
+      );
+      final conflictBody = confirmRequestsAfterDrain.last.body;
+      _assert(
+        conflictBody['voucher_id'] == activeVoucherId &&
+            conflictBody['invoice_id'] == conflictingInvoiceId &&
+            conflictBody['redemption_id'] == capturedRedemptionId,
+        '08',
+        'The conflicting confirm body carried the SAME voucher + redemption_id '
+        'with the DIFFERENT invoice id ($conflictingInvoiceId)',
+      );
+      _assert(
+        conflictBody['invoice_id'] != invoiceId,
+        '08',
+        'The conflicting invoice id differs from the committed invoice '
+        '($invoiceId) — the backend MUST refuse it',
+      );
+      final conflictRow = await _pollUntil(
+        '08',
+        'the real outbox marked the conflicting row rejected',
+        () async {
+          final rows = await widget.harness.db.database.rawQuery(
+            'SELECT sync_status, attempts FROM voucher_confirm_outbox '
+            'WHERE id = ?',
+            [conflictRowId],
+          );
+          if (rows.isEmpty) return null;
+          final status = rows.single['sync_status'] as String;
+          return status == 'rejected' ? rows.single : null;
+        },
+      );
+      _assert(
+        conflictRow!['attempts'] == 1,
+        '08',
+        'The retained row carries the incremented attempts counter '
+        '(attempts = ${conflictRow['attempts']})',
+      );
+      final rejectedConfirms =
+          await widget.harness.db.voucherConfirmOutboxDao.getRejectedConfirms();
+      _assert(
+        rejectedConfirms.length == 1 &&
+            rejectedConfirms.single.id == conflictRowId &&
+            rejectedConfirms.single.invoiceId == conflictingInvoiceId,
+        '08',
+        'getRejectedConfirms() lists exactly the conflicting row '
+        '(invoice $conflictingInvoiceId)',
+      );
+      _assert(
+        (await widget.harness.outbox.countRejected()) == 1,
+        '08',
+        'countRejected() reads 1 — the outbox preserved the row for '
+        'reconciliation (#1180: no silent delete)',
+      );
+      // Second drain: rejected rows are NEVER retried — no new confirm
+      // request goes out and the row stays rejected.
+      await widget.harness.outbox.drainPending();
+      final confirmRequestsAfterSecondDrain = widget.harness.capturedRequests
+          .where((r) => r.path.contains('vouchers/confirm'))
+          .length;
+      _assert(
+        confirmRequestsAfterSecondDrain == confirmRequestsAfterDrain.length,
+        '08',
+        'The second drain sent NOTHING for the rejected row (confirm '
+        'requests still ${confirmRequestsAfterSecondDrain})',
+      );
+      final stillRejected = await widget.harness.db.database.rawQuery(
+        'SELECT sync_status FROM voucher_confirm_outbox WHERE id = ?',
+        [conflictRowId],
+      );
+      _assert(
+        stillRejected.single['sync_status'] == 'rejected',
+        '08',
+        'The row STAYS rejected after the second drain (no re-queue)',
+      );
+      _assert(
+        (await widget.harness.outbox.countRejected()) == 1,
+        '08',
+        'countRejected() still reads 1 after the second drain',
       );
 
       // ---- 99. Reset + result --------------------------------------------

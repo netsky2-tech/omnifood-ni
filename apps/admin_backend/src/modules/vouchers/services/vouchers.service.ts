@@ -86,6 +86,10 @@ export const VOUCHER_CONFIRM_INACTIVE_MESSAGE =
 export const VOUCHER_CONFIRM_ALREADY_REDEEMED_MESSAGE =
   'El vale ya fue canjeado con otra factura';
 
+/** Rejection of a confirm when another operation holds a live reservation (D14). */
+export const VOUCHER_CONFIRM_HOLD_CONFLICT_MESSAGE =
+  'El vale tiene una reserva activa de otra operación';
+
 /** Rejection of a void on a voucher that is neither ACTIVE nor RESERVED. */
 export const VOUCHER_VOID_NOT_VOIDABLE_MESSAGE =
   'Solo un vale ACTIVE o RESERVED puede anularse';
@@ -97,6 +101,14 @@ export const VOUCHER_VOID_NOT_VOIDABLE_MESSAGE =
  * validation returns an elapsed hold to ACTIVE.
  */
 export const VOUCHER_REDEMPTION_HOLD_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * Issue #1180 (D14): grace window (24 hours from hold expiry) during which
+ * a committed invoice's late `POST /vouchers/confirm` can still settle a
+ * voucher whose 5-minute hold elapsed (RESERVED with expired `reserved_until`,
+ * or ACTIVE after a lazy revert without re-reservation).
+ */
+export const VOUCHER_LATE_CONFIRM_GRACE_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Internal sentinel of `redeem`: the voucher expired at validation and the
@@ -666,7 +678,52 @@ export class VouchersService {
           this.throwUniformCodeRejection();
         }
 
-        // (2) Idempotent replay against a LIVE hold: the same key returns the
+        // (2) Lazy expiry at validation (S17, #1179): ACTIVE or RESERVED (live
+        // or elapsed hold) past expires_at transitions to EXPIRED in this same
+        // request, writes ONE EXPIRED ledger row with actor + terminal,
+        // commits, and throws the uniform rejection AFTER commit via sentinel.
+        if (
+          (voucher.status === VoucherStatus.ACTIVE ||
+            voucher.status === VoucherStatus.RESERVED) &&
+          voucher.expires_at &&
+          voucher.expires_at.getTime() <= Date.now()
+        ) {
+          const expired = asQueryRows<{ id: string }>(
+            await manager.query(
+              `UPDATE vouchers
+                  SET status = $3, reserved_at = NULL, reserved_until = NULL
+                WHERE id = $1
+                  AND tenant_id = $2
+                  AND status IN ($4, $5)
+                  AND expires_at IS NOT NULL
+                  AND expires_at <= now()
+               RETURNING id`,
+              [
+                voucher.id,
+                tenantId,
+                VoucherStatus.EXPIRED,
+                VoucherStatus.ACTIVE,
+                VoucherStatus.RESERVED,
+              ],
+            ),
+          );
+          if (expired.length === 1) {
+            const ledgerRepo = manager.getRepository(VoucherTransaction);
+            await ledgerRepo.save(
+              ledgerRepo.create({
+                tenant_id: tenantId,
+                voucher_id: voucher.id,
+                type: VoucherTransactionType.EXPIRED,
+                actor_type: VoucherActorType.USER,
+                actor_id: actorUserId,
+                terminal_id: dto.terminal_id ?? null,
+              }),
+            );
+          }
+          return VOUCHER_EXPIRED_AT_VALIDATION;
+        }
+
+        // (3) Idempotent replay against a LIVE hold: the same key returns the
         // original reservation untouched.
         if (
           voucher.status === VoucherStatus.RESERVED &&
@@ -700,42 +757,6 @@ export class VouchersService {
           }
           // A LIVE hold claimed with a DIFFERENT key: no double reservation.
           this.throwUniformCodeRejection();
-        }
-
-        // (3) Lazy expiry at validation (S17): ACTIVE past expires_at dies
-        // here, auditable, with the uniform rejection (S22).
-        if (
-          voucher.status === VoucherStatus.ACTIVE &&
-          voucher.expires_at &&
-          voucher.expires_at.getTime() <= Date.now()
-        ) {
-          const expired = asQueryRows<{ id: string }>(
-            await manager.query(
-              `UPDATE vouchers SET status = $3
-            WHERE id = $1 AND tenant_id = $2 AND status = $4
-            RETURNING id`,
-              [
-                voucher.id,
-                tenantId,
-                VoucherStatus.EXPIRED,
-                VoucherStatus.ACTIVE,
-              ],
-            ),
-          );
-          if (expired.length === 1) {
-            const ledgerRepo = manager.getRepository(VoucherTransaction);
-            await ledgerRepo.save(
-              ledgerRepo.create({
-                tenant_id: tenantId,
-                voucher_id: voucher.id,
-                type: VoucherTransactionType.EXPIRED,
-                actor_type: VoucherActorType.USER,
-                actor_id: actorUserId,
-                terminal_id: dto.terminal_id ?? null,
-              }),
-            );
-          }
-          return VOUCHER_EXPIRED_AT_VALIDATION;
         }
 
         // (4) Elapsed hold: back to ACTIVE before the claim (D5). A live hold
@@ -797,7 +818,42 @@ export class VouchersService {
           ),
         );
         if (claimed.length !== 1) {
-          // Concurrent claim won (or expiry raced): uniform rejection.
+          // If expiry crossed `now()` between the read and the conditional
+          // UPDATE, persist EXPIRED + ledger row before rejecting (#1179).
+          const expired = asQueryRows<{ id: string }>(
+            await manager.query(
+              `UPDATE vouchers
+                  SET status = $3, reserved_at = NULL, reserved_until = NULL
+                WHERE id = $1
+                  AND tenant_id = $2
+                  AND status IN ($4, $5)
+                  AND expires_at IS NOT NULL
+                  AND expires_at <= now()
+               RETURNING id`,
+              [
+                voucher.id,
+                tenantId,
+                VoucherStatus.EXPIRED,
+                VoucherStatus.ACTIVE,
+                VoucherStatus.RESERVED,
+              ],
+            ),
+          );
+          if (expired.length === 1) {
+            const ledgerRepo = manager.getRepository(VoucherTransaction);
+            await ledgerRepo.save(
+              ledgerRepo.create({
+                tenant_id: tenantId,
+                voucher_id: voucher.id,
+                type: VoucherTransactionType.EXPIRED,
+                actor_type: VoucherActorType.USER,
+                actor_id: actorUserId,
+                terminal_id: dto.terminal_id ?? null,
+              }),
+            );
+            return VOUCHER_EXPIRED_AT_VALIDATION;
+          }
+          // Concurrent claim won: uniform rejection.
           this.throwUniformCodeRejection();
         }
 
@@ -844,13 +900,16 @@ export class VouchersService {
   }
 
   /**
-   * POST /vouchers/confirm (D5): RESERVED → REDEEMED atomically when the
-   * invoice commits. One conditional UPDATE flips status and stamps
-   * redeemed_at / redeemed_invoice_id / redeemed_terminal_id; the check
-   * `reserved_until > now()` makes an elapsed hold unconfirmable (the POS
-   * must re-redeem). Confirming an already-REDEEMED voucher with the SAME
-   * invoice_id is idempotent success (no second ledger row); a different
-   * invoice, or any non-RESERVED state, is a rejection.
+   * POST /vouchers/confirm (D5/D14):
+   * - REDEEMED with same invoice_id → idempotent 201; different invoice → 400.
+   * - VOID | EXPIRED → 400.
+   * - RESERVED with live hold (`reserved_until > now`): confirms atomically;
+   *   if `redemption_id` is provided it must match the latest RESERVED ledger
+   *   row (prevents stealing another cashier's live hold).
+   * - RESERVED with elapsed hold (`reserved_until <= now`) or ACTIVE with a
+   *   prior elapsed hold not re-reserved (D14, #1180): accepted within
+   *   VOUCHER_LATE_CONFIRM_GRACE_MS (24h from hold expiry) and recorded in the
+   *   REDEEMED ledger row with `metadata: { late_confirm: true, previous_hold_expired: true }`.
    */
   async confirm(
     tenantId: string,
@@ -889,34 +948,170 @@ export class VouchersService {
             VOUCHER_CONFIRM_ALREADY_REDEEMED_MESSAGE,
           );
         }
-        if (voucher.status !== VoucherStatus.RESERVED) {
-          // VOID | EXPIRED | ACTIVE: nothing to confirm.
+        if (
+          voucher.status !== VoucherStatus.RESERVED &&
+          voucher.status !== VoucherStatus.ACTIVE
+        ) {
+          // VOID | EXPIRED: nothing to confirm.
           throw new BadRequestException(VOUCHER_CONFIRM_INACTIVE_MESSAGE);
         }
 
-        // Atomic transition: the hold must still be live at the UPDATE.
         const now = new Date();
-        const confirmed = asQueryRows<{ id: string }>(
-          await manager.query(
-            `UPDATE vouchers
-           SET status = $3, redeemed_at = $4, redeemed_invoice_id = $5, redeemed_terminal_id = $6
-         WHERE id = $1 AND tenant_id = $2 AND status = $7 AND reserved_until > now()
-         RETURNING id`,
-            [
-              voucher.id,
-              tenantId,
-              VoucherStatus.REDEEMED,
-              now,
-              dto.invoice_id,
-              dto.terminal_id ?? null,
-              VoucherStatus.RESERVED,
-            ],
-          ),
-        );
-        if (confirmed.length !== 1) {
-          // The hold elapsed between the read and the UPDATE: rejection, no
-          // transition, the row stays RESERVED until the next validation.
-          throw new BadRequestException(VOUCHER_CONFIRM_INACTIVE_MESSAGE);
+        let isLateConfirm = false;
+
+        if (voucher.status === VoucherStatus.RESERVED) {
+          const hasLiveHold =
+            voucher.reserved_until != null &&
+            voucher.reserved_until.getTime() > now.getTime();
+
+          if (hasLiveHold) {
+            if (dto.redemption_id) {
+              const latest = asQueryRows<{ id: string }>(
+                await manager.query(
+                  `SELECT id FROM voucher_transactions
+                    WHERE tenant_id = $1 AND voucher_id = $2 AND type = $3
+                    ORDER BY created_at DESC
+                    LIMIT 1`,
+                  [tenantId, voucher.id, VoucherTransactionType.RESERVED],
+                ),
+              );
+              if (
+                latest.length !== 1 ||
+                latest[0]['id'] !== dto.redemption_id
+              ) {
+                throw new BadRequestException(
+                  VOUCHER_CONFIRM_HOLD_CONFLICT_MESSAGE,
+                );
+              }
+            }
+            const confirmed = asQueryRows<{ id: string }>(
+              await manager.query(
+                `UPDATE vouchers
+                    SET status = $3, redeemed_at = $4, redeemed_invoice_id = $5, redeemed_terminal_id = $6
+                  WHERE id = $1 AND tenant_id = $2 AND status = $7 AND reserved_until > now()
+                  RETURNING id`,
+                [
+                  voucher.id,
+                  tenantId,
+                  VoucherStatus.REDEEMED,
+                  now,
+                  dto.invoice_id,
+                  dto.terminal_id ?? null,
+                  VoucherStatus.RESERVED,
+                ],
+              ),
+            );
+            if (confirmed.length !== 1) {
+              throw new BadRequestException(VOUCHER_CONFIRM_INACTIVE_MESSAGE);
+            }
+          } else {
+            // Elapsed RESERVED hold: allow late confirm within grace window (D14).
+            if (dto.redemption_id) {
+              const matchingHold = asQueryRows<{ id: string }>(
+                await manager.query(
+                  `SELECT id FROM voucher_transactions
+                    WHERE tenant_id = $1 AND voucher_id = $2 AND type = $3 AND id = $4
+                    LIMIT 1`,
+                  [
+                    tenantId,
+                    voucher.id,
+                    VoucherTransactionType.RESERVED,
+                    dto.redemption_id,
+                  ],
+                ),
+              );
+              if (matchingHold.length !== 1) {
+                throw new BadRequestException(VOUCHER_CONFIRM_INACTIVE_MESSAGE);
+              }
+            }
+            const graceCutoff = new Date(
+              now.getTime() - VOUCHER_LATE_CONFIRM_GRACE_MS,
+            );
+            const confirmed = asQueryRows<{ id: string }>(
+              await manager.query(
+                `UPDATE vouchers
+                    SET status = $3, redeemed_at = $4, redeemed_invoice_id = $5, redeemed_terminal_id = $6
+                  WHERE id = $1
+                    AND tenant_id = $2
+                    AND status = $7
+                    AND reserved_until <= now()
+                    AND reserved_until > $8
+                  RETURNING id`,
+                [
+                  voucher.id,
+                  tenantId,
+                  VoucherStatus.REDEEMED,
+                  now,
+                  dto.invoice_id,
+                  dto.terminal_id ?? null,
+                  VoucherStatus.RESERVED,
+                  graceCutoff,
+                ],
+              ),
+            );
+            if (confirmed.length !== 1) {
+              throw new BadRequestException(VOUCHER_CONFIRM_INACTIVE_MESSAGE);
+            }
+            isLateConfirm = true;
+          }
+        } else {
+          // status === ACTIVE: only allow late confirm if a prior RESERVED
+          // hold existed and its expiry is still within the grace window (D14).
+          const priorRows = asQueryRows<{
+            id: string;
+            created_at: Date | string;
+            metadata: Record<string, unknown> | null;
+          }>(
+            await manager.query(
+              `SELECT id, created_at, metadata FROM voucher_transactions
+                WHERE tenant_id = $1 AND voucher_id = $2 AND type = $3
+                ORDER BY created_at DESC
+                LIMIT 1`,
+              [tenantId, voucher.id, VoucherTransactionType.RESERVED],
+            ),
+          );
+          if (priorRows.length !== 1) {
+            throw new BadRequestException(VOUCHER_CONFIRM_INACTIVE_MESSAGE);
+          }
+          const prior = priorRows[0];
+          if (dto.redemption_id && prior['id'] !== dto.redemption_id) {
+            throw new BadRequestException(VOUCHER_CONFIRM_INACTIVE_MESSAGE);
+          }
+          const rawTtlSeconds = prior['metadata']?.['ttl_seconds'];
+          const ttlMs =
+            typeof rawTtlSeconds === 'number' && rawTtlSeconds > 0
+              ? rawTtlSeconds * 1000
+              : VOUCHER_REDEMPTION_HOLD_TTL_MS;
+          const priorHoldExpiresAtMs =
+            new Date(prior['created_at']).getTime() + ttlMs;
+          if (
+            priorHoldExpiresAtMs <=
+            now.getTime() - VOUCHER_LATE_CONFIRM_GRACE_MS
+          ) {
+            throw new BadRequestException(VOUCHER_CONFIRM_INACTIVE_MESSAGE);
+          }
+
+          const confirmed = asQueryRows<{ id: string }>(
+            await manager.query(
+              `UPDATE vouchers
+                  SET status = $3, redeemed_at = $4, redeemed_invoice_id = $5, redeemed_terminal_id = $6
+                WHERE id = $1 AND tenant_id = $2 AND status = $7
+                RETURNING id`,
+              [
+                voucher.id,
+                tenantId,
+                VoucherStatus.REDEEMED,
+                now,
+                dto.invoice_id,
+                dto.terminal_id ?? null,
+                VoucherStatus.ACTIVE,
+              ],
+            ),
+          );
+          if (confirmed.length !== 1) {
+            throw new BadRequestException(VOUCHER_CONFIRM_INACTIVE_MESSAGE);
+          }
+          isLateConfirm = true;
         }
 
         const ledgerRepo = manager.getRepository(VoucherTransaction);
@@ -929,6 +1124,15 @@ export class VouchersService {
             actor_id: actorUserId,
             terminal_id: dto.terminal_id ?? null,
             invoice_id: dto.invoice_id,
+            metadata: isLateConfirm
+              ? {
+                  late_confirm: true,
+                  previous_hold_expired: true,
+                  ...(dto.redemption_id
+                    ? { redemption_id: dto.redemption_id }
+                    : {}),
+                }
+              : null,
           }),
         );
 

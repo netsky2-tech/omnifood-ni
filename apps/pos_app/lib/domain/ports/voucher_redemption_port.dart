@@ -108,13 +108,14 @@ abstract class VoucherRedemptionPort {
     String? terminalId,
   });
 
-  /// `POST /vouchers/confirm {voucher_id, invoice_id, terminal_id?}`.
+  /// `POST /vouchers/confirm {voucher_id, invoice_id, terminal_id?, redemption_id?}`.
   /// Idempotent server-side by invoice (the backend accepts the SAME invoice
   /// again and refuses a different one), so a queued retry is always safe.
   Future<VoucherRedemptionOutcome> confirm({
     required String voucherId,
     required String invoiceId,
     String? terminalId,
+    String? redemptionId,
   });
 }
 
