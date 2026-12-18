@@ -54,6 +54,7 @@ import {
 import { UomConversionCalculator } from './uom-conversion-calculator';
 import { ForensicAlertEmailDispatcher } from './forensic-alert-email.dispatcher';
 import { IdentityModule } from '../identity/identity.module';
+import { HumanAuthorizationModule } from '../identity/human-authorization/human-authorization.module';
 import { EntitlementsModule } from '../entitlements/entitlements.module';
 import { DeviceSyncModule } from '../identity/device-sync.module';
 import { TenantModule } from '../tenant/tenant.module';
@@ -73,10 +74,15 @@ import { AuditModule } from '../audit/audit.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { InventoryDivergenceService } from './services/inventory-divergence.service';
 import { InventoryDivergenceController } from './controllers/inventory-divergence.controller';
+import { ForensicAlert } from './entities/forensic-alert.entity';
+import { ForensicAlertLifecycleEvent } from './entities/forensic-alert-lifecycle-event.entity';
+import { ForensicAlertLifecycleSyncService } from './services/forensic-alert-lifecycle-sync.service';
+import { ForensicAlertLifecycleSyncController } from './controllers/forensic-alert-lifecycle-sync.controller';
 
 @Module({
   imports: [
     IdentityModule,
+    HumanAuthorizationModule,
     // ENT-03: EntitlementsModule provides EntitlementsService for the
     // CapabilitiesGuard on the premium inventory controllers (retail/cooking
     // packs, reports.margins). InsumoController stays UNGATED: it is the
@@ -128,6 +134,8 @@ import { InventoryDivergenceController } from './controllers/inventory-divergenc
       KardexCorrection,
       ProductInventoryMappingVersion,
       InventoryRemediationReceipt,
+      ForensicAlert,
+      ForensicAlertLifecycleEvent,
       // The tenant's own units-of-measure registry. The insumo conversion
       // guard honours a unit the operator registered in Catálogos, so it
       // must read that catalog.
@@ -144,6 +152,7 @@ import { InventoryDivergenceController } from './controllers/inventory-divergenc
     RecipeController,
     InsumoController,
     UomCatalogController,
+    ForensicAlertLifecycleSyncController,
   ],
   providers: [
     InventoryPurchaseService,
@@ -168,6 +177,7 @@ import { InventoryDivergenceController } from './controllers/inventory-divergenc
     ProductService,
     ProductInventoryMappingService,
     SaleInventoryRemediationService,
+    ForensicAlertLifecycleSyncService,
     {
       provide: FORENSIC_ALERT_DISPATCHER,
       useClass: ForensicAlertEmailDispatcher,

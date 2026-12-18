@@ -181,7 +181,8 @@ function declaredRoutes(controller: Type): RouteRecord[] {
       const handler = (proto as Record<string, unknown>)[key];
       if (typeof handler !== 'function') continue;
       const methodValue = Reflect.getMetadata(METHOD_METADATA, handler) as
-        number | undefined;
+        | number
+        | undefined;
       if (methodValue === undefined) continue;
       const handlerPath =
         (Reflect.getMetadata(PATH_METADATA, handler) as string | undefined) ??
@@ -652,6 +653,11 @@ export const TRANSPORT_DECLARATIONS: TransportDeclaration[] = [
   // `CashShiftSyncController`; DGI-neutral (no fiscal fields touched).
   {
     controller: 'PaymentReconciliationSyncController',
+    transport: 'device',
+  },
+  // #492: OHAC-verified forensic alert lifecycle sync (POS -> backend).
+  {
+    controller: 'ForensicAlertLifecycleSyncController',
     transport: 'device',
   },
   { controller: 'ReportsController', transport: 'human' },

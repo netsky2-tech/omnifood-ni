@@ -1609,6 +1609,8 @@ export class InboundSyncService {
       severity: a.severity,
       message: a.message,
       actorRole: a.actor_role ?? null,
+      status: a.lifecycle_status ?? (a.resolved_at ? 'resolved' : 'active'),
+      acknowledgedAt: a.acknowledged_at ?? null,
       resolvedAt: a.resolved_at ?? null,
       createdAt: a.created_at,
     }));
