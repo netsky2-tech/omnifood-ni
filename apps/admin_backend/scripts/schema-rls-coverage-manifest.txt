@@ -65,7 +65,7 @@
 
 # ---------------------------------------------------------------------------
 # direct — tenant_id + ENABLE + FORCE + a declared per-command policy set
-# (82 entries: 60 direct:SIUD + 15 direct:SI + 7 direct:SIU; entry ORDER is
+# (85 entries: 61 direct:SIUD + 16 direct:SI + 8 direct:SIU; entry ORDER is
 # unchanged from the pre-slice-10 manifest for pre-existing entries)
 # ---------------------------------------------------------------------------
 batch_outflow_traces|direct:SI
@@ -156,6 +156,14 @@ install_tokens|direct:SIUD
 terminal_install_fingerprints|direct:SIUD
 terminal_reactivation_challenges|direct:SIUD
 terminal_recovery_codes|direct:SIUD
+# #924 (voucher engine): template CRUD — full lifecycle S/I/U/D (D11 dashboard CRUD).
+voucher_templates|direct:SIUD
+# #924: voucher instances mutate in place (ACTIVE→RESERVED→REDEEMED/EXPIRED/VOID
+# transitions, D5 reservation TTL); no delete path — void is a status, not a removed row.
+vouchers|direct:SIU
+# #924: append-only voucher lifecycle ledger (S9/S15) — SELECT/INSERT only, no U/D
+# policy, same class as promotion_redemptions.
+voucher_transactions|direct:SI
 
 # ---------------------------------------------------------------------------
 # parent-owned — no tenant_id; isolation through a tenant-bearing parent FK.
