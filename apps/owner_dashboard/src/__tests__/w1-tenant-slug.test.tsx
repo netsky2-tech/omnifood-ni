@@ -16,6 +16,7 @@ vi.mock("@/lib/api", () => ({
     get: vi.fn(),
   },
   clearTokens: vi.fn(),
+  hasFreshAccessToken: vi.fn(),
   hasStoredRefreshToken: vi.fn(),
   refreshAccessToken: vi.fn(),
   setTokens: vi.fn(),
