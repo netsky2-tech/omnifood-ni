@@ -26,6 +26,18 @@ class ForensicAlertEntity {
   final String? metadataJson;
   @ColumnInfo(name: 'is_synced')
   final bool isSynced;
+  @ColumnInfo(name: 'acknowledged_at')
+  final String? acknowledgedAt;
+  @ColumnInfo(name: 'acknowledged_note')
+  final String? acknowledgedNote;
+  @ColumnInfo(name: 'resolved_at')
+  final String? resolvedAt;
+  @ColumnInfo(name: 'resolved_note')
+  final String? resolvedNote;
+  @ColumnInfo(name: 'last_lifecycle_event_id')
+  final String? lastLifecycleEventId;
+  @ColumnInfo(name: 'source_change_seq')
+  final String? sourceChangeSeq;
 
   const ForensicAlertEntity({
     required this.id,
@@ -42,5 +54,11 @@ class ForensicAlertEntity {
     this.sourceDocumentType,
     this.metadataJson,
     this.isSynced = false,
+    this.acknowledgedAt,
+    this.acknowledgedNote,
+    this.resolvedAt,
+    this.resolvedNote,
+    this.lastLifecycleEventId,
+    this.sourceChangeSeq,
   });
 }

@@ -1,8 +1,20 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:pos_app/core/localization/label_map.dart';
+import 'package:pos_app/data/models/inventory/forensic_alert_entity.dart';
+import 'package:pos_app/data/models/inventory/forensic_alert_lifecycle_outbox_entity.dart';
+import 'package:pos_app/data/services/inventory/forensic_alert_lifecycle_outbox.dart';
 import 'package:pos_app/domain/models/inventory/forensic_alert.dart';
+import 'package:pos_app/domain/repositories/auth_repository.dart';
+import 'package:pos_app/domain/security/device_sync_credential_store.dart';
+import 'package:pos_app/domain/security/forensic_alert_lifecycle_contract.dart';
+import 'package:pos_app/domain/security/ohac_authorization_port.dart';
+import 'package:pos_app/domain/services/alerts/alert_service.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 
 import 'forensic_alert_view_model.dart';
 
@@ -60,6 +72,7 @@ class ForensicAlertView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
+                _QuarantineBanner(outbox: _tryRead<ForensicAlertLifecycleOutbox>(context)),
                 Expanded(
                   child: viewModel.visibleAlerts.isEmpty
                       ? const _EmptyForensicAlertState()
@@ -75,25 +88,31 @@ class ForensicAlertView extends StatelessWidget {
                               onAcknowledge: status == 'Activa'
                                   ? () => _showLifecycleDialog(
                                       context,
+                                      alert: alert,
+                                      requestedTransition: 'acknowledged',
                                       title: 'Reconocer alerta',
                                       confirmLabel: 'CONFIRMAR RECONOCIMIENTO',
-                                      onConfirm: (note) => viewModel.acknowledgeAlert(
-                                        alert.id,
-                                        note: note,
-                                        actorLabel: 'manager-1',
-                                      ),
+                                      onFallbackLocal: (note, actorId) =>
+                                          viewModel.acknowledgeAlert(
+                                            alert.id,
+                                            note: note,
+                                            actorLabel: actorId,
+                                          ),
                                     )
                                   : null,
                               onResolve: status != 'Resuelta'
                                   ? () => _showLifecycleDialog(
                                       context,
+                                      alert: alert,
+                                      requestedTransition: 'resolved',
                                       title: 'Resolver alerta',
                                       confirmLabel: 'CONFIRMAR RESOLUCIÓN',
-                                      onConfirm: (note) => viewModel.resolveAlert(
-                                        alert.id,
-                                        note: note,
-                                        actorLabel: 'manager-1',
-                                      ),
+                                      onFallbackLocal: (note, actorId) =>
+                                          viewModel.resolveAlert(
+                                            alert.id,
+                                            note: note,
+                                            actorLabel: actorId,
+                                          ),
                                     )
                                   : null,
                             );
@@ -108,48 +127,325 @@ class ForensicAlertView extends StatelessWidget {
     );
   }
 
+  static T? _tryRead<T>(BuildContext context) {
+    try {
+      return Provider.of<T>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _showLifecycleDialog(
     BuildContext context, {
+    required ForensicAlert alert,
+    required String requestedTransition,
     required String title,
     required String confirmLabel,
-    required Future<void> Function(String note) onConfirm,
+    required Future<void> Function(String note, String actorId) onFallbackLocal,
   }) {
-    final controller = TextEditingController();
+    final noteController = TextEditingController();
+    final pinController = TextEditingController();
+    String? errorText;
+    bool submitting = false;
+
     return showDialog<void>(
       context: context,
       builder: (dialogContext) {
-        return Dialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(title, style: Theme.of(dialogContext).textTheme.titleLarge),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: controller,
-                  decoration: const InputDecoration(labelText: 'Nota operativa'),
-                  maxLines: 3,
+        return StatefulBuilder(
+          builder: (dialogContext, setState) {
+            return Dialog(
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 24,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      title,
+                      style: Theme.of(dialogContext).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: noteController,
+                      maxLength: forensicAlertLifecycleMaxNoteLength,
+                      decoration: const InputDecoration(
+                        labelText: 'Nota operativa (obligatoria)',
+                      ),
+                      maxLines: 3,
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: pinController,
+                      obscureText: true,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'PIN de autorización (OWNER / MANAGER)',
+                      ),
+                    ),
+                    if (errorText != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        errorText!,
+                        style: TextStyle(
+                          color: Theme.of(dialogContext).colorScheme.error,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    OutlinedButton(
+                      onPressed: submitting
+                          ? null
+                          : () => Navigator.of(dialogContext).pop(),
+                      child: const Text('Cancelar'),
+                    ),
+                    const SizedBox(height: 8),
+                    ElevatedButton(
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              final normalizedNote =
+                                  normalizeForensicAlertLifecycleNote(
+                                noteController.text,
+                              );
+                              if (normalizedNote == null) {
+                                setState(() {
+                                  errorText =
+                                      'Ingresá una nota operativa válida (1 a 500 caracteres).';
+                                });
+                                return;
+                              }
+                              final pin = pinController.text.trim();
+                              if (pin.isEmpty) {
+                                setState(() {
+                                  errorText =
+                                      'Ingresá el PIN del autorizador para continuar.';
+                                });
+                                return;
+                              }
+
+                              setState(() {
+                                submitting = true;
+                                errorText = null;
+                              });
+
+                              final authRepo =
+                                  _tryRead<AuthRepository>(context);
+                              final currentUser =
+                                  await authRepo?.getCurrentUser();
+                              if (currentUser == null) {
+                                setState(() {
+                                  submitting = false;
+                                  errorText =
+                                      'Sesión humana requerida para registrar la transición.';
+                                });
+                                return;
+                              }
+
+                              final ohacPort =
+                                  _tryRead<OhacAuthorizationPort>(context);
+                              final outbox =
+                                  _tryRead<ForensicAlertLifecycleOutbox>(
+                                context,
+                              );
+                              final credStore =
+                                  _tryRead<DeviceSyncCredentialStore>(context);
+
+                              if (ohacPort != null &&
+                                  outbox != null &&
+                                  credStore != null) {
+                                final credential =
+                                    await credStore.readCredential();
+                                if (credential == null) {
+                                  setState(() {
+                                    submitting = false;
+                                    errorText =
+                                        'Terminal sin credencial de sincronización activa.';
+                                  });
+                                  return;
+                                }
+
+                                final now = DateTime.now().toUtc();
+                                final posActedAt =
+                                    formatForensicAlertPosActedAt(now);
+                                final eventId = const Uuid().v4().toLowerCase();
+                                final localSeq =
+                                    await outbox.nextLocalMonotonicSeq();
+                                final canonical =
+                                    buildForensicAlertLifecycleCanonicalPayload(
+                                  lifecycleEventId: eventId,
+                                  idempotencyKey: eventId,
+                                  alertId: alert.id.toLowerCase(),
+                                  requestedTransition: requestedTransition,
+                                  note: normalizedNote,
+                                  posActedAt: posActedAt,
+                                  localMonotonicSeq: localSeq.toString(),
+                                  operatorUserId: currentUser.id.toLowerCase(),
+                                  authorizerUserId:
+                                      currentUser.id.toLowerCase(),
+                                  sourceAlertVersion: 'local',
+                                );
+                                if (canonical == null) {
+                                  setState(() {
+                                    submitting = false;
+                                    errorText =
+                                        'No se pudo construir la operación canónica.';
+                                  });
+                                  return;
+                                }
+
+                                final authOutcome =
+                                    await ohacPort.authorizeOperation(
+                                  OhacAuthorizationRequest(
+                                    tenantId: credential.tenantId.toLowerCase(),
+                                    terminalId: credential.deviceId,
+                                    userId: currentUser.id.toLowerCase(),
+                                    operatorUserId:
+                                        currentUser.id.toLowerCase(),
+                                    pin: pin,
+                                    outboxId: outbox.outboxId,
+                                    deviceCredentialId:
+                                        credential.credentialId.toLowerCase(),
+                                    deviceCredentialVersion:
+                                        credential.credentialVersion.toString(),
+                                    permissionsUsed: const [
+                                      forensicAlertLifecyclePermission,
+                                    ],
+                                    operationType:
+                                        forensicAlertLifecycleOperationType,
+                                    operationSchema:
+                                        forensicAlertLifecycleSchema,
+                                    operationDigest: canonical.digest,
+                                  ),
+                                );
+
+                                if (authOutcome is OhacAssertionDenied) {
+                                  setState(() {
+                                    submitting = false;
+                                    errorText =
+                                        'Autorización denegada (${authOutcome.reason}).';
+                                  });
+                                  return;
+                                }
+
+                                final assertion =
+                                    (authOutcome as OhacAssertionAuthorized)
+                                        .assertion;
+                                final updatedAlert = ForensicAlertEntity(
+                                  id: alert.id,
+                                  alertType: alert.alertType,
+                                  severity: alert.severity,
+                                  message: alert.message,
+                                  createdAt: alert.createdAt.toIso8601String(),
+                                  status: requestedTransition,
+                                  note: normalizedNote,
+                                  actorLabel: currentUser.id,
+                                  actedAt: posActedAt,
+                                  sourceMovementId: alert.sourceMovementId,
+                                  sourceDocumentId: alert.sourceDocumentId,
+                                  sourceDocumentType: alert.sourceDocumentType,
+                                  metadataJson: alert.metadata == null
+                                      ? null
+                                      : jsonEncode(alert.metadata),
+                                  isSynced: false,
+                                  acknowledgedAt:
+                                      requestedTransition == 'acknowledged'
+                                          ? posActedAt
+                                          : null,
+                                  acknowledgedNote:
+                                      requestedTransition == 'acknowledged'
+                                          ? normalizedNote
+                                          : null,
+                                  resolvedAt: requestedTransition == 'resolved'
+                                      ? posActedAt
+                                      : null,
+                                  resolvedNote:
+                                      requestedTransition == 'resolved'
+                                          ? normalizedNote
+                                          : null,
+                                  lastLifecycleEventId: eventId,
+                                );
+                                final outboxRow =
+                                    ForensicAlertLifecycleOutboxEntity(
+                                  id: eventId,
+                                  idempotencyKey: eventId,
+                                  alertId: alert.id,
+                                  requestedTransition: requestedTransition,
+                                  normalizedNote: normalizedNote,
+                                  posActedAt: posActedAt,
+                                  localMonotonicSeq: localSeq,
+                                  operatorUserId: currentUser.id.toLowerCase(),
+                                  authorizerUserId:
+                                      assertion.authorizerUserId,
+                                  sourceAlertVersion: 'local',
+                                  operationDigest: canonical.digest,
+                                  assertionId: assertion.assertionId,
+                                  localAuthorizationSequence: int.parse(
+                                    assertion.localAuthorizationSequence,
+                                  ),
+                                  assertionJson: jsonEncode(
+                                    ohacAssertionV1ToJson(assertion),
+                                  ),
+                                  createdAt: now.millisecondsSinceEpoch,
+                                );
+
+                                await outbox.applyLocalTransitionAndEnqueue(
+                                  updatedAlert: updatedAlert,
+                                  outboxEvent: outboxRow,
+                                );
+                                if (context.mounted) {
+                                  await _tryRead<AlertService>(context)
+                                      ?.hydrateInbox();
+                                }
+                                unawaited(outbox.drainSafely('local action'));
+                              } else {
+                                await onFallbackLocal(
+                                  normalizedNote,
+                                  currentUser.id,
+                                );
+                              }
+
+                              if (dialogContext.mounted) {
+                                Navigator.of(dialogContext).pop();
+                              }
+                            },
+                      child: Text(confirmLabel),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                OutlinedButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Cancelar'),
-                ),
-                const SizedBox(height: 8),
-                ElevatedButton(
-                  onPressed: () async {
-                    await onConfirm(controller.text.trim());
-                    if (dialogContext.mounted) {
-                      Navigator.of(dialogContext).pop();
-                    }
-                  },
-                  child: Text(confirmLabel),
-                ),
-              ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _QuarantineBanner extends StatelessWidget {
+  const _QuarantineBanner({required this.outbox});
+
+  final ForensicAlertLifecycleOutbox? outbox;
+
+  @override
+  Widget build(BuildContext context) {
+    if (outbox == null) return const SizedBox.shrink();
+    return FutureBuilder<int>(
+      future: outbox!.countQuarantined(),
+      builder: (context, snapshot) {
+        final count = snapshot.data ?? 0;
+        if (count == 0) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: MaterialBanner(
+            backgroundColor: Theme.of(context).colorScheme.errorContainer,
+            content: Text(
+              '$count evento(s) de ciclo de vida en cuarentena local por rechazo permanente del servidor. Revisá con administración.',
             ),
+            actions: const [SizedBox.shrink()],
           ),
         );
       },

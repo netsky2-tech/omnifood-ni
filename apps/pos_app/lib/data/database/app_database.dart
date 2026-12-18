@@ -15,6 +15,7 @@ import '../daos/inventory/recipe_version_document_dao.dart';
 import '../daos/inventory/count_line_dao.dart';
 import '../daos/inventory/count_session_dao.dart';
 import '../daos/inventory/forensic_alert_dao.dart';
+import '../daos/inventory/forensic_alert_lifecycle_outbox_dao.dart';
 import '../daos/inventory/movement_dao.dart';
 import '../daos/inventory/movement_sync_state_dao.dart';
 import '../daos/inventory/kardex_recalculate_queue_dao.dart';
@@ -75,6 +76,7 @@ import 'package:pos_app/data/models/inventory/recipe_version_document_entity.dar
 import 'package:pos_app/data/models/inventory/count_line_entity.dart';
 import 'package:pos_app/data/models/inventory/count_session_document_entity.dart';
 import 'package:pos_app/data/models/inventory/forensic_alert_entity.dart';
+import 'package:pos_app/data/models/inventory/forensic_alert_lifecycle_outbox_entity.dart';
 import 'package:pos_app/data/models/inventory/movement_entity.dart';
 import 'package:pos_app/data/models/inventory/movement_sync_state_entity.dart';
 import 'package:pos_app/data/models/inventory/kardex_recalculate_queue_entity.dart';
@@ -115,7 +117,7 @@ import 'package:pos_app/data/models/human_authorization/ohac_delivery_entities.d
 part 'app_database.g.dart'; // generated code
 
 @Database(
-  version: 93,
+  version: 94,
   entities: [
     UserEntity,
     SecurityProfileEntity,
@@ -185,6 +187,7 @@ part 'app_database.g.dart'; // generated code
     OhacTerminalStateEntity,
     OhacAttemptStateEntity,
     OhacLocalEventEntity,
+    ForensicAlertLifecycleOutboxEntity,
   ],
 )
 abstract class AppDatabase extends FloorDatabase {
@@ -241,4 +244,5 @@ abstract class AppDatabase extends FloorDatabase {
   FulfillmentTopologyDao get fulfillmentTopologyDao;
   FulfillmentPersistenceDao get fulfillmentPersistenceDao;
   OhacDeliveryDao get ohacDeliveryDao;
+  ForensicAlertLifecycleOutboxDao get forensicAlertLifecycleOutboxDao;
 }

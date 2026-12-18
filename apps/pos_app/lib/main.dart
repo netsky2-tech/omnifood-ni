@@ -66,6 +66,12 @@ import 'data/services/network_connectivity_service.dart';
 import 'data/services/sync_service.dart';
 import 'data/services/terminal_identity_service.dart';
 import 'data/services/vouchers/voucher_confirm_outbox.dart';
+import 'data/services/inventory/forensic_alert_lifecycle_outbox.dart';
+import 'data/services/ohac_negotiation_parameters.dart';
+import 'domain/security/device_sync_credential_store.dart';
+import 'domain/security/ohac_authorization_port.dart';
+import 'domain/security/ohac_authorization_service.dart';
+import 'domain/security/ohac_outbox_registry.dart';
 import 'domain/services/entitlements/entitlement_snapshot_service.dart';
 import 'domain/services/licensing/offline_license_service.dart';
 import 'core/di/ota_providers.dart';
@@ -612,6 +618,18 @@ void main() async {
   // sync, it must stay gated until the terminal is linked (issue #556):
   // started below, alongside syncService.start(), only when linked.
 
+  final ohacOutboxRegistry = OhacOutboxRegistry();
+  final forensicAlertLifecycleOutbox = ForensicAlertLifecycleOutbox(
+    dao: database.forensicAlertLifecycleOutboxDao,
+    syncDio: syncDio,
+  );
+  ohacOutboxRegistry.register(forensicAlertLifecycleOutbox);
+  final ohacAuthorizationService = OhacAuthorizationService(
+    ohacDeliveryDao: database.ohacDeliveryDao,
+    ohacOutboxRegistry: ohacOutboxRegistry,
+    readPosBuild: readOhacPosBuild,
+  );
+
   final syncService = SyncService(
     auditRepository,
     salesRepository,
@@ -628,6 +646,7 @@ void main() async {
     // when the snapshot changes; the UI (ENT-05) watches the same service.
     entitlements: entitlementSnapshotService,
     offlineLicense: offlineLicenseService,
+    ohacOutboxRegistry: ohacOutboxRegistry,
   );
   activeSyncService = syncService;
 
@@ -649,6 +668,9 @@ void main() async {
     await offlineLicenseService.load();
     unawaited(offlineLicenseService.refresh());
     syncService.start();
+    forensicAlertLifecycleOutbox.start(
+      connectivityStream: connectivityService.onConnectivityChanged,
+    );
 
     // #528 R1+R2: the retention/lifecycle trigger. The purge existed inside
     // DurablePrintService but was never invoked (orphan class) and nothing
@@ -939,6 +961,11 @@ void main() async {
         ),
         Provider<AppDatabase>.value(value: database),
         Provider<AuthRepository>.value(value: authRepository),
+        Provider<DeviceSyncCredentialStore>.value(value: deviceSyncStore),
+        Provider<OhacAuthorizationPort>.value(value: ohacAuthorizationService),
+        Provider<ForensicAlertLifecycleOutbox>.value(
+          value: forensicAlertLifecycleOutbox,
+        ),
         // The INTERFACE, not the implementation: every read in the app asks
         // for `AuditRepository` (`context.read<AuditRepository>()`), and
         // Provider matches by EXACT type. Providing the implementation broke

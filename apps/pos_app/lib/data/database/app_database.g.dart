@@ -178,13 +178,15 @@ class _$AppDatabase extends AppDatabase {
 
   OhacDeliveryDao? _ohacDeliveryDaoInstance;
 
+  ForensicAlertLifecycleOutboxDao? _forensicAlertLifecycleOutboxDaoInstance;
+
   Future<sqflite.Database> open(
     String path,
     List<Migration> migrations, [
     Callback? callback,
   ]) async {
     final databaseOptions = sqflite.OpenDatabaseOptions(
-      version: 93,
+      version: 94,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
         await callback?.onConfigure?.call(database);
@@ -244,7 +246,7 @@ class _$AppDatabase extends AppDatabase {
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `count_lines` (`id` TEXT NOT NULL, `session_id` TEXT NOT NULL, `insumo_id` TEXT NOT NULL, `insumo_name` TEXT NOT NULL, `uom` TEXT NOT NULL, `theoretical_quantity` REAL NOT NULL, `approved_entry_index` INTEGER, `entries_json` TEXT NOT NULL, `is_batch_managed` INTEGER NOT NULL, FOREIGN KEY (`session_id`) REFERENCES `count_session_documents` (`id`) ON UPDATE NO ACTION ON DELETE CASCADE, PRIMARY KEY (`id`))');
         await database.execute(
-            'CREATE TABLE IF NOT EXISTS `forensic_alerts` (`id` TEXT NOT NULL, `alert_type` TEXT NOT NULL, `severity` TEXT NOT NULL, `message` TEXT NOT NULL, `created_at` TEXT NOT NULL, `status` TEXT NOT NULL, `note` TEXT, `actor_label` TEXT, `acted_at` TEXT, `source_movement_id` TEXT, `source_document_id` TEXT, `source_document_type` TEXT, `metadata_json` TEXT, `is_synced` INTEGER NOT NULL, PRIMARY KEY (`id`))');
+            'CREATE TABLE IF NOT EXISTS `forensic_alerts` (`id` TEXT NOT NULL, `alert_type` TEXT NOT NULL, `severity` TEXT NOT NULL, `message` TEXT NOT NULL, `created_at` TEXT NOT NULL, `status` TEXT NOT NULL, `note` TEXT, `actor_label` TEXT, `acted_at` TEXT, `source_movement_id` TEXT, `source_document_id` TEXT, `source_document_type` TEXT, `metadata_json` TEXT, `is_synced` INTEGER NOT NULL, `acknowledged_at` TEXT, `acknowledged_note` TEXT, `resolved_at` TEXT, `resolved_note` TEXT, `last_lifecycle_event_id` TEXT, `source_change_seq` TEXT, PRIMARY KEY (`id`))');
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `inventory_movements` (`id` TEXT NOT NULL, `insumo_id` TEXT NOT NULL, `type` TEXT NOT NULL, `quantity` REAL NOT NULL, `previous_stock` REAL NOT NULL, `new_stock` REAL NOT NULL, `timestamp` TEXT NOT NULL, `reason` TEXT, `user_id` TEXT, `unit_cost_nio` REAL, `source_document_type` TEXT, `source_document_id` TEXT, `origin_movement_id` TEXT, `origin_invoice_item_id` TEXT, `batch_deductions` TEXT, `estado_costeo` INTEGER NOT NULL, `intentos_count` INTEGER NOT NULL, `bloqueo_motivo` TEXT, `autorizado_por_usuario_id` TEXT, `fecha_autorizacion` TEXT, `delivery_owner` TEXT NOT NULL, `delivery_state` TEXT NOT NULL, `sale_id` TEXT, `sale_correlation_id` TEXT, PRIMARY KEY (`id`))');
         await database.execute(
@@ -336,6 +338,8 @@ class _$AppDatabase extends AppDatabase {
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `human_auth_local_events` (`id` TEXT NOT NULL, `tenant_id` TEXT NOT NULL, `terminal_id` TEXT NOT NULL, `event_type` TEXT NOT NULL, `sequence` INTEGER NOT NULL, `payload` TEXT NOT NULL, `created_at` TEXT NOT NULL, PRIMARY KEY (`id`))');
         await database.execute(
+            'CREATE TABLE IF NOT EXISTS `forensic_alert_lifecycle_outbox` (`id` TEXT NOT NULL, `idempotency_key` TEXT NOT NULL, `alert_id` TEXT NOT NULL, `requested_transition` TEXT NOT NULL, `normalized_note` TEXT NOT NULL, `pos_acted_at` TEXT NOT NULL, `local_monotonic_seq` INTEGER NOT NULL, `operator_user_id` TEXT NOT NULL, `authorizer_user_id` TEXT NOT NULL, `source_alert_version` TEXT NOT NULL, `operation_digest` TEXT NOT NULL, `assertion_id` TEXT NOT NULL, `local_authorization_sequence` INTEGER NOT NULL, `assertion_json` TEXT NOT NULL, `delivery_status` TEXT NOT NULL, `attempts` INTEGER NOT NULL, `next_retry_at` INTEGER, `last_reason_code` TEXT, `receipt_outcome` TEXT, `acceptance_seq` TEXT, `created_at` INTEGER NOT NULL, PRIMARY KEY (`id`))');
+        await database.execute(
             'CREATE UNIQUE INDEX `index_audit_logs_tenant_id_device_id_user_id_sequence_no` ON `audit_logs` (`tenant_id`, `device_id`, `user_id`, `sequence_no`)');
         await database.execute(
             'CREATE UNIQUE INDEX `index_authority_recipe_version_components_tenant_id_version_id_ordinal` ON `authority_recipe_version_components` (`tenant_id`, `version_id`, `ordinal`)');
@@ -419,6 +423,12 @@ class _$AppDatabase extends AppDatabase {
             'CREATE UNIQUE INDEX `index_activation_outbox_envelopes_tenant_id_idempotency_key` ON `activation_outbox_envelopes` (`tenant_id`, `idempotency_key`)');
         await database.execute(
             'CREATE INDEX `index_activation_outbox_envelopes_tenant_id_activation_attempt_id` ON `activation_outbox_envelopes` (`tenant_id`, `activation_attempt_id`)');
+        await database.execute(
+            'CREATE UNIQUE INDEX `index_forensic_alert_lifecycle_outbox_idempotency_key` ON `forensic_alert_lifecycle_outbox` (`idempotency_key`)');
+        await database.execute(
+            'CREATE INDEX `index_forensic_alert_lifecycle_outbox_delivery_status_local_monotonic_seq` ON `forensic_alert_lifecycle_outbox` (`delivery_status`, `local_monotonic_seq`)');
+        await database.execute(
+            'CREATE INDEX `index_forensic_alert_lifecycle_outbox_alert_id_delivery_status` ON `forensic_alert_lifecycle_outbox` (`alert_id`, `delivery_status`)');
 
         await callback?.onCreate?.call(database, version);
       },
@@ -723,6 +733,12 @@ class _$AppDatabase extends AppDatabase {
   OhacDeliveryDao get ohacDeliveryDao {
     return _ohacDeliveryDaoInstance ??=
         _$OhacDeliveryDao(database, changeListener);
+  }
+
+  @override
+  ForensicAlertLifecycleOutboxDao get forensicAlertLifecycleOutboxDao {
+    return _forensicAlertLifecycleOutboxDaoInstance ??=
+        _$ForensicAlertLifecycleOutboxDao(database, changeListener);
   }
 }
 
@@ -1927,7 +1943,13 @@ class _$ForensicAlertDao extends ForensicAlertDao {
                   'source_document_id': item.sourceDocumentId,
                   'source_document_type': item.sourceDocumentType,
                   'metadata_json': item.metadataJson,
-                  'is_synced': item.isSynced ? 1 : 0
+                  'is_synced': item.isSynced ? 1 : 0,
+                  'acknowledged_at': item.acknowledgedAt,
+                  'acknowledged_note': item.acknowledgedNote,
+                  'resolved_at': item.resolvedAt,
+                  'resolved_note': item.resolvedNote,
+                  'last_lifecycle_event_id': item.lastLifecycleEventId,
+                  'source_change_seq': item.sourceChangeSeq
                 });
 
   final sqflite.DatabaseExecutor database;
@@ -1957,7 +1979,13 @@ class _$ForensicAlertDao extends ForensicAlertDao {
             sourceDocumentId: row['source_document_id'] as String?,
             sourceDocumentType: row['source_document_type'] as String?,
             metadataJson: row['metadata_json'] as String?,
-            isSynced: (row['is_synced'] as int) != 0));
+            isSynced: (row['is_synced'] as int) != 0,
+            acknowledgedAt: row['acknowledged_at'] as String?,
+            acknowledgedNote: row['acknowledged_note'] as String?,
+            resolvedAt: row['resolved_at'] as String?,
+            resolvedNote: row['resolved_note'] as String?,
+            lastLifecycleEventId: row['last_lifecycle_event_id'] as String?,
+            sourceChangeSeq: row['source_change_seq'] as String?));
   }
 
   @override
@@ -9599,6 +9627,240 @@ class _$OhacDeliveryDao extends OhacDeliveryDao {
           ..database = transaction;
         return transactionDatabase.ohacDeliveryDao.authorizePinOperation(
             tenantId, terminalId, userId, now, pinMatches, forceAttemptCasLoss);
+      });
+    }
+  }
+}
+
+class _$ForensicAlertLifecycleOutboxDao
+    extends ForensicAlertLifecycleOutboxDao {
+  _$ForensicAlertLifecycleOutboxDao(
+    this.database,
+    this.changeListener,
+  )   : _queryAdapter = QueryAdapter(database),
+        _forensicAlertEntityInsertionAdapter = InsertionAdapter(
+            database,
+            'forensic_alerts',
+            (ForensicAlertEntity item) => <String, Object?>{
+                  'id': item.id,
+                  'alert_type': item.alertType,
+                  'severity': item.severity,
+                  'message': item.message,
+                  'created_at': item.createdAt,
+                  'status': item.status,
+                  'note': item.note,
+                  'actor_label': item.actorLabel,
+                  'acted_at': item.actedAt,
+                  'source_movement_id': item.sourceMovementId,
+                  'source_document_id': item.sourceDocumentId,
+                  'source_document_type': item.sourceDocumentType,
+                  'metadata_json': item.metadataJson,
+                  'is_synced': item.isSynced ? 1 : 0,
+                  'acknowledged_at': item.acknowledgedAt,
+                  'acknowledged_note': item.acknowledgedNote,
+                  'resolved_at': item.resolvedAt,
+                  'resolved_note': item.resolvedNote,
+                  'last_lifecycle_event_id': item.lastLifecycleEventId,
+                  'source_change_seq': item.sourceChangeSeq
+                }),
+        _forensicAlertLifecycleOutboxEntityInsertionAdapter = InsertionAdapter(
+            database,
+            'forensic_alert_lifecycle_outbox',
+            (ForensicAlertLifecycleOutboxEntity item) => <String, Object?>{
+                  'id': item.id,
+                  'idempotency_key': item.idempotencyKey,
+                  'alert_id': item.alertId,
+                  'requested_transition': item.requestedTransition,
+                  'normalized_note': item.normalizedNote,
+                  'pos_acted_at': item.posActedAt,
+                  'local_monotonic_seq': item.localMonotonicSeq,
+                  'operator_user_id': item.operatorUserId,
+                  'authorizer_user_id': item.authorizerUserId,
+                  'source_alert_version': item.sourceAlertVersion,
+                  'operation_digest': item.operationDigest,
+                  'assertion_id': item.assertionId,
+                  'local_authorization_sequence':
+                      item.localAuthorizationSequence,
+                  'assertion_json': item.assertionJson,
+                  'delivery_status': item.deliveryStatus,
+                  'attempts': item.attempts,
+                  'next_retry_at': item.nextRetryAt,
+                  'last_reason_code': item.lastReasonCode,
+                  'receipt_outcome': item.receiptOutcome,
+                  'acceptance_seq': item.acceptanceSeq,
+                  'created_at': item.createdAt
+                });
+
+  final sqflite.DatabaseExecutor database;
+
+  final StreamController<String> changeListener;
+
+  final QueryAdapter _queryAdapter;
+
+  final InsertionAdapter<ForensicAlertEntity>
+      _forensicAlertEntityInsertionAdapter;
+
+  final InsertionAdapter<ForensicAlertLifecycleOutboxEntity>
+      _forensicAlertLifecycleOutboxEntityInsertionAdapter;
+
+  @override
+  Future<List<ForensicAlertLifecycleOutboxEntity>> getDuePendingEvents(
+      int nowMs) async {
+    return _queryAdapter.queryList(
+        'SELECT * FROM forensic_alert_lifecycle_outbox WHERE delivery_status = \'pending\' AND (next_retry_at IS NULL OR next_retry_at <= ?1) ORDER BY local_monotonic_seq ASC',
+        mapper: (Map<String, Object?> row) => ForensicAlertLifecycleOutboxEntity(id: row['id'] as String, idempotencyKey: row['idempotency_key'] as String, alertId: row['alert_id'] as String, requestedTransition: row['requested_transition'] as String, normalizedNote: row['normalized_note'] as String, posActedAt: row['pos_acted_at'] as String, localMonotonicSeq: row['local_monotonic_seq'] as int, operatorUserId: row['operator_user_id'] as String, authorizerUserId: row['authorizer_user_id'] as String, sourceAlertVersion: row['source_alert_version'] as String, operationDigest: row['operation_digest'] as String, assertionId: row['assertion_id'] as String, localAuthorizationSequence: row['local_authorization_sequence'] as int, assertionJson: row['assertion_json'] as String, deliveryStatus: row['delivery_status'] as String, attempts: row['attempts'] as int, nextRetryAt: row['next_retry_at'] as int?, lastReasonCode: row['last_reason_code'] as String?, receiptOutcome: row['receipt_outcome'] as String?, acceptanceSeq: row['acceptance_seq'] as String?, createdAt: row['created_at'] as int),
+        arguments: [nowMs]);
+  }
+
+  @override
+  Future<List<ForensicAlertLifecycleOutboxEntity>> getAllPendingEvents() async {
+    return _queryAdapter.queryList(
+        'SELECT * FROM forensic_alert_lifecycle_outbox WHERE delivery_status = \'pending\' ORDER BY local_monotonic_seq ASC',
+        mapper: (Map<String, Object?> row) =>
+            ForensicAlertLifecycleOutboxEntity(
+                id: row['id'] as String,
+                idempotencyKey: row['idempotency_key'] as String,
+                alertId: row['alert_id'] as String,
+                requestedTransition: row['requested_transition'] as String,
+                normalizedNote: row['normalized_note'] as String,
+                posActedAt: row['pos_acted_at'] as String,
+                localMonotonicSeq: row['local_monotonic_seq'] as int,
+                operatorUserId: row['operator_user_id'] as String,
+                authorizerUserId: row['authorizer_user_id'] as String,
+                sourceAlertVersion: row['source_alert_version'] as String,
+                operationDigest: row['operation_digest'] as String,
+                assertionId: row['assertion_id'] as String,
+                localAuthorizationSequence:
+                    row['local_authorization_sequence'] as int,
+                assertionJson: row['assertion_json'] as String,
+                deliveryStatus: row['delivery_status'] as String,
+                attempts: row['attempts'] as int,
+                nextRetryAt: row['next_retry_at'] as int?,
+                lastReasonCode: row['last_reason_code'] as String?,
+                receiptOutcome: row['receipt_outcome'] as String?,
+                acceptanceSeq: row['acceptance_seq'] as String?,
+                createdAt: row['created_at'] as int));
+  }
+
+  @override
+  Future<List<ForensicAlertLifecycleOutboxEntity>>
+      getQuarantinedEvents() async {
+    return _queryAdapter.queryList(
+        'SELECT * FROM forensic_alert_lifecycle_outbox WHERE delivery_status = \'quarantined\' ORDER BY local_monotonic_seq DESC',
+        mapper: (Map<String, Object?> row) =>
+            ForensicAlertLifecycleOutboxEntity(
+                id: row['id'] as String,
+                idempotencyKey: row['idempotency_key'] as String,
+                alertId: row['alert_id'] as String,
+                requestedTransition: row['requested_transition'] as String,
+                normalizedNote: row['normalized_note'] as String,
+                posActedAt: row['pos_acted_at'] as String,
+                localMonotonicSeq: row['local_monotonic_seq'] as int,
+                operatorUserId: row['operator_user_id'] as String,
+                authorizerUserId: row['authorizer_user_id'] as String,
+                sourceAlertVersion: row['source_alert_version'] as String,
+                operationDigest: row['operation_digest'] as String,
+                assertionId: row['assertion_id'] as String,
+                localAuthorizationSequence:
+                    row['local_authorization_sequence'] as int,
+                assertionJson: row['assertion_json'] as String,
+                deliveryStatus: row['delivery_status'] as String,
+                attempts: row['attempts'] as int,
+                nextRetryAt: row['next_retry_at'] as int?,
+                lastReasonCode: row['last_reason_code'] as String?,
+                receiptOutcome: row['receipt_outcome'] as String?,
+                acceptanceSeq: row['acceptance_seq'] as String?,
+                createdAt: row['created_at'] as int));
+  }
+
+  @override
+  Future<int?> countQuarantined() async {
+    return _queryAdapter.query(
+        'SELECT COUNT(*) FROM forensic_alert_lifecycle_outbox WHERE delivery_status = \'quarantined\'',
+        mapper: (Map<String, Object?> row) => row.values.first as int);
+  }
+
+  @override
+  Future<int?> maxLocalMonotonicSeq() async {
+    return _queryAdapter.query(
+        'SELECT MAX(local_monotonic_seq) FROM forensic_alert_lifecycle_outbox',
+        mapper: (Map<String, Object?> row) => row.values.first as int);
+  }
+
+  @override
+  Future<int?> lowestPendingAssertionSequence() async {
+    return _queryAdapter.query(
+        'SELECT MIN(local_authorization_sequence) FROM forensic_alert_lifecycle_outbox WHERE delivery_status = \'pending\'',
+        mapper: (Map<String, Object?> row) => row.values.first as int);
+  }
+
+  @override
+  Future<int?> lowestQuarantinedAssertionSequence() async {
+    return _queryAdapter.query(
+        'SELECT MIN(local_authorization_sequence) FROM forensic_alert_lifecycle_outbox WHERE delivery_status = \'quarantined\'',
+        mapper: (Map<String, Object?> row) => row.values.first as int);
+  }
+
+  @override
+  Future<void> markDelivered(
+    String id,
+    String receiptOutcome,
+    String acceptanceSeq,
+    String reasonCode,
+  ) async {
+    await _queryAdapter.queryNoReturn(
+        'UPDATE forensic_alert_lifecycle_outbox SET delivery_status = \'delivered\', receipt_outcome = ?2, acceptance_seq = ?3, last_reason_code = ?4, attempts = attempts + 1 WHERE id = ?1',
+        arguments: [id, receiptOutcome, acceptanceSeq, reasonCode]);
+  }
+
+  @override
+  Future<void> markQuarantined(
+    String id,
+    String reasonCode,
+  ) async {
+    await _queryAdapter.queryNoReturn(
+        'UPDATE forensic_alert_lifecycle_outbox SET delivery_status = \'quarantined\', receipt_outcome = \'rejected_permanent\', last_reason_code = ?2, attempts = attempts + 1 WHERE id = ?1',
+        arguments: [id, reasonCode]);
+  }
+
+  @override
+  Future<void> markRetryable(
+    String id,
+    int nextRetryAt,
+    String reasonCode,
+  ) async {
+    await _queryAdapter.queryNoReturn(
+        'UPDATE forensic_alert_lifecycle_outbox SET attempts = attempts + 1, next_retry_at = ?2, last_reason_code = ?3 WHERE id = ?1',
+        arguments: [id, nextRetryAt, reasonCode]);
+  }
+
+  @override
+  Future<void> upsertAlert(ForensicAlertEntity alert) async {
+    await _forensicAlertEntityInsertionAdapter.insert(
+        alert, OnConflictStrategy.replace);
+  }
+
+  @override
+  Future<void> insertOutboxEvent(
+      ForensicAlertLifecycleOutboxEntity event) async {
+    await _forensicAlertLifecycleOutboxEntityInsertionAdapter.insert(
+        event, OnConflictStrategy.ignore);
+  }
+
+  @override
+  Future<void> applyLocalTransitionAndEnqueue(
+    ForensicAlertEntity updatedAlert,
+    ForensicAlertLifecycleOutboxEntity outboxEvent,
+  ) async {
+    if (database is sqflite.Transaction) {
+      await super.applyLocalTransitionAndEnqueue(updatedAlert, outboxEvent);
+    } else {
+      await (database as sqflite.Database)
+          .transaction<void>((transaction) async {
+        final transactionDatabase = _$AppDatabase(changeListener)
+          ..database = transaction;
+        await transactionDatabase.forensicAlertLifecycleOutboxDao
+            .applyLocalTransitionAndEnqueue(updatedAlert, outboxEvent);
       });
     }
   }
