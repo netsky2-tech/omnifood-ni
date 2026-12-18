@@ -4948,50 +4948,101 @@ class SyncService {
               continue;
             }
             final actorRole = map['actorRole']?.toString();
+            final rawAckAt = map['acknowledgedAt'];
+            final acknowledgedAt =
+                rawAckAt is String ? DateTime.tryParse(rawAckAt) : null;
+            final rawIncomingStatus = map['status']?.toString();
+            final incomingStatus = (rawIncomingStatus == 'acknowledged' ||
+                    rawIncomingStatus == 'resolved' ||
+                    rawIncomingStatus == 'superseded' ||
+                    rawIncomingStatus == 'active')
+                ? rawIncomingStatus!
+                : (resolvedAt != null ? 'resolved' : 'active');
 
-            // The existing DAO insert-if-absent statement cannot carry the
-            // actor label without Floor codegen, so the projection runs one
-            // parameterized INSERT OR IGNORE directly on the transaction
-            // executor: a cloud row is written only when its id is absent,
-            // never overwriting terminal-local lifecycle state.
-            // `is_synced = 1` because nothing is uploaded.
             await txn.execute(
               'INSERT OR IGNORE INTO forensic_alerts '
               '(id, alert_type, severity, message, created_at, status, '
-              'actor_label, is_synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+              'actor_label, acknowledged_at, resolved_at, is_synced) '
+              'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
               [
                 id,
                 alertType,
                 severity,
                 message,
                 createdAt.toIso8601String(),
-                resolvedAt != null ? 'resolved' : 'active',
+                incomingStatus,
                 actorRole,
+                acknowledgedAt?.toIso8601String(),
+                resolvedAt?.toIso8601String(),
                 1,
               ],
             );
-            // alertsCount must report rows actually inserted, not rows
-            // received. rawInsert cannot be used here: its ignored-insert
-            // result diverges per platform (sqflite_common_ffi returns null,
-            // iOS FMDB returns a stale lastInsertRowid), while execute() has
-            // no result. SQLite's changes() is exact and platform-independent,
-            // and sqflite serializes every operation of the same transaction
-            // through one queue, so no other statement can run between the
-            // INSERT and this read.
             final changedRows = await txn.rawQuery(
               'SELECT changes() AS changed',
             );
             final inserted = (changedRows.first['changed'] as int? ?? 0) > 0;
             if (inserted) {
               alertsCount++;
+            } else {
+              // #492 (S7/T6): monotonic inbound projection merge — never
+              // regress local status and never overwrite a newer pending or
+              // delivered local lifecycle fact.
+              int statusRank(String status) {
+                switch (status) {
+                  case 'acknowledged':
+                    return 1;
+                  case 'resolved':
+                    return 2;
+                  case 'superseded':
+                    return 3;
+                  default:
+                    return 0;
+                }
+              }
+
+              final localRows = await txn.rawQuery(
+                'SELECT status FROM forensic_alerts WHERE id = ? LIMIT 1',
+                [id],
+              );
+              final localStatus =
+                  localRows.isNotEmpty ? localRows.first['status'] as String? : null;
+              final localRank = statusRank(localStatus ?? 'active');
+              final incomingRank = statusRank(incomingStatus);
+
+              if (incomingRank > localRank) {
+                final outboxRows = await txn.rawQuery(
+                  "SELECT requested_transition FROM forensic_alert_lifecycle_outbox "
+                  "WHERE alert_id = ? AND delivery_status IN ('pending', 'delivered')",
+                  [id],
+                );
+                var maxOutboxRank = -1;
+                for (final row in outboxRows) {
+                  final r = statusRank(
+                    row['requested_transition'] as String? ?? 'active',
+                  );
+                  if (r > maxOutboxRank) maxOutboxRank = r;
+                }
+
+                if (incomingRank > maxOutboxRank) {
+                  await txn.execute(
+                    'UPDATE forensic_alerts '
+                    'SET status = ?, '
+                    'acknowledged_at = COALESCE(acknowledged_at, ?), '
+                    'resolved_at = COALESCE(resolved_at, ?) '
+                    'WHERE id = ?',
+                    [
+                      incomingStatus,
+                      acknowledgedAt?.toIso8601String(),
+                      resolvedAt?.toIso8601String(),
+                      id,
+                    ],
+                  );
+                }
+              }
             }
 
             // Issue #936: If the cloud resolved an alert, update active local state
             // so terminal rejection alerts unblock audit synchronization.
-            // The promotion guard keeps the local row's lifecycle one-way:
-            // only `active` rows are promoted, so a locally
-            // acknowledged/resolved row (terminal-local state that outlives
-            // any replay, S3) is never demoted nor overwritten.
             if (resolvedAt != null) {
               await txn.execute(
                 "UPDATE forensic_alerts SET status = 'resolved' "
