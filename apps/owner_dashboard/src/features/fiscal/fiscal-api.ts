@@ -84,3 +84,19 @@ export async function downloadZReportsFile(params: {
     `reportes_z_${fileSuffix}.${params.format}`,
   );
 }
+
+export async function downloadVetExonerationReport(params: {
+  startDate: string;
+  endDate: string;
+  format: "csv" | "xlsx";
+}): Promise<void> {
+  const query = toQueryParams({
+    startDate: params.startDate,
+    endDate: params.endDate,
+    format: params.format,
+  });
+  await downloadBinaryFile(
+    `/sales/reports/vet-exoneration${query}`,
+    `reporte-vet-exoneracion-${params.startDate}-a-${params.endDate}.${params.format}`,
+  );
+}

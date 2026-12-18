@@ -2,6 +2,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchFiscalSetup,
   updateFiscalSetup,
+  fetchVatExonerationCampaigns,
+  createVatExonerationCampaign,
+  updateVatExonerationCampaign,
+  deactivateVatExonerationCampaign,
+  type CreateVatExonerationCampaignPayload,
+  type UpdateVatExonerationCampaignPayload,
   fetchCompanyLogo,
   uploadCompanyLogo,
   fetchIndustryTemplates,
@@ -29,6 +35,8 @@ import { onboardingKeys } from "@/features/onboarding/use-onboarding";
 
 export const SETTINGS_QUERY_KEYS = {
   fiscalSetup: (tenantId?: string | null) => ["settings", tenantId ?? "unknown", "fiscal-setup"] as const,
+  vatExonerationCampaigns: (tenantId?: string | null) =>
+    ["settings", tenantId ?? "unknown", "vat-exoneration-campaigns"] as const,
   companyLogo: (tenantId?: string | null) => ["settings", tenantId ?? "unknown", "company-logo"] as const,
   templates: ["settings", "industry-templates"] as const,
   templateDetail: (code: string) => ["settings", "industry-templates", code] as const,
@@ -65,6 +73,100 @@ export function useUpdateFiscalSetup() {
         variant: "destructive",
         title: "Error al guardar configuración fiscal",
         description: getApiErrorMessage(err, "No se pudo guardar la configuración fiscal"),
+      });
+    },
+  });
+}
+
+// --- VAT Exoneration Campaigns (#1042) ---
+
+export function useVatExonerationCampaigns() {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: SETTINGS_QUERY_KEYS.vatExonerationCampaigns(tenantId),
+    queryFn: ({ signal }) => fetchVatExonerationCampaigns({ signal }),
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useCreateVatExonerationCampaign() {
+  const queryClient = useQueryClient();
+  const tenantId = useTenantId();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: (payload: CreateVatExonerationCampaignPayload) =>
+      createVatExonerationCampaign(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: SETTINGS_QUERY_KEYS.vatExonerationCampaigns(tenantId),
+      });
+      toast({
+        variant: "success",
+        title: "Campaña de exoneración programada",
+        description: "La ventana se sincronizará automáticamente con tus terminales POS.",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        variant: "destructive",
+        title: "Error al programar campaña",
+        description: getApiErrorMessage(err, "No se pudo crear la campaña de exoneración."),
+      });
+    },
+  });
+}
+
+export function useUpdateVatExonerationCampaign() {
+  const queryClient = useQueryClient();
+  const tenantId = useTenantId();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateVatExonerationCampaignPayload }) =>
+      updateVatExonerationCampaign(id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: SETTINGS_QUERY_KEYS.vatExonerationCampaigns(tenantId),
+      });
+      toast({
+        variant: "success",
+        title: "Campaña actualizada",
+        description: "Los cambios se sincronizarán con el POS.",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        variant: "destructive",
+        title: "Error al actualizar campaña",
+        description: getApiErrorMessage(err, "No se pudo actualizar la campaña."),
+      });
+    },
+  });
+}
+
+export function useDeactivateVatExonerationCampaign() {
+  const queryClient = useQueryClient();
+  const tenantId = useTenantId();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: (id: string) => deactivateVatExonerationCampaign(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: SETTINGS_QUERY_KEYS.vatExonerationCampaigns(tenantId),
+      });
+      toast({
+        variant: "success",
+        title: "Campaña desactivada",
+        description: "El POS volverá a aplicar IVA normal según régimen.",
+      });
+    },
+    onError: (err: Error) => {
+      toast({
+        variant: "destructive",
+        title: "Error al desactivar campaña",
+        description: getApiErrorMessage(err, "No se pudo desactivar la campaña."),
       });
     },
   });
