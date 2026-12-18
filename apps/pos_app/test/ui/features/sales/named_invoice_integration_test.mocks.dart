@@ -3,10 +3,10 @@
 // Do not manually edit this file.
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-import 'dart:async' as _i57;
+import 'dart:async' as _i58;
 
 import 'package:mockito/mockito.dart' as _i1;
-import 'package:mockito/src/dummies.dart' as _i65;
+import 'package:mockito/src/dummies.dart' as _i66;
 import 'package:pos_app/data/daos/activation/activation_attempt_local_dao.dart'
     as _i47;
 import 'package:pos_app/data/daos/activation/activation_check_result_local_dao.dart'
@@ -37,6 +37,8 @@ import 'package:pos_app/data/daos/inventory/batch_dao.dart' as _i26;
 import 'package:pos_app/data/daos/inventory/count_line_dao.dart' as _i13;
 import 'package:pos_app/data/daos/inventory/count_session_dao.dart' as _i12;
 import 'package:pos_app/data/daos/inventory/forensic_alert_dao.dart' as _i14;
+import 'package:pos_app/data/daos/inventory/forensic_alert_lifecycle_outbox_dao.dart'
+    as _i57;
 import 'package:pos_app/data/daos/inventory/insumo_dao.dart' as _i9;
 import 'package:pos_app/data/daos/inventory/inventory_dao.dart' as _i19;
 import 'package:pos_app/data/daos/inventory/kardex_correction_dao.dart' as _i18;
@@ -78,44 +80,44 @@ import 'package:pos_app/data/daos/security_profile_dao.dart' as _i6;
 import 'package:pos_app/data/daos/user_dao.dart' as _i5;
 import 'package:pos_app/data/database/app_database.dart' as _i3;
 import 'package:pos_app/data/models/inventory/kardex_correction_entity.dart'
-    as _i82;
-import 'package:pos_app/data/models/inventory/kardex_recalculate_queue_entity.dart'
     as _i83;
+import 'package:pos_app/data/models/inventory/kardex_recalculate_queue_entity.dart'
+    as _i84;
 import 'package:pos_app/domain/models/auth/terminal_linking.dart' as _i4;
-import 'package:pos_app/domain/models/catalog/catalog_type.dart' as _i78;
-import 'package:pos_app/domain/models/catalog/catalog_value.dart' as _i77;
-import 'package:pos_app/domain/models/config/printer_config.dart' as _i59;
-import 'package:pos_app/domain/models/config/supervision_policy.dart' as _i85;
+import 'package:pos_app/domain/models/catalog/catalog_type.dart' as _i79;
+import 'package:pos_app/domain/models/catalog/catalog_value.dart' as _i78;
+import 'package:pos_app/domain/models/config/printer_config.dart' as _i60;
+import 'package:pos_app/domain/models/config/supervision_policy.dart' as _i86;
 import 'package:pos_app/domain/models/fulfillment/fulfillment_checkout_context.dart'
-    as _i63;
-import 'package:pos_app/domain/models/inventory/batch.dart' as _i75;
+    as _i64;
+import 'package:pos_app/domain/models/inventory/batch.dart' as _i76;
 import 'package:pos_app/domain/models/inventory/count_session_document.dart'
-    as _i71;
-import 'package:pos_app/domain/models/inventory/forensic_alert.dart' as _i80;
-import 'package:pos_app/domain/models/inventory/insumo.dart' as _i67;
-import 'package:pos_app/domain/models/inventory/inventory_movement.dart'
     as _i72;
-import 'package:pos_app/domain/models/inventory/product.dart' as _i68;
+import 'package:pos_app/domain/models/inventory/forensic_alert.dart' as _i81;
+import 'package:pos_app/domain/models/inventory/insumo.dart' as _i68;
+import 'package:pos_app/domain/models/inventory/inventory_movement.dart'
+    as _i73;
+import 'package:pos_app/domain/models/inventory/product.dart' as _i69;
 import 'package:pos_app/domain/models/inventory/production_order_document.dart'
-    as _i81;
-import 'package:pos_app/domain/models/inventory/purchase.dart' as _i79;
-import 'package:pos_app/domain/models/inventory/recipe.dart' as _i69;
+    as _i82;
+import 'package:pos_app/domain/models/inventory/purchase.dart' as _i80;
+import 'package:pos_app/domain/models/inventory/recipe.dart' as _i70;
 import 'package:pos_app/domain/models/inventory/recipe_version_document.dart'
-    as _i70;
-import 'package:pos_app/domain/models/inventory/supplier.dart' as _i73;
-import 'package:pos_app/domain/models/inventory/uom_conversion.dart' as _i76;
-import 'package:pos_app/domain/models/inventory/warehouse.dart' as _i74;
-import 'package:pos_app/domain/models/sales/invoice.dart' as _i60;
-import 'package:pos_app/domain/models/sales/invoice_item.dart' as _i61;
-import 'package:pos_app/domain/models/sales/payment.dart' as _i62;
-import 'package:pos_app/domain/models/user.dart' as _i64;
-import 'package:pos_app/domain/repositories/auth_repository.dart' as _i84;
+    as _i71;
+import 'package:pos_app/domain/models/inventory/supplier.dart' as _i74;
+import 'package:pos_app/domain/models/inventory/uom_conversion.dart' as _i77;
+import 'package:pos_app/domain/models/inventory/warehouse.dart' as _i75;
+import 'package:pos_app/domain/models/sales/invoice.dart' as _i61;
+import 'package:pos_app/domain/models/sales/invoice_item.dart' as _i62;
+import 'package:pos_app/domain/models/sales/payment.dart' as _i63;
+import 'package:pos_app/domain/models/user.dart' as _i65;
+import 'package:pos_app/domain/repositories/auth_repository.dart' as _i85;
 import 'package:pos_app/domain/repositories/inventory/inventory_repository.dart'
-    as _i66;
+    as _i67;
 import 'package:pos_app/domain/repositories/sales/sales_repository.dart' as _i2;
 import 'package:pos_app/domain/services/config/printer_config_service.dart'
-    as _i86;
-import 'package:sqflite/sqflite.dart' as _i58;
+    as _i87;
+import 'package:sqflite/sqflite.dart' as _i59;
 
 // ignore_for_file: type=lint
 // ignore_for_file: avoid_redundant_argument_values
@@ -749,9 +751,9 @@ class _FakeOhacDeliveryDao_57 extends _i1.SmartFake
         );
 }
 
-class _FakeStreamController_58<T> extends _i1.SmartFake
-    implements _i57.StreamController<T> {
-  _FakeStreamController_58(
+class _FakeForensicAlertLifecycleOutboxDao_58 extends _i1.SmartFake
+    implements _i57.ForensicAlertLifecycleOutboxDao {
+  _FakeForensicAlertLifecycleOutboxDao_58(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -760,9 +762,9 @@ class _FakeStreamController_58<T> extends _i1.SmartFake
         );
 }
 
-class _FakeDatabaseExecutor_59 extends _i1.SmartFake
-    implements _i58.DatabaseExecutor {
-  _FakeDatabaseExecutor_59(
+class _FakeStreamController_59<T> extends _i1.SmartFake
+    implements _i58.StreamController<T> {
+  _FakeStreamController_59(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -771,9 +773,20 @@ class _FakeDatabaseExecutor_59 extends _i1.SmartFake
         );
 }
 
-class _FakePrinterConfig_60 extends _i1.SmartFake
-    implements _i59.PrinterConfig {
-  _FakePrinterConfig_60(
+class _FakeDatabaseExecutor_60 extends _i1.SmartFake
+    implements _i59.DatabaseExecutor {
+  _FakeDatabaseExecutor_60(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
+class _FakePrinterConfig_61 extends _i1.SmartFake
+    implements _i60.PrinterConfig {
+  _FakePrinterConfig_61(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -787,11 +800,11 @@ class _FakePrinterConfig_60 extends _i1.SmartFake
 /// See the documentation for Mockito's code generation for more information.
 class MockSalesRepository extends _i1.Mock implements _i2.SalesRepository {
   @override
-  _i57.Future<void> saveSale({
-    required _i60.Invoice? invoice,
-    required List<_i61.InvoiceItem>? items,
-    required List<_i62.Payment>? payments,
-    _i63.FulfillmentCheckoutContext? fulfillmentContext,
+  _i58.Future<void> saveSale({
+    required _i61.Invoice? invoice,
+    required List<_i62.InvoiceItem>? items,
+    required List<_i63.Payment>? payments,
+    _i64.FulfillmentCheckoutContext? fulfillmentContext,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -804,69 +817,69 @@ class MockSalesRepository extends _i1.Mock implements _i2.SalesRepository {
             #fulfillmentContext: fulfillmentContext,
           },
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<_i60.Invoice?> getInvoiceById(String? id) => (super.noSuchMethod(
+  _i58.Future<_i61.Invoice?> getInvoiceById(String? id) => (super.noSuchMethod(
         Invocation.method(
           #getInvoiceById,
           [id],
         ),
-        returnValue: _i57.Future<_i60.Invoice?>.value(),
-        returnValueForMissingStub: _i57.Future<_i60.Invoice?>.value(),
-      ) as _i57.Future<_i60.Invoice?>);
+        returnValue: _i58.Future<_i61.Invoice?>.value(),
+        returnValueForMissingStub: _i58.Future<_i61.Invoice?>.value(),
+      ) as _i58.Future<_i61.Invoice?>);
 
   @override
-  _i57.Future<_i60.Invoice?> getInvoiceByNumber(String? number) =>
+  _i58.Future<_i61.Invoice?> getInvoiceByNumber(String? number) =>
       (super.noSuchMethod(
         Invocation.method(
           #getInvoiceByNumber,
           [number],
         ),
-        returnValue: _i57.Future<_i60.Invoice?>.value(),
-        returnValueForMissingStub: _i57.Future<_i60.Invoice?>.value(),
-      ) as _i57.Future<_i60.Invoice?>);
+        returnValue: _i58.Future<_i61.Invoice?>.value(),
+        returnValueForMissingStub: _i58.Future<_i61.Invoice?>.value(),
+      ) as _i58.Future<_i61.Invoice?>);
 
   @override
-  _i57.Future<List<_i60.Invoice>> getUnsyncedInvoices() => (super.noSuchMethod(
+  _i58.Future<List<_i61.Invoice>> getUnsyncedInvoices() => (super.noSuchMethod(
         Invocation.method(
           #getUnsyncedInvoices,
           [],
         ),
-        returnValue: _i57.Future<List<_i60.Invoice>>.value(<_i60.Invoice>[]),
+        returnValue: _i58.Future<List<_i61.Invoice>>.value(<_i61.Invoice>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i60.Invoice>>.value(<_i60.Invoice>[]),
-      ) as _i57.Future<List<_i60.Invoice>>);
+            _i58.Future<List<_i61.Invoice>>.value(<_i61.Invoice>[]),
+      ) as _i58.Future<List<_i61.Invoice>>);
 
   @override
-  _i57.Future<List<Map<String, dynamic>>> getUnsyncedAggregates() =>
+  _i58.Future<List<Map<String, dynamic>>> getUnsyncedAggregates() =>
       (super.noSuchMethod(
         Invocation.method(
           #getUnsyncedAggregates,
           [],
         ),
-        returnValue: _i57.Future<List<Map<String, dynamic>>>.value(
+        returnValue: _i58.Future<List<Map<String, dynamic>>>.value(
             <Map<String, dynamic>>[]),
         returnValueForMissingStub:
-            _i57.Future<List<Map<String, dynamic>>>.value(
+            _i58.Future<List<Map<String, dynamic>>>.value(
                 <Map<String, dynamic>>[]),
-      ) as _i57.Future<List<Map<String, dynamic>>>);
+      ) as _i58.Future<List<Map<String, dynamic>>>);
 
   @override
-  _i57.Future<void> markAsSynced(List<String>? invoiceIds) =>
+  _i58.Future<void> markAsSynced(List<String>? invoiceIds) =>
       (super.noSuchMethod(
         Invocation.method(
           #markAsSynced,
           [invoiceIds],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> acknowledgeSaleSync({
+  _i58.Future<void> acknowledgeSaleSync({
     required String? invoiceId,
     required String? outcome,
     required List<String>? acknowledgedCorrelationIds,
@@ -881,32 +894,32 @@ class MockSalesRepository extends _i1.Mock implements _i2.SalesRepository {
             #acknowledgedCorrelationIds: acknowledgedCorrelationIds,
           },
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<int> getInventoryEnrichmentPendingCount() => (super.noSuchMethod(
+  _i58.Future<int> getInventoryEnrichmentPendingCount() => (super.noSuchMethod(
         Invocation.method(
           #getInventoryEnrichmentPendingCount,
           [],
         ),
-        returnValue: _i57.Future<int>.value(0),
-        returnValueForMissingStub: _i57.Future<int>.value(0),
-      ) as _i57.Future<int>);
+        returnValue: _i58.Future<int>.value(0),
+        returnValueForMissingStub: _i58.Future<int>.value(0),
+      ) as _i58.Future<int>);
 
   @override
-  _i57.Future<int> getInventoryDivergenceCount() => (super.noSuchMethod(
+  _i58.Future<int> getInventoryDivergenceCount() => (super.noSuchMethod(
         Invocation.method(
           #getInventoryDivergenceCount,
           [],
         ),
-        returnValue: _i57.Future<int>.value(0),
-        returnValueForMissingStub: _i57.Future<int>.value(0),
-      ) as _i57.Future<int>);
+        returnValue: _i58.Future<int>.value(0),
+        returnValueForMissingStub: _i58.Future<int>.value(0),
+      ) as _i58.Future<int>);
 
   @override
-  _i57.Future<_i2.ReprintPreparation> prepareReprintInvoice(
+  _i58.Future<_i2.ReprintPreparation> prepareReprintInvoice(
     String? invoiceId,
     String? reasonCode, {
     String? reasonDetail,
@@ -921,7 +934,7 @@ class MockSalesRepository extends _i1.Mock implements _i2.SalesRepository {
           {#reasonDetail: reasonDetail},
         ),
         returnValue:
-            _i57.Future<_i2.ReprintPreparation>.value(_FakeReprintPreparation_0(
+            _i58.Future<_i2.ReprintPreparation>.value(_FakeReprintPreparation_0(
           this,
           Invocation.method(
             #prepareReprintInvoice,
@@ -933,7 +946,7 @@ class MockSalesRepository extends _i1.Mock implements _i2.SalesRepository {
           ),
         )),
         returnValueForMissingStub:
-            _i57.Future<_i2.ReprintPreparation>.value(_FakeReprintPreparation_0(
+            _i58.Future<_i2.ReprintPreparation>.value(_FakeReprintPreparation_0(
           this,
           Invocation.method(
             #prepareReprintInvoice,
@@ -944,10 +957,10 @@ class MockSalesRepository extends _i1.Mock implements _i2.SalesRepository {
             {#reasonDetail: reasonDetail},
           ),
         )),
-      ) as _i57.Future<_i2.ReprintPreparation>);
+      ) as _i58.Future<_i2.ReprintPreparation>);
 
   @override
-  _i57.Future<void> voidInvoice(
+  _i58.Future<void> voidInvoice(
     String? invoiceId,
     String? reasonCode, {
     String? reasonDetail,
@@ -967,12 +980,12 @@ class MockSalesRepository extends _i1.Mock implements _i2.SalesRepository {
             #authMethod: authMethod,
           },
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> applyRemoteVoid(
+  _i58.Future<void> applyRemoteVoid(
     String? invoiceId,
     String? voidReason,
   ) =>
@@ -984,16 +997,16 @@ class MockSalesRepository extends _i1.Mock implements _i2.SalesRepository {
             voidReason,
           ],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<String> createCreditNote({
+  _i58.Future<String> createCreditNote({
     required String? originalInvoiceId,
     required String? reason,
     required String? authorizedByUserId,
-    required _i64.UserRole? authorizedByRole,
+    required _i65.UserRole? authorizedByRole,
     _i2.RefundReasonPolicy? refundReasonPolicy =
         _i2.RefundReasonPolicy.restockOriginalBom,
     List<_i2.CreditNoteRefundLine>? lines,
@@ -1013,7 +1026,7 @@ class MockSalesRepository extends _i1.Mock implements _i2.SalesRepository {
             #terminalId: terminalId,
           },
         ),
-        returnValue: _i57.Future<String>.value(_i65.dummyValue<String>(
+        returnValue: _i58.Future<String>.value(_i66.dummyValue<String>(
           this,
           Invocation.method(
             #createCreditNote,
@@ -1030,7 +1043,7 @@ class MockSalesRepository extends _i1.Mock implements _i2.SalesRepository {
           ),
         )),
         returnValueForMissingStub:
-            _i57.Future<String>.value(_i65.dummyValue<String>(
+            _i58.Future<String>.value(_i66.dummyValue<String>(
           this,
           Invocation.method(
             #createCreditNote,
@@ -1046,38 +1059,38 @@ class MockSalesRepository extends _i1.Mock implements _i2.SalesRepository {
             },
           ),
         )),
-      ) as _i57.Future<String>);
+      ) as _i58.Future<String>);
 
   @override
-  _i57.Future<List<_i60.Invoice>> getInvoicesBySessionId(String? sessionId) =>
+  _i58.Future<List<_i61.Invoice>> getInvoicesBySessionId(String? sessionId) =>
       (super.noSuchMethod(
         Invocation.method(
           #getInvoicesBySessionId,
           [sessionId],
         ),
-        returnValue: _i57.Future<List<_i60.Invoice>>.value(<_i60.Invoice>[]),
+        returnValue: _i58.Future<List<_i61.Invoice>>.value(<_i61.Invoice>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i60.Invoice>>.value(<_i60.Invoice>[]),
-      ) as _i57.Future<List<_i60.Invoice>>);
+            _i58.Future<List<_i61.Invoice>>.value(<_i61.Invoice>[]),
+      ) as _i58.Future<List<_i61.Invoice>>);
 
   @override
-  _i57.Future<List<_i62.Payment>> getPaymentsBySessionId(String? sessionId) =>
+  _i58.Future<List<_i63.Payment>> getPaymentsBySessionId(String? sessionId) =>
       (super.noSuchMethod(
         Invocation.method(
           #getPaymentsBySessionId,
           [sessionId],
         ),
-        returnValue: _i57.Future<List<_i62.Payment>>.value(<_i62.Payment>[]),
+        returnValue: _i58.Future<List<_i63.Payment>>.value(<_i63.Payment>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i62.Payment>>.value(<_i62.Payment>[]),
-      ) as _i57.Future<List<_i62.Payment>>);
+            _i58.Future<List<_i63.Payment>>.value(<_i63.Payment>[]),
+      ) as _i58.Future<List<_i63.Payment>>);
 }
 
 /// A class which mocks [InventoryRepository].
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockInventoryRepository extends _i1.Mock
-    implements _i66.InventoryRepository {
+    implements _i67.InventoryRepository {
   @override
   _i3.AppDatabase get database => (super.noSuchMethod(
         Invocation.getter(#database),
@@ -1092,40 +1105,40 @@ class MockInventoryRepository extends _i1.Mock
       ) as _i3.AppDatabase);
 
   @override
-  _i57.Future<List<_i67.Insumo>> getActiveInsumos() => (super.noSuchMethod(
+  _i58.Future<List<_i68.Insumo>> getActiveInsumos() => (super.noSuchMethod(
         Invocation.method(
           #getActiveInsumos,
           [],
         ),
-        returnValue: _i57.Future<List<_i67.Insumo>>.value(<_i67.Insumo>[]),
+        returnValue: _i58.Future<List<_i68.Insumo>>.value(<_i68.Insumo>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i67.Insumo>>.value(<_i67.Insumo>[]),
-      ) as _i57.Future<List<_i67.Insumo>>);
+            _i58.Future<List<_i68.Insumo>>.value(<_i68.Insumo>[]),
+      ) as _i58.Future<List<_i68.Insumo>>);
 
   @override
-  _i57.Future<_i67.Insumo?> getInsumoById(String? id) => (super.noSuchMethod(
+  _i58.Future<_i68.Insumo?> getInsumoById(String? id) => (super.noSuchMethod(
         Invocation.method(
           #getInsumoById,
           [id],
         ),
-        returnValue: _i57.Future<_i67.Insumo?>.value(),
-        returnValueForMissingStub: _i57.Future<_i67.Insumo?>.value(),
-      ) as _i57.Future<_i67.Insumo?>);
+        returnValue: _i58.Future<_i68.Insumo?>.value(),
+        returnValueForMissingStub: _i58.Future<_i68.Insumo?>.value(),
+      ) as _i58.Future<_i68.Insumo?>);
 
   @override
-  _i57.Future<List<_i67.Insumo>> getInsumosByIds(List<String>? ids) =>
+  _i58.Future<List<_i68.Insumo>> getInsumosByIds(List<String>? ids) =>
       (super.noSuchMethod(
         Invocation.method(
           #getInsumosByIds,
           [ids],
         ),
-        returnValue: _i57.Future<List<_i67.Insumo>>.value(<_i67.Insumo>[]),
+        returnValue: _i58.Future<List<_i68.Insumo>>.value(<_i68.Insumo>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i67.Insumo>>.value(<_i67.Insumo>[]),
-      ) as _i57.Future<List<_i67.Insumo>>);
+            _i58.Future<List<_i68.Insumo>>.value(<_i68.Insumo>[]),
+      ) as _i58.Future<List<_i68.Insumo>>);
 
   @override
-  _i57.Future<void> updateInsumoStock(
+  _i58.Future<void> updateInsumoStock(
     String? id,
     double? newStock,
   ) =>
@@ -1137,12 +1150,12 @@ class MockInventoryRepository extends _i1.Mock
             newStock,
           ],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> updateInsumoCost(
+  _i58.Future<void> updateInsumoCost(
     String? id,
     double? newCost,
   ) =>
@@ -1154,56 +1167,56 @@ class MockInventoryRepository extends _i1.Mock
             newCost,
           ],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> saveInsumo(_i67.Insumo? insumo) => (super.noSuchMethod(
+  _i58.Future<void> saveInsumo(_i68.Insumo? insumo) => (super.noSuchMethod(
         Invocation.method(
           #saveInsumo,
           [insumo],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i68.Product>> getActiveProducts() => (super.noSuchMethod(
+  _i58.Future<List<_i69.Product>> getActiveProducts() => (super.noSuchMethod(
         Invocation.method(
           #getActiveProducts,
           [],
         ),
-        returnValue: _i57.Future<List<_i68.Product>>.value(<_i68.Product>[]),
+        returnValue: _i58.Future<List<_i69.Product>>.value(<_i69.Product>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i68.Product>>.value(<_i68.Product>[]),
-      ) as _i57.Future<List<_i68.Product>>);
+            _i58.Future<List<_i69.Product>>.value(<_i69.Product>[]),
+      ) as _i58.Future<List<_i69.Product>>);
 
   @override
-  _i57.Future<_i68.Product?> getProductById(String? id) => (super.noSuchMethod(
+  _i58.Future<_i69.Product?> getProductById(String? id) => (super.noSuchMethod(
         Invocation.method(
           #getProductById,
           [id],
         ),
-        returnValue: _i57.Future<_i68.Product?>.value(),
-        returnValueForMissingStub: _i57.Future<_i68.Product?>.value(),
-      ) as _i57.Future<_i68.Product?>);
+        returnValue: _i58.Future<_i69.Product?>.value(),
+        returnValueForMissingStub: _i58.Future<_i69.Product?>.value(),
+      ) as _i58.Future<_i69.Product?>);
 
   @override
-  _i57.Future<void> saveProduct(_i68.Product? product) => (super.noSuchMethod(
+  _i58.Future<void> saveProduct(_i69.Product? product) => (super.noSuchMethod(
         Invocation.method(
           #saveProduct,
           [product],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> saveProductOptions({
+  _i58.Future<void> saveProductOptions({
     required String? productId,
-    required List<_i68.ProductVariant>? variants,
-    required List<_i68.Modifier>? modifiers,
+    required List<_i69.ProductVariant>? variants,
+    required List<_i69.Modifier>? modifiers,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -1215,46 +1228,46 @@ class MockInventoryRepository extends _i1.Mock
             #modifiers: modifiers,
           },
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i69.Recipe>> getRecipeByProductId(String? productId) =>
+  _i58.Future<List<_i70.Recipe>> getRecipeByProductId(String? productId) =>
       (super.noSuchMethod(
         Invocation.method(
           #getRecipeByProductId,
           [productId],
         ),
-        returnValue: _i57.Future<List<_i69.Recipe>>.value(<_i69.Recipe>[]),
+        returnValue: _i58.Future<List<_i70.Recipe>>.value(<_i70.Recipe>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i69.Recipe>>.value(<_i69.Recipe>[]),
-      ) as _i57.Future<List<_i69.Recipe>>);
+            _i58.Future<List<_i70.Recipe>>.value(<_i70.Recipe>[]),
+      ) as _i58.Future<List<_i70.Recipe>>);
 
   @override
-  _i57.Future<void> saveRecipe(_i69.Recipe? recipe) => (super.noSuchMethod(
+  _i58.Future<void> saveRecipe(_i70.Recipe? recipe) => (super.noSuchMethod(
         Invocation.method(
           #saveRecipe,
           [recipe],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> deleteRecipe(String? id) => (super.noSuchMethod(
+  _i58.Future<void> deleteRecipe(String? id) => (super.noSuchMethod(
         Invocation.method(
           #deleteRecipe,
           [id],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> replaceRecipesForProduct(
+  _i58.Future<void> replaceRecipesForProduct(
     String? productId,
-    List<_i69.Recipe>? recipes,
+    List<_i70.Recipe>? recipes,
   ) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -1264,188 +1277,188 @@ class MockInventoryRepository extends _i1.Mock
             recipes,
           ],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i70.RecipeVersionDocument>> getRecipeVersionDocuments(
+  _i58.Future<List<_i71.RecipeVersionDocument>> getRecipeVersionDocuments(
           String? productId) =>
       (super.noSuchMethod(
         Invocation.method(
           #getRecipeVersionDocuments,
           [productId],
         ),
-        returnValue: _i57.Future<List<_i70.RecipeVersionDocument>>.value(
-            <_i70.RecipeVersionDocument>[]),
+        returnValue: _i58.Future<List<_i71.RecipeVersionDocument>>.value(
+            <_i71.RecipeVersionDocument>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i70.RecipeVersionDocument>>.value(
-                <_i70.RecipeVersionDocument>[]),
-      ) as _i57.Future<List<_i70.RecipeVersionDocument>>);
+            _i58.Future<List<_i71.RecipeVersionDocument>>.value(
+                <_i71.RecipeVersionDocument>[]),
+      ) as _i58.Future<List<_i71.RecipeVersionDocument>>);
 
   @override
-  _i57.Future<String?> getActiveRecipeVersionId(String? productId) =>
+  _i58.Future<String?> getActiveRecipeVersionId(String? productId) =>
       (super.noSuchMethod(
         Invocation.method(
           #getActiveRecipeVersionId,
           [productId],
         ),
-        returnValue: _i57.Future<String?>.value(),
-        returnValueForMissingStub: _i57.Future<String?>.value(),
-      ) as _i57.Future<String?>);
+        returnValue: _i58.Future<String?>.value(),
+        returnValueForMissingStub: _i58.Future<String?>.value(),
+      ) as _i58.Future<String?>);
 
   @override
-  _i57.Future<_i70.RecipeVersionDocument?> getRecipeVersionDocumentById(
+  _i58.Future<_i71.RecipeVersionDocument?> getRecipeVersionDocumentById(
           String? id) =>
       (super.noSuchMethod(
         Invocation.method(
           #getRecipeVersionDocumentById,
           [id],
         ),
-        returnValue: _i57.Future<_i70.RecipeVersionDocument?>.value(),
+        returnValue: _i58.Future<_i71.RecipeVersionDocument?>.value(),
         returnValueForMissingStub:
-            _i57.Future<_i70.RecipeVersionDocument?>.value(),
-      ) as _i57.Future<_i70.RecipeVersionDocument?>);
+            _i58.Future<_i71.RecipeVersionDocument?>.value(),
+      ) as _i58.Future<_i71.RecipeVersionDocument?>);
 
   @override
-  _i57.Future<void> saveRecipeVersionDocument(
-          _i70.RecipeVersionDocument? document) =>
+  _i58.Future<void> saveRecipeVersionDocument(
+          _i71.RecipeVersionDocument? document) =>
       (super.noSuchMethod(
         Invocation.method(
           #saveRecipeVersionDocument,
           [document],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i70.RecipeVersionDocument>>
+  _i58.Future<List<_i71.RecipeVersionDocument>>
       getUnsyncedRecipeVersionDocuments() => (super.noSuchMethod(
             Invocation.method(
               #getUnsyncedRecipeVersionDocuments,
               [],
             ),
-            returnValue: _i57.Future<List<_i70.RecipeVersionDocument>>.value(
-                <_i70.RecipeVersionDocument>[]),
+            returnValue: _i58.Future<List<_i71.RecipeVersionDocument>>.value(
+                <_i71.RecipeVersionDocument>[]),
             returnValueForMissingStub:
-                _i57.Future<List<_i70.RecipeVersionDocument>>.value(
-                    <_i70.RecipeVersionDocument>[]),
-          ) as _i57.Future<List<_i70.RecipeVersionDocument>>);
+                _i58.Future<List<_i71.RecipeVersionDocument>>.value(
+                    <_i71.RecipeVersionDocument>[]),
+          ) as _i58.Future<List<_i71.RecipeVersionDocument>>);
 
   @override
-  _i57.Future<void> markRecipeVersionDocumentAsSynced(String? id) =>
+  _i58.Future<void> markRecipeVersionDocumentAsSynced(String? id) =>
       (super.noSuchMethod(
         Invocation.method(
           #markRecipeVersionDocumentAsSynced,
           [id],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i71.CountSessionDocument>> getCountSessionDocuments() =>
+  _i58.Future<List<_i72.CountSessionDocument>> getCountSessionDocuments() =>
       (super.noSuchMethod(
         Invocation.method(
           #getCountSessionDocuments,
           [],
         ),
-        returnValue: _i57.Future<List<_i71.CountSessionDocument>>.value(
-            <_i71.CountSessionDocument>[]),
+        returnValue: _i58.Future<List<_i72.CountSessionDocument>>.value(
+            <_i72.CountSessionDocument>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i71.CountSessionDocument>>.value(
-                <_i71.CountSessionDocument>[]),
-      ) as _i57.Future<List<_i71.CountSessionDocument>>);
+            _i58.Future<List<_i72.CountSessionDocument>>.value(
+                <_i72.CountSessionDocument>[]),
+      ) as _i58.Future<List<_i72.CountSessionDocument>>);
 
   @override
-  _i57.Future<void> saveCountSessionDocument(
-          _i71.CountSessionDocument? session) =>
+  _i58.Future<void> saveCountSessionDocument(
+          _i72.CountSessionDocument? session) =>
       (super.noSuchMethod(
         Invocation.method(
           #saveCountSessionDocument,
           [session],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i71.CountSessionDocument>>
+  _i58.Future<List<_i72.CountSessionDocument>>
       getUnsyncedCountSessionDocuments() => (super.noSuchMethod(
             Invocation.method(
               #getUnsyncedCountSessionDocuments,
               [],
             ),
-            returnValue: _i57.Future<List<_i71.CountSessionDocument>>.value(
-                <_i71.CountSessionDocument>[]),
+            returnValue: _i58.Future<List<_i72.CountSessionDocument>>.value(
+                <_i72.CountSessionDocument>[]),
             returnValueForMissingStub:
-                _i57.Future<List<_i71.CountSessionDocument>>.value(
-                    <_i71.CountSessionDocument>[]),
-          ) as _i57.Future<List<_i71.CountSessionDocument>>);
+                _i58.Future<List<_i72.CountSessionDocument>>.value(
+                    <_i72.CountSessionDocument>[]),
+          ) as _i58.Future<List<_i72.CountSessionDocument>>);
 
   @override
-  _i57.Future<void> markCountSessionDocumentAsSynced(String? id) =>
+  _i58.Future<void> markCountSessionDocumentAsSynced(String? id) =>
       (super.noSuchMethod(
         Invocation.method(
           #markCountSessionDocumentAsSynced,
           [id],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> saveMovement(_i72.InventoryMovement? movement) =>
+  _i58.Future<void> saveMovement(_i73.InventoryMovement? movement) =>
       (super.noSuchMethod(
         Invocation.method(
           #saveMovement,
           [movement],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i72.InventoryMovement>> getAllMovements() =>
+  _i58.Future<List<_i73.InventoryMovement>> getAllMovements() =>
       (super.noSuchMethod(
         Invocation.method(
           #getAllMovements,
           [],
         ),
-        returnValue: _i57.Future<List<_i72.InventoryMovement>>.value(
-            <_i72.InventoryMovement>[]),
+        returnValue: _i58.Future<List<_i73.InventoryMovement>>.value(
+            <_i73.InventoryMovement>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i72.InventoryMovement>>.value(
-                <_i72.InventoryMovement>[]),
-      ) as _i57.Future<List<_i72.InventoryMovement>>);
+            _i58.Future<List<_i73.InventoryMovement>>.value(
+                <_i73.InventoryMovement>[]),
+      ) as _i58.Future<List<_i73.InventoryMovement>>);
 
   @override
-  _i57.Future<List<_i72.InventoryMovement>> getUnsyncedMovements() =>
+  _i58.Future<List<_i73.InventoryMovement>> getUnsyncedMovements() =>
       (super.noSuchMethod(
         Invocation.method(
           #getUnsyncedMovements,
           [],
         ),
-        returnValue: _i57.Future<List<_i72.InventoryMovement>>.value(
-            <_i72.InventoryMovement>[]),
+        returnValue: _i58.Future<List<_i73.InventoryMovement>>.value(
+            <_i73.InventoryMovement>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i72.InventoryMovement>>.value(
-                <_i72.InventoryMovement>[]),
-      ) as _i57.Future<List<_i72.InventoryMovement>>);
+            _i58.Future<List<_i73.InventoryMovement>>.value(
+                <_i73.InventoryMovement>[]),
+      ) as _i58.Future<List<_i73.InventoryMovement>>);
 
   @override
-  _i57.Future<void> markMovementAsSynced(String? id) => (super.noSuchMethod(
+  _i58.Future<void> markMovementAsSynced(String? id) => (super.noSuchMethod(
         Invocation.method(
           #markMovementAsSynced,
           [id],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> markMovementAsFailed(
+  _i58.Future<void> markMovementAsFailed(
     String? id, {
     String? error,
   }) =>
@@ -1455,12 +1468,12 @@ class MockInventoryRepository extends _i1.Mock
           [id],
           {#error: error},
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> markMovementAsRejected(
+  _i58.Future<void> markMovementAsRejected(
     String? id, {
     String? error,
   }) =>
@@ -1470,80 +1483,80 @@ class MockInventoryRepository extends _i1.Mock
           [id],
           {#error: error},
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i73.Supplier>> getActiveSuppliers() => (super.noSuchMethod(
+  _i58.Future<List<_i74.Supplier>> getActiveSuppliers() => (super.noSuchMethod(
         Invocation.method(
           #getActiveSuppliers,
           [],
         ),
-        returnValue: _i57.Future<List<_i73.Supplier>>.value(<_i73.Supplier>[]),
+        returnValue: _i58.Future<List<_i74.Supplier>>.value(<_i74.Supplier>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i73.Supplier>>.value(<_i73.Supplier>[]),
-      ) as _i57.Future<List<_i73.Supplier>>);
+            _i58.Future<List<_i74.Supplier>>.value(<_i74.Supplier>[]),
+      ) as _i58.Future<List<_i74.Supplier>>);
 
   @override
-  _i57.Future<void> saveSupplier(_i73.Supplier? supplier) =>
+  _i58.Future<void> saveSupplier(_i74.Supplier? supplier) =>
       (super.noSuchMethod(
         Invocation.method(
           #saveSupplier,
           [supplier],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i74.Warehouse>> getActiveWarehouses() =>
+  _i58.Future<List<_i75.Warehouse>> getActiveWarehouses() =>
       (super.noSuchMethod(
         Invocation.method(
           #getActiveWarehouses,
           [],
         ),
         returnValue:
-            _i57.Future<List<_i74.Warehouse>>.value(<_i74.Warehouse>[]),
+            _i58.Future<List<_i75.Warehouse>>.value(<_i75.Warehouse>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i74.Warehouse>>.value(<_i74.Warehouse>[]),
-      ) as _i57.Future<List<_i74.Warehouse>>);
+            _i58.Future<List<_i75.Warehouse>>.value(<_i75.Warehouse>[]),
+      ) as _i58.Future<List<_i75.Warehouse>>);
 
   @override
-  _i57.Future<void> saveWarehouse(_i74.Warehouse? warehouse) =>
+  _i58.Future<void> saveWarehouse(_i75.Warehouse? warehouse) =>
       (super.noSuchMethod(
         Invocation.method(
           #saveWarehouse,
           [warehouse],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i75.Batch>> getBatchesByInsumoId(String? insumoId) =>
+  _i58.Future<List<_i76.Batch>> getBatchesByInsumoId(String? insumoId) =>
       (super.noSuchMethod(
         Invocation.method(
           #getBatchesByInsumoId,
           [insumoId],
         ),
-        returnValue: _i57.Future<List<_i75.Batch>>.value(<_i75.Batch>[]),
+        returnValue: _i58.Future<List<_i76.Batch>>.value(<_i76.Batch>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i75.Batch>>.value(<_i75.Batch>[]),
-      ) as _i57.Future<List<_i75.Batch>>);
+            _i58.Future<List<_i76.Batch>>.value(<_i76.Batch>[]),
+      ) as _i58.Future<List<_i76.Batch>>);
 
   @override
-  _i57.Future<void> saveBatch(_i75.Batch? batch) => (super.noSuchMethod(
+  _i58.Future<void> saveBatch(_i76.Batch? batch) => (super.noSuchMethod(
         Invocation.method(
           #saveBatch,
           [batch],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i76.UomConversion>> getConversionsByInsumoId(
+  _i58.Future<List<_i77.UomConversion>> getConversionsByInsumoId(
           String? insumoId) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -1551,62 +1564,62 @@ class MockInventoryRepository extends _i1.Mock
           [insumoId],
         ),
         returnValue:
-            _i57.Future<List<_i76.UomConversion>>.value(<_i76.UomConversion>[]),
+            _i58.Future<List<_i77.UomConversion>>.value(<_i77.UomConversion>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i76.UomConversion>>.value(<_i76.UomConversion>[]),
-      ) as _i57.Future<List<_i76.UomConversion>>);
+            _i58.Future<List<_i77.UomConversion>>.value(<_i77.UomConversion>[]),
+      ) as _i58.Future<List<_i77.UomConversion>>);
 
   @override
-  _i57.Future<void> saveConversion(_i76.UomConversion? conversion) =>
+  _i58.Future<void> saveConversion(_i77.UomConversion? conversion) =>
       (super.noSuchMethod(
         Invocation.method(
           #saveConversion,
           [conversion],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> deleteConversion(String? id) => (super.noSuchMethod(
+  _i58.Future<void> deleteConversion(String? id) => (super.noSuchMethod(
         Invocation.method(
           #deleteConversion,
           [id],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i77.CatalogValue>> getActiveCatalog(
-          _i78.CatalogType? type) =>
+  _i58.Future<List<_i78.CatalogValue>> getActiveCatalog(
+          _i79.CatalogType? type) =>
       (super.noSuchMethod(
         Invocation.method(
           #getActiveCatalog,
           [type],
         ),
         returnValue:
-            _i57.Future<List<_i77.CatalogValue>>.value(<_i77.CatalogValue>[]),
+            _i58.Future<List<_i78.CatalogValue>>.value(<_i78.CatalogValue>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i77.CatalogValue>>.value(<_i77.CatalogValue>[]),
-      ) as _i57.Future<List<_i77.CatalogValue>>);
+            _i58.Future<List<_i78.CatalogValue>>.value(<_i78.CatalogValue>[]),
+      ) as _i58.Future<List<_i78.CatalogValue>>);
 
   @override
-  _i57.Future<List<_i77.CatalogValue>> getAllCatalog(_i78.CatalogType? type) =>
+  _i58.Future<List<_i78.CatalogValue>> getAllCatalog(_i79.CatalogType? type) =>
       (super.noSuchMethod(
         Invocation.method(
           #getAllCatalog,
           [type],
         ),
         returnValue:
-            _i57.Future<List<_i77.CatalogValue>>.value(<_i77.CatalogValue>[]),
+            _i58.Future<List<_i78.CatalogValue>>.value(<_i78.CatalogValue>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i77.CatalogValue>>.value(<_i77.CatalogValue>[]),
-      ) as _i57.Future<List<_i77.CatalogValue>>);
+            _i58.Future<List<_i78.CatalogValue>>.value(<_i78.CatalogValue>[]),
+      ) as _i58.Future<List<_i78.CatalogValue>>);
 
   @override
-  _i57.Future<_i77.CatalogValue?> findCatalogByCode(
-    _i78.CatalogType? type,
+  _i58.Future<_i78.CatalogValue?> findCatalogByCode(
+    _i79.CatalogType? type,
     String? code,
   ) =>
       (super.noSuchMethod(
@@ -1617,23 +1630,23 @@ class MockInventoryRepository extends _i1.Mock
             code,
           ],
         ),
-        returnValue: _i57.Future<_i77.CatalogValue?>.value(),
-        returnValueForMissingStub: _i57.Future<_i77.CatalogValue?>.value(),
-      ) as _i57.Future<_i77.CatalogValue?>);
+        returnValue: _i58.Future<_i78.CatalogValue?>.value(),
+        returnValueForMissingStub: _i58.Future<_i78.CatalogValue?>.value(),
+      ) as _i58.Future<_i78.CatalogValue?>);
 
   @override
-  _i57.Future<void> upsertCatalogValues(List<_i77.CatalogValue>? values) =>
+  _i58.Future<void> upsertCatalogValues(List<_i78.CatalogValue>? values) =>
       (super.noSuchMethod(
         Invocation.method(
           #upsertCatalogValues,
           [values],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> setCatalogActive(
+  _i58.Future<void> setCatalogActive(
     String? id,
     bool? isActive,
   ) =>
@@ -1645,162 +1658,162 @@ class MockInventoryRepository extends _i1.Mock
             isActive,
           ],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<int> countCatalogValues() => (super.noSuchMethod(
+  _i58.Future<int> countCatalogValues() => (super.noSuchMethod(
         Invocation.method(
           #countCatalogValues,
           [],
         ),
-        returnValue: _i57.Future<int>.value(0),
-        returnValueForMissingStub: _i57.Future<int>.value(0),
-      ) as _i57.Future<int>);
+        returnValue: _i58.Future<int>.value(0),
+        returnValueForMissingStub: _i58.Future<int>.value(0),
+      ) as _i58.Future<int>);
 
   @override
-  _i57.Future<void> savePurchase(_i79.Purchase? purchase) =>
+  _i58.Future<void> savePurchase(_i80.Purchase? purchase) =>
       (super.noSuchMethod(
         Invocation.method(
           #savePurchase,
           [purchase],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> queuePurchaseSync(_i79.Purchase? purchase) =>
+  _i58.Future<void> queuePurchaseSync(_i80.Purchase? purchase) =>
       (super.noSuchMethod(
         Invocation.method(
           #queuePurchaseSync,
           [purchase],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i79.Purchase>> getPurchaseHistory() => (super.noSuchMethod(
+  _i58.Future<List<_i80.Purchase>> getPurchaseHistory() => (super.noSuchMethod(
         Invocation.method(
           #getPurchaseHistory,
           [],
         ),
-        returnValue: _i57.Future<List<_i79.Purchase>>.value(<_i79.Purchase>[]),
+        returnValue: _i58.Future<List<_i80.Purchase>>.value(<_i80.Purchase>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i79.Purchase>>.value(<_i79.Purchase>[]),
-      ) as _i57.Future<List<_i79.Purchase>>);
+            _i58.Future<List<_i80.Purchase>>.value(<_i80.Purchase>[]),
+      ) as _i58.Future<List<_i80.Purchase>>);
 
   @override
-  _i57.Future<List<_i79.Purchase>> getUnsyncedPurchases() =>
+  _i58.Future<List<_i80.Purchase>> getUnsyncedPurchases() =>
       (super.noSuchMethod(
         Invocation.method(
           #getUnsyncedPurchases,
           [],
         ),
-        returnValue: _i57.Future<List<_i79.Purchase>>.value(<_i79.Purchase>[]),
+        returnValue: _i58.Future<List<_i80.Purchase>>.value(<_i80.Purchase>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i79.Purchase>>.value(<_i79.Purchase>[]),
-      ) as _i57.Future<List<_i79.Purchase>>);
+            _i58.Future<List<_i80.Purchase>>.value(<_i80.Purchase>[]),
+      ) as _i58.Future<List<_i80.Purchase>>);
 
   @override
-  _i57.Future<void> markPurchaseAsSynced(String? id) => (super.noSuchMethod(
+  _i58.Future<void> markPurchaseAsSynced(String? id) => (super.noSuchMethod(
         Invocation.method(
           #markPurchaseAsSynced,
           [id],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<double> fetchOfficialBcnRateByInvoiceDate(
+  _i58.Future<double> fetchOfficialBcnRateByInvoiceDate(
           DateTime? invoiceDate) =>
       (super.noSuchMethod(
         Invocation.method(
           #fetchOfficialBcnRateByInvoiceDate,
           [invoiceDate],
         ),
-        returnValue: _i57.Future<double>.value(0.0),
-        returnValueForMissingStub: _i57.Future<double>.value(0.0),
-      ) as _i57.Future<double>);
+        returnValue: _i58.Future<double>.value(0.0),
+        returnValueForMissingStub: _i58.Future<double>.value(0.0),
+      ) as _i58.Future<double>);
 
   @override
-  _i57.Future<double> getCachedOfficialBcnRate() => (super.noSuchMethod(
+  _i58.Future<double> getCachedOfficialBcnRate() => (super.noSuchMethod(
         Invocation.method(
           #getCachedOfficialBcnRate,
           [],
         ),
-        returnValue: _i57.Future<double>.value(0.0),
-        returnValueForMissingStub: _i57.Future<double>.value(0.0),
-      ) as _i57.Future<double>);
+        returnValue: _i58.Future<double>.value(0.0),
+        returnValueForMissingStub: _i58.Future<double>.value(0.0),
+      ) as _i58.Future<double>);
 
   @override
-  _i57.Future<List<_i80.ForensicAlert>> getForensicAlerts() =>
+  _i58.Future<List<_i81.ForensicAlert>> getForensicAlerts() =>
       (super.noSuchMethod(
         Invocation.method(
           #getForensicAlerts,
           [],
         ),
         returnValue:
-            _i57.Future<List<_i80.ForensicAlert>>.value(<_i80.ForensicAlert>[]),
+            _i58.Future<List<_i81.ForensicAlert>>.value(<_i81.ForensicAlert>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i80.ForensicAlert>>.value(<_i80.ForensicAlert>[]),
-      ) as _i57.Future<List<_i80.ForensicAlert>>);
+            _i58.Future<List<_i81.ForensicAlert>>.value(<_i81.ForensicAlert>[]),
+      ) as _i58.Future<List<_i81.ForensicAlert>>);
 
   @override
-  _i57.Future<void> saveForensicAlert(_i80.ForensicAlert? alert) =>
+  _i58.Future<void> saveForensicAlert(_i81.ForensicAlert? alert) =>
       (super.noSuchMethod(
         Invocation.method(
           #saveForensicAlert,
           [alert],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i81.ProductionOrderDocument>>
+  _i58.Future<List<_i82.ProductionOrderDocument>>
       getProductionOrderDocuments() => (super.noSuchMethod(
             Invocation.method(
               #getProductionOrderDocuments,
               [],
             ),
-            returnValue: _i57.Future<List<_i81.ProductionOrderDocument>>.value(
-                <_i81.ProductionOrderDocument>[]),
+            returnValue: _i58.Future<List<_i82.ProductionOrderDocument>>.value(
+                <_i82.ProductionOrderDocument>[]),
             returnValueForMissingStub:
-                _i57.Future<List<_i81.ProductionOrderDocument>>.value(
-                    <_i81.ProductionOrderDocument>[]),
-          ) as _i57.Future<List<_i81.ProductionOrderDocument>>);
+                _i58.Future<List<_i82.ProductionOrderDocument>>.value(
+                    <_i82.ProductionOrderDocument>[]),
+          ) as _i58.Future<List<_i82.ProductionOrderDocument>>);
 
   @override
-  _i57.Future<int> reserveProductionSourceSequence(String? terminalId) =>
+  _i58.Future<int> reserveProductionSourceSequence(String? terminalId) =>
       (super.noSuchMethod(
         Invocation.method(
           #reserveProductionSourceSequence,
           [terminalId],
         ),
-        returnValue: _i57.Future<int>.value(0),
-        returnValueForMissingStub: _i57.Future<int>.value(0),
-      ) as _i57.Future<int>);
+        returnValue: _i58.Future<int>.value(0),
+        returnValueForMissingStub: _i58.Future<int>.value(0),
+      ) as _i58.Future<int>);
 
   @override
-  _i57.Future<void> saveProductionOrderDocument(
-          _i81.ProductionOrderDocument? document) =>
+  _i58.Future<void> saveProductionOrderDocument(
+          _i82.ProductionOrderDocument? document) =>
       (super.noSuchMethod(
         Invocation.method(
           #saveProductionOrderDocument,
           [document],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> saveProductionCloseTransaction(
-    _i81.ProductionOrderDocument? document,
-    List<_i72.InventoryMovement>? movements, {
+  _i58.Future<void> saveProductionCloseTransaction(
+    _i82.ProductionOrderDocument? document,
+    List<_i73.InventoryMovement>? movements, {
     bool? debugFailAfterWrites = false,
   }) =>
       (super.noSuchMethod(
@@ -1812,69 +1825,69 @@ class MockInventoryRepository extends _i1.Mock
           ],
           {#debugFailAfterWrites: debugFailAfterWrites},
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i81.ProductionOrderDocument>>
+  _i58.Future<List<_i82.ProductionOrderDocument>>
       getUnsyncedProductionOrders() => (super.noSuchMethod(
             Invocation.method(
               #getUnsyncedProductionOrders,
               [],
             ),
-            returnValue: _i57.Future<List<_i81.ProductionOrderDocument>>.value(
-                <_i81.ProductionOrderDocument>[]),
+            returnValue: _i58.Future<List<_i82.ProductionOrderDocument>>.value(
+                <_i82.ProductionOrderDocument>[]),
             returnValueForMissingStub:
-                _i57.Future<List<_i81.ProductionOrderDocument>>.value(
-                    <_i81.ProductionOrderDocument>[]),
-          ) as _i57.Future<List<_i81.ProductionOrderDocument>>);
+                _i58.Future<List<_i82.ProductionOrderDocument>>.value(
+                    <_i82.ProductionOrderDocument>[]),
+          ) as _i58.Future<List<_i82.ProductionOrderDocument>>);
 
   @override
-  _i57.Future<void> markProductionOrderDocumentAsSynced(String? id) =>
+  _i58.Future<void> markProductionOrderDocumentAsSynced(String? id) =>
       (super.noSuchMethod(
         Invocation.method(
           #markProductionOrderDocumentAsSynced,
           [id],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i82.KardexCorrectionEntity>> getKardexCorrections() =>
+  _i58.Future<List<_i83.KardexCorrectionEntity>> getKardexCorrections() =>
       (super.noSuchMethod(
         Invocation.method(
           #getKardexCorrections,
           [],
         ),
-        returnValue: _i57.Future<List<_i82.KardexCorrectionEntity>>.value(
-            <_i82.KardexCorrectionEntity>[]),
+        returnValue: _i58.Future<List<_i83.KardexCorrectionEntity>>.value(
+            <_i83.KardexCorrectionEntity>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i82.KardexCorrectionEntity>>.value(
-                <_i82.KardexCorrectionEntity>[]),
-      ) as _i57.Future<List<_i82.KardexCorrectionEntity>>);
+            _i58.Future<List<_i83.KardexCorrectionEntity>>.value(
+                <_i83.KardexCorrectionEntity>[]),
+      ) as _i58.Future<List<_i83.KardexCorrectionEntity>>);
 
   @override
-  _i57.Future<List<_i83.KardexRecalculateQueueEntity>>
+  _i58.Future<List<_i84.KardexRecalculateQueueEntity>>
       getPendingKardexQueue() => (super.noSuchMethod(
             Invocation.method(
               #getPendingKardexQueue,
               [],
             ),
             returnValue:
-                _i57.Future<List<_i83.KardexRecalculateQueueEntity>>.value(
-                    <_i83.KardexRecalculateQueueEntity>[]),
+                _i58.Future<List<_i84.KardexRecalculateQueueEntity>>.value(
+                    <_i84.KardexRecalculateQueueEntity>[]),
             returnValueForMissingStub:
-                _i57.Future<List<_i83.KardexRecalculateQueueEntity>>.value(
-                    <_i83.KardexRecalculateQueueEntity>[]),
-          ) as _i57.Future<List<_i83.KardexRecalculateQueueEntity>>);
+                _i58.Future<List<_i84.KardexRecalculateQueueEntity>>.value(
+                    <_i84.KardexRecalculateQueueEntity>[]),
+          ) as _i58.Future<List<_i84.KardexRecalculateQueueEntity>>);
 }
 
 /// A class which mocks [AuthRepository].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
+class MockAuthRepository extends _i1.Mock implements _i85.AuthRepository {
   @override
   bool get isPendingSync => (super.noSuchMethod(
         Invocation.getter(#isPendingSync),
@@ -1899,7 +1912,7 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
       );
 
   @override
-  _i57.Future<_i64.User?> loginOnline(
+  _i58.Future<_i65.User?> loginOnline(
     String? email,
     String? password, {
     String? tenantSlug,
@@ -1913,12 +1926,12 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
           ],
           {#tenantSlug: tenantSlug},
         ),
-        returnValue: _i57.Future<_i64.User?>.value(),
-        returnValueForMissingStub: _i57.Future<_i64.User?>.value(),
-      ) as _i57.Future<_i64.User?>);
+        returnValue: _i58.Future<_i65.User?>.value(),
+        returnValueForMissingStub: _i58.Future<_i65.User?>.value(),
+      ) as _i58.Future<_i65.User?>);
 
   @override
-  _i57.Future<_i4.TerminalLinking> claimLinkingCode(
+  _i58.Future<_i4.TerminalLinking> claimLinkingCode(
     String? code,
     String? deviceId, {
     String? hardwareFingerprint,
@@ -1933,7 +1946,7 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
           {#hardwareFingerprint: hardwareFingerprint},
         ),
         returnValue:
-            _i57.Future<_i4.TerminalLinking>.value(_FakeTerminalLinking_2(
+            _i58.Future<_i4.TerminalLinking>.value(_FakeTerminalLinking_2(
           this,
           Invocation.method(
             #claimLinkingCode,
@@ -1945,7 +1958,7 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
           ),
         )),
         returnValueForMissingStub:
-            _i57.Future<_i4.TerminalLinking>.value(_FakeTerminalLinking_2(
+            _i58.Future<_i4.TerminalLinking>.value(_FakeTerminalLinking_2(
           this,
           Invocation.method(
             #claimLinkingCode,
@@ -1956,17 +1969,17 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
             {#hardwareFingerprint: hardwareFingerprint},
           ),
         )),
-      ) as _i57.Future<_i4.TerminalLinking>);
+      ) as _i58.Future<_i4.TerminalLinking>);
 
   @override
-  _i57.Future<_i4.DeviceReactivationLookupResult> lookupReactivationDevice(
+  _i58.Future<_i4.DeviceReactivationLookupResult> lookupReactivationDevice(
           String? hardwareFingerprint) =>
       (super.noSuchMethod(
         Invocation.method(
           #lookupReactivationDevice,
           [hardwareFingerprint],
         ),
-        returnValue: _i57.Future<_i4.DeviceReactivationLookupResult>.value(
+        returnValue: _i58.Future<_i4.DeviceReactivationLookupResult>.value(
             _FakeDeviceReactivationLookupResult_3(
           this,
           Invocation.method(
@@ -1975,7 +1988,7 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
           ),
         )),
         returnValueForMissingStub:
-            _i57.Future<_i4.DeviceReactivationLookupResult>.value(
+            _i58.Future<_i4.DeviceReactivationLookupResult>.value(
                 _FakeDeviceReactivationLookupResult_3(
           this,
           Invocation.method(
@@ -1983,10 +1996,10 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
             [hardwareFingerprint],
           ),
         )),
-      ) as _i57.Future<_i4.DeviceReactivationLookupResult>);
+      ) as _i58.Future<_i4.DeviceReactivationLookupResult>);
 
   @override
-  _i57.Future<_i4.CompletedReactivationResult> completeReactivation({
+  _i58.Future<_i4.CompletedReactivationResult> completeReactivation({
     required String? challengeId,
     required String? hardwareFingerprint,
     String? recoveryCode,
@@ -2001,7 +2014,7 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
             #recoveryCode: recoveryCode,
           },
         ),
-        returnValue: _i57.Future<_i4.CompletedReactivationResult>.value(
+        returnValue: _i58.Future<_i4.CompletedReactivationResult>.value(
             _FakeCompletedReactivationResult_4(
           this,
           Invocation.method(
@@ -2015,7 +2028,7 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
           ),
         )),
         returnValueForMissingStub:
-            _i57.Future<_i4.CompletedReactivationResult>.value(
+            _i58.Future<_i4.CompletedReactivationResult>.value(
                 _FakeCompletedReactivationResult_4(
           this,
           Invocation.method(
@@ -2028,10 +2041,10 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
             },
           ),
         )),
-      ) as _i57.Future<_i4.CompletedReactivationResult>);
+      ) as _i58.Future<_i4.CompletedReactivationResult>);
 
   @override
-  _i57.Future<void> confirmReactivationCredential({
+  _i58.Future<void> confirmReactivationCredential({
     required String? challengeId,
     required String? credentialId,
     required int? version,
@@ -2048,22 +2061,22 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
             #renewalSecret: renewalSecret,
           },
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> syncStaff() => (super.noSuchMethod(
+  _i58.Future<void> syncStaff() => (super.noSuchMethod(
         Invocation.method(
           #syncStaff,
           [],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<_i64.User?> loginOffline(
+  _i58.Future<_i65.User?> loginOffline(
     String? userId,
     String? pin,
   ) =>
@@ -2075,12 +2088,12 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
             pin,
           ],
         ),
-        returnValue: _i57.Future<_i64.User?>.value(),
-        returnValueForMissingStub: _i57.Future<_i64.User?>.value(),
-      ) as _i57.Future<_i64.User?>);
+        returnValue: _i58.Future<_i65.User?>.value(),
+        returnValueForMissingStub: _i58.Future<_i65.User?>.value(),
+      ) as _i58.Future<_i65.User?>);
 
   @override
-  _i57.Future<bool> authorizeOverride({
+  _i58.Future<bool> authorizeOverride({
     required String? supervisorId,
     String? pin,
     String? totpCode,
@@ -2095,14 +2108,14 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
             #totpCode: totpCode,
           },
         ),
-        returnValue: _i57.Future<bool>.value(false),
-        returnValueForMissingStub: _i57.Future<bool>.value(false),
-      ) as _i57.Future<bool>);
+        returnValue: _i58.Future<bool>.value(false),
+        returnValueForMissingStub: _i58.Future<bool>.value(false),
+      ) as _i58.Future<bool>);
 
   @override
-  _i57.Future<List<_i84.CredentialMatch>> identifyByCredential({
+  _i58.Future<List<_i85.CredentialMatch>> identifyByCredential({
     required String? credential,
-    required _i85.SupervisionPolicy? policy,
+    required _i86.SupervisionPolicy? policy,
     String? userId,
   }) =>
       (super.noSuchMethod(
@@ -2115,57 +2128,57 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
             #userId: userId,
           },
         ),
-        returnValue: _i57.Future<List<_i84.CredentialMatch>>.value(
-            <_i84.CredentialMatch>[]),
+        returnValue: _i58.Future<List<_i85.CredentialMatch>>.value(
+            <_i85.CredentialMatch>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i84.CredentialMatch>>.value(
-                <_i84.CredentialMatch>[]),
-      ) as _i57.Future<List<_i84.CredentialMatch>>);
+            _i58.Future<List<_i85.CredentialMatch>>.value(
+                <_i85.CredentialMatch>[]),
+      ) as _i58.Future<List<_i85.CredentialMatch>>);
 
   @override
-  _i57.Future<_i64.User?> getCurrentUser() => (super.noSuchMethod(
+  _i58.Future<_i65.User?> getCurrentUser() => (super.noSuchMethod(
         Invocation.method(
           #getCurrentUser,
           [],
         ),
-        returnValue: _i57.Future<_i64.User?>.value(),
-        returnValueForMissingStub: _i57.Future<_i64.User?>.value(),
-      ) as _i57.Future<_i64.User?>);
+        returnValue: _i58.Future<_i65.User?>.value(),
+        returnValueForMissingStub: _i58.Future<_i65.User?>.value(),
+      ) as _i58.Future<_i65.User?>);
 
   @override
-  _i57.Future<String?> getAccessToken() => (super.noSuchMethod(
+  _i58.Future<String?> getAccessToken() => (super.noSuchMethod(
         Invocation.method(
           #getAccessToken,
           [],
         ),
-        returnValue: _i57.Future<String?>.value(),
-        returnValueForMissingStub: _i57.Future<String?>.value(),
-      ) as _i57.Future<String?>);
+        returnValue: _i58.Future<String?>.value(),
+        returnValueForMissingStub: _i58.Future<String?>.value(),
+      ) as _i58.Future<String?>);
 
   @override
-  _i57.Future<void> logout() => (super.noSuchMethod(
+  _i58.Future<void> logout() => (super.noSuchMethod(
         Invocation.method(
           #logout,
           [],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<List<_i64.User>> getAllUsers() => (super.noSuchMethod(
+  _i58.Future<List<_i65.User>> getAllUsers() => (super.noSuchMethod(
         Invocation.method(
           #getAllUsers,
           [],
         ),
-        returnValue: _i57.Future<List<_i64.User>>.value(<_i64.User>[]),
+        returnValue: _i58.Future<List<_i65.User>>.value(<_i65.User>[]),
         returnValueForMissingStub:
-            _i57.Future<List<_i64.User>>.value(<_i64.User>[]),
-      ) as _i57.Future<List<_i64.User>>);
+            _i58.Future<List<_i65.User>>.value(<_i65.User>[]),
+      ) as _i58.Future<List<_i65.User>>);
 
   @override
-  _i57.Future<void> saveUser(
-    _i64.User? user, {
+  _i58.Future<void> saveUser(
+    _i65.User? user, {
     String? pin,
   }) =>
       (super.noSuchMethod(
@@ -2174,19 +2187,19 @@ class MockAuthRepository extends _i1.Mock implements _i84.AuthRepository {
           [user],
           {#pin: pin},
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> deleteUser(String? userId) => (super.noSuchMethod(
+  _i58.Future<void> deleteUser(String? userId) => (super.noSuchMethod(
         Invocation.method(
           #deleteUser,
           [userId],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 }
 
 /// A class which mocks [AppDatabase].
@@ -2895,20 +2908,34 @@ class MockAppDatabase extends _i1.Mock implements _i3.AppDatabase {
       ) as _i56.OhacDeliveryDao);
 
   @override
-  _i57.StreamController<String> get changeListener => (super.noSuchMethod(
-        Invocation.getter(#changeListener),
-        returnValue: _FakeStreamController_58<String>(
+  _i57.ForensicAlertLifecycleOutboxDao get forensicAlertLifecycleOutboxDao =>
+      (super.noSuchMethod(
+        Invocation.getter(#forensicAlertLifecycleOutboxDao),
+        returnValue: _FakeForensicAlertLifecycleOutboxDao_58(
           this,
-          Invocation.getter(#changeListener),
+          Invocation.getter(#forensicAlertLifecycleOutboxDao),
         ),
-        returnValueForMissingStub: _FakeStreamController_58<String>(
+        returnValueForMissingStub: _FakeForensicAlertLifecycleOutboxDao_58(
           this,
-          Invocation.getter(#changeListener),
+          Invocation.getter(#forensicAlertLifecycleOutboxDao),
         ),
-      ) as _i57.StreamController<String>);
+      ) as _i57.ForensicAlertLifecycleOutboxDao);
 
   @override
-  set changeListener(_i57.StreamController<String>? _changeListener) =>
+  _i58.StreamController<String> get changeListener => (super.noSuchMethod(
+        Invocation.getter(#changeListener),
+        returnValue: _FakeStreamController_59<String>(
+          this,
+          Invocation.getter(#changeListener),
+        ),
+        returnValueForMissingStub: _FakeStreamController_59<String>(
+          this,
+          Invocation.getter(#changeListener),
+        ),
+      ) as _i58.StreamController<String>);
+
+  @override
+  set changeListener(_i58.StreamController<String>? _changeListener) =>
       super.noSuchMethod(
         Invocation.setter(
           #changeListener,
@@ -2918,20 +2945,20 @@ class MockAppDatabase extends _i1.Mock implements _i3.AppDatabase {
       );
 
   @override
-  _i58.DatabaseExecutor get database => (super.noSuchMethod(
+  _i59.DatabaseExecutor get database => (super.noSuchMethod(
         Invocation.getter(#database),
-        returnValue: _FakeDatabaseExecutor_59(
+        returnValue: _FakeDatabaseExecutor_60(
           this,
           Invocation.getter(#database),
         ),
-        returnValueForMissingStub: _FakeDatabaseExecutor_59(
+        returnValueForMissingStub: _FakeDatabaseExecutor_60(
           this,
           Invocation.getter(#database),
         ),
-      ) as _i58.DatabaseExecutor);
+      ) as _i59.DatabaseExecutor);
 
   @override
-  set database(_i58.DatabaseExecutor? _database) => super.noSuchMethod(
+  set database(_i59.DatabaseExecutor? _database) => super.noSuchMethod(
         Invocation.setter(
           #database,
           _database,
@@ -2940,41 +2967,41 @@ class MockAppDatabase extends _i1.Mock implements _i3.AppDatabase {
       );
 
   @override
-  _i57.Future<void> close() => (super.noSuchMethod(
+  _i58.Future<void> close() => (super.noSuchMethod(
         Invocation.method(
           #close,
           [],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 }
 
 /// A class which mocks [PrinterConfigService].
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockPrinterConfigService extends _i1.Mock
-    implements _i86.PrinterConfigService {
+    implements _i87.PrinterConfigService {
   @override
-  _i57.Stream<_i59.PrinterConfig> get onConfigChanged => (super.noSuchMethod(
+  _i58.Stream<_i60.PrinterConfig> get onConfigChanged => (super.noSuchMethod(
         Invocation.getter(#onConfigChanged),
-        returnValue: _i57.Stream<_i59.PrinterConfig>.empty(),
-        returnValueForMissingStub: _i57.Stream<_i59.PrinterConfig>.empty(),
-      ) as _i57.Stream<_i59.PrinterConfig>);
+        returnValue: _i58.Stream<_i60.PrinterConfig>.empty(),
+        returnValueForMissingStub: _i58.Stream<_i60.PrinterConfig>.empty(),
+      ) as _i58.Stream<_i60.PrinterConfig>);
 
   @override
-  _i57.Future<bool> isPrinterProfileConfigured() => (super.noSuchMethod(
+  _i58.Future<bool> isPrinterProfileConfigured() => (super.noSuchMethod(
         Invocation.method(
           #isPrinterProfileConfigured,
           [],
         ),
-        returnValue: _i57.Future<bool>.value(false),
-        returnValueForMissingStub: _i57.Future<bool>.value(false),
-      ) as _i57.Future<bool>);
+        returnValue: _i58.Future<bool>.value(false),
+        returnValueForMissingStub: _i58.Future<bool>.value(false),
+      ) as _i58.Future<bool>);
 
   @override
-  _i57.Future<void> confirmPrinterProfile({
-    required _i59.PrinterDriverType? driverType,
+  _i58.Future<void> confirmPrinterProfile({
+    required _i60.PrinterDriverType? driverType,
     required int? paperWidthMm,
   }) =>
       (super.noSuchMethod(
@@ -2986,38 +3013,38 @@ class MockPrinterConfigService extends _i1.Mock
             #paperWidthMm: paperWidthMm,
           },
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<String?> getCajaLabel() => (super.noSuchMethod(
+  _i58.Future<String?> getCajaLabel() => (super.noSuchMethod(
         Invocation.method(
           #getCajaLabel,
           [],
         ),
-        returnValue: _i57.Future<String?>.value(),
-        returnValueForMissingStub: _i57.Future<String?>.value(),
-      ) as _i57.Future<String?>);
+        returnValue: _i58.Future<String?>.value(),
+        returnValueForMissingStub: _i58.Future<String?>.value(),
+      ) as _i58.Future<String?>);
 
   @override
-  _i57.Future<void> saveCajaLabel(String? label) => (super.noSuchMethod(
+  _i58.Future<void> saveCajaLabel(String? label) => (super.noSuchMethod(
         Invocation.method(
           #saveCajaLabel,
           [label],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<_i59.PrinterConfig> getPrinterConfig() => (super.noSuchMethod(
+  _i58.Future<_i60.PrinterConfig> getPrinterConfig() => (super.noSuchMethod(
         Invocation.method(
           #getPrinterConfig,
           [],
         ),
         returnValue:
-            _i57.Future<_i59.PrinterConfig>.value(_FakePrinterConfig_60(
+            _i58.Future<_i60.PrinterConfig>.value(_FakePrinterConfig_61(
           this,
           Invocation.method(
             #getPrinterConfig,
@@ -3025,46 +3052,46 @@ class MockPrinterConfigService extends _i1.Mock
           ),
         )),
         returnValueForMissingStub:
-            _i57.Future<_i59.PrinterConfig>.value(_FakePrinterConfig_60(
+            _i58.Future<_i60.PrinterConfig>.value(_FakePrinterConfig_61(
           this,
           Invocation.method(
             #getPrinterConfig,
             [],
           ),
         )),
-      ) as _i57.Future<_i59.PrinterConfig>);
+      ) as _i58.Future<_i60.PrinterConfig>);
 
   @override
-  _i57.Future<String?> getTaxRegime() => (super.noSuchMethod(
+  _i58.Future<String?> getTaxRegime() => (super.noSuchMethod(
         Invocation.method(
           #getTaxRegime,
           [],
         ),
-        returnValue: _i57.Future<String?>.value(),
-        returnValueForMissingStub: _i57.Future<String?>.value(),
-      ) as _i57.Future<String?>);
+        returnValue: _i58.Future<String?>.value(),
+        returnValueForMissingStub: _i58.Future<String?>.value(),
+      ) as _i58.Future<String?>);
 
   @override
-  _i57.Future<void> savePrinterConfig(_i59.PrinterConfig? config) =>
+  _i58.Future<void> savePrinterConfig(_i60.PrinterConfig? config) =>
       (super.noSuchMethod(
         Invocation.method(
           #savePrinterConfig,
           [config],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
-  _i57.Future<void> adoptCompanyLogoRaster(String? base64Raster) =>
+  _i58.Future<void> adoptCompanyLogoRaster(String? base64Raster) =>
       (super.noSuchMethod(
         Invocation.method(
           #adoptCompanyLogoRaster,
           [base64Raster],
         ),
-        returnValue: _i57.Future<void>.value(),
-        returnValueForMissingStub: _i57.Future<void>.value(),
-      ) as _i57.Future<void>);
+        returnValue: _i58.Future<void>.value(),
+        returnValueForMissingStub: _i58.Future<void>.value(),
+      ) as _i58.Future<void>);
 
   @override
   void dispose() => super.noSuchMethod(
