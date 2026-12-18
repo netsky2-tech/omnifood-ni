@@ -159,8 +159,11 @@ describe('vouchers engine T3: redeem / confirm / void (issue #924, real PostgreS
 
   const tenantAId = randomUUID();
   const tenantBId = randomUUID();
+  // Dedicated tenant for #1179/#1180 follow-up tests so tenantAId stays well
+  // below the 30-req/min per-tenant redeem throttler budget.
+  const tenantCId = randomUUID();
   // Dedicated tenant for the throttler budget: buckets are keyed per tenant,
-  // so exhausting D never interferes with A/B and vice versa.
+  // so exhausting D never interferes with A/B/C and vice versa.
   const tenantDId = randomUUID();
 
   let templateAId = '';
@@ -335,7 +338,7 @@ describe('vouchers engine T3: redeem / confirm / void (issue #924, real PostgreS
     await admin.initialize();
 
     await admin.query(
-      `INSERT INTO tenants (id, name, slug) VALUES ($1, $2, $3), ($4, $5, $6), ($7, $8, $9)`,
+      `INSERT INTO tenants (id, name, slug) VALUES ($1, $2, $3), ($4, $5, $6), ($7, $8, $9), ($10, $11, $12)`,
       [
         tenantAId,
         'Vouchers T3 Tenant A',
@@ -343,6 +346,9 @@ describe('vouchers engine T3: redeem / confirm / void (issue #924, real PostgreS
         tenantBId,
         'Vouchers T3 Tenant B',
         normalizeTenantSlug(`vouchers-t3-b-${fixture.schema}`),
+        tenantCId,
+        'Vouchers T3 Tenant C',
+        normalizeTenantSlug(`vouchers-t3-c-${fixture.schema}`),
         tenantDId,
         'Vouchers T3 Tenant D',
         normalizeTenantSlug(`vouchers-t3-d-${fixture.schema}`),
@@ -356,8 +362,9 @@ describe('vouchers engine T3: redeem / confirm / void (issue #924, real PostgreS
          (tenant_id, plan_code, status, starts_at, ends_at, add_ons, support_tier)
        VALUES ($1, 'PRO', 'active', now() - interval '1 day', NULL, '[]'::jsonb, 'standard'),
               ($2, 'PRO', 'active', now() - interval '1 day', NULL, '[]'::jsonb, 'standard'),
-              ($3, 'PRO', 'active', now() - interval '1 day', NULL, '[]'::jsonb, 'standard')`,
-      [tenantAId, tenantBId, tenantDId],
+              ($3, 'PRO', 'active', now() - interval '1 day', NULL, '[]'::jsonb, 'standard'),
+              ($4, 'PRO', 'active', now() - interval '1 day', NULL, '[]'::jsonb, 'standard')`,
+      [tenantAId, tenantBId, tenantCId, tenantDId],
     );
     // Tenant B template (foreign-tenant probe target); its id is never read
     // — B's probes target A's ids through HTTP.
@@ -783,6 +790,123 @@ describe('vouchers engine T3: redeem / confirm / void (issue #924, real PostgreS
       expect(String(again.body['message'])).toBe(VOUCHER_CODE_INVALID_MESSAGE);
       expect(await ledgerCount(id, 'RESERVED')).toBe(1);
     });
+
+    it('lazily expires a voucher with expires_at past while holding a LIVE RESERVED hold (#1179)', async () => {
+      const created = await createTemplate(tenantCId, {
+        name: 'Cupón T3 vencido con hold vivo',
+        value_type: VoucherValueType.FIXED_DISCOUNT,
+        value: 15,
+        validity_days: 5,
+      });
+      const { id, formatted } = await issueOne(
+        tenantCId,
+        created.body['id'] as string,
+      );
+      expect(
+        (
+          await redeem(tenantCId, {
+            code: formatted,
+            idempotency_key: 'exp-live-1',
+            terminal_id: 'POS-EXP-INIT',
+          })
+        ).status,
+      ).toBe(201);
+
+      // Force expires_at into the past while reserved_until is still live.
+      await admin.query(
+        `UPDATE vouchers SET expires_at = now() - interval '1 minute'
+          WHERE id = $1`,
+        [id],
+      );
+
+      const res = await redeem(tenantCId, {
+        code: formatted,
+        idempotency_key: 'exp-live-2',
+        terminal_id: 'POS-EXP-LIVE',
+      });
+      expect(res.status).toBe(400);
+      expect(String(res.body['message'])).toBe(VOUCHER_CODE_INVALID_MESSAGE);
+
+      const row = await voucherRow(id);
+      expect(row['status']).toBe('EXPIRED');
+      expect(row['reserved_at']).toBeNull();
+      expect(row['reserved_until']).toBeNull();
+      expect(await ledgerCount(id, 'EXPIRED')).toBe(1);
+
+      const ledger = await admin.query(
+        `SELECT actor_type, actor_id, terminal_id FROM voucher_transactions
+          WHERE voucher_id = $1 AND type = 'EXPIRED'`,
+        [id],
+      );
+      expect(ledger).toHaveLength(1);
+      expect(ledger[0]['actor_type']).toBe('USER');
+      expect(ledger[0]['actor_id']).toBe(ACTOR_SUB);
+      expect(ledger[0]['terminal_id']).toBe('POS-EXP-LIVE');
+
+      // Re-attempt after EXPIRED adds zero extra rows.
+      const retry = await redeem(tenantCId, {
+        code: formatted,
+        idempotency_key: 'exp-live-3',
+        terminal_id: 'POS-EXP-LIVE',
+      });
+      expect(retry.status).toBe(400);
+      expect(String(retry.body['message'])).toBe(VOUCHER_CODE_INVALID_MESSAGE);
+      expect(await ledgerCount(id, 'EXPIRED')).toBe(1);
+    });
+
+    it('lazily expires a voucher when BOTH reserved_until and expires_at have elapsed (#1179)', async () => {
+      const created = await createTemplate(tenantCId, {
+        name: 'Cupón T3 vencido con hold expirado',
+        value_type: VoucherValueType.FIXED_DISCOUNT,
+        value: 20,
+        validity_days: 5,
+      });
+      const { id, formatted } = await issueOne(
+        tenantCId,
+        created.body['id'] as string,
+      );
+      expect(
+        (
+          await redeem(tenantCId, {
+            code: formatted,
+            idempotency_key: 'exp-elapsed-1',
+            terminal_id: 'POS-EXP-INIT',
+          })
+        ).status,
+      ).toBe(201);
+
+      await admin.query(
+        `UPDATE vouchers
+            SET reserved_until = now() - interval '1 minute',
+                expires_at = now() - interval '1 minute'
+          WHERE id = $1`,
+        [id],
+      );
+
+      const res = await redeem(tenantCId, {
+        code: formatted,
+        idempotency_key: 'exp-elapsed-2',
+        terminal_id: 'POS-EXP-ELAPSED',
+      });
+      expect(res.status).toBe(400);
+      expect(String(res.body['message'])).toBe(VOUCHER_CODE_INVALID_MESSAGE);
+
+      const row = await voucherRow(id);
+      expect(row['status']).toBe('EXPIRED');
+      expect(row['reserved_at']).toBeNull();
+      expect(row['reserved_until']).toBeNull();
+      expect(await ledgerCount(id, 'EXPIRED')).toBe(1);
+
+      const ledger = await admin.query(
+        `SELECT actor_type, actor_id, terminal_id FROM voucher_transactions
+          WHERE voucher_id = $1 AND type = 'EXPIRED'`,
+        [id],
+      );
+      expect(ledger).toHaveLength(1);
+      expect(ledger[0]['actor_type']).toBe('USER');
+      expect(ledger[0]['actor_id']).toBe(ACTOR_SUB);
+      expect(ledger[0]['terminal_id']).toBe('POS-EXP-ELAPSED');
+    });
   });
 
   // ------------------------------------------------------------------
@@ -917,9 +1041,9 @@ describe('vouchers engine T3: redeem / confirm / void (issue #924, real PostgreS
       expect(await ledgerCount(id, 'REDEEMED')).toBe(1);
     });
 
-    it('rejects a confirm on an elapsed hold (reserved_until < now) without transitioning', async () => {
+    it('rejects a confirm on an elapsed hold outside the 24h late-confirm grace window without transitioning (#1180)', async () => {
       const created = await createTemplate(tenantAId, {
-        name: 'Cupón T3 confirm tarde',
+        name: 'Cupón T3 confirm tarde fuera de gracia',
         value_type: VoucherValueType.FIXED_DISCOUNT,
         value: 14,
         validity_days: 5,
@@ -932,12 +1056,12 @@ describe('vouchers engine T3: redeem / confirm / void (issue #924, real PostgreS
         (
           await redeem(tenantAId, {
             code: formatted,
-            idempotency_key: 'late-1',
+            idempotency_key: 'late-outside-grace-1',
           })
         ).status,
       ).toBe(201);
       await admin.query(
-        `UPDATE vouchers SET reserved_until = now() - interval '1 minute'
+        `UPDATE vouchers SET reserved_until = now() - interval '25 hours'
           WHERE id = $1`,
         [id],
       );
@@ -947,12 +1071,221 @@ describe('vouchers engine T3: redeem / confirm / void (issue #924, real PostgreS
         invoice_id: randomUUID(),
       });
       expect(res.status).toBe(400);
-      // Not transitioned: still RESERVED on disk (lazily reverted at the
-      // next redeem), and no REDEEMED ledger row appeared.
       const row = await voucherRow(id);
       expect(row['status']).toBe('RESERVED');
       expect(row['redeemed_invoice_id']).toBeNull();
       expect(await ledgerCount(id, 'REDEEMED')).toBe(0);
+    });
+
+    it('accepts a late confirm on an elapsed RESERVED hold within the 24h grace window and prevents reuse (#1180)', async () => {
+      const created = await createTemplate(tenantCId, {
+        name: 'Cupón T3 late confirm RESERVED',
+        value_type: VoucherValueType.FIXED_DISCOUNT,
+        value: 25,
+        validity_days: 5,
+      });
+      const { id, formatted } = await issueOne(
+        tenantCId,
+        created.body['id'] as string,
+      );
+      const redeemed = await redeem(tenantCId, {
+        code: formatted,
+        idempotency_key: 'late-grace-reserved-1',
+        terminal_id: 'POS-LATE-01',
+      });
+      expect(redeemed.status).toBe(201);
+      const redemptionId = redeemed.body['redemption_id'] as string;
+      expect(redemptionId).toBeTruthy();
+
+      // Hold expired 10 minutes ago (within 24h grace window).
+      await admin.query(
+        `UPDATE vouchers SET reserved_until = now() - interval '10 minutes'
+          WHERE id = $1`,
+        [id],
+      );
+
+      const invoiceId = randomUUID();
+      const confirmed = await confirmV(tenantCId, {
+        voucher_id: id,
+        invoice_id: invoiceId,
+        terminal_id: 'POS-LATE-01',
+        redemption_id: redemptionId,
+      });
+      expect(confirmed.status).toBe(201);
+      expect(confirmed.body['status']).toBe('REDEEMED');
+      expect(confirmed.body['redeemed_invoice_id']).toBe(invoiceId);
+
+      const row = await voucherRow(id);
+      expect(row['status']).toBe('REDEEMED');
+      expect(row['redeemed_invoice_id']).toBe(invoiceId);
+
+      const ledger = await admin.query(
+        `SELECT actor_id, invoice_id, terminal_id, metadata FROM voucher_transactions
+          WHERE voucher_id = $1 AND type = 'REDEEMED'`,
+        [id],
+      );
+      expect(ledger).toHaveLength(1);
+      expect(ledger[0]['actor_id']).toBe(ACTOR_SUB);
+      expect(ledger[0]['invoice_id']).toBe(invoiceId);
+      expect(ledger[0]['terminal_id']).toBe('POS-LATE-01');
+      expect(ledger[0]['metadata'] as Record<string, unknown>).toMatchObject({
+        late_confirm: true,
+        previous_hold_expired: true,
+      });
+
+      // Voucher cannot be redeemed again.
+      const reRedeem = await redeem(tenantCId, {
+        code: formatted,
+        idempotency_key: 'late-grace-reuse',
+      });
+      expect(reRedeem.status).toBe(400);
+      expect(String(reRedeem.body['message'])).toBe(
+        VOUCHER_CODE_INVALID_MESSAGE,
+      );
+
+      // Idempotent replay for the SAME invoice_id.
+      const replay = await confirmV(tenantCId, {
+        voucher_id: id,
+        invoice_id: invoiceId,
+        redemption_id: redemptionId,
+      });
+      expect(replay.status).toBe(201);
+      expect(await ledgerCount(id, 'REDEEMED')).toBe(1);
+
+      // Conflict for a DIFFERENT invoice_id.
+      const otherInvoice = await confirmV(tenantCId, {
+        voucher_id: id,
+        invoice_id: randomUUID(),
+      });
+      expect(otherInvoice.status).toBe(400);
+    });
+
+    it('accepts a late confirm from ACTIVE when a prior elapsed hold was reverted and not re-reserved (#1180)', async () => {
+      const created = await createTemplate(tenantCId, {
+        name: 'Cupón T3 late confirm ACTIVE',
+        value_type: VoucherValueType.FIXED_DISCOUNT,
+        value: 30,
+        validity_days: 5,
+      });
+      const { id, formatted } = await issueOne(
+        tenantCId,
+        created.body['id'] as string,
+      );
+      const redeemed = await redeem(tenantCId, {
+        code: formatted,
+        idempotency_key: 'late-grace-active-1',
+      });
+      expect(redeemed.status).toBe(201);
+      const redemptionId = redeemed.body['redemption_id'] as string;
+
+      // Simulate hold reverted back to ACTIVE without re-reservation.
+      await admin.query(
+        `UPDATE vouchers
+            SET status = 'ACTIVE', reserved_at = NULL, reserved_until = NULL
+          WHERE id = $1`,
+        [id],
+      );
+
+      const invoiceId = randomUUID();
+      const confirmed = await confirmV(tenantCId, {
+        voucher_id: id,
+        invoice_id: invoiceId,
+        terminal_id: 'POS-LATE-02',
+        redemption_id: redemptionId,
+      });
+      expect(confirmed.status).toBe(201);
+      expect(confirmed.body['status']).toBe('REDEEMED');
+
+      const ledger = await admin.query(
+        `SELECT actor_id, invoice_id, metadata FROM voucher_transactions
+          WHERE voucher_id = $1 AND type = 'REDEEMED'`,
+        [id],
+      );
+      expect(ledger).toHaveLength(1);
+      expect(ledger[0]['actor_id']).toBe(ACTOR_SUB);
+      expect(ledger[0]['invoice_id']).toBe(invoiceId);
+      expect(ledger[0]['metadata'] as Record<string, unknown>).toMatchObject({
+        late_confirm: true,
+        previous_hold_expired: true,
+      });
+    });
+
+    it('rejects confirm on a never-reserved ACTIVE voucher (#1180)', async () => {
+      const created = await createTemplate(tenantCId, {
+        name: 'Cupón T3 ACTIVE sin reserva',
+        value_type: VoucherValueType.FIXED_DISCOUNT,
+        value: 10,
+        validity_days: 5,
+      });
+      const { id } = await issueOne(tenantCId, created.body['id'] as string);
+
+      const res = await confirmV(tenantCId, {
+        voucher_id: id,
+        invoice_id: randomUUID(),
+      });
+      expect(res.status).toBe(400);
+      expect((await voucherRow(id))['status']).toBe('ACTIVE');
+      expect(await ledgerCount(id, 'REDEEMED')).toBe(0);
+    });
+
+    it('rejects a stale late confirm when another cashier holds a live reservation (no hold stealing, #1180)', async () => {
+      const created = await createTemplate(tenantCId, {
+        name: 'Cupón T3 conflicto reserva viva',
+        value_type: VoucherValueType.FIXED_DISCOUNT,
+        value: 40,
+        validity_days: 5,
+      });
+      const { id, formatted } = await issueOne(
+        tenantCId,
+        created.body['id'] as string,
+      );
+
+      // Cashier A redeems, then goes offline and hold expires.
+      const resA = await redeem(tenantCId, {
+        code: formatted,
+        idempotency_key: 'conflict-a',
+        terminal_id: 'POS-A',
+      });
+      expect(resA.status).toBe(201);
+      const redemptionA = resA.body['redemption_id'] as string;
+
+      await admin.query(
+        `UPDATE vouchers SET reserved_until = now() - interval '10 minutes'
+          WHERE id = $1`,
+        [id],
+      );
+
+      // Cashier B re-reserves the voucher (live hold).
+      const resB = await redeem(tenantCId, {
+        code: formatted,
+        idempotency_key: 'conflict-b',
+        terminal_id: 'POS-B',
+      });
+      expect(resB.status).toBe(201);
+      const redemptionB = resB.body['redemption_id'] as string;
+      expect(redemptionB).not.toBe(redemptionA);
+
+      // Cashier A's stale confirm arrives late with redemptionA: MUST fail
+      // without stealing Cashier B's live hold.
+      const confirmA = await confirmV(tenantCId, {
+        voucher_id: id,
+        invoice_id: randomUUID(),
+        terminal_id: 'POS-A',
+        redemption_id: redemptionA,
+      });
+      expect(confirmA.status).toBe(400);
+      expect((await voucherRow(id))['status']).toBe('RESERVED');
+      expect(await ledgerCount(id, 'REDEEMED')).toBe(0);
+
+      // Cashier B can still confirm normally with redemptionB.
+      const confirmB = await confirmV(tenantCId, {
+        voucher_id: id,
+        invoice_id: randomUUID(),
+        terminal_id: 'POS-B',
+        redemption_id: redemptionB,
+      });
+      expect(confirmB.status).toBe(201);
+      expect((await voucherRow(id))['status']).toBe('REDEEMED');
     });
 
     it('rejects a confirm on a voucher that is not RESERVED (VOID / EXPIRED / unknown id)', async () => {

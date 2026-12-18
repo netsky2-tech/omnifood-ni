@@ -36,6 +36,13 @@ export class RedeemVoucherDto {
   @IsString()
   @MaxLength(100)
   terminal_id?: string;
+
+  // Optional id of the RESERVED ledger row (D5/D14). When provided, confirm
+  // refuses to steal another cashier's live hold and validates that a late
+  // confirm from ACTIVE belongs to this reservation.
+  @IsOptional()
+  @IsUUID()
+  redemption_id?: string;
 }
 
 /**
@@ -56,6 +63,13 @@ export class ConfirmVoucherDto {
   @IsString()
   @MaxLength(100)
   terminal_id?: string;
+
+  // Optional id of the RESERVED ledger row (D5/D14). When provided, confirm
+  // refuses to steal another cashier's live hold and validates that a late
+  // confirm from ACTIVE belongs to this reservation.
+  @IsOptional()
+  @IsUUID()
+  redemption_id?: string;
 }
 
 /** Request body of POST /vouchers/void/:id (issue #924, T3/S25). */
