@@ -8,6 +8,21 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { runInTenantTransaction } from '../../../core/database/tenant-transaction';
 import { Promotion, PromotionType } from '../entities/promotion.entity';
+import { PromotionCodeValidation } from '../entities/promotion-code-validation.entity';
+import {
+  buildPromotionActiveWindowStartSql,
+  buildPromotionWindowRedemptionCountSql,
+  evaluatePromotionCustomerRestriction,
+  evaluatePromotionTemporalValidity,
+  normalizePromotionCode,
+  type PromotionValidationReasonCode,
+  resolvePromotionUsageStatus,
+} from '../helpers/promotion-eligibility.helper';
+import {
+  type ValidatedPromotionSnapshotDto,
+  type ValidatePromotionCodeDto,
+  type ValidatePromotionCodeResponseDto,
+} from '../dto/validate-promotion-code.dto';
 import { AuditLog } from '../../identity/entities/audit-log.entity';
 import { CatalogValue } from '../../catalog/entities/catalog-value.entity';
 import { CATALOG_TYPE } from '../../catalog/catalog-type';
@@ -115,6 +130,148 @@ export class PromotionsService {
     return runInTenantTransaction(this.dataSource, tenantId, (manager) =>
       this.findPromotionById(manager, tenantId, id),
     );
+  }
+
+  /**
+   * Issue #948 (D1–D8): real-time online validation of a promotion/convenio
+   * code presented at POS checkout.
+   *
+   * Reads current DB state inside a tenant-bound transaction (no cache so
+   * `DELETE /promotions/:id` revokes immediately), evaluates existence,
+   * active flag, temporal validity, customer restriction, and quota using the
+   * shared eligibility helper, and appends one audit row to
+   * `promotion_code_validations` in the same transaction.
+   */
+  async validateCode(
+    tenantId: string,
+    dto: ValidatePromotionCodeDto,
+    actorUserId?: string,
+  ): Promise<ValidatePromotionCodeResponseDto> {
+    if (!actorUserId?.trim()) {
+      throw new UnauthorizedException(
+        'Actor user id is required to validate a promotion code',
+      );
+    }
+    const normalizedCode = normalizePromotionCode(dto.code);
+    if (!normalizedCode) {
+      throw new BadRequestException('code must not be empty');
+    }
+
+    return runInTenantTransaction(
+      this.dataSource,
+      tenantId,
+      async (manager) => {
+        const promotion = await manager
+          .createQueryBuilder(Promotion, 'p')
+          .where('p.tenant_id = :tenantId', { tenantId })
+          .andWhere('UPPER(TRIM(p.code)) = :code', { code: normalizedCode })
+          .getOne();
+
+        let reasonCode: PromotionValidationReasonCode | null = null;
+        let snapshot: ValidatedPromotionSnapshotDto | null = null;
+
+        if (!promotion) {
+          reasonCode = 'PROMOTION_NOT_FOUND';
+        } else {
+          const usageStatus = await resolvePromotionUsageStatus(
+            manager,
+            tenantId,
+            promotion,
+          );
+          if (!promotion.is_active) {
+            reasonCode = 'PROMOTION_INACTIVE';
+          } else {
+            reasonCode =
+              evaluatePromotionTemporalValidity(promotion) ??
+              evaluatePromotionCustomerRestriction(promotion, dto.customerId) ??
+              (usageStatus.isQuotaReached ? 'USAGE_LIMIT_REACHED' : null);
+          }
+          snapshot = this.toValidationSnapshot(
+            promotion,
+            usageStatus.effectiveUsedCount,
+          );
+        }
+
+        const auditRepo = manager.getRepository(PromotionCodeValidation);
+        await auditRepo.save(
+          auditRepo.create({
+            tenant_id: tenantId,
+            code: normalizedCode,
+            customer_id: dto.customerId ?? null,
+            outcome: reasonCode === null ? 'valid' : 'rejected',
+            reason_code: reasonCode,
+            actor_user_id: actorUserId,
+          }),
+        );
+
+        return {
+          valid: reasonCode === null,
+          reasonCode,
+          promotion: snapshot,
+        };
+      },
+    );
+  }
+
+  private toValidationSnapshot(
+    promotion: Promotion,
+    effectiveUsedCount: number,
+  ): ValidatedPromotionSnapshotDto {
+    let discountType: ValidatedPromotionSnapshotDto['discountType'];
+    switch (promotion.type) {
+      case PromotionType.FIXED_DISCOUNT:
+        discountType = 'fixed';
+        break;
+      case PromotionType.BUY_X_GET_Y_FREE:
+        discountType = 'buyXGetYFree';
+        break;
+      case PromotionType.COMBO_PACKAGE:
+        discountType = 'combo';
+        break;
+      case PromotionType.PERCENTAGE_DISCOUNT:
+      case PromotionType.CONVENIO:
+      default:
+        discountType = 'percentage';
+        break;
+    }
+
+    return {
+      id: promotion.id,
+      code: promotion.code ?? null,
+      name: promotion.name,
+      type: promotion.type,
+      restrictionType: promotion.restriction_type ?? null,
+      targetCustomerId: promotion.target_customer_id ?? null,
+      targetProductId: promotion.target_product_id ?? null,
+      targetCategoryId: promotion.target_category_id ?? null,
+      discountType,
+      discountValue: Number(promotion.discount_value ?? 0),
+      minPurchase: Number(promotion.min_order_amount ?? 0),
+      buyQuantity: Number(promotion.buy_quantity ?? 0),
+      getQuantity: Number(promotion.get_quantity ?? 0),
+      priority: Number(promotion.priority ?? 0),
+      isStackable: promotion.is_stackable === true,
+      daysOfWeek: promotion.days_of_week ?? null,
+      startTime: promotion.start_time ?? null,
+      endTime: promotion.end_time ?? null,
+      startDate:
+        promotion.start_date !== null && promotion.start_date !== undefined
+          ? Number(promotion.start_date)
+          : null,
+      endDate:
+        promotion.end_date !== null && promotion.end_date !== undefined
+          ? Number(promotion.end_date)
+          : null,
+      isActive: promotion.is_active === true,
+      maxUses:
+        promotion.max_uses !== null && promotion.max_uses !== undefined
+          ? Number(promotion.max_uses)
+          : null,
+      maxUsesPeriod: promotion.max_uses_period ?? null,
+      maxUsesWindowStartedAt:
+        promotion.max_uses_window_started_at?.toISOString() ?? null,
+      usedCount: effectiveUsedCount,
+    };
   }
 
   async create(tenantId: string, dto: CreatePromotionDto): Promise<Promotion> {
@@ -321,24 +478,22 @@ export class PromotionsService {
         let window: PromotionUsageWindowDto | null = null;
         let currentWindowRedemptions: number | null = null;
         if (promotion.max_uses_period) {
+          const windowStartSql = buildPromotionActiveWindowStartSql(
+            '$3::text',
+            '$4::timestamptz',
+          );
+          const countSql = buildPromotionWindowRedemptionCountSql(
+            '$1',
+            '$2',
+            '$3::text',
+            '$4::timestamptz',
+          );
           const windowResult: unknown = await manager.query(
             `WITH w AS (
-               SELECT GREATEST(
-                        (date_trunc($3::text,
-                            now() AT TIME ZONE 'America/Managua')
-                           AT TIME ZONE 'America/Managua'),
-                        COALESCE($4::timestamptz, '-infinity'::timestamptz)
-                      ) AS started_at
+               SELECT ${windowStartSql} AS started_at
              )
              SELECT w.started_at,
-                    (SELECT count(*) FROM promotion_redemptions r
-                       JOIN invoices i
-                         ON i.id = r.invoice_id
-                        AND i.tenant_id = r.tenant_id
-                      WHERE r.tenant_id = $1
-                        AND r.promotion_id = $2
-                        AND i.is_canceled = false
-                        AND r.created_at >= w.started_at) AS count
+                    ${countSql} AS count
                FROM w`,
             [
               tenantId,

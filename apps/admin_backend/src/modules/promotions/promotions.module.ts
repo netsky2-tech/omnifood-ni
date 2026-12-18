@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Promotion } from './entities/promotion.entity';
+import { PromotionCodeValidation } from './entities/promotion-code-validation.entity';
 import { PromotionsService } from './services/promotions.service';
 import { PromotionsController } from './controllers/promotions.controller';
 import { IdentityModule } from '../identity/identity.module';
@@ -11,7 +12,7 @@ import { EntitlementsModule } from '../entitlements/entitlements.module';
   // CapabilitiesGuard on PromotionsController and the service-level
   // promotions.convenio check.
   imports: [
-    TypeOrmModule.forFeature([Promotion]),
+    TypeOrmModule.forFeature([Promotion, PromotionCodeValidation]),
     IdentityModule,
     EntitlementsModule,
   ],
