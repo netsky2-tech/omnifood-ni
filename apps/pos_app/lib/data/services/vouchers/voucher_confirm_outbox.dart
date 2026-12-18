@@ -88,6 +88,11 @@ class VoucherConfirmOutbox implements VoucherConfirmQueue {
     await _drainSafely('after commit');
   }
 
+  Future<List<VoucherConfirmOutboxEntity>> getRejectedConfirms() =>
+      _dao.getRejectedConfirms();
+
+  Future<int> countRejected() async => (await _dao.countRejected()) ?? 0;
+
   /// Sends every pending confirm. Failures are logged and retried later;
   /// this NEVER throws — the outbox is a background reliability surface,
   /// never a blocker of the sale path (offline-first).
@@ -98,6 +103,7 @@ class VoucherConfirmOutbox implements VoucherConfirmQueue {
         voucherId: row.voucherId,
         invoiceId: row.invoiceId,
         terminalId: row.terminalId,
+        redemptionId: row.voucherRedemptionId,
       );
       switch (outcome) {
         case VoucherRedemptionAccepted():
@@ -106,17 +112,20 @@ class VoucherConfirmOutbox implements VoucherConfirmQueue {
         case VoucherRedemptionRejected(
           :final message,
         ):
-          // Terminal: the hold elapsed/was consumed. The sale already
-          // committed; the backend ledger governs the truth. Disposition.
-          await _dao.deleteById(row.id);
+          // Terminal conflict / outside grace window (#1180, D14): keep the
+          // row with sync_status='rejected' for operator reconciliation
+          // instead of silently deleting it, and stop retrying.
+          await _dao.markRejected(row.id);
           developer.log(
             '[VOUCHER_OUTBOX] confirm rejected for invoice '
-            '${row.invoiceId}: $message',
+            '${row.invoiceId} (voucher ${row.voucherId}): $message',
             name: 'VoucherConfirmOutbox',
+            level: 900,
           );
           break;
         case VoucherRedemptionOffline():
           // Stays pending; the next drain trigger retries it.
+          await _dao.incrementAttempts(row.id);
           break;
       }
     }

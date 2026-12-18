@@ -141,6 +141,7 @@ class FakeVoucherPort implements VoucherRedemptionPort {
     required String voucherId,
     required String invoiceId,
     String? terminalId,
+    String? redemptionId,
   }) async {
     confirmCalls++;
     final outcome = confirmOutcome;

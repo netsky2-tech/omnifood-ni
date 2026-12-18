@@ -7657,6 +7657,43 @@ class _$VoucherConfirmOutboxDao extends VoucherConfirmOutboxDao {
   }
 
   @override
+  Future<void> markRejected(String id) async {
+    await _queryAdapter.queryNoReturn(
+        'UPDATE voucher_confirm_outbox SET sync_status = \'rejected\', attempts = attempts + 1 WHERE id = ?1',
+        arguments: [id]);
+  }
+
+  @override
+  Future<void> incrementAttempts(String id) async {
+    await _queryAdapter.queryNoReturn(
+        'UPDATE voucher_confirm_outbox SET attempts = attempts + 1 WHERE id = ?1',
+        arguments: [id]);
+  }
+
+  @override
+  Future<List<VoucherConfirmOutboxEntity>> getRejectedConfirms() async {
+    return _queryAdapter.queryList(
+        'SELECT * FROM voucher_confirm_outbox WHERE sync_status = \'rejected\' ORDER BY created_at DESC',
+        mapper: (Map<String, Object?> row) => VoucherConfirmOutboxEntity(
+            id: row['id'] as String,
+            voucherId: row['voucher_id'] as String,
+            voucherCode: row['voucher_code'] as String?,
+            voucherRedemptionId: row['voucher_redemption_id'] as String?,
+            invoiceId: row['invoice_id'] as String,
+            terminalId: row['terminal_id'] as String?,
+            createdAt: row['created_at'] as int,
+            syncStatus: row['sync_status'] as String,
+            attempts: row['attempts'] as int));
+  }
+
+  @override
+  Future<int?> countRejected() async {
+    return _queryAdapter.query(
+        'SELECT COUNT(*) FROM voucher_confirm_outbox WHERE sync_status = \'rejected\'',
+        mapper: (Map<String, Object?> row) => row.values.first as int);
+  }
+
+  @override
   Future<int?> countPending() async {
     return _queryAdapter.query(
         'SELECT COUNT(*) FROM voucher_confirm_outbox WHERE sync_status = \'pending\'',

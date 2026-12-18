@@ -15,6 +15,7 @@ class ScriptedPort implements VoucherRedemptionPort {
   final List<VoucherRedemptionOutcome> confirmOutcomes;
   int confirmCalls = 0;
   final List<String> confirmedInvoices = [];
+  final List<String?> confirmedRedemptionIds = [];
 
   @override
   Future<VoucherRedemptionOutcome> redeem(
@@ -30,9 +31,11 @@ class ScriptedPort implements VoucherRedemptionPort {
     required String voucherId,
     required String invoiceId,
     String? terminalId,
+    String? redemptionId,
   }) async {
     confirmCalls++;
     confirmedInvoices.add(invoiceId);
+    confirmedRedemptionIds.add(redemptionId);
     if (confirmCalls > confirmOutcomes.length) {
       throw StateError('ScriptedPort ran out of confirm outcomes');
     }
@@ -99,21 +102,24 @@ void main() {
     var pending = await database.voucherConfirmOutboxDao.getPendingConfirms();
     expect(pending, hasLength(1),
         reason: 'OFFLINE leaves the confirm queued for the retry');
+    expect(pending.first.attempts, 1,
+        reason: 'an offline attempt increments the retry counter');
 
     await outbox.drainPending();
     expect(port.confirmCalls, 2);
     expect(port.confirmedInvoices, ['inv-924', 'inv-924']);
+    expect(port.confirmedRedemptionIds, ['r-1', 'r-1']);
     pending = await database.voucherConfirmOutboxDao.getPendingConfirms();
     expect(pending, isEmpty,
         reason: 'an accepted confirm dispositions the row');
   });
 
   test(
-      'a terminal rejection (hold elapsed) dispositions the row — the committed sale is untouched',
+      'a terminal rejection marks the outbox row rejected (not silently deleted) and stops retrying (#1180)',
       () async {
     final port = ScriptedPort([
       const VoucherRedemptionRejected(
-        'La reserva del vale ya no está activa. Vuelve a canjear el código.',
+        'El vale tiene una reserva activa de otra operación',
       ),
     ]);
     final outbox = buildOutbox(port);
@@ -121,11 +127,27 @@ void main() {
     await outbox.enqueueAndSend(
       voucherId: 'voucher-1',
       invoiceId: 'inv-924',
+      voucherCode: 'ABCD-EFGH-JK',
+      redemptionId: 'r-stale',
     );
 
     expect(port.confirmCalls, 1);
     expect(await database.voucherConfirmOutboxDao.getPendingConfirms(),
         isEmpty);
+    final rejected = await outbox.getRejectedConfirms();
+    expect(rejected, hasLength(1));
+    expect(rejected.first.invoiceId, 'inv-924');
+    expect(rejected.first.syncStatus, 'rejected');
+    expect(rejected.first.attempts, 1);
+    expect(await outbox.countRejected(), 1);
+
+    final row = await database.voucherConfirmOutboxDao.getByInvoiceId('inv-924');
+    expect(row, isNotNull);
+    expect(row!.syncStatus, 'rejected');
+
+    // Subsequent drain does not retry a rejected row.
+    await outbox.drainPending();
+    expect(port.confirmCalls, 1);
   });
 
   test('a retried commit can never queue the same invoice twice', () async {
