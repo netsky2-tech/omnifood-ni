@@ -28,6 +28,8 @@ const PUBLISHED_PAGES = [
   "11-sin-internet.html",
   "12-restaurantes.html",
   "13-food-parks.html",
+  "16-pulperias-tiendas.html",
+  "17-cierre-de-caja.html",
 ];
 
 function rasterDimensions(file) {

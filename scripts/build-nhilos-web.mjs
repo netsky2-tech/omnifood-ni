@@ -60,6 +60,18 @@ const PAGES = [
     url: "/software-pos/food-parks/",
     title: "Software para food park: tu puesto, tu sistema | NHILOS POS",
   },
+  {
+    source: "16-pulperias-tiendas.html",
+    out: "software-pos/pulperias-y-tiendas/index.html",
+    url: "/software-pos/pulperias-y-tiendas/",
+    title: "POS para pulperías y tiendas en Nicaragua | NHILOS POS",
+  },
+  {
+    source: "17-cierre-de-caja.html",
+    out: "software-pos/cierre-de-caja/index.html",
+    url: "/software-pos/cierre-de-caja/",
+    title: "Sistema de cierre de caja y arqueo ciego | NHILOS POS",
+  },
 ];
 const LEGAL_PAGES = [
   {

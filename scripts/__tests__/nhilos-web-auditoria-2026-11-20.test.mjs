@@ -94,7 +94,7 @@ test("fix1: visible text and JSON-LD stay in sync: no potentialAction outside th
 // lift, sin cursor pointer, sin chevron en las tarjetas de texto.
 // ---------------------------------------------------------------------------
 
-test("fix2: cafeterias and tienda cards become text blocks (no links, no lift affordance)", () => {
+test("fix2: cafeterias stays text block while tiendas links to /software-pos/pulperias-y-tiendas/", () => {
   const src = page("05-home-geo.html");
   const region = src.split('id="segmentos"')[1].split("</section>")[0];
   assert.ok(region.includes("Cafeterías") && region.includes("Tiendas y mostrador"), "segment grid drifted");
@@ -102,11 +102,6 @@ test("fix2: cafeterias and tienda cards become text blocks (no links, no lift af
     region.includes("software POS para cafetería"),
     false,
     "the cafeterías card must not link (or invent) a destination",
-  );
-  assert.equal(
-    region.includes('punto de venta para tienda</a>'),
-    false,
-    "the tiendas card must not link (or invent) a destination",
   );
   // Cards with a published daughter keep their brief anchors, and they are the
   // only ones lifting, via an explicit modifier class.
@@ -118,13 +113,17 @@ test("fix2: cafeterias and tienda cards become text blocks (no links, no lift af
     region.includes('href="/software-pos/restaurantes/">sistema POS para restaurante<'),
     "restaurantes card lost its brief anchor",
   );
+  assert.ok(
+    region.includes('href="/software-pos/pulperias-y-tiendas/">POS para pulperías y tiendas<'),
+    "tiendas card lost its pulperias-y-tiendas anchor",
+  );
   assert.equal(
     (region.match(/class="seg-card seg-card--link"/g) || []).length,
-    2,
-    "exactly the two linked cards must carry the seg-card--link modifier",
+    3,
+    "exactly the three linked cards must carry the seg-card--link modifier",
   );
-  // The text blocks must not read as controls: their block contains no <a> at all.
-  const cafeCard = region.split("Cafeterías")[1];
+  // The cafeterías text block must not read as a control: its block contains no <a> at all.
+  const cafeCard = region.split("Cafeterías")[1].split("Tiendas y mostrador")[0];
   assert.ok(cafeCard && !/<a\s/.test(cafeCard), "the cafeterías text block still contains a link");
 });
 

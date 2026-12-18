@@ -27,6 +27,8 @@ const CAPTURE_PAGES = [
   "09-inventario.html",
   "11-sin-internet.html",
   "13-food-parks.html",
+  "16-pulperias-tiendas.html",
+  "17-cierre-de-caja.html",
 ];
 
 const pageSrc = (name) => fs.readFileSync(path.join(DESIGN, name), "utf8");
