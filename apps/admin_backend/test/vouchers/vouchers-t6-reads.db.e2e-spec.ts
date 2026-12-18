@@ -151,7 +151,6 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
   let activeVoucherId = '';
   // Batch2 (2 vouchers, no prefix): one lazily EXPIRED via redeem.
   let expiredVoucherId = '';
-  let activeNoPrefixVoucherId = '';
   // Tenant B's own voucher (its ledger read must work through its binding).
   let tenantBVoucherId = '';
 
@@ -381,7 +380,6 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
     });
     batch2Id = batch2.batch_id;
     expiredVoucherId = batch2.vouchers[0].id;
-    activeNoPrefixVoucherId = batch2.vouchers[1].id;
 
     // Batch 3 (prefix 'EVE', same template as batch 1): 2 ACTIVE vouchers.
     const batch3 = await issue(tenantAId, {
@@ -471,15 +469,16 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
         value: 5,
         validity_days: 5,
       });
+      const createdId = created['id'] as string;
       const removed = await auth(tenantAId).delete(
-        `/vouchers/templates/${created['id']}`,
+        `/vouchers/templates/${createdId}`,
       );
       expect(removed.status).toBe(200);
 
       const res = await auth(tenantAId).get('/vouchers/templates');
       expect(res.status).toBe(200);
       const rows = res.body as Array<Record<string, unknown>>;
-      expect(rows[0]['id']).toBe(created['id']); // newest first
+      expect(rows[0]['id']).toBe(createdId); // newest first
       expect(rows[0]['is_active']).toBe(false);
       expect(rows).toHaveLength(3);
     });
