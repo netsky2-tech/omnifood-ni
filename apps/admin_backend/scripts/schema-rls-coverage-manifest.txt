@@ -138,6 +138,8 @@ legacy_import_integrity_reports|direct:SIUD
 promotions|direct:SIUD
 # #1136: per-invoice redemption ledger — append-only (SELECT/INSERT only, no U/D policy).
 promotion_redemptions|direct:SI
+# #948: online promotion/convenio code validation audit — append-only (SELECT/INSERT only).
+promotion_code_validations|direct:SI
 tenant_capability_event|direct:SIUD
 # ENT-01 (#984): plan/override change audit trail — append-only, no U/D policy.
 tenant_entitlement_change_history|direct:SI

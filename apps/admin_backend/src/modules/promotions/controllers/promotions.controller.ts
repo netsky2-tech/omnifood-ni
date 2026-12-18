@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -14,6 +16,10 @@ import {
 import { PromotionsService } from '../services/promotions.service';
 import { CreatePromotionDto } from '../dto/create-promotion.dto';
 import { UpdatePromotionDto } from '../dto/update-promotion.dto';
+import {
+  ValidatePromotionCodeDto,
+  ValidatePromotionCodeResponseDto,
+} from '../dto/validate-promotion-code.dto';
 import {
   PromotionUsageQueryDto,
   PromotionUsageReportDto,
@@ -74,6 +80,21 @@ export class PromotionsController {
       this.requireTenant(tenantId),
       id,
       query,
+    );
+  }
+
+  @Post('validate')
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.OWNER, UserRole.MANAGER, UserRole.CASHIER, UserRole.WAITER)
+  async validate(
+    @Body() dto: ValidatePromotionCodeDto,
+    @GetTenantId() tenantId?: string,
+    @CurrentUser('sub') actorUserId?: string,
+  ): Promise<ValidatePromotionCodeResponseDto> {
+    return this.promotionsService.validateCode(
+      this.requireTenant(tenantId),
+      dto,
+      actorUserId,
     );
   }
 

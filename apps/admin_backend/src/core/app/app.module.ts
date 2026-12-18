@@ -32,6 +32,7 @@ import { ChangeLog } from '../../modules/audit/entities/change-log.entity';
 import { PromotionsModule } from '../../modules/promotions/promotions.module';
 import { Promotion as CloudPromotion } from '../../modules/promotions/entities/promotion.entity';
 import { PromotionRedemption } from '../../modules/promotions/entities/promotion-redemption.entity';
+import { PromotionCodeValidation } from '../../modules/promotions/entities/promotion-code-validation.entity';
 import { VouchersModule } from '../../modules/vouchers/vouchers.module';
 import { VoucherTemplate } from '../../modules/vouchers/entities/voucher-template.entity';
 import { Voucher } from '../../modules/vouchers/entities/voucher.entity';
@@ -234,6 +235,7 @@ export const createTypeOrmOptions = (configService: ConfigService) => ({
     Customer,
     CloudPromotion,
     PromotionRedemption,
+    PromotionCodeValidation,
     VoucherTemplate,
     Voucher,
     VoucherTransaction,

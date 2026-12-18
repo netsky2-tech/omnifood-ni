@@ -33,6 +33,7 @@ import { InventorySyncReceipt } from '../../inventory/entities/inventory-sync-re
 import { InventorySyncOutbox } from '../../inventory/entities/inventory-sync-outbox.entity';
 import { SyncBatchRecordDto } from '../dto/sync-batch.dto';
 import { Promotion } from '../../promotions/entities/promotion.entity';
+import { buildPromotionWindowRedemptionCountSql } from '../../promotions/helpers/promotion-eligibility.helper';
 import { RecipeService } from '../../inventory/recipe.service';
 import {
   BomExplosionService,
@@ -1952,6 +1953,12 @@ export class InvoicesService {
     // here by the cap is still an ACCEPTED sale — no redemption row and no
     // counter move; the difference surfaces in the consumption report, not
     // as a sync failure.
+    const windowRedemptionCountSql = buildPromotionWindowRedemptionCountSql(
+      'p.tenant_id',
+      'p.id',
+      'p.max_uses_period',
+      'p.max_uses_window_started_at',
+    );
     const insertedRows: unknown = await manager.query(
       `INSERT INTO promotion_redemptions
          (tenant_id, promotion_id, invoice_id, source_device_id,
@@ -1965,21 +1972,7 @@ export class InvoicesService {
             OR (p.max_uses_period IS NULL AND p.used_count < p.max_uses)
             OR (
               p.max_uses_period IN ('day','month')
-              AND (
-                SELECT count(*) FROM promotion_redemptions r
-                  JOIN invoices i
-                    ON i.id = r.invoice_id
-                   AND i.tenant_id = r.tenant_id
-                 WHERE r.tenant_id = p.tenant_id
-                   AND r.promotion_id = p.id
-                   AND i.is_canceled = false
-                   AND r.created_at >= GREATEST(
-                         (date_trunc(p.max_uses_period,
-                            now() AT TIME ZONE 'America/Managua')
-                           AT TIME ZONE 'America/Managua'),
-                         COALESCE(p.max_uses_window_started_at,
-                            '-infinity'::timestamptz))
-              ) < p.max_uses
+              AND ${windowRedemptionCountSql} < p.max_uses
             )
           )
           AND EXISTS (
@@ -2025,21 +2018,7 @@ export class InvoicesService {
     await manager.query(
       `UPDATE promotions p
          SET used_count = CASE
-               WHEN p.max_uses_period IN ('day','month') THEN (
-                 SELECT count(*) FROM promotion_redemptions r
-                   JOIN invoices i
-                     ON i.id = r.invoice_id
-                    AND i.tenant_id = r.tenant_id
-                  WHERE r.tenant_id = p.tenant_id
-                    AND r.promotion_id = p.id
-                    AND i.is_canceled = false
-                    AND r.created_at >= GREATEST(
-                          (date_trunc(p.max_uses_period,
-                             now() AT TIME ZONE 'America/Managua')
-                            AT TIME ZONE 'America/Managua'),
-                          COALESCE(p.max_uses_window_started_at,
-                             '-infinity'::timestamptz))
-               )
+               WHEN p.max_uses_period IN ('day','month') THEN ${windowRedemptionCountSql}
                ELSE p.used_count + 1
              END
        WHERE p.tenant_id = $1
