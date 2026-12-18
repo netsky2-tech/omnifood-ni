@@ -51,6 +51,9 @@ import { MenuImportController } from './controllers/menu-import.controller';
 import { FiscalSetupService } from './services/fiscal-setup.service';
 import { FiscalConfigVersionService } from './services/fiscal-config-version.service';
 import { FiscalSetupController } from './controllers/fiscal-setup.controller';
+import { VatExonerationCampaignController } from './controllers/vat-exoneration-campaign.controller';
+import { VatExonerationCampaign } from './entities/vat-exoneration-campaign.entity';
+import { VatExonerationCampaignService } from './services/vat-exoneration-campaign.service';
 import { ImportStagingService } from './services/import-staging.service';
 import { ImportStagingController } from './controllers/import-staging.controller';
 import { OnboardingSessionService } from './services/onboarding-session.service';
@@ -143,6 +146,7 @@ export const getRequiredOnboardingJwtSecret = (
       ProductImportSession,
       LegacyImportIntegrityReport,
       FiscalConfigRevision,
+      VatExonerationCampaign,
       ActivationAttempt,
       ActivationCheckResult,
       ActivationFollowUp,
@@ -173,6 +177,7 @@ export const getRequiredOnboardingJwtSecret = (
     IndustryTemplateController,
     MenuImportController,
     FiscalSetupController,
+    VatExonerationCampaignController,
     ImportStagingController,
     OnboardingSessionController,
     OnboardingCatalogController,
@@ -197,6 +202,7 @@ export const getRequiredOnboardingJwtSecret = (
     CanonicalCsvParserService,
     MenuImportService,
     FiscalSetupService,
+    VatExonerationCampaignService,
     FiscalConfigVersionService,
     CompanyLogoService,
     ImportStagingService,
@@ -248,6 +254,7 @@ export const getRequiredOnboardingJwtSecret = (
     LegacyImportIntegrityReportService,
     CanonicalCsvParserService,
     FiscalSetupService,
+    VatExonerationCampaignService,
     FiscalConfigVersionService,
     ImportStagingService,
     OnboardingSessionService,

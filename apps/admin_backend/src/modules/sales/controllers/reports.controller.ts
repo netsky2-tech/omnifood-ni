@@ -17,6 +17,8 @@ import { UserRole } from '../../identity/entities/user.entity';
 import { SalesReportsService } from '../services/sales-reports.service';
 import { FiscalReportsService } from '../services/fiscal-reports.service';
 import { SalesExportService } from '../services/sales-export.service';
+import { VetExonerationReportService } from '../services/vet-exoneration-report.service';
+import { VetExonerationReportQueryDto } from '../dto/vet-exoneration-report.dto';
 import {
   CashierPerformanceItemDto,
   CashierPerformanceQueryDto,
@@ -97,6 +99,7 @@ export class ReportsController {
     private readonly salesReportsService: SalesReportsService,
     private readonly fiscalReportsService: FiscalReportsService,
     private readonly salesExportService: SalesExportService,
+    private readonly vetExonerationReportService: VetExonerationReportService,
   ) {}
 
   @Get('dashboard')
@@ -451,6 +454,26 @@ export class ReportsController {
       return result.data;
     }
     return toAttachment(result);
+  }
+
+  @Get('vet-exoneration')
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({
+    [TENANT_REPORT_THROTTLER_NAME]: {
+      limit: REPORTS_PER_TENANT_LIMIT,
+      ttl: REPORT_THROTTLE_TTL_MS,
+    },
+  })
+  async getVetExonerationReport(
+    @GetTenantId() tenantId: string,
+    @Query() query: VetExonerationReportQueryDto,
+  ): Promise<StreamableFile> {
+    const payload = await this.vetExonerationReportService.exportReport(
+      tenantId,
+      query,
+    );
+    return toExportStreamableFile(payload);
   }
 
   @Get('export/z-reports')

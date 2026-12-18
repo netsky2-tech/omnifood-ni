@@ -41,6 +41,7 @@ import { SyncHealthModule } from './sync-health/sync-health.module';
 import { LoyaltyModule } from '../loyalty/loyalty.module';
 import { FiscalReportsService } from './services/fiscal-reports.service';
 import { SalesExportService } from './services/sales-export.service';
+import { VetExonerationReportService } from './services/vet-exoneration-report.service';
 import { SaleInventoryOutcomeService } from './services/sale-inventory-outcome.service';
 import { IdentityModule } from '../identity/identity.module';
 import { HumanAuthorizationModule } from '../identity/human-authorization/human-authorization.module';
@@ -109,6 +110,7 @@ import { forwardRef } from '@nestjs/common';
     ReconciliationListService,
     FiscalReportsService,
     SalesExportService,
+    VetExonerationReportService,
     SyncCreditNoteAuthGuard,
   ],
   exports: [

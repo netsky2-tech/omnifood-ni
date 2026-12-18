@@ -167,6 +167,8 @@ vouchers|direct:SIU
 # #924: append-only voucher lifecycle ledger (S9/S15) — SELECT/INSERT only, no U/D
 # policy, same class as promotion_redemptions.
 voucher_transactions|direct:SI
+# #1042: scheduled temporary VAT exoneration campaigns — soft-delete + forced RLS SIUD.
+vat_exoneration_campaigns|direct:SIUD
 
 # ---------------------------------------------------------------------------
 # parent-owned — no tenant_id; isolation through a tenant-bearing parent FK.

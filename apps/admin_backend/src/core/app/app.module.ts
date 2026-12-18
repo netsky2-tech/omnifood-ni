@@ -102,6 +102,7 @@ import { TemplateApplication } from '../../modules/onboarding/entities/template-
 import { TemplateSeedLink } from '../../modules/onboarding/entities/template-seed-link.entity';
 import { LegacyOnboardingMigrationReceipt } from '../../modules/onboarding/entities/legacy-migration-receipt.entity';
 import { FiscalConfigRevision } from '../../modules/onboarding/entities/fiscal-config-revision.entity';
+import { VatExonerationCampaign } from '../../modules/onboarding/entities/vat-exoneration-campaign.entity';
 import { ActivationAttempt } from '../../modules/onboarding/entities/activation-attempt.entity';
 import { ActivationCheckResult } from '../../modules/onboarding/entities/activation-check-result.entity';
 import { ActivationFollowUp } from '../../modules/onboarding/entities/activation-follow-up.entity';
@@ -226,6 +227,7 @@ export const createTypeOrmOptions = (configService: ConfigService) => ({
     TemplateSeedLink,
     LegacyOnboardingMigrationReceipt,
     FiscalConfigRevision,
+    VatExonerationCampaign,
     ActivationAttempt,
     ActivationCheckResult,
     ActivationFollowUp,
