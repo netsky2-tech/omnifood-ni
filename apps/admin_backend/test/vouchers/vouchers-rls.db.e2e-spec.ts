@@ -82,7 +82,9 @@ async function asRuntimeRole<T>(
  * TypeORM's postgres query runner hands DML-with-RETURNING results back as
  * `[rows, affectedRowCount]` while SELECTs arrive as a plain rows array.
  */
-function returningRows(result: unknown): Array<{ id: string; tenant_id?: string }> {
+function returningRows(
+  result: unknown,
+): Array<{ id: string; tenant_id?: string }> {
   if (Array.isArray(result) && Array.isArray(result[0])) {
     return result[0] as Array<{ id: string }>;
   }
@@ -158,34 +160,34 @@ describe('vouchers engine tenant RLS (Real PostgreSQL DB, migration-built schema
 
     // Same-named template per tenant (no unique on name across tenants).
     templateAId = firstId(
-      (await admin.query(
+      await admin.query(
         `INSERT INTO voucher_templates (tenant_id, name, value_type, value, validity_days)
          VALUES ($1, $2, 'PERCENTAGE_DISCOUNT', 10, 30) RETURNING id`,
         [tenantAId, SHARED_TEMPLATE_NAME],
-      )) as Array<{ id: string }>,
+      ),
     );
     templateBId = firstId(
-      (await admin.query(
+      await admin.query(
         `INSERT INTO voucher_templates (tenant_id, name, value_type, value, validity_days)
          VALUES ($1, $2, 'PERCENTAGE_DISCOUNT', 10, 30) RETURNING id`,
         [tenantBId, SHARED_TEMPLATE_NAME],
-      )) as Array<{ id: string }>,
+      ),
     );
 
     // Same opaque code per tenant (uniqueness is per tenant).
     voucherAId = firstId(
-      (await admin.query(
+      await admin.query(
         `INSERT INTO vouchers (tenant_id, template_id, code, source, expires_at)
          VALUES ($1, $2, $3, 'BATCH', now() + interval '30 days') RETURNING id`,
         [tenantAId, templateAId, SHARED_VOUCHER_CODE],
-      )) as Array<{ id: string }>,
+      ),
     );
     voucherBId = firstId(
-      (await admin.query(
+      await admin.query(
         `INSERT INTO vouchers (tenant_id, template_id, code, source, expires_at)
          VALUES ($1, $2, $3, 'BATCH', now() + interval '30 days') RETURNING id`,
         [tenantBId, templateBId, SHARED_VOUCHER_CODE],
-      )) as Array<{ id: string }>,
+      ),
     );
 
     // One ISSUED ledger entry per tenant.
@@ -212,9 +214,9 @@ describe('vouchers engine tenant RLS (Real PostgreSQL DB, migration-built schema
   });
 
   it('seeds both tenants through the superuser and proves the runtime role is a table non-owner that cannot bypass RLS', async () => {
-    const vouchers = (await admin.query(
+    const vouchers = await admin.query(
       `SELECT count(*)::int AS count FROM vouchers`,
-    )) as Array<{ count: number }>;
+    );
     expect(vouchers[0]).toEqual({ count: 2 });
 
     const role = (
@@ -265,15 +267,51 @@ describe('vouchers engine tenant RLS (Real PostgreSQL DB, migration-built schema
     // scripts/schema-rls-coverage-manifest.txt): an extra policy would
     // widen access beyond the tenant contract, a missing one narrows it.
     expect(policies).toEqual([
-      { tablename: 'voucher_templates', policyname: 'voucher_templates_tenant_delete', cmd: 'DELETE' },
-      { tablename: 'voucher_templates', policyname: 'voucher_templates_tenant_insert', cmd: 'INSERT' },
-      { tablename: 'voucher_templates', policyname: 'voucher_templates_tenant_select', cmd: 'SELECT' },
-      { tablename: 'voucher_templates', policyname: 'voucher_templates_tenant_update', cmd: 'UPDATE' },
-      { tablename: 'voucher_transactions', policyname: 'voucher_transactions_tenant_insert', cmd: 'INSERT' },
-      { tablename: 'voucher_transactions', policyname: 'voucher_transactions_tenant_select', cmd: 'SELECT' },
-      { tablename: 'vouchers', policyname: 'vouchers_tenant_insert', cmd: 'INSERT' },
-      { tablename: 'vouchers', policyname: 'vouchers_tenant_select', cmd: 'SELECT' },
-      { tablename: 'vouchers', policyname: 'vouchers_tenant_update', cmd: 'UPDATE' },
+      {
+        tablename: 'voucher_templates',
+        policyname: 'voucher_templates_tenant_delete',
+        cmd: 'DELETE',
+      },
+      {
+        tablename: 'voucher_templates',
+        policyname: 'voucher_templates_tenant_insert',
+        cmd: 'INSERT',
+      },
+      {
+        tablename: 'voucher_templates',
+        policyname: 'voucher_templates_tenant_select',
+        cmd: 'SELECT',
+      },
+      {
+        tablename: 'voucher_templates',
+        policyname: 'voucher_templates_tenant_update',
+        cmd: 'UPDATE',
+      },
+      {
+        tablename: 'voucher_transactions',
+        policyname: 'voucher_transactions_tenant_insert',
+        cmd: 'INSERT',
+      },
+      {
+        tablename: 'voucher_transactions',
+        policyname: 'voucher_transactions_tenant_select',
+        cmd: 'SELECT',
+      },
+      {
+        tablename: 'vouchers',
+        policyname: 'vouchers_tenant_insert',
+        cmd: 'INSERT',
+      },
+      {
+        tablename: 'vouchers',
+        policyname: 'vouchers_tenant_select',
+        cmd: 'SELECT',
+      },
+      {
+        tablename: 'vouchers',
+        policyname: 'vouchers_tenant_update',
+        cmd: 'UPDATE',
+      },
     ]);
   });
 
@@ -440,10 +478,9 @@ describe('vouchers engine tenant RLS (Real PostgreSQL DB, migration-built schema
       expect(updated).toEqual([]);
 
       const deleted = returningRows(
-        await runner.query(
-          `DELETE FROM vouchers WHERE id = $1 RETURNING id`,
-          [voucherBId],
-        ),
+        await runner.query(`DELETE FROM vouchers WHERE id = $1 RETURNING id`, [
+          voucherBId,
+        ]),
       );
       expect(deleted).toEqual([]);
 
@@ -467,9 +504,7 @@ describe('vouchers engine tenant RLS (Real PostgreSQL DB, migration-built schema
       expect(updated).toEqual([]);
 
       const deleted = returningRows(
-        await runner.query(
-          `DELETE FROM voucher_transactions RETURNING id`,
-        ),
+        await runner.query(`DELETE FROM voucher_transactions RETURNING id`),
       );
       expect(deleted).toEqual([]);
 

@@ -69,8 +69,8 @@ describe('EnforceVouchersRls1812300000000', () => {
         ),
       ).toBe(true);
       expect(
-        sqls.some(
-          (sql) => sql.includes(`ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY`),
+        sqls.some((sql) =>
+          sql.includes(`ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY`),
         ),
       ).toBe(true);
     }
@@ -108,9 +108,9 @@ describe('EnforceVouchersRls1812300000000', () => {
     const { runner, recorded } = makeRunner();
     await new EnforceVouchersRls1812300000000().up(runner);
 
-    const lookups = recorded.filter(({ sql, params }) =>
-      sql.includes('information_schema.columns') &&
-      params?.[0] !== undefined,
+    const lookups = recorded.filter(
+      ({ sql, params }) =>
+        sql.includes('information_schema.columns') && params?.[0] !== undefined,
     );
     expect(lookups.map(({ params }) => params?.[0])).toEqual([
       'voucher_templates',
@@ -149,7 +149,8 @@ describe('EnforceVouchersRls1812300000000', () => {
         sql.includes(`DROP POLICY IF EXISTS "${policyName}"`),
       );
       const createIndex = sqls.findIndex(
-        (sql) => sql.includes(`'${policyName}'`) && sql.includes('CREATE POLICY'),
+        (sql) =>
+          sql.includes(`'${policyName}'`) && sql.includes('CREATE POLICY'),
       );
       expect(dropIndex).toBeGreaterThan(-1);
       expect(createIndex).toBeGreaterThan(dropIndex);
@@ -177,14 +178,11 @@ describe('EnforceVouchersRls1812300000000', () => {
       'voucher_transactions',
     ]) {
       expect(
-        sqls.some(
-          (sql) =>
-            sql.includes(`ALTER TABLE "${table}" NO FORCE ROW LEVEL SECURITY`),
+        sqls.some((sql) =>
+          sql.includes(`ALTER TABLE "${table}" NO FORCE ROW LEVEL SECURITY`),
         ),
       ).toBe(true);
     }
-    expect(
-      sqls.some((sql) => sql.includes('DROP TABLE')),
-    ).toBe(false);
+    expect(sqls.some((sql) => sql.includes('DROP TABLE'))).toBe(false);
   });
 });

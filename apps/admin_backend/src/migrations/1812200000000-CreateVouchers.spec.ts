@@ -161,11 +161,9 @@ describe('CreateVouchers1812200000000', () => {
     const { runner, recorded } = makeRunner();
     await new CreateVouchers1812200000000().up(runner);
 
-    expect(
-      recorded.some(({ sql }) =>
-        sql.includes('ROW LEVEL SECURITY'),
-      ),
-    ).toBe(false);
+    expect(recorded.some(({ sql }) => sql.includes('ROW LEVEL SECURITY'))).toBe(
+      false,
+    );
     expect(recorded.some(({ sql }) => sql.includes('CREATE POLICY'))).toBe(
       false,
     );
@@ -180,15 +178,20 @@ describe('CreateVouchers1812200000000', () => {
     // ledger first, and each index dropped before its own table.
     const downSql = recorded.map(({ sql }) => sql).join('\n');
     const pos = (fragment: string) => downSql.indexOf(fragment);
-    expect(pos('DROP TABLE IF EXISTS voucher_transactions CASCADE')).toBeGreaterThan(-1);
-    expect(pos('DROP TABLE IF EXISTS voucher_transactions CASCADE')).toBeLessThan(
-      pos('DROP TABLE IF EXISTS vouchers CASCADE'),
-    );
+    expect(
+      pos('DROP TABLE IF EXISTS voucher_transactions CASCADE'),
+    ).toBeGreaterThan(-1);
+    expect(
+      pos('DROP TABLE IF EXISTS voucher_transactions CASCADE'),
+    ).toBeLessThan(pos('DROP TABLE IF EXISTS vouchers CASCADE'));
     expect(pos('DROP TABLE IF EXISTS vouchers CASCADE')).toBeLessThan(
       pos('DROP TABLE IF EXISTS voucher_templates CASCADE'),
     );
     for (const [indexName, tableName] of [
-      ['idx_voucher_transactions_tenant_voucher_created', 'voucher_transactions'],
+      [
+        'idx_voucher_transactions_tenant_voucher_created',
+        'voucher_transactions',
+      ],
       ['idx_vouchers_tenant_status', 'vouchers'],
       ['idx_vouchers_tenant_batch', 'vouchers'],
       ['idx_voucher_templates_tenant_active', 'voucher_templates'],
