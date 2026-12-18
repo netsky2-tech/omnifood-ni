@@ -44,3 +44,20 @@ adb -s <device-id> shell "logcat -d -t 5000 | grep KDS_993_S23_E2E"
 ## 4. Scope Boundary (Dependency #994)
 
 This validation closes **Part 1** (topology-driven KDS flow model + single-terminal observability + fiscal independence + real S23 hardware validation). **Part 2** (separate-device LAN/cloud KDS transport, cross-device ordering, and conflict resolution) remains gated on **#994** (`feat(platform): multi-terminal topology`). Commercial claims in `docs/finance/estrategia_precios_nhilos_pos_v1.md` remain guarded until #994 and Part 2 are completed.
+
+---
+
+## 5. Re-run on `main` (2026-12-18, commit `af25b2e8`)
+
+Repeatable runner re-executed on the same Samsung Galaxy S23 (`SM-S918B`, `R5CWB2LQJDJ`, Android 17 / API 37) from clean `main`:
+
+- Build: `flutter build apk --debug --target-platform android-arm64 -t integration_test/kds_993_s23_hardware_e2e_test.dart` → `✓ Built` (19.8s).
+- Install: `adb -s R5CWB2LQJDJ shell pm install -r -t …` → `Success`; launched `com.nhilos.pos_app/.MainActivity`.
+- Logcat (`[KDS_993_S23_E2E]`):
+  - `FOODPARK_QSR 30 tickets sent in 167ms, loaded in 48ms`
+  - `FOODPARK_QSR 30 tickets auto-dispatched in 768ms; active=0, completedToday=30`
+  - `FOODPARK_QSR item-level auto-dispatch verified (completedToday=31)`
+  - `RESTAURANT explicit lifecycle verified (PENDIENTE -> EN_PREPARACION -> LISTO -> ENTREGADO)`
+  - `PASS` (0 `FlutterError`s; the runner asserts `_capturedErrors.isEmpty` before logging `PASS`).
+- Verdict: **PASS**, consistent with the 2026-12-11 run (numbers within normal device variance). Part 2 scope unchanged (blocked by #994).
+
