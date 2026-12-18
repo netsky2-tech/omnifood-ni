@@ -368,20 +368,20 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
       prefix: 'EVE',
       terminal_id: 'POS-T6-01',
     });
-    batch1Id = batch1.batch_id as string;
-    redeemedVoucherId = batch1.vouchers![0].id;
-    reservedVoucherId = batch1.vouchers![1].id;
-    voidedVoucherId = batch1.vouchers![2].id;
-    activeVoucherId = batch1.vouchers![3].id;
+    batch1Id = batch1.batch_id;
+    redeemedVoucherId = batch1.vouchers[0].id;
+    reservedVoucherId = batch1.vouchers[1].id;
+    voidedVoucherId = batch1.vouchers[2].id;
+    activeVoucherId = batch1.vouchers[3].id;
 
     // Batch 2 (no prefix): 2 vouchers → one lazily EXPIRED, one ACTIVE.
     const batch2 = await issue(tenantAId, {
       template_id: noPrefixTemplateId,
       quantity: 2,
     });
-    batch2Id = batch2.batch_id as string;
-    expiredVoucherId = batch2.vouchers![0].id;
-    activeNoPrefixVoucherId = batch2.vouchers![1].id;
+    batch2Id = batch2.batch_id;
+    expiredVoucherId = batch2.vouchers[0].id;
+    activeNoPrefixVoucherId = batch2.vouchers[1].id;
 
     // Batch 3 (prefix 'EVE', same template as batch 1): 2 ACTIVE vouchers.
     const batch3 = await issue(tenantAId, {
@@ -389,16 +389,14 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
       quantity: 2,
       prefix: 'EVE',
     });
-    batch3Id = batch3.batch_id as string;
+    batch3Id = batch3.batch_id;
 
     // Lifecycle transitions through the REAL endpoints.
-    const redeem1 = await auth(tenantAId)
-      .post('/vouchers/redeem')
-      .send({
-        code: batch1.vouchers![0].code,
-        idempotency_key: 't6-confirm-1',
-        terminal_id: 'POS-T6-01',
-      });
+    const redeem1 = await auth(tenantAId).post('/vouchers/redeem').send({
+      code: batch1.vouchers[0].code,
+      idempotency_key: 't6-confirm-1',
+      terminal_id: 'POS-T6-01',
+    });
     expect(redeem1.status).toBe(201);
     const confirm1 = await auth(tenantAId).post('/vouchers/confirm').send({
       voucher_id: redeemedVoucherId,
@@ -407,13 +405,11 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
     });
     expect(confirm1.status).toBe(201);
 
-    const redeem2 = await auth(tenantAId)
-      .post('/vouchers/redeem')
-      .send({
-        code: batch1.vouchers![1].code,
-        idempotency_key: 't6-hold-2',
-        terminal_id: 'POS-T6-02',
-      });
+    const redeem2 = await auth(tenantAId).post('/vouchers/redeem').send({
+      code: batch1.vouchers[1].code,
+      idempotency_key: 't6-hold-2',
+      terminal_id: 'POS-T6-02',
+    });
     expect(redeem2.status).toBe(201);
 
     const voided = await auth(tenantAId)
@@ -423,12 +419,10 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
 
     // Lazy expiry: an expired voucher's redeem is rejected with the uniform
     // message but COMMITS the EXPIRED transition + ledger row (S17/S22).
-    const expiredRedeem = await auth(tenantAId)
-      .post('/vouchers/redeem')
-      .send({
-        code: batch2.vouchers![0].code,
-        idempotency_key: 't6-expired-1',
-      });
+    const expiredRedeem = await auth(tenantAId).post('/vouchers/redeem').send({
+      code: batch2.vouchers[0].code,
+      idempotency_key: 't6-expired-1',
+    });
     expect(expiredRedeem.status).toBe(400);
 
     // Tenant B issues its own voucher (its reads must work through RLS).
@@ -439,10 +433,10 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
       validity_days: 10,
     });
     const bIssued = await issue(tenantBId, {
-      template_id: bTemplate['id'] as string,
+      template_id: bTemplate['id'],
       quantity: 1,
     });
-    tenantBVoucherId = bIssued.vouchers![0].id;
+    tenantBVoucherId = bIssued.vouchers[0].id;
   });
 
   afterAll(async () => {
@@ -462,7 +456,10 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
       const rows = res.body as Array<Record<string, unknown>>;
       // tNoPrefix was created after tEvent (beforeAll order) → newest first.
       const names = rows.map((row) => row['name']);
-      expect(names.slice(0, 2)).toEqual(['Cupón vencido T6', 'Cupón de evento T6']);
+      expect(names.slice(0, 2)).toEqual([
+        'Cupón vencido T6',
+        'Cupón de evento T6',
+      ]);
       expect(rows[0]['is_active']).toBe(true); // both are active so far
       expect(rows[1]['is_active']).toBe(true);
     });
@@ -514,21 +511,21 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
       // null for a non-REDEEMED voucher.
       const redeemedRow = body.data.find((row) => row.id === redeemedVoucherId);
       expect(redeemedRow).toBeTruthy();
-      expect(redeemedRow!.status).toBe('REDEEMED');
-      expect(redeemedRow!.code).toMatch(/^[A-Z0-9]+(-[A-Z0-9]+)+$/);
-      expect(redeemedRow!.template_id).toBe(eventTemplateId);
-      expect(redeemedRow!.batch_id).toBe(batch1Id);
-      expect(redeemedRow!.redeemed_at).toBeTruthy();
-      expect(redeemedRow!.redeemed_invoice_id).toBe(INVOICE_ID);
-      expect(redeemedRow!.redeemed_terminal_id).toBe('POS-T6-01');
-      expect(redeemedRow!.expires_at).toBeTruthy();
-      expect(redeemedRow!.issued_at).toBeTruthy();
+      expect(redeemedRow.status).toBe('REDEEMED');
+      expect(redeemedRow.code).toMatch(/^[A-Z0-9]+(-[A-Z0-9]+)+$/);
+      expect(redeemedRow.template_id).toBe(eventTemplateId);
+      expect(redeemedRow.batch_id).toBe(batch1Id);
+      expect(redeemedRow.redeemed_at).toBeTruthy();
+      expect(redeemedRow.redeemed_invoice_id).toBe(INVOICE_ID);
+      expect(redeemedRow.redeemed_terminal_id).toBe('POS-T6-01');
+      expect(redeemedRow.expires_at).toBeTruthy();
+      expect(redeemedRow.issued_at).toBeTruthy();
 
       const activeRow = body.data.find((row) => row.id === activeVoucherId);
-      expect(activeRow!.status).toBe('ACTIVE');
-      expect(activeRow!.redeemed_at).toBeNull();
-      expect(activeRow!.redeemed_invoice_id).toBeNull();
-      expect(activeRow!.redeemed_terminal_id).toBeNull();
+      expect(activeRow.status).toBe('ACTIVE');
+      expect(activeRow.redeemed_at).toBeNull();
+      expect(activeRow.redeemed_invoice_id).toBeNull();
+      expect(activeRow.redeemed_terminal_id).toBeNull();
     });
 
     it('paginates with limit/offset over a stable most-recent-first order', async () => {
@@ -552,13 +549,15 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
       const allIds = (all.body as { data: VoucherItem[] }).data.map(
         (row) => row.id,
       );
-      expect([...body1.data, ...body2.data, ...body3.data].map((r) => r.id)).toEqual(
-        allIds,
-      );
+      expect(
+        [...body1.data, ...body2.data, ...body3.data].map((r) => r.id),
+      ).toEqual(allIds);
     });
 
     it('filters by batch_id, template_id and status in any combination', async () => {
-      const byBatch = await auth(tenantAId).get(`/vouchers?batch_id=${batch1Id}`);
+      const byBatch = await auth(tenantAId).get(
+        `/vouchers?batch_id=${batch1Id}`,
+      );
       expect(byBatch.status).toBe(200);
       const batchRows = (byBatch.body as { data: VoucherItem[] }).data;
       expect(batchRows).toHaveLength(4);
@@ -595,24 +594,26 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
 
       // Every remaining lifecycle status is individually reachable.
       const reserved = await auth(tenantAId).get('/vouchers?status=RESERVED');
-      expect((reserved.body as { data: VoucherItem[] }).data.map((r) => r.id)).toEqual([
-        reservedVoucherId,
-      ]);
+      expect(
+        (reserved.body as { data: VoucherItem[] }).data.map((r) => r.id),
+      ).toEqual([reservedVoucherId]);
       const voidRes = await auth(tenantAId).get('/vouchers?status=VOID');
-      expect((voidRes.body as { data: VoucherItem[] }).data.map((r) => r.id)).toEqual([
-        voidedVoucherId,
-      ]);
+      expect(
+        (voidRes.body as { data: VoucherItem[] }).data.map((r) => r.id),
+      ).toEqual([voidedVoucherId]);
       const expired = await auth(tenantAId).get('/vouchers?status=EXPIRED');
-      expect((expired.body as { data: VoucherItem[] }).data.map((r) => r.id)).toEqual([
-        expiredVoucherId,
-      ]);
+      expect(
+        (expired.body as { data: VoucherItem[] }).data.map((r) => r.id),
+      ).toEqual([expiredVoucherId]);
     });
 
     it('rejects malformed filters with 400 and writes nothing', async () => {
       const badStatus = await auth(tenantAId).get('/vouchers?status=BOGUS');
       expect(badStatus.status).toBe(400);
 
-      const badBatch = await auth(tenantAId).get('/vouchers?batch_id=not-a-uuid');
+      const badBatch = await auth(tenantAId).get(
+        '/vouchers?batch_id=not-a-uuid',
+      );
       expect(badBatch.status).toBe(400);
 
       const badTemplate = await auth(tenantAId).get(
@@ -648,34 +649,34 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
 
       const batch1 = rows.find((row) => row['batch_id'] === batch1Id);
       expect(batch1).toBeTruthy();
-      expect(batch1!['template_id']).toBe(eventTemplateId);
-      expect(batch1!['template_name']).toBe('Cupón de evento T6');
-      expect(batch1!['issued_count']).toBe(4);
-      expect(batch1!['redeemed_count']).toBe(1);
-      expect(batch1!['expired_count']).toBe(0);
-      expect(batch1!['void_count']).toBe(1);
-      expect(batch1!['reserved_count']).toBe(1);
+      expect(batch1['template_id']).toBe(eventTemplateId);
+      expect(batch1['template_name']).toBe('Cupón de evento T6');
+      expect(batch1['issued_count']).toBe(4);
+      expect(batch1['redeemed_count']).toBe(1);
+      expect(batch1['expired_count']).toBe(0);
+      expect(batch1['void_count']).toBe(1);
+      expect(batch1['reserved_count']).toBe(1);
       // Every batch1 code carries the 'EVE' prefix → derivable.
-      expect(batch1!['campaign_prefix']).toBe('EVE');
+      expect(batch1['campaign_prefix']).toBe('EVE');
 
       const batch2 = rows.find((row) => row['batch_id'] === batch2Id);
-      expect(batch2!['template_id']).toBe(noPrefixTemplateId);
-      expect(batch2!['template_name']).toBe('Cupón vencido T6');
-      expect(batch2!['issued_count']).toBe(2);
-      expect(batch2!['redeemed_count']).toBe(0);
-      expect(batch2!['expired_count']).toBe(1);
-      expect(batch2!['void_count']).toBe(0);
-      expect(batch2!['reserved_count']).toBe(0);
+      expect(batch2['template_id']).toBe(noPrefixTemplateId);
+      expect(batch2['template_name']).toBe('Cupón vencido T6');
+      expect(batch2['issued_count']).toBe(2);
+      expect(batch2['redeemed_count']).toBe(0);
+      expect(batch2['expired_count']).toBe(1);
+      expect(batch2['void_count']).toBe(0);
+      expect(batch2['reserved_count']).toBe(0);
       // No campaign prefix in batch 2 → the field must be null, not ''.
-      expect(batch2!['campaign_prefix']).toBeNull();
+      expect(batch2['campaign_prefix']).toBeNull();
 
       const batch3 = rows.find((row) => row['batch_id'] === batch3Id);
-      expect(batch3!['issued_count']).toBe(2);
-      expect(batch3!['redeemed_count']).toBe(0);
-      expect(batch3!['void_count']).toBe(0);
-      expect(batch3!['reserved_count']).toBe(0);
-      expect(batch3!['expired_count']).toBe(0);
-      expect(batch3!['campaign_prefix']).toBe('EVE');
+      expect(batch3['issued_count']).toBe(2);
+      expect(batch3['redeemed_count']).toBe(0);
+      expect(batch3['void_count']).toBe(0);
+      expect(batch3['reserved_count']).toBe(0);
+      expect(batch3['expired_count']).toBe(0);
+      expect(batch3['campaign_prefix']).toBe('EVE');
     });
 
     it('filters by template_id and returns nothing for a template without batches', async () => {
@@ -695,7 +696,9 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
     });
 
     it('rejects a malformed template_id with 400', async () => {
-      const res = await auth(tenantAId).get('/vouchers/batches?template_id=nope');
+      const res = await auth(tenantAId).get(
+        '/vouchers/batches?template_id=nope',
+      );
       expect(res.status).toBe(400);
     });
   });
@@ -719,7 +722,9 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
       ]);
 
       // Chronological: created_at is non-decreasing.
-      const timestamps = rows.map((row) => new Date(row['created_at'] as string).getTime());
+      const timestamps = rows.map((row) =>
+        new Date(row['created_at'] as string).getTime(),
+      );
       expect([...timestamps].sort((a, b) => a - b)).toEqual(timestamps);
 
       expect(rows[0]['actor_type']).toBe('USER');
@@ -728,9 +733,9 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
       expect(rows[0]['invoice_id']).toBeNull();
 
       // The RESERVED row carries the idempotency key in its metadata (D5).
-      expect((rows[1]['metadata'] as Record<string, unknown>)['idempotency_key']).toBe(
-        't6-confirm-1',
-      );
+      expect(
+        (rows[1]['metadata'] as Record<string, unknown>)['idempotency_key'],
+      ).toBe('t6-confirm-1');
       expect(rows[1]['terminal_id']).toBe('POS-T6-01');
 
       // The REDEEMED row carries the consuming invoice (S20/S25).
@@ -745,16 +750,19 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
       expect(voidRes.status).toBe(200);
       const voidRows = voidRes.body as Array<Record<string, unknown>>;
       expect(voidRows.map((row) => row['type'])).toEqual(['ISSUED', 'VOID']);
-      expect((voidRows[1]['metadata'] as Record<string, unknown>)['reason']).toBe(
-        'Cupón dañado T6',
-      );
+      expect(
+        (voidRows[1]['metadata'] as Record<string, unknown>)['reason'],
+      ).toBe('Cupón dañado T6');
 
       const expiredRes = await auth(tenantAId).get(
         `/vouchers/${expiredVoucherId}/transactions`,
       );
       expect(expiredRes.status).toBe(200);
       const expiredRows = expiredRes.body as Array<Record<string, unknown>>;
-      expect(expiredRows.map((row) => row['type'])).toEqual(['ISSUED', 'EXPIRED']);
+      expect(expiredRows.map((row) => row['type'])).toEqual([
+        'ISSUED',
+        'EXPIRED',
+      ]);
       expect(expiredRows[1]['actor_id']).toBe(ACTOR_SUB);
     });
 
@@ -790,7 +798,10 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
     it('shows tenant B only its own rows: empty voucher/batch lists and no trace of tenant A', async () => {
       const vouchers = await auth(tenantBId).get('/vouchers');
       expect(vouchers.status).toBe(200);
-      const vouchersBody = vouchers.body as { data: VoucherItem[]; total: number };
+      const vouchersBody = vouchers.body as {
+        data: VoucherItem[];
+        total: number;
+      };
       expect(vouchersBody.total).toBe(1); // only B's own voucher
       expect(vouchersBody.data[0].id).toBe(tenantBVoucherId);
 
@@ -801,8 +812,12 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
       expect(batchRows[0]['template_name']).toBe('Cupón B T6');
 
       // Tenant A's ids never appear in B's lists, even probed directly.
-      const probedBatch = await auth(tenantBId).get(`/vouchers?batch_id=${batch1Id}`);
-      expect((probedBatch.body as { data: VoucherItem[]; total: number }).total).toBe(0);
+      const probedBatch = await auth(tenantBId).get(
+        `/vouchers?batch_id=${batch1Id}`,
+      );
+      expect(
+        (probedBatch.body as { data: VoucherItem[]; total: number }).total,
+      ).toBe(0);
     });
 
     it('never shows tenant A another tenant’s templates', async () => {
@@ -820,15 +835,18 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
 
   describe('guards on the read endpoints', () => {
     it('rejects unauthenticated requests with 401', async () => {
-      expect(
-        (await request(app.getHttpServer()).get('/vouchers')).status,
-      ).toBe(401);
+      expect((await request(app.getHttpServer()).get('/vouchers')).status).toBe(
+        401,
+      );
       expect(
         (await request(app.getHttpServer()).get('/vouchers/batches')).status,
       ).toBe(401);
       expect(
-        (await request(app.getHttpServer()).get(`/vouchers/${redeemedVoucherId}/transactions`))
-          .status,
+        (
+          await request(app.getHttpServer()).get(
+            `/vouchers/${redeemedVoucherId}/transactions`,
+          )
+        ).status,
       ).toBe(401);
       expect(
         (await request(app.getHttpServer()).get('/vouchers/templates')).status,
@@ -839,16 +857,24 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
       expect((await auth(tenantCId).get('/vouchers')).status).toBe(403);
       expect((await auth(tenantCId).get('/vouchers/batches')).status).toBe(403);
       expect(
-        (await auth(tenantCId).get(`/vouchers/${redeemedVoucherId}/transactions`))
-          .status,
+        (
+          await auth(tenantCId).get(
+            `/vouchers/${redeemedVoucherId}/transactions`,
+          )
+        ).status,
       ).toBe(403);
-      expect((await auth(tenantCId).get('/vouchers/templates')).status).toBe(403);
+      expect((await auth(tenantCId).get('/vouchers/templates')).status).toBe(
+        403,
+      );
     });
 
     it('opens every read endpoint to CASHIER (reads OWNER/MANAGER/CASHIER, D7)', async () => {
-      expect((await auth(tenantAId, UserRole.CASHIER).get('/vouchers')).status).toBe(200);
       expect(
-        (await auth(tenantAId, UserRole.CASHIER).get('/vouchers/batches')).status,
+        (await auth(tenantAId, UserRole.CASHIER).get('/vouchers')).status,
+      ).toBe(200);
+      expect(
+        (await auth(tenantAId, UserRole.CASHIER).get('/vouchers/batches'))
+          .status,
       ).toBe(200);
       expect(
         (
@@ -858,7 +884,8 @@ describe('vouchers engine T6: dashboard reads (issue #924, real PostgreSQL + rea
         ).status,
       ).toBe(200);
       expect(
-        (await auth(tenantAId, UserRole.CASHIER).get('/vouchers/templates')).status,
+        (await auth(tenantAId, UserRole.CASHIER).get('/vouchers/templates'))
+          .status,
       ).toBe(200);
     });
   });

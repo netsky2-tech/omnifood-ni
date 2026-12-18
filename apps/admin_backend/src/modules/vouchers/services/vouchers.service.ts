@@ -563,16 +563,12 @@ export class VouchersService {
           .getRepository(Voucher)
           .findOne({ where: { id: voucherId, tenant_id: tenantId } });
         if (!voucher) {
-          throw new NotFoundException(
-            `Voucher with ID ${voucherId} not found`,
-          );
+          throw new NotFoundException(`Voucher with ID ${voucherId} not found`);
         }
-        const rows = await manager
-          .getRepository(VoucherTransaction)
-          .find({
-            where: { tenant_id: tenantId, voucher_id: voucherId },
-            order: { created_at: 'ASC' },
-          });
+        const rows = await manager.getRepository(VoucherTransaction).find({
+          where: { tenant_id: tenantId, voucher_id: voucherId },
+          order: { created_at: 'ASC' },
+        });
         return rows.map((row) => ({
           id: row.id,
           type: row.type,
@@ -600,7 +596,7 @@ export class VouchersService {
       batch_id: voucher.batch_id ?? null,
       status: voucher.status,
       expires_at: isoOrNull(voucher.expires_at),
-      issued_at: isoOrNull(voucher.issued_at) as string,
+      issued_at: isoOrNull(voucher.issued_at),
       redeemed_at: isoOrNull(voucher.redeemed_at),
       redeemed_invoice_id: voucher.redeemed_invoice_id ?? null,
       redeemed_terminal_id: voucher.redeemed_terminal_id ?? null,
