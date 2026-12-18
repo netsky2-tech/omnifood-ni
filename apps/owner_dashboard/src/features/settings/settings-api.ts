@@ -33,6 +33,72 @@ export async function updateFiscalSetup(
   return api.post<FiscalSetupResponse>("/onboarding/fiscal-setup", payload);
 }
 
+// --- VAT Exoneration Campaigns (#1042) ---
+
+export interface VatExonerationCampaign {
+  id: string;
+  tenantId: string;
+  acuerdoMinisterial: string;
+  startsAt: string;
+  endsAt: string;
+  vetEnrollmentConfirmed: boolean;
+  isActive: boolean;
+  createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateVatExonerationCampaignPayload {
+  acuerdoMinisterial: string;
+  startsAt: string;
+  endsAt: string;
+  vetEnrollmentConfirmed: boolean;
+}
+
+export interface UpdateVatExonerationCampaignPayload {
+  acuerdoMinisterial?: string;
+  startsAt?: string;
+  endsAt?: string;
+  vetEnrollmentConfirmed?: boolean;
+  isActive?: boolean;
+}
+
+export async function fetchVatExonerationCampaigns(
+  options?: { signal?: AbortSignal },
+): Promise<VatExonerationCampaign[]> {
+  return api.get<VatExonerationCampaign[]>(
+    "/onboarding/fiscal-exoneration-campaigns",
+    options,
+  );
+}
+
+export async function createVatExonerationCampaign(
+  payload: CreateVatExonerationCampaignPayload,
+): Promise<VatExonerationCampaign> {
+  return api.post<VatExonerationCampaign>(
+    "/onboarding/fiscal-exoneration-campaigns",
+    payload,
+  );
+}
+
+export async function updateVatExonerationCampaign(
+  id: string,
+  payload: UpdateVatExonerationCampaignPayload,
+): Promise<VatExonerationCampaign> {
+  return api.patch<VatExonerationCampaign>(
+    `/onboarding/fiscal-exoneration-campaigns/${encodeURIComponent(id)}`,
+    payload,
+  );
+}
+
+export async function deactivateVatExonerationCampaign(
+  id: string,
+): Promise<VatExonerationCampaign> {
+  return api.delete<VatExonerationCampaign>(
+    `/onboarding/fiscal-exoneration-campaigns/${encodeURIComponent(id)}`,
+  );
+}
+
 // --- Company Logo Endpoints (company identity parity P3, slice 1) ---
 
 /**

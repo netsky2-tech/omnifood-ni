@@ -15,7 +15,8 @@ import {
   useSalesBookExport,
   useZReportsExport,
 } from "./use-fiscal-reports";
-import { downloadSalesBookFile, downloadZReportsFile } from "./fiscal-api";
+import { downloadSalesBookFile, downloadVetExonerationReport, downloadZReportsFile } from "./fiscal-api";
+import { ExportButtons } from "@/components/export-buttons";
 import { toast } from "@/hooks/use-toast";
 import { getApiErrorMessage } from "@/lib/api-error";
 
@@ -480,6 +481,35 @@ function ExportsTab({ startDate, endDate }: { startDate?: string; endDate?: stri
         ) : (
           <p className="text-sm text-muted-foreground">Sin datos disponibles</p>
         )}
+      </div>
+
+      {/* Reporte VET — Exoneración Temporal de IVA (#1042) */}
+      <div className="rounded-lg border bg-card p-4" data-testid="vet-exoneration-export-card">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+          <div>
+            <h3 className="font-semibold">Reporte VET — Exoneración Temporal de IVA</h3>
+            <p className="text-xs text-muted-foreground">
+              Incluye última factura previa al rango, primera y última exonerada, listado completo y total IVA exonerado en NIO (America/Managua).
+            </p>
+          </div>
+          <ExportButtons
+            labelPrefix="VET"
+            disabled={!startDate || !endDate || pendingExport !== null}
+            onExport={async (format) => {
+              if (!startDate || !endDate) return;
+              await downloadVetExonerationReport({ startDate, endDate, format });
+              toast({
+                variant: "success",
+                title: `Reporte VET (${format.toUpperCase()})`,
+                description: `Se descargó el reporte VET para ${startDate} a ${endDate}.`,
+              });
+            }}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Rango seleccionado: <span className="font-medium text-foreground">{startDate ?? "—"}</span> a{" "}
+          <span className="font-medium text-foreground">{endDate ?? "—"}</span>
+        </p>
       </div>
     </div>
   );

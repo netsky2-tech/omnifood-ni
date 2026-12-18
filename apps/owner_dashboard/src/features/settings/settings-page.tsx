@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import { FiscalSetupForm } from "./fiscal-setup-form";
+import { VatExonerationCampaignsCard } from "./vat-exoneration-campaigns-card";
 import { CompanyLogoCard } from "./company-logo-card";
 import { IndustryTemplatesList } from "./industry-templates-list";
 import { BulkImportWizard } from "./bulk-import-wizard";
@@ -210,8 +211,9 @@ export function SettingsPage({ initialTab = "setup" }: SettingsPageProps) {
 
         {activeTab === "fiscal" && (
           <div role="tabpanel" data-testid="tabpanel-fiscal" className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-8">
+            <div className="lg:col-span-8 space-y-6">
               <FiscalSetupForm />
+              <VatExonerationCampaignsCard />
             </div>
             {/* P3 slice 1: the company logo lives beside the identity the
                 fiscal form already owns — one identity, one place. */}
