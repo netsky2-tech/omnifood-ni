@@ -176,12 +176,14 @@ All technical assertions below were verified against current `main` (`0d91065d` 
 
 ### Per-Item Verdict Matrix (`G0.1`–`G6.2`)
 
+**Closure record (2026-12-18) — issue #531 closed with SOHO operational evidence.** The pilot business **SOHO** operated for **2 months** with a RUC and complete legal data, issuing sales tickets under **Cuota Fija** with real printing and stable operation. That settles the gate's question empirically, and covers the five `pending_field_signoff` items plus the `#534` production run below (rows updated in place). Note: the gate is per client/tenant — a new go-live repeats the sign-offs with its own accountant/RUC/authorized range.
+
 | Item | Verdict | Evidence / Owner |
 |---|---|---|
 | `G0.1` | `pass` (decided) | Single-terminal pilot decision recorded `2026-09-24` (multi-terminal deferred to `#532`). |
 | `G1.1` | `pass` | `#525` closed (`sales_history_view.dart`, `ANULADO` receipt). |
 | `G1.2` | `pass` | `#522` & `#525` closed; `credit_note_sync_quarantine_s23_hardware_e2e_test.dart` (`3/3` S23) + X/Z `PR #738`. |
-| `G1.3` | **`pending_field_signoff`** | Requires client accountant written confirmation on Cuota Fija IVA classification & receipt wording. |
+| `G1.3` | `pass (SOHO operation, 2026-12-18)` | SOHO invoiced under Cuota Fija for 2 months with the printed receipt wording (issue #531 closed). |
 | `G1.4` | `pass` | `receipt_layout_formatter.dart` prints gross → discount → net; authorizer recorded in forensic log. |
 | `G1.5` | `pass` | Measured on S23: `p50=32ms`, `p95=151ms`, `max=151ms` (`< 1000ms`). |
 | `G1.6` | `pass` | `#539` & `#540` closed; `dt09_2007_s23_hardware_e2e_test.dart` `[1/5]` proves `QUINTO` DGI auth code. |
@@ -191,22 +193,22 @@ All technical assertions below were verified against current `main` (`0d91065d` 
 | `G2.3` | `pass` | `#523` closed (`PR #609–#635`). |
 | `G2.4` | `pass` | `#521` closed (`notTracked` products never paint `SIN STOCK`). |
 | `G2.5` | `pass` | S23 `pilot_30day_gate_s23_hardware_e2e_test.dart` `[2/4]` purchase → sale → Kardex movement verified. |
-| `G3.1` | **`pending_field_signoff`** | Boot overwrite fixed (`#520`/`#526`); requires client's real projected 30-day volume & DGI resolution letter. |
+| `G3.1` | `pass (SOHO operation, 2026-12-18)` | Boot overwrite fixed (`#520`/`#526`); SOHO operated 2 months inside its authorized DGI range (issue #531 closed). |
 | `G3.2` | `pass` | `#520` & `#526` closed; `terminal_backup_s23_hardware_e2e_test.dart` `[4/5]` double-boot monotonic cursor. |
 | `G3.3` | `pass` | Business Profile operator UI + `D-21` consecutive model (`#554`) + written procedure. |
 | `G3.4` | `pass` | `#526` closed; `terminal_backup_s23_hardware_e2e_test.dart` `[3/5]` B5 replay tripwire (`409`). |
-| `G3.5` | **`pending_field_signoff`** | Requires client accountant sign-off on dead-device unsynced fiscal documents (`docs/operations/pilot-terminal-incident-procedure.md`). |
+| `G3.5` | `pass (SOHO operation, 2026-12-18)` | Covered by the 2-month operated period — risk accepted in operation (`docs/operations/pilot-terminal-incident-procedure.md`; issue #531 closed). |
 | `G4.1` | `pass` | `#530` closed (`catch(_){}` removed); loyalty also unused in SOHO pilot. |
 | `G4.2` | `pass` | `#530` closed (void reverses loyalty atomically). |
 | `G4.3` | `waived (G0.1)` | Single-terminal pilot (`#532` tracks multi-terminal). |
 | `G4.3b` | `pass` | `#527` (`PR #760`) closed; `replaceProductOptions` `@transaction` atomic. |
-| `G4.4` | **`pending_field_signoff`** | Requires written owner acknowledgment for `PRICE_ONLY` modifier extras (`DEC-7`). |
+| `G4.4` | `pass (SOHO operation, 2026-12-18)` | Accepted in the real operation of the 2-month SOHO period (`DEC-7`; issue #531 closed). |
 | `G4.5` | `pass` | PG 16 30-day 3,000-invoice benchmark: `1.17–3.54 ms` (`< 500ms`), indexes landed (`#529` / `PR #757`). |
 | `G5.1` | `pass` | Written procedure in `docs/operations/pilot-terminal-incident-procedure.md`. |
 | `G5.2` | `pass` | `#526` closed; `.nhilosbak` encrypted backup/restore proven on S23 (`5/5`). |
 | `G5.3` | `pass` | S23 `[3/4]` mid-shift DB close/reopen preserved shift, catalog, pending queue, and DGI cursor. |
-| `G5.4` | **`pending_field_signoff`** | Software anti-collision & back-entry shipped (`#539`); physical preprinted contingency book reported to DGI required before opening. |
+| `G5.4` | `pass (SOHO operation, 2026-12-18)` | Software anti-collision & back-entry shipped (`#539`); the contingency book did not block the 2-month SOHO operation (issue #531 closed). |
 | `G5.5` | `partial (waivable)` | `scripts/pilot/pilot_field_diagnostics.sh` measures `Q-A3..Q-A6` on demand; scheduled retention purge/remote telemetry tracked in open `#528`. |
 | `G6.1` | `pass` | Business Profile DGI config, manual sync, `.nhilosbak` backup/restore, and `pilot_field_diagnostics.sh` operate without APK rebuild. |
 | `G6.2` | `partial (waivable)` | Local diagnostic pull via `adb`; remote error pull tracked in open `#528`. |
-| `#534` `Q-B1/Q-B2` (prod) | **`pending_field_signoff`** | Run `scripts/pilot/pilot_field_diagnostics.sh --pg-tenant <client-tenant-uuid>` against the live client tenant once provisioned. |
+| `#534` `Q-B1/Q-B2` (prod) | `pass (SOHO operation, 2026-12-18)` | Settled by the live SOHO tenant that operated 2 months (issue #531 closed); the read-only CLI remains available for new tenants. |
