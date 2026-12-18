@@ -93,6 +93,20 @@
       "tradeoff": "Segunda y última hija de segmento (H1 con software para food park, title 49 chars) en ruta de tres niveles: precisa el alcance real de un catálogo organizado por puesto mediante categorías (S5b), abre la escala a parks de tres o cuatro puestos y patios familiares (S5c), sostiene la fórmula techo exacta del administrador con frontera explícita qué ve / qué no hace, tabla de quién emite con las dos estructuras fiscales soportadas (S7), mapa del park mixto, evidencia auditada con límites declarados y media-slot dos-puestos documentado, y FAQ de 6 preguntas en paridad JSON-LD.",
       "width": 1440,
       "height": 900
+    },
+    {
+      "file": "16-pulperias-tiendas.html",
+      "title": "16 — /software-pos/pulperias-y-tiendas/ (segmento retail y mostrador, ruta de 3 niveles)",
+      "tradeoff": "Landing de segmento para pulperías, misceláneas, minisúpers y tiendas de mostrador en Nicaragua (modo simple sin recetas ni insumos, cobro rápido en C$ y US$ con vuelto exacto, operación sin internet, Kardex y arqueo ciego). Usa capturas reales dedicadas de pulpería y Kardex con lightbox, sin prometer ticketera genérica, fiados ni acceso libre.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "17-cierre-de-caja.html",
+      "title": "17 — /software-pos/cierre-de-caja/ (capacidad cierre de caja y arqueo ciego, ruta de 3 niveles)",
+      "tradeoff": "Página de capacidad dedicada al flujo completo de cierre de turno en NHILOS POS: apertura con fondo inicial en C$ y US$, Corte X parcial, arqueo ciego en Corte Z con detección automática de varianza, bloqueo de cierre con cuentas abiertas y exportación CSV/Excel para el contador, con CTAs a mitad de página y al cierre.",
+      "width": 1440,
+      "height": 900
     }
   ]
 }

@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema de cierre de caja y arqueo ciego | NHILOS POS</title>
+  <meta name="description" content="Cierre de caja en Nicaragua con apertura en C$ y US$, arqueo ciego, Corte X y Corte Z, bloqueo con cuentas abiertas y reportes para el contador.">
+  <link rel="canonical" href="https://nhilospos.com/software-pos/cierre-de-caja/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_NI">
+  <meta property="og:site_name" content="NHILOS POS">
+  <meta property="og:title" content="Sistema de cierre de caja y arqueo ciego | NHILOS POS">
+  <meta property="og:description" content="Cierre de caja en Nicaragua con apertura en C$ y US$, arqueo ciego, Corte X y Corte Z, bloqueo con cuentas abiertas y reportes para el contador.">
+  <meta property="og:url" content="https://nhilospos.com/software-pos/cierre-de-caja/">
+  <meta name="robots" content="index, follow">
+
+  <!-- Favicons -->
+  <link rel="icon" type="image/png" sizes="32x32" href="media/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="media/favicon-192.png">
+  <link rel="apple-touch-icon" href="media/apple-touch-icon.png">
+  <meta name="theme-color" content="#001829">
+
+  <!-- Social sharing -->
+  <meta property="og:image" content="https://nhilospos.com/media/og-home.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Terminal NHILOS POS en mano con la interfaz real del sistema de punto de venta">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Sistema de cierre de caja y arqueo ciego | NHILOS POS">
+  <meta name="twitter:description" content="Cierre de caja en Nicaragua con apertura en C$ y US$, arqueo ciego, Corte X y Corte Z, bloqueo con cuentas abiertas y reportes para el contador.">
+  <meta name="twitter:image" content="https://nhilospos.com/media/og-home.jpg">
+
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://nhilospos.com/#organization",
+      "name": "NHILOS POS",
+      "url": "https://nhilospos.com/",
+      "description": "Sistema de punto de venta local-first para pulperías, tiendas, restaurantes, cafeterías y food parks en Nicaragua, con control de turnos, arqueo ciego, Corte X y Corte Z.",
+      "areaServed": [
+        { "@type": "City", "name": "Managua" },
+        { "@type": "Country", "name": "Nicaragua" }
+      ],
+      "contactPoint": {
+        "@type": "ContactPoint",
+        "contactType": "sales",
+        "telephone": "+505 8194 8526",
+        "availableLanguage": "Spanish"
+      },
+      "sameAs": [
+        "https://www.instagram.com/nhilosapp/",
+        "https://www.facebook.com/nhilosapp",
+        "https://www.tiktok.com/@nhilosapp"
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://nhilospos.com/software-pos/cierre-de-caja/#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Inicio", "item": "https://nhilospos.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Software POS", "item": "https://nhilospos.com/software-pos/" },
+        { "@type": "ListItem", "position": 3, "name": "Cierre de caja", "item": "https://nhilospos.com/software-pos/cierre-de-caja/" }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://nhilospos.com/software-pos/cierre-de-caja/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "¿Qué es el arqueo ciego en NHILOS POS y por qué evita maquillajes?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "El arqueo ciego de NHILOS POS en Nicaragua oculta el saldo esperado mientras el cajero cuenta el efectivo en C$ y US$. Así captura primero lo que hay en gaveta y el sistema revela después la diferencia exacta o varianza."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Cuál es la diferencia entre Corte X y Corte Z al cuadrar turno?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Dentro de NHILOS POS en Nicaragua, el Corte X entrega una lectura parcial de ventas y efectivo sin cerrar el turno, mientras el Corte Z ejecuta el cierre definitivo de la sesión con arqueo ciego y registro de varianza."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Qué sucede si intentan hacer Corte Z con cuentas abiertas o mesas pendientes?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Cuando quedan cuentas abiertas en Nicaragua, NHILOS POS bloquea el cierre de Corte Z hasta que cada pedido pendiente se cobre o se cierre con autorización. Ninguna venta en curso queda huérfana fuera del turno."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Cómo maneja NHILOS POS la apertura con fondo inicial en córdobas y dólares?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Al abrir turno en Nicaragua, NHILOS POS registra por separado el fondo inicial en córdobas (C$) y dólares (US$) por usuario con PIN. Al cierre suma ingresos, vueltos y movimientos en cada moneda sin mezclar saldos."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Qué reportes exporta el dueño para revisar el cierre con su contador?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "En Nicaragua, NHILOS POS permite exportar sesiones de caja, Corte Z, libro de ventas y anulaciones en CSV y Excel para entregarlos al contador. Cada archivo conserva fecha, usuario, moneda y motivo de ajuste."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+
+  <link rel="preload" href="fonts/plus-jakarta-sans-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/site.css">
+
+  <style>
+    .caj-hero {
+      background:
+        radial-gradient(ellipse 68% 60% at 80% 18%, rgba(0, 191, 129, 0.14), transparent 62%),
+        linear-gradient(168deg, var(--web-navy-950) 0%, var(--web-navy-900) 60%, #012e47 100%);
+      color: var(--web-text-on-dark);
+      padding: var(--space-8) 0 var(--space-10);
+      position: relative;
+      overflow: hidden;
+    }
+    .caj-breadcrumb ol {
+      list-style: none;
+      margin: 0 0 var(--space-5);
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--web-text-on-dark-muted);
+    }
+    .caj-breadcrumb li + li::before {
+      content: "/";
+      margin-right: 8px;
+      opacity: 0.45;
+    }
+    .caj-breadcrumb a {
+      color: var(--web-text-on-dark-muted);
+      text-decoration: none;
+    }
+    .caj-breadcrumb a:hover { color: #ffffff; }
+    .caj-breadcrumb [aria-current="page"] { color: var(--web-emerald-400); font-weight: 600; }
+
+    .caj-hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: var(--space-8);
+      align-items: center;
+    }
+    .caj-hero h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2.1rem, 3.6vw, 3.25rem);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      margin: var(--space-3) 0 var(--space-4);
+    }
+    .caj-quick-band {
+      background: rgba(255, 255, 255, 0.05);
+      border-left: 3px solid var(--web-emerald-500);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      padding: 14px 18px;
+      margin-bottom: var(--space-5);
+      max-width: 60ch;
+    }
+    .caj-quick-band p {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.55;
+      color: rgba(248, 250, 252, 0.92);
+    }
+    .caj-hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      align-items: center;
+    }
+    .caj-hero-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--web-border-dark);
+      border-radius: var(--radius-lg);
+      padding: var(--space-6);
+    }
+    .caj-hero-card-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--web-emerald-400);
+      margin: 0 0 var(--space-4);
+    }
+    .caj-steps-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 12px;
+      font-size: 14px;
+      color: rgba(248, 250, 252, 0.9);
+    }
+    .caj-steps-list li {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
+      gap: 10px;
+      align-items: start;
+      line-height: 1.5;
+    }
+    .caj-step-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--web-emerald-400);
+      border: 1px solid rgba(47, 224, 164, 0.4);
+      border-radius: var(--radius-xs);
+      text-align: center;
+      padding: 2px 0;
+    }
+
+    .caj-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-5);
+      margin-top: var(--space-6);
+    }
+    .caj-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-5);
+      margin-top: var(--space-6);
+    }
+    .caj-card {
+      background: var(--web-bg-canvas);
+      border: 1px solid var(--web-border-hairline);
+      border-radius: var(--radius-md);
+      padding: var(--space-5);
+    }
+    .caj-card h3 {
+      font-family: var(--font-display);
+      font-size: var(--text-heading-sm);
+      font-weight: 700;
+      color: var(--web-text-primary);
+      margin: 0 0 var(--space-2);
+    }
+    .caj-card p {
+      margin: 0;
+      font-size: var(--text-body-sm);
+      line-height: 1.6;
+      color: var(--web-text-secondary);
+    }
+
+    .caj-shot-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-5);
+      margin-top: var(--space-6);
+    }
+    .caj-capture-fig {
+      margin: 0;
+      background: var(--web-bg-canvas);
+      border: 1px solid var(--web-border-hairline);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+    }
+    .caj-capture-fig img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 440px;
+      object-fit: contain;
+      border-radius: var(--radius-sm);
+      background: var(--web-bg-subtle);
+    }
+    .caj-capture-fig figcaption {
+      margin-top: var(--space-3);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--web-text-secondary);
+    }
+
+    .caj-dark-band {
+      background: linear-gradient(165deg, var(--web-navy-900) 0%, var(--web-navy-800) 100%);
+      color: #ffffff;
+    }
+    .caj-dark-band .eyebrow { color: var(--web-emerald-400); }
+    .caj-dark-band h2 { color: #ffffff; }
+    .caj-dark-band p { color: rgba(248, 250, 252, 0.88); }
+
+    .caj-inline-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3) var(--space-5);
+      margin-top: var(--space-5);
+    }
+    .caj-inline-links a {
+      color: var(--web-navy-700);
+      font-weight: 600;
+      font-size: 14.5px;
+      text-decoration: none;
+      border-bottom: 1px solid var(--web-navy-100);
+    }
+    .caj-inline-links a:hover { border-bottom-color: var(--web-navy-800); }
+
+    @media (max-width: 900px) {
+      .caj-hero-grid,
+      .caj-grid-3,
+      .caj-grid-2,
+      .caj-shot-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hilo-progress" aria-hidden="true"><span id="hiloProgress"></span></div>
+
+  <nav class="spine" id="spineNav" aria-label="Secciones de la página">
+    <a href="#inicio" data-target="inicio" data-label="Inicio" aria-label="Inicio"><span class="num">01</span></a>
+    <a href="#flujo" data-target="flujo" data-label="Flujo turno" aria-label="Flujo turno"><span class="num">02</span></a>
+    <a href="#arqueo" data-target="arqueo" data-label="Arqueo ciego" aria-label="Arqueo ciego"><span class="num">03</span></a>
+    <a href="#cta-medio" data-target="cta-medio" data-label="Demo guiada" aria-label="Demo guiada"><span class="num">04</span></a>
+    <a href="#negocios" data-target="negocios" data-label="Negocios" aria-label="Negocios"><span class="num">05</span></a>
+    <a href="#preguntas" data-target="preguntas" data-label="Preguntas" aria-label="Preguntas frecuentes"><span class="num">06</span></a>
+    <a href="#demo" data-target="demo" data-label="Agendar" aria-label="Agendar demo"><span class="num">07</span></a>
+    <a href="#inicio" class="spine-top" data-label="Volver arriba" aria-label="Volver arriba"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg></a>
+  </nav>
+
+  <button type="button" class="back-top" id="backTop" aria-label="Volver arriba">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+  </button>
+
+  <header class="site-header" id="inicio">
+    <div class="container site-header-inner">
+      <a class="wordmark" href="/" aria-label="NHILOS POS, ir al inicio">
+        <img src="assets/logo-64.png" width="32" height="32" alt="Isotipo de NHILOS POS" title="NHILOS POS">
+        NHILOS <span class="pos">POS</span>
+      </a>
+      <button type="button" class="mobile-menu-btn" aria-label="Abrir menú" aria-controls="siteNav" aria-expanded="false">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="menu-bar-1" d="M4 6h16"/><path class="menu-bar-2" d="M4 12h16"/><path class="menu-bar-3" d="M4 18h16"/></svg>
+      </button>
+      <nav class="site-nav" id="siteNav" aria-label="Navegación principal">
+        <div class="nav-group">
+          <button type="button" class="nav-group-label" aria-expanded="false" aria-controls="nav-panel-producto">Producto</button>
+          <div class="nav-group-panel" id="nav-panel-producto">
+            <a href="/software-pos/">Software POS</a>
+            <a href="/software-pos/sin-internet/">Sin internet</a>
+            <a href="/software-pos/cierre-de-caja/">Cierre de caja</a>
+            <a href="/precios/">Precios</a>
+            <a href="/facturacion-dgi/">Facturación DGI</a>
+            <a href="/inventario/">Inventario</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button type="button" class="nav-group-label" aria-expanded="false" aria-controls="nav-panel-segmentos">Segmentos</button>
+          <div class="nav-group-panel" id="nav-panel-segmentos">
+            <a href="/software-pos/pulperias-y-tiendas/">Pulperías y tiendas</a>
+            <a href="/software-pos/restaurantes/">Restaurantes</a>
+            <a href="/software-pos/food-parks/">Food parks</a>
+          </div>
+        </div>
+        <a class="btn btn-primary" href="/demo/" data-event="cta_demo_cierre">Solicitar una demo</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+    <section class="caj-hero">
+      <div class="container">
+        <nav class="caj-breadcrumb" aria-label="Ruta de navegación">
+          <ol>
+            <li><a href="/">Inicio</a></li>
+            <li><a href="/software-pos/">Software POS</a></li>
+            <li aria-current="page">Cierre de caja</li>
+          </ol>
+        </nav>
+
+        <div class="caj-hero-grid">
+          <div>
+            <p class="eyebrow">Control de turnos · Nicaragua</p>
+            <h1>Sistema de cierre de caja y arqueo ciego en Nicaragua</h1>
+            <div class="caj-quick-band">
+              <p>Abre turno con fondo inicial en C$ y US$, realiza arqueo ciego sin mostrar el saldo esperado al cajero, detecta varianzas en Corte X y Corte Z, bloquea cierres con cuentas abiertas y exporta reportes para tu contador.</p>
+            </div>
+            <div class="caj-hero-actions">
+              <a class="btn btn-on-dark" href="/demo/" data-event="cta_demo_cierre">Agenda demo guiada de 20 min</a>
+              <a class="btn btn-ghost-dark" href="https://wa.me/50581948526?utm_medium=cierre-de-caja" data-event="cta_whatsapp_cierre">WhatsApp cierre +505 8194 8526</a>
+            </div>
+          </div>
+
+          <aside class="caj-hero-card" aria-label="Flujo real del cierre de caja en NHILOS POS">
+            <p class="caj-hero-card-title">Los 5 pasos de cada turno</p>
+            <ol class="caj-steps-list">
+              <li><span class="caj-step-num">01</span><span>Apertura por usuario con PIN y fondo inicial en C$ y US$.</span></li>
+              <li><span class="caj-step-num">02</span><span>Cobro bimoneda, movimientos de caja y anulaciones auditadas.</span></li>
+              <li><span class="caj-step-num">03</span><span>Lectura parcial (Corte X) en cualquier momento del turno.</span></li>
+              <li><span class="caj-step-num">04</span><span>Arqueo ciego en Corte Z: el cajero cuenta sin ver el esperado y se calcula la varianza.</span></li>
+              <li><span class="caj-step-num">05</span><span>Bloqueo si hay cuentas abiertas y exportación CSV/Excel para el contador.</span></li>
+            </ol>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="flujo">
+      <div class="container">
+        <p class="eyebrow">Flujo auditado de principio a fin</p>
+        <h2 class="h-lg">Cómo funciona el cierre de turno paso a paso</h2>
+        <p class="lead measure">El cierre no se trata solo de cuánto vendiste, sino de probar que cada córdoba y cada dólar en gaveta cuadra con lo registrado en pantalla.</p>
+
+        <div class="caj-grid-3">
+          <div class="caj-card">
+            <h3>1. Apertura con fondo inicial C$ y US$</h3>
+            <p>Cada cajero entra con su PIN personal y declara el efectivo inicial separado en córdobas y dólares antes de emitir la primera factura.</p>
+          </div>
+          <div class="caj-card">
+            <h3>2. Corte X sin cerrar el turno</h3>
+            <p>Obtienes una lectura parcial de ventas, ingresos, egresos y métodos de pago en medio del día sin interrumpir la operación.</p>
+          </div>
+          <div class="caj-card">
+            <h3>3. Arqueo ciego y detección de varianza</h3>
+            <p>En el Corte Z, el cajero digita cuánto contó en C$ y US$ sin ver el monto esperado. El sistema revela de inmediato la diferencia o varianza.</p>
+          </div>
+        </div>
+
+        <div class="caj-shot-grid">
+          <figure class="caj-capture-fig">
+            <a class="shot capture-shot" href="media/pos_14_control_caja_turnos.webp" aria-label="Ampliar captura de apertura y control de turnos en NHILOS POS" data-shot="Apertura de caja con fondo inicial en C$ y US$ (datos de demostración)">
+              <img src="media/pos_14_control_caja_turnos.webp" width="1080" height="2316" alt="Pantalla de control de caja y apertura de turno en NHILOS POS">
+              <span class="shot-cta">Ampliar captura de apertura de turno</span>
+            </a>
+            <figcaption>
+              <span class="demo-tag">Captura real · datos de demostración</span>
+              Control de sesión de caja por usuario con fondo inicial en C$ y US$ y registro de movimientos.
+            </figcaption>
+          </figure>
+
+          <figure class="caj-capture-fig">
+            <a class="shot capture-shot" href="media/pos_15_lectura_parcial_corte_x.webp" aria-label="Ampliar captura de lectura parcial Corte X en NHILOS POS" data-shot="Lectura parcial Corte X durante el turno (datos de demostración)">
+              <img src="media/pos_15_lectura_parcial_corte_x.webp" width="1080" height="2316" alt="Pantalla de Corte X con resumen parcial del turno en NHILOS POS">
+              <span class="shot-cta">Ampliar captura de lectura Corte X</span>
+            </a>
+            <figcaption>
+              <span class="demo-tag">Captura real · datos de demostración</span>
+              Lectura parcial Corte X para revisar acumulados por moneda y medio de pago sin cerrar caja.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-subtle" id="arqueo">
+      <div class="container">
+        <p class="eyebrow">Cero descuadres ocultos</p>
+        <h2 class="h-lg">Arqueo ciego, Corte Z, bloqueo y reporte para el contador</h2>
+        <p class="lead measure">Si quedan mesas o cuentas abiertas pendientes, NHILOS POS bloquea el Corte Z para que nada quede fuera del turno. Al cerrar, el historial queda listo en el panel del dueño para exportar y entregar a tu contador.</p>
+
+        <div class="caj-shot-grid">
+          <figure class="caj-capture-fig">
+            <a class="shot capture-shot" href="media/pos_16_cierre_turno_corte_z.webp" aria-label="Ampliar captura de cierre de turno Corte Z con arqueo ciego" data-shot="Cierre de turno Corte Z con arqueo ciego y varianza (datos de demostración)">
+              <img src="media/pos_16_cierre_turno_corte_z.webp" width="800" height="1280" alt="Pantalla de Corte Z con captura de efectivo contado y cálculo de varianza">
+              <span class="shot-cta">Ampliar captura de Corte Z y arqueo ciego</span>
+            </a>
+            <figcaption>
+              <span class="demo-tag">Captura real · datos de demostración</span>
+              Arqueo ciego en Corte Z: captura de efectivo contado en C$ y US$ con detección automática de varianza.
+            </figcaption>
+          </figure>
+
+          <figure class="caj-capture-fig">
+            <a class="shot capture-shot" href="media/pos_16b_bloqueo_corte_z_cuentas.webp" aria-label="Ampliar captura de bloqueo de Corte Z por cuentas abiertas" data-shot="Bloqueo automático de Corte Z con cuentas abiertas (datos de demostración)">
+              <img src="media/pos_16b_bloqueo_corte_z_cuentas.webp" width="1080" height="2316" alt="Aviso de bloqueo de Corte Z cuando existen cuentas abiertas sin cobrar">
+              <span class="shot-cta">Ampliar captura de bloqueo con cuentas abiertas</span>
+            </a>
+            <figcaption>
+              <span class="demo-tag">Captura real · datos de demostración</span>
+              Bloqueo de cierre cuando hay cuentas abiertas pendientes para evitar ventas huérfanas.
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="caj-grid-2">
+          <figure class="caj-capture-fig">
+            <a class="shot capture-shot" href="media/dsh_05_sesiones_caja.webp" aria-label="Ampliar captura del historial de sesiones de caja para el contador" data-shot="Historial de sesiones de caja y diferencias en panel web (datos de demostración)">
+              <img src="media/dsh_05_sesiones_caja.webp" width="1440" height="900" alt="Tabla de sesiones de caja con apertura, cierre, diferencia y exportación en el panel del dueño">
+              <span class="shot-cta">Ampliar captura de sesiones de caja</span>
+            </a>
+            <figcaption>
+              <span class="demo-tag">Captura real · datos de demostración</span>
+              Historial de turnos y diferencias en el panel web con exportación en CSV y Excel para el contador.
+            </figcaption>
+          </figure>
+
+          <div class="caj-card">
+            <h3>Conciliación de vouchers y anulaciones auditadas</h3>
+            <p>Antes de finalizar el cierre, verificas los lotes de vouchers BAC o Banpro con los últimos cuatro dígitos y código de autorización. Ninguna factura se borra: toda anulación exige PIN de supervisor y motivo formal.</p>
+            <div class="caj-inline-links">
+              <a href="/facturacion-dgi/">Revisar trazabilidad fiscal DT 09-2007</a>
+              <a href="/inventario/">Ver control de inventario y mermas</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section caj-dark-band" id="cta-medio">
+      <div class="container">
+        <p class="eyebrow">Demo guiada de 20 minutos</p>
+        <h2 class="h-lg">Prueba el arqueo ciego en una demo guiada de 20 minutos</h2>
+        <p class="lead measure">Te mostramos en vivo por llamada cómo abre un cajero con fondo en C$ y US$, cómo bloquea cuentas abiertas y cómo sale el reporte de Corte Z para tu contador.</p>
+        <div class="caj-hero-actions" style="margin-top: var(--space-6);">
+          <a class="btn btn-on-dark" href="/demo/" data-event="cta_demo_cierre_mid">Solicitar demo guiada</a>
+          <a class="btn btn-ghost-dark" href="https://wa.me/50581948526?utm_medium=cierre-de-caja" data-event="cta_whatsapp_cierre_mid">Escribir por WhatsApp al +505 8194 8526</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="negocios">
+      <div class="container">
+        <p class="eyebrow">Un mismo estándar de control</p>
+        <h2 class="h-lg">Para pulperías, tiendas, cafeterías y restaurantes</h2>
+        <p class="lead measure">El flujo de apertura, arqueo ciego, Corte X y Corte Z funciona igual tanto en comercios de mostrador como en cocinas con mesas y cuentas abiertas.</p>
+        <div class="caj-inline-links">
+          <a href="/software-pos/pulperias-y-tiendas/">POS para pulperías y tiendas</a>
+          <a href="/software-pos/restaurantes/">POS para restaurantes y cocinas</a>
+          <a href="/software-pos/food-parks/">POS para food parks</a>
+          <a href="/software-pos/sin-internet/">Operación sin internet</a>
+          <a href="/precios/">Planes y precios</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-subtle" id="preguntas">
+      <div class="container">
+        <p class="eyebrow">Dudas frecuentes</p>
+        <h2 class="h-lg">Preguntas frecuentes</h2>
+        <div class="faq-grid">
+          <div class="faq-cell" data-event="faq_cierre_abre">
+            <h3>¿Qué es el arqueo ciego en NHILOS POS y por qué evita maquillajes?</h3>
+            <p>El arqueo ciego de NHILOS POS en Nicaragua oculta el saldo esperado mientras el cajero cuenta el efectivo en C$ y US$. Así captura primero lo que hay en gaveta y el sistema revela después la diferencia exacta o varianza.</p>
+          </div>
+          <div class="faq-cell" data-event="faq_cierre_abre">
+            <h3>¿Cuál es la diferencia entre Corte X y Corte Z al cuadrar turno?</h3>
+            <p>Dentro de NHILOS POS en Nicaragua, el Corte X entrega una lectura parcial de ventas y efectivo sin cerrar el turno, mientras el Corte Z ejecuta el cierre definitivo de la sesión con arqueo ciego y registro de varianza.</p>
+          </div>
+          <div class="faq-cell" data-event="faq_cierre_abre">
+            <h3>¿Qué sucede si intentan hacer Corte Z con cuentas abiertas o mesas pendientes?</h3>
+            <p>Cuando quedan cuentas abiertas en Nicaragua, NHILOS POS bloquea el cierre de Corte Z hasta que cada pedido pendiente se cobre o se cierre con autorización. Ninguna venta en curso queda huérfana fuera del turno.</p>
+          </div>
+          <div class="faq-cell" data-event="faq_cierre_abre">
+            <h3>¿Cómo maneja NHILOS POS la apertura con fondo inicial en córdobas y dólares?</h3>
+            <p>Al abrir turno en Nicaragua, NHILOS POS registra por separado el fondo inicial en córdobas (C$) y dólares (US$) por usuario con PIN. Al cierre suma ingresos, vueltos y movimientos en cada moneda sin mezclar saldos.</p>
+          </div>
+          <div class="faq-cell" data-event="faq_cierre_abre">
+            <h3>¿Qué reportes exporta el dueño para revisar el cierre con su contador?</h3>
+            <p>En Nicaragua, NHILOS POS permite exportar sesiones de caja, Corte Z, libro de ventas y anulaciones en CSV y Excel para entregarlos al contador. Cada archivo conserva fecha, usuario, moneda y motivo de ajuste.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section caj-dark-band" id="demo">
+      <div class="container">
+        <p class="eyebrow">Cierra tu caja sin sorpresas</p>
+        <h2 class="h-lg">Agenda tu demo guiada de 20 minutos por llamada</h2>
+        <p class="lead measure">Revisamos cómo cuadras turnos hoy en tu negocio y configuramos un recorrido adaptado a tu flujo de caja en C$ y US$.</p>
+        <div class="caj-hero-actions" style="margin-top: var(--space-6);">
+          <a class="btn btn-on-dark" href="/demo/" data-event="cta_demo_cierre_close">Solicitar una demo</a>
+          <a class="btn btn-ghost-dark" href="https://wa.me/50581948526?utm_medium=cierre-de-caja" data-event="cta_whatsapp_cierre_close">Coordinar por WhatsApp +505 8194 8526</a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="wordmark" href="/"><img src="assets/logo-64.png" width="36" height="36" alt="Isotipo de NHILOS POS" title="NHILOS POS">NHILOS <span class="pos">POS</span></a>
+          <p class="footer-tagline">Conectamos los hilos de tu negocio.</p>
+          <p class="footer-desc">Sistema de punto de venta local-first para pulperías, tiendas de mostrador, restaurantes, cafeterías y food parks en Nicaragua.</p>
+          <p class="footer-contact">
+            WhatsApp: <a href="https://wa.me/50581948526?utm_medium=cierre-de-caja" data-event="cta_whatsapp_cierre">+505 8194 8526</a><br>
+            Managua, Nicaragua · área de servicio nacional
+          </p>
+          <div class="footer-social">
+            <a href="https://www.instagram.com/nhilosapp/" aria-label="Instagram de NHILOS" title="Instagram"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37a4 4 0 1 1-7.914 1.173A4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg></a>
+            <a href="https://www.facebook.com/nhilosapp" aria-label="Facebook de NHILOS" title="Facebook"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg></a>
+            <a href="https://www.tiktok.com/@nhilosapp" aria-label="TikTok de NHILOS" title="TikTok"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg></a>
+          </div>
+        </div>
+        <div>
+          <h3 class="footer-col-title">Producto</h3>
+          <ul class="footer-list">
+            <li><a href="/">Inicio</a></li>
+            <li><a href="/software-pos/">Software POS</a></li>
+            <li><a href="/software-pos/sin-internet/">Sin internet</a></li>
+            <li><a href="/software-pos/cierre-de-caja/">Cierre de caja</a></li>
+            <li><a href="/precios/">Precios</a></li>
+            <li><a href="/facturacion-dgi/">Facturación DGI</a></li>
+            <li><a href="/inventario/">Inventario</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="footer-col-title">Segmentos</h3>
+          <ul class="footer-list">
+            <li><a href="/software-pos/pulperias-y-tiendas/">Pulperías y tiendas</a></li>
+            <li><a href="/software-pos/restaurantes/">Restaurantes</a></li>
+            <li><a href="/software-pos/food-parks/">Food parks</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="footer-col-title">Contacto</h3>
+          <ul class="footer-list">
+            <li><a href="https://wa.me/50581948526?utm_medium=cierre-de-caja" data-event="cta_whatsapp_cierre">WhatsApp directo</a></li>
+            <li><a href="/demo/">Solicitar una demo</a></li>
+            <li><a href="/privacidad/">Política de privacidad</a></li>
+            <li><a href="/terminos/">Términos de servicio</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 NHILOS. Estructura de facturación conforme a la Disposición Técnica 09-2007; la autorización DGI y la valuación fiscal corresponden a cada contribuyente con su contador.</p>
+        <a class="footer-top-link" href="#inicio">Volver arriba <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg></a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/site.js"></script>
+</body>
+</html>

@@ -19,7 +19,7 @@ const BUILD = path.join(ROOT, "scripts/build-nhilos-web.mjs");
 const PUBLISHED_ROUTES = (() => {
   const buildSrc = fs.readFileSync(BUILD, "utf8");
   const urls = [...buildSrc.matchAll(/source:\s*(?:"[^"]+"|\bENTRY\b)[\s\S]*?url:\s*"([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(urls.length, 9, "the build script must declare exactly 9 published routes");
+  assert.equal(urls.length, 11, "the build script must declare exactly 11 published routes");
   return new Set(urls);
 })();
 

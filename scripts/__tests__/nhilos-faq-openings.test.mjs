@@ -22,6 +22,8 @@ const PAGES = [
   "11-sin-internet",
   "12-restaurantes",
   "13-food-parks",
+  "16-pulperias-tiendas",
+  "17-cierre-de-caja",
 ];
 
 const stripTags = (s) => s.replace(/<[^>]+>/g, "");

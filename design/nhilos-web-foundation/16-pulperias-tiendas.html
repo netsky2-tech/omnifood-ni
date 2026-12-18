@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>POS para pulperías y tiendas en Nicaragua | NHILOS POS</title>
+  <meta name="description" content="Software POS para pulperías, minisúpers y tiendas en Nicaragua: cobro rápido en C$ y US$, venta sin internet, Kardex y arqueo ciego. Demo guiada.">
+  <link rel="canonical" href="https://nhilospos.com/software-pos/pulperias-y-tiendas/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_NI">
+  <meta property="og:site_name" content="NHILOS POS">
+  <meta property="og:title" content="POS para pulperías y tiendas en Nicaragua | NHILOS POS">
+  <meta property="og:description" content="Software POS para pulperías, minisúpers y tiendas en Nicaragua: cobro rápido en C$ y US$, venta sin internet, Kardex y arqueo ciego. Demo guiada.">
+  <meta property="og:url" content="https://nhilospos.com/software-pos/pulperias-y-tiendas/">
+  <meta name="robots" content="index, follow">
+
+  <!-- Favicons -->
+  <link rel="icon" type="image/png" sizes="32x32" href="media/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="media/favicon-192.png">
+  <link rel="apple-touch-icon" href="media/apple-touch-icon.png">
+  <meta name="theme-color" content="#001829">
+
+  <!-- Social sharing -->
+  <meta property="og:image" content="https://nhilospos.com/media/og-home.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Terminal NHILOS POS en mano con la interfaz real del sistema de punto de venta">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="POS para pulperías y tiendas en Nicaragua | NHILOS POS">
+  <meta name="twitter:description" content="Software POS para pulperías, minisúpers y tiendas en Nicaragua: cobro rápido en C$ y US$, venta sin internet, Kardex y arqueo ciego.">
+  <meta name="twitter:image" content="https://nhilospos.com/media/og-home.jpg">
+
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://nhilospos.com/#organization",
+      "name": "NHILOS POS",
+      "url": "https://nhilospos.com/",
+      "description": "Sistema de punto de venta local-first para pulperías, tiendas de mostrador, restaurantes, cafeterías y food parks en Nicaragua. Funciona sin internet, con mecánica de facturación conforme a la DT 09-2007 y control de inventario a la medida.",
+      "areaServed": [
+        { "@type": "City", "name": "Managua" },
+        { "@type": "Country", "name": "Nicaragua" }
+      ],
+      "contactPoint": {
+        "@type": "ContactPoint",
+        "contactType": "sales",
+        "telephone": "+505 8194 8526",
+        "availableLanguage": "Spanish"
+      },
+      "sameAs": [
+        "https://www.instagram.com/nhilosapp/",
+        "https://www.facebook.com/nhilosapp",
+        "https://www.tiktok.com/@nhilosapp"
+      ]
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://nhilospos.com/software-pos/pulperias-y-tiendas/#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Inicio", "item": "https://nhilospos.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Software POS", "item": "https://nhilospos.com/software-pos/" },
+        { "@type": "ListItem", "position": 3, "name": "Pulperías y tiendas", "item": "https://nhilospos.com/software-pos/pulperias-y-tiendas/" }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://nhilospos.com/software-pos/pulperias-y-tiendas/#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "¿Necesito cargar recetas o insumos para usar NHILOS POS en una pulpería?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Para una pulpería o tienda en Nicaragua, NHILOS POS trabaja en modo simple de compra y reventa sin pedirte recetas ni insumos. Das de alta cada producto con su costo y precio de venta para descontar unidades directamente al cobrar en mostrador."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Cómo calcula NHILOS POS el vuelto cuando pagan en dólares en una tienda?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Al cobrar en dólares en Nicaragua, NHILOS POS aplica el tipo de cambio configurado y muestra el vuelto exacto en córdobas sin cuentas mentales en la fila. Cada pago queda registrado en su moneda dentro del turno para evitar diferencias al cerrar."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Qué pasa con las ventas de mi pulpería si se va el internet?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Si se corta la señal, NHILOS POS sigue cobrando en Nicaragua siempre que la terminal quedó configurada con tu catálogo: guarda cada venta en la cola local del dispositivo con su correlativo y la sube al volver la conexión."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Puedo usar Kardex y conteos físicos sin cambiar de sistema al crecer?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "En Nicaragua, NHILOS POS permite comenzar en modo simple y sumar Pack Retail cuando necesites Kardex, costo promedio ponderado, compras, mermas y conteos físicos. Mantienes el mismo historial de ventas y el mismo catálogo de productos."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "¿Cómo funciona la demo guiada de NHILOS POS para pulperías y tiendas?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "La demostración de NHILOS POS dura 20 minutos por llamada con ejemplos reales de mostrador en Nicaragua y resuelve tus dudas sobre cobro bimoneda, inventario y arqueo ciego. No hay acceso libre sin guía ni prueba sin acompañamiento."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+
+  <link rel="preload" href="fonts/plus-jakarta-sans-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/site.css">
+
+  <style>
+    .plp-hero {
+      background:
+        radial-gradient(ellipse 68% 60% at 80% 18%, rgba(0, 191, 129, 0.14), transparent 62%),
+        linear-gradient(168deg, var(--web-navy-950) 0%, var(--web-navy-900) 60%, #012e47 100%);
+      color: var(--web-text-on-dark);
+      padding: var(--space-8) 0 var(--space-10);
+      position: relative;
+      overflow: hidden;
+    }
+    .plp-breadcrumb ol {
+      list-style: none;
+      margin: 0 0 var(--space-5);
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--web-text-on-dark-muted);
+    }
+    .plp-breadcrumb li + li::before {
+      content: "/";
+      margin-right: 8px;
+      opacity: 0.45;
+    }
+    .plp-breadcrumb a {
+      color: var(--web-text-on-dark-muted);
+      text-decoration: none;
+    }
+    .plp-breadcrumb a:hover { color: #ffffff; }
+    .plp-breadcrumb [aria-current="page"] { color: var(--web-emerald-400); font-weight: 600; }
+
+    .plp-hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: var(--space-8);
+      align-items: center;
+    }
+    .plp-hero h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2.1rem, 3.6vw, 3.25rem);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      margin: var(--space-3) 0 var(--space-4);
+    }
+    .plp-quick-band {
+      background: rgba(255, 255, 255, 0.05);
+      border-left: 3px solid var(--web-emerald-500);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      padding: 14px 18px;
+      margin-bottom: var(--space-5);
+      max-width: 60ch;
+    }
+    .plp-quick-band p {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.55;
+      color: rgba(248, 250, 252, 0.92);
+    }
+    .plp-hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      align-items: center;
+    }
+    .plp-hero-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--web-border-dark);
+      border-radius: var(--radius-lg);
+      padding: var(--space-6);
+    }
+    .plp-hero-card-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--web-emerald-400);
+      margin: 0 0 var(--space-4);
+    }
+    .plp-hero-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 12px;
+      font-size: 14px;
+      color: rgba(248, 250, 252, 0.9);
+    }
+    .plp-hero-list li {
+      padding-left: 20px;
+      position: relative;
+      line-height: 1.5;
+    }
+    .plp-hero-list li::before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      color: var(--web-emerald-400);
+      font-weight: 700;
+    }
+
+    .plp-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-5);
+      margin-top: var(--space-6);
+    }
+    .plp-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-6);
+      margin-top: var(--space-6);
+      align-items: start;
+    }
+    .plp-card {
+      background: var(--web-bg-canvas);
+      border: 1px solid var(--web-border-hairline);
+      border-radius: var(--radius-md);
+      padding: var(--space-5);
+    }
+    .plp-card h3 {
+      font-family: var(--font-display);
+      font-size: var(--text-heading-sm);
+      font-weight: 700;
+      color: var(--web-text-primary);
+      margin: 0 0 var(--space-2);
+    }
+    .plp-card p {
+      margin: 0;
+      font-size: var(--text-body-sm);
+      line-height: 1.6;
+      color: var(--web-text-secondary);
+    }
+
+    .plp-shot-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-5);
+      margin-top: var(--space-6);
+    }
+    .plp-capture-fig {
+      margin: 0;
+      background: var(--web-bg-canvas);
+      border: 1px solid var(--web-border-hairline);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+    }
+    .plp-capture-fig img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 440px;
+      object-fit: contain;
+      border-radius: var(--radius-sm);
+      background: var(--web-bg-subtle);
+    }
+    .plp-capture-fig figcaption {
+      margin-top: var(--space-3);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--web-text-secondary);
+    }
+
+    .plp-dark-band {
+      background: linear-gradient(165deg, var(--web-navy-900) 0%, var(--web-navy-800) 100%);
+      color: #ffffff;
+    }
+    .plp-dark-band .eyebrow { color: var(--web-emerald-400); }
+    .plp-dark-band h2 { color: #ffffff; }
+    .plp-dark-band p { color: rgba(248, 250, 252, 0.88); }
+
+    .plp-inline-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3) var(--space-5);
+      margin-top: var(--space-5);
+    }
+    .plp-inline-links a {
+      color: var(--web-navy-700);
+      font-weight: 600;
+      font-size: 14.5px;
+      text-decoration: none;
+      border-bottom: 1px solid var(--web-navy-100);
+    }
+    .plp-inline-links a:hover { border-bottom-color: var(--web-navy-800); }
+    .plp-dark-band .plp-inline-links a {
+      color: var(--web-emerald-400);
+      border-bottom-color: rgba(47, 224, 164, 0.35);
+    }
+
+    @media (max-width: 900px) {
+      .plp-hero-grid,
+      .plp-grid-3,
+      .plp-grid-2,
+      .plp-shot-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hilo-progress" aria-hidden="true"><span id="hiloProgress"></span></div>
+
+  <nav class="spine" id="spineNav" aria-label="Secciones de la página">
+    <a href="#inicio" data-target="inicio" data-label="Inicio" aria-label="Inicio"><span class="num">01</span></a>
+    <a href="#formatos" data-target="formatos" data-label="Formatos" aria-label="Formatos"><span class="num">02</span></a>
+    <a href="#cobro" data-target="cobro" data-label="Cobro C$/US$" aria-label="Cobro C$/US$"><span class="num">03</span></a>
+    <a href="#inventario" data-target="inventario" data-label="Stock y caja" aria-label="Stock y caja"><span class="num">04</span></a>
+    <a href="#sin-internet" data-target="sin-internet" data-label="Sin internet" aria-label="Sin internet"><span class="num">05</span></a>
+    <a href="#facturacion-costo" data-target="facturacion-costo" data-label="DGI y planes" aria-label="DGI y planes"><span class="num">06</span></a>
+    <a href="#preguntas" data-target="preguntas" data-label="Preguntas" aria-label="Preguntas frecuentes"><span class="num">07</span></a>
+    <a href="#demo" data-target="demo" data-label="Demo" aria-label="Solicitar demo"><span class="num">08</span></a>
+    <a href="#inicio" class="spine-top" data-label="Volver arriba" aria-label="Volver arriba"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg></a>
+  </nav>
+
+  <button type="button" class="back-top" id="backTop" aria-label="Volver arriba">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+  </button>
+
+  <header class="site-header" id="inicio">
+    <div class="container site-header-inner">
+      <a class="wordmark" href="/" aria-label="NHILOS POS, ir al inicio">
+        <img src="assets/logo-64.png" width="32" height="32" alt="Isotipo de NHILOS POS" title="NHILOS POS">
+        NHILOS <span class="pos">POS</span>
+      </a>
+      <button type="button" class="mobile-menu-btn" aria-label="Abrir menú" aria-controls="siteNav" aria-expanded="false">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="menu-bar-1" d="M4 6h16"/><path class="menu-bar-2" d="M4 12h16"/><path class="menu-bar-3" d="M4 18h16"/></svg>
+      </button>
+      <nav class="site-nav" id="siteNav" aria-label="Navegación principal">
+        <div class="nav-group">
+          <button type="button" class="nav-group-label" aria-expanded="false" aria-controls="nav-panel-producto">Producto</button>
+          <div class="nav-group-panel" id="nav-panel-producto">
+            <a href="/software-pos/">Software POS</a>
+            <a href="/software-pos/sin-internet/">Sin internet</a>
+            <a href="/software-pos/cierre-de-caja/">Cierre de caja</a>
+            <a href="/precios/">Precios</a>
+            <a href="/facturacion-dgi/">Facturación DGI</a>
+            <a href="/inventario/">Inventario</a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button type="button" class="nav-group-label" aria-expanded="false" aria-controls="nav-panel-segmentos">Segmentos</button>
+          <div class="nav-group-panel" id="nav-panel-segmentos">
+            <a href="/software-pos/pulperias-y-tiendas/">Pulperías y tiendas</a>
+            <a href="/software-pos/restaurantes/">Restaurantes</a>
+            <a href="/software-pos/food-parks/">Food parks</a>
+          </div>
+        </div>
+        <a class="btn btn-primary" href="/demo/" data-event="cta_demo_pulperias">Solicitar una demo</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+    <section class="plp-hero">
+      <div class="container">
+        <nav class="plp-breadcrumb" aria-label="Ruta de navegación">
+          <ol>
+            <li><a href="/">Inicio</a></li>
+            <li><a href="/software-pos/">Software POS</a></li>
+            <li aria-current="page">Pulperías y tiendas</li>
+          </ol>
+        </nav>
+
+        <div class="plp-hero-grid">
+          <div>
+            <p class="eyebrow">Comercio de mostrador · Nicaragua</p>
+            <h1>Software POS para pulperías y tiendas en Nicaragua</h1>
+            <div class="plp-quick-band">
+              <p>Cobra rápido en córdobas (C$) y dólares (US$) con vuelto exacto, vende sin internet y controla tu stock con Kardex y arqueo ciego en cada turno.</p>
+            </div>
+            <div class="plp-hero-actions">
+              <a class="btn btn-on-dark" href="/demo/" data-event="cta_demo_pulperias">Agenda demo guiada de 20 min</a>
+              <a class="btn btn-ghost-dark" href="https://wa.me/50581948526?utm_medium=pulperias-y-tiendas" data-event="cta_whatsapp_pulperias">WhatsApp pulperías +505 8194 8526</a>
+            </div>
+          </div>
+
+          <aside class="plp-hero-card" aria-label="Resumen operativo para pulperías y tiendas">
+            <p class="plp-hero-card-title">Lo que resuelve en tu mostrador</p>
+            <ul class="plp-hero-list">
+              <li>Catálogo en modo simple: compra y reventa sin recetas ni insumos.</li>
+              <li>Cobro bimoneda C$ y US$ con vuelto exacto al tipo de cambio configurado.</li>
+              <li>Venta y correlativo en cola local cuando falla la señal de internet.</li>
+              <li>Kardex, compras, conteos físicos y arqueo ciego al cerrar turno.</li>
+            </ul>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="formatos">
+      <div class="container">
+        <p class="eyebrow">Compra y reventa sin rodeos</p>
+        <h2 class="h-lg">Pulperías, minisúpers y tiendas de mostrador</h2>
+        <p class="lead measure">Si vendes productos terminados por unidad en Managua o en departamentos, no necesitas configurar recetas ni cocinas. Cargas tu producto con costo y precio de venta y empiezas a cobrar desde la primera caja.</p>
+
+        <div class="plp-grid-3">
+          <div class="plp-card">
+            <h3>Pulperías, misceláneas y abarroterías</h3>
+            <p>Despacho ágil en hora pico con productos frecuentes a la vista, precios claros y cálculo de vuelto sin errores manuales.</p>
+          </div>
+          <div class="plp-card">
+            <h3>Minisúpers y tiendas de conveniencia</h3>
+            <p>Control de existencias por unidad, lectura de código de barras, compras a proveedores y alertas cuando baja el inventario.</p>
+          </div>
+          <div class="plp-card">
+            <h3>Librerías, ferreterías y tiendas de ropa</h3>
+            <p>Cuentas en espera para apartar pedidos de clientes mientras atiendes la fila del mostrador y los retomas intactos al cobrar.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-subtle" id="cobro">
+      <div class="container">
+        <p class="eyebrow">Velocidad en la fila</p>
+        <h2 class="h-lg">Cobro rápido en córdobas y dólares con vuelto exacto</h2>
+        <p class="lead measure">NHILOS POS cobra en C$ y US$ con doble tipo de cambio configurado (oficial BCN y comercial) y calcula el vuelto en segundos. También registras vouchers de tarjeta BAC o Banpro con los últimos cuatro dígitos y número de autorización.</p>
+
+        <div class="plp-shot-grid">
+          <figure class="plp-capture-fig">
+            <a class="shot capture-shot" href="media/pos_pulperia_01_catalogo.webp" aria-label="Ampliar captura del catálogo simple para pulpería en NHILOS POS" data-shot="Catálogo de pulpería en modo simple (datos de demostración)">
+              <img src="media/pos_pulperia_01_catalogo.webp" width="1068" height="2310" alt="Pantalla táctil del catálogo de productos para pulpería en NHILOS POS">
+              <span class="shot-cta">Ampliar captura del catálogo de pulpería</span>
+            </a>
+            <figcaption>
+              <span class="demo-tag">Captura real · datos de demostración</span>
+              Catálogo en modo simple para pulpería: productos de reventa listos para tocar y sumar al carrito.
+            </figcaption>
+          </figure>
+
+          <figure class="plp-capture-fig">
+            <a class="shot capture-shot" href="media/pos_pulperia_02_cobro_vuelto.webp" aria-label="Ampliar captura del cobro bimoneda y cálculo de vuelto en NHILOS POS" data-shot="Cobro en mostrador con vuelto automático (datos de demostración)">
+              <img src="media/pos_pulperia_02_cobro_vuelto.webp" width="1068" height="2310" alt="Pantalla de cobro en efectivo en córdobas y dólares con vuelto calculado en NHILOS POS">
+              <span class="shot-cta">Ampliar captura del cobro y vuelto exacto</span>
+            </a>
+            <figcaption>
+              <span class="demo-tag">Captura real · datos de demostración</span>
+              Cobro rápido en C$ y US$ con cálculo automático del vuelto para evitar errores en hora pico.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="inventario">
+      <div class="container">
+        <p class="eyebrow">Control del negocio</p>
+        <h2 class="h-lg">Control de stock, Kardex y arqueo ciego por turno</h2>
+        <p class="lead measure">Cada venta descuenta el stock de producto terminado por unidad. Cuando necesites más profundidad, sumas Kardex, costo promedio ponderado, compras, mermas clasificadas y arqueo ciego para que el cajero cuente sin ver el saldo esperado.</p>
+
+        <div class="plp-shot-grid">
+          <figure class="plp-capture-fig">
+            <a class="shot capture-shot" href="media/dsh_20_kardex_delta_ledger.webp" aria-label="Ampliar captura del Kardex y movimientos de inventario en NHILOS POS" data-shot="Kardex con trazabilidad de entradas y salidas (datos de demostración)">
+              <img src="media/dsh_20_kardex_delta_ledger.webp" width="1440" height="900" alt="Vista del Kardex en el panel de dueño mostrando entradas, salidas y saldos">
+              <span class="shot-cta">Ampliar captura del Kardex de inventario</span>
+            </a>
+            <figcaption>
+              <span class="demo-tag">Captura real · datos de demostración</span>
+              Kardex con cada entrada por compra y salida por venta o merma clasificada.
+            </figcaption>
+          </figure>
+
+          <figure class="plp-capture-fig">
+            <a class="shot capture-shot" href="media/pos_pulperia_03_reporte_turno.webp" aria-label="Ampliar captura del reporte de turno y cierre de caja en pulpería" data-shot="Reporte de turno y cierre en pulpería (datos de demostración)">
+              <img src="media/pos_pulperia_03_reporte_turno.webp" width="1068" height="2310" alt="Reporte de turno con totales por forma de pago en NHILOS POS">
+              <span class="shot-cta">Ampliar captura del reporte de turno</span>
+            </a>
+            <figcaption>
+              <span class="demo-tag">Captura real · datos de demostración</span>
+              Resumen del turno en mostrador con separación por método de pago y moneda antes de cerrar caja.
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="plp-inline-links">
+          <a href="/inventario/">Explorar Kardex y conteos físicos</a>
+          <a href="/software-pos/cierre-de-caja/">Conocer el flujo de arqueo ciego y Corte Z</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section plp-dark-band" id="sin-internet">
+      <div class="container">
+        <p class="eyebrow">Continuidad en el local</p>
+        <h2 class="h-lg">Sigue cobrando en mostrador cuando se cae el internet</h2>
+        <p class="lead measure">Siempre que la terminal quedó configurada con tu catálogo, la venta y la factura se completan sin conexión y quedan guardadas en la cola local del dispositivo para sincronizar en orden al volver la señal.</p>
+        <div class="plp-inline-links">
+          <a href="/software-pos/sin-internet/">Revisar cómo opera el POS sin conexión</a>
+        </div>
+        <div class="plp-hero-actions" style="margin-top: var(--space-6);">
+          <a class="btn btn-on-dark" href="/demo/" data-event="cta_demo_pulperias_mid">Solicitar demo guiada de 20 minutos</a>
+          <a class="btn btn-ghost-dark" href="https://wa.me/50581948526?utm_medium=pulperias-y-tiendas" data-event="cta_whatsapp_pulperias_mid">Escribir por WhatsApp +505 8194 8526</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="facturacion-costo">
+      <div class="container">
+        <p class="eyebrow">Orden fiscal y presupuesto claro</p>
+        <h2 class="h-lg">Facturación DT 09-2007 y planes a tu medida</h2>
+        <div class="plp-grid-2">
+          <div class="plp-card">
+            <h3>Mecánica DT 09-2007 (SFC)</h3>
+            <p>NHILOS POS aplica la mecánica de facturación computarizada, no factura electrónica: numeración correlativa inalterable, prohibición de borrado y anulaciones auditadas con motivo. La autorización y rangos ante la DGI los gestiona y conserva cada negocio.</p>
+            <div class="plp-inline-links">
+              <a href="/facturacion-dgi/">Revisar detalle de facturación DT 09-2007</a>
+            </div>
+          </div>
+          <div class="plp-card">
+            <h3>Empieza en Esencial y crece con Pack Retail</h3>
+            <p>Inicias con modo simple desde el plan Esencial (US$49/mes) y sumas Pack Retail cuando quieras Kardex, compras y conteos físicos. La mensualidad depende de tus terminales y módulos contratados.</p>
+            <div class="plp-inline-links">
+              <a href="/precios/">Consultar planes y precios de NHILOS POS</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-subtle" id="preguntas">
+      <div class="container">
+        <p class="eyebrow">Dudas frecuentes</p>
+        <h2 class="h-lg">Preguntas frecuentes</h2>
+        <div class="faq-grid">
+          <div class="faq-cell" data-event="faq_pulperias_abre">
+            <h3>¿Necesito cargar recetas o insumos para usar NHILOS POS en una pulpería?</h3>
+            <p>Para una pulpería o tienda en Nicaragua, NHILOS POS trabaja en modo simple de compra y reventa sin pedirte recetas ni insumos. Das de alta cada producto con su costo y precio de venta para descontar unidades directamente al cobrar en mostrador.</p>
+          </div>
+          <div class="faq-cell" data-event="faq_pulperias_abre">
+            <h3>¿Cómo calcula NHILOS POS el vuelto cuando pagan en dólares en una tienda?</h3>
+            <p>Al cobrar en dólares en Nicaragua, NHILOS POS aplica el tipo de cambio configurado y muestra el vuelto exacto en córdobas sin cuentas mentales en la fila. Cada pago queda registrado en su moneda dentro del turno para evitar diferencias al cerrar.</p>
+          </div>
+          <div class="faq-cell" data-event="faq_pulperias_abre">
+            <h3>¿Qué pasa con las ventas de mi pulpería si se va el internet?</h3>
+            <p>Si se corta la señal, NHILOS POS sigue cobrando en Nicaragua siempre que la terminal quedó configurada con tu catálogo: guarda cada venta en la cola local del dispositivo con su correlativo y la sube al volver la conexión.</p>
+          </div>
+          <div class="faq-cell" data-event="faq_pulperias_abre">
+            <h3>¿Puedo usar Kardex y conteos físicos sin cambiar de sistema al crecer?</h3>
+            <p>En Nicaragua, NHILOS POS permite comenzar en modo simple y sumar Pack Retail cuando necesites Kardex, costo promedio ponderado, compras, mermas y conteos físicos. Mantienes el mismo historial de ventas y el mismo catálogo de productos.</p>
+          </div>
+          <div class="faq-cell" data-event="faq_pulperias_abre">
+            <h3>¿Cómo funciona la demo guiada de NHILOS POS para pulperías y tiendas?</h3>
+            <p>La demostración de NHILOS POS dura 20 minutos por llamada con ejemplos reales de mostrador en Nicaragua y resuelve tus dudas sobre cobro bimoneda, inventario y arqueo ciego. No hay acceso libre sin guía ni prueba sin acompañamiento.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section plp-dark-band" id="demo">
+      <div class="container">
+        <p class="eyebrow">Demostración guiada</p>
+        <h2 class="h-lg">Agenda una demo guiada de 20 minutos por llamada</h2>
+        <p class="lead measure">Revisamos tu lista de productos, cómo cobras en córdobas y dólares y qué necesitas controlar al cierre del turno.</p>
+        <div class="plp-hero-actions" style="margin-top: var(--space-6);">
+          <a class="btn btn-on-dark" href="/demo/" data-event="cta_demo_pulperias_close">Solicitar una demo</a>
+          <a class="btn btn-ghost-dark" href="https://wa.me/50581948526?utm_medium=pulperias-y-tiendas" data-event="cta_whatsapp_pulperias_close">Chatear al +505 8194 8526</a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="wordmark" href="/"><img src="assets/logo-64.png" width="36" height="36" alt="Isotipo de NHILOS POS" title="NHILOS POS">NHILOS <span class="pos">POS</span></a>
+          <p class="footer-tagline">Conectamos los hilos de tu negocio.</p>
+          <p class="footer-desc">Sistema de punto de venta local-first para pulperías, tiendas de mostrador, restaurantes, cafeterías y food parks en Nicaragua.</p>
+          <p class="footer-contact">
+            WhatsApp: <a href="https://wa.me/50581948526?utm_medium=pulperias-y-tiendas" data-event="cta_whatsapp_pulperias">+505 8194 8526</a><br>
+            Managua, Nicaragua · área de servicio nacional
+          </p>
+          <div class="footer-social">
+            <a href="https://www.instagram.com/nhilosapp/" aria-label="Instagram de NHILOS" title="Instagram"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37a4 4 0 1 1-7.914 1.173A4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg></a>
+            <a href="https://www.facebook.com/nhilosapp" aria-label="Facebook de NHILOS" title="Facebook"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg></a>
+            <a href="https://www.tiktok.com/@nhilosapp" aria-label="TikTok de NHILOS" title="TikTok"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/></svg></a>
+          </div>
+        </div>
+        <div>
+          <h3 class="footer-col-title">Producto</h3>
+          <ul class="footer-list">
+            <li><a href="/">Inicio</a></li>
+            <li><a href="/software-pos/">Software POS</a></li>
+            <li><a href="/software-pos/sin-internet/">Sin internet</a></li>
+            <li><a href="/software-pos/cierre-de-caja/">Cierre de caja</a></li>
+            <li><a href="/precios/">Precios</a></li>
+            <li><a href="/facturacion-dgi/">Facturación DGI</a></li>
+            <li><a href="/inventario/">Inventario</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="footer-col-title">Segmentos</h3>
+          <ul class="footer-list">
+            <li><a href="/software-pos/pulperias-y-tiendas/">Pulperías y tiendas</a></li>
+            <li><a href="/software-pos/restaurantes/">Restaurantes</a></li>
+            <li><a href="/software-pos/food-parks/">Food parks</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="footer-col-title">Contacto</h3>
+          <ul class="footer-list">
+            <li><a href="https://wa.me/50581948526?utm_medium=pulperias-y-tiendas" data-event="cta_whatsapp_pulperias">WhatsApp directo</a></li>
+            <li><a href="/demo/">Solicitar una demo</a></li>
+            <li><a href="/privacidad/">Política de privacidad</a></li>
+            <li><a href="/terminos/">Términos de servicio</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 NHILOS. Estructura de facturación conforme a la Disposición Técnica 09-2007; la autorización DGI y la valuación fiscal corresponden a cada contribuyente con su contador.</p>
+        <a class="footer-top-link" href="#inicio">Volver arriba <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg></a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="assets/site.js"></script>
+</body>
+</html>

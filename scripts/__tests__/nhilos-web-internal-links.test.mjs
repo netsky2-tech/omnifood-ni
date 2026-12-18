@@ -21,7 +21,7 @@ const PAGES = [...buildSrc.matchAll(/source:\s*(?:"([^"]+)"|\bENTRY\b)[\s\S]*?ur
   (m) => ({ source: m[1] ?? entryConst, url: m[2] }),
 );
 // The build script owns the list of published pages; the guard reads it, it does not restate it.
-assert.equal(PAGES.length, 9, "the build script must still declare nine published pages");
+assert.equal(PAGES.length, 11, "the build script must declare eleven published pages");
 
 const pages = PAGES.map((p) => ({ ...p, html: fs.readFileSync(path.join(DESIGN, p.source), "utf8") }));
 const byUrl = new Map(pages.map((p) => [p.url, p]));
@@ -323,11 +323,11 @@ test("S13: navigable text and focus rings meet WCAG AA contrast", async () => {
   }
 });
 
-test("S14-canonical: una sola forma de la URL, en las nueve páginas", () => {
+test("S14-canonical: una sola forma de la URL, en las once páginas", () => {
   // Tres páginas decían www y seis apex: el mismo sitio declarando dos hogares.
   // La regla no es "cada página su URL" sino "el sitio es uno", así que se fija
   // la forma completa, no solo la ausencia de www.
-  assert.equal(pages.length, 9, "el registro debe traer las nueve rutas");
+  assert.equal(pages.length, 11, "el registro debe traer las once rutas");
   for (const page of pages) {
     const m = page.html.match(/rel="canonical" href="([^"]+)"/);
     assert.ok(m, `${page.url} sin canonical`);
