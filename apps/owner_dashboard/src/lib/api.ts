@@ -151,7 +151,7 @@ export function hasStoredRefreshToken(): boolean {
   return false;
 }
 
-export async function refreshAccessToken(): Promise<string> {
+async function performRefreshAccessToken(): Promise<string> {
   const currentRefresh = refreshToken || sessionStorage.getItem(STORAGE_KEY_REFRESH);
   if (!isNonBlankString(currentRefresh)) {
     clearTokens();
@@ -231,21 +231,34 @@ export async function refreshAccessToken(): Promise<string> {
   return nextAccess;
 }
 
-async function requestTokenRefresh(): Promise<string> {
+/**
+ * Issue #1195: single-flight refresh shared by EVERY caller (boot
+ * initialization and 401-driven retries alike). The backend rotates the
+ * refresh token and revokes the old one on exchange, so two concurrent
+ * refreshes with the same token make the loser 401 and clear the freshly
+ * established session. Every caller now awaits the same in-flight promise.
+ */
+export async function refreshAccessToken(): Promise<string> {
   if (!refreshPromise) {
     refreshPromise = (async () => {
       try {
-        return await refreshAccessToken();
-      } catch (err) {
-        clearTokens();
-        notifyAuthExpired();
-        throw err;
+        return await performRefreshAccessToken();
       } finally {
         refreshPromise = null;
       }
     })();
   }
   return refreshPromise;
+}
+
+async function requestTokenRefresh(): Promise<string> {
+  try {
+    return await refreshAccessToken();
+  } catch (err) {
+    clearTokens();
+    notifyAuthExpired();
+    throw err;
+  }
 }
 
 async function getValidAccessToken(): Promise<string> {
