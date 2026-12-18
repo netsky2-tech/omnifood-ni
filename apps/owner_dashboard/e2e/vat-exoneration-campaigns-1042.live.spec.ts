@@ -65,33 +65,21 @@ async function login(page: import("@playwright/test").Page) {
 }
 
 /**
- * The dashboard re-authenticates on EVERY full boot (useAuthInitialization
- * rotates the refresh token even when the access token is still valid), and
- * that direct refreshAccessToken() call bypasses the refreshPromise dedupe —
- * under StrictMode the double-invoked boot can race the backend's refresh
- * rotation and drop the session to /login seconds after the boot started.
- * That is a dashboard bug tracked outside this spec; tolerate it here by
- * re-establishing the session — the persistence proof below is server-side
- * state, not the browser session.
+ * Opens Settings → "Régimen fiscal". A full boot re-authenticates the session
+ * (useAuthInitialization refreshes the access token). Since #1195 that refresh
+ * is single-flight, so a boot can no longer drop the session to /login — this
+ * helper intentionally has NO re-login retry: if the session drops, the test
+ * must fail.
  */
 async function openFiscalSettingsTab(page: import("@playwright/test").Page) {
+  await page.goto(`${BASE}/settings`);
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
   const tab = page
     .getByRole("tab", { name: /r[eé]gimen fiscal/i })
     .or(page.getByRole("button", { name: /r[eé]gimen fiscal/i }))
     .first();
-  for (let attempt = 0; attempt < 2; attempt++) {
-    await page.goto(`${BASE}/settings`);
-    try {
-      await expect(tab).toBeVisible({ timeout: 15_000 });
-      await tab.click();
-      break;
-    } catch (error) {
-      if (attempt === 1 || !/\/login/.test(page.url())) {
-        throw error;
-      }
-      await login(page);
-    }
-  }
+  await expect(tab).toBeVisible({ timeout: 15_000 });
+  await tab.click();
   await expect(page.getByTestId("vat-exoneration-campaigns-card")).toBeVisible({
     timeout: 15_000,
   });
@@ -127,7 +115,9 @@ test("owner schedules a VAT exoneration campaign, it persists, and the VET expor
 
   // Persisted: a full reload still shows the campaign.
   await page.reload();
-  await openFiscalSettingsTab(page);  await expect(
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
+  await openFiscalSettingsTab(page);
+  await expect(
     page.getByTestId(/^vat-campaign-row-/).filter({ hasText: ACUERDO }),
   ).toBeVisible({ timeout: 15_000 });
 

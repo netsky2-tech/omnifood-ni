@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { api, clearTokens, hasStoredRefreshToken, refreshAccessToken, setTokens } from "@/lib/api";
+import { api, clearTokens, hasFreshAccessToken, hasStoredRefreshToken, refreshAccessToken, setTokens } from "@/lib/api";
 import { useAuthStore } from "@/features/auth/auth-store";
 import { useTenantContext } from "@/lib/tenant";
 import { getDefaultRouteForRole } from "@/lib/rbac";
@@ -89,7 +89,14 @@ export function useAuthInitialization() {
       }
 
       try {
-        await refreshAccessToken();
+        // Issue #1195: skip the boot refresh while the stored access token is
+        // still valid — rotating on every boot raced the refresh-token
+        // revocation and dropped the session to /login. An expired/opaque
+        // token still refreshes here; a 401 on /identity/me refreshes through
+        // the single-flight 401 path anyway.
+        if (!hasFreshAccessToken()) {
+          await refreshAccessToken();
+        }
         const response = await api.get<{
           user: NonNullable<ReturnType<typeof useAuthStore.getState>["user"]>;
           tenant: NonNullable<ReturnType<typeof useAuthStore.getState>["tenant"]>;

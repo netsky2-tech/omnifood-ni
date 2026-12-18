@@ -78,6 +78,24 @@ describe("W1 — API integration (fetch-level)", () => {
     expect(apiModule.getAccessToken()).toBe("new-at");
   });
 
+  it("hasFreshAccessToken reports JWT exp freshness (#1195)", () => {
+    const b64 = (value: unknown) => {
+      const raw = Buffer.from(JSON.stringify(value)).toString("base64url");
+      return raw + "=".repeat((4 - (raw.length % 4)) % 4);
+    };
+    const makeJwt = (exp: number) => `${b64({ alg: "none" })}.${b64({ sub: "u1", exp })}.sig`;
+    const now = Math.floor(Date.now() / 1000);
+
+    apiModule.setTokens({ accessToken: makeJwt(now + 300), refreshToken: "rt" });
+    expect(apiModule.hasFreshAccessToken()).toBe(true);
+
+    apiModule.setTokens({ accessToken: makeJwt(now - 10), refreshToken: "rt" });
+    expect(apiModule.hasFreshAccessToken()).toBe(false);
+
+    apiModule.setTokens({ accessToken: "opaque-at", refreshToken: "rt" });
+    expect(apiModule.hasFreshAccessToken()).toBe(false);
+  });
+
   it("refreshAccessToken is single-flight across concurrent callers (#1195)", async () => {
     apiModule.setTokens({ accessToken: "old-at", refreshToken: "old-rt" }, "soho");
     let releaseRefresh!: (response: Response) => void;

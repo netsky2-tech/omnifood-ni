@@ -17,6 +17,7 @@ vi.mock("@/lib/api", () => ({
     get: vi.fn(),
   },
   clearTokens: vi.fn(),
+  hasFreshAccessToken: vi.fn(),
   hasStoredRefreshToken: vi.fn(),
   refreshAccessToken: vi.fn(),
   setTokens: vi.fn(),
@@ -429,6 +430,8 @@ describe("W1 — useLogout hook", () => {
 describe("W1 — useAuthInitialization hook", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Default: opaque/expired access token -> the boot refresh path runs.
+    vi.mocked(apiModule.hasFreshAccessToken).mockReturnValue(false);
     useAuthStore.setState({
       user: null, tenant: null, isAuthenticated: false, hydrated: false,
     });
@@ -459,6 +462,23 @@ describe("W1 — useAuthInitialization hook", () => {
       expect(result.current.data).toBeTruthy();
     });
     expect(vi.mocked(apiModule.refreshAccessToken)).toHaveBeenCalled();
+    expect(vi.mocked(apiModule.api.get)).toHaveBeenCalledWith("/identity/me");
+  });
+
+  it("skips the boot refresh when the stored access token is still fresh (#1195)", async () => {
+    vi.mocked(apiModule.hasStoredRefreshToken).mockReturnValue(true);
+    vi.mocked(apiModule.hasFreshAccessToken).mockReturnValue(true);
+    vi.mocked(apiModule.api.get).mockResolvedValue({
+      user: { id: "u1", email: "a@b.com", name: "A", role: "OWNER", tenantId: "t1", active: true },
+      tenant: { id: "t1", name: "T", slug: "t", ruc: "001", active: true },
+    });
+
+    const { result } = renderHook(() => useAuthInitialization(), { wrapper: TestWrapper });
+
+    await waitFor(() => {
+      expect(result.current.data).toBeTruthy();
+    });
+    expect(vi.mocked(apiModule.refreshAccessToken)).not.toHaveBeenCalled();
     expect(vi.mocked(apiModule.api.get)).toHaveBeenCalledWith("/identity/me");
   });
 

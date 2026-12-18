@@ -44,7 +44,7 @@ function isNonBlankString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-function parseSubjectFromJwt(token: string): string | null {
+function parseJwtPayload(token: string): { sub?: unknown; exp?: unknown } | null {
   try {
     const parts = token.split(".");
     if (parts.length !== 3 || !parts[1]) return null;
@@ -56,11 +56,20 @@ function parseSubjectFromJwt(token: string): string | null {
         .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
         .join(""),
     );
-    const parsed = JSON.parse(jsonPayload) as { sub?: string };
-    return typeof parsed?.sub === "string" && parsed.sub.trim().length > 0 ? parsed.sub : null;
+    const parsed = JSON.parse(jsonPayload) as unknown;
+    return parsed && typeof parsed === "object"
+      ? (parsed as { sub?: unknown; exp?: unknown })
+      : null;
   } catch {
     return null;
   }
+}
+
+function parseSubjectFromJwt(token: string): string | null {
+  const parsed = parseJwtPayload(token);
+  return typeof parsed?.sub === "string" && parsed.sub.trim().length > 0
+    ? parsed.sub
+    : null;
 }
 
 let accessToken: string | null = sessionStorage.getItem(STORAGE_KEY_ACCESS);
@@ -149,6 +158,23 @@ export function hasStoredRefreshToken(): boolean {
     return true;
   }
   return false;
+}
+
+/**
+ * Issue #1195: true when the stored access token is a JWT whose `exp` is still
+ * in the future (30s skew). The boot initialization refreshes only when this
+ * is false, so a still-valid session does not rotate the refresh token on
+ * every full page boot (an aborted boot refresh could otherwise lose the
+ * rotated token and 401 the next boot). Opaque/non-JWT test tokens are not
+ * provably fresh and take the refresh path as before.
+ */
+export function hasFreshAccessToken(skewSeconds = 30): boolean {
+  const token = getAccessToken();
+  if (!isNonBlankString(token)) return false;
+  const parsed = parseJwtPayload(token);
+  const exp = parsed?.exp;
+  if (typeof exp !== "number" || !Number.isFinite(exp)) return false;
+  return exp * 1000 > Date.now() + skewSeconds * 1000;
 }
 
 async function performRefreshAccessToken(): Promise<string> {
