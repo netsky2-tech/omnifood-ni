@@ -58,6 +58,30 @@
       "reference": "src/migrations/1783000000000-AddJwtSessionState.db.spec.ts:78"
     },
     {
+      "signature": "check:voucher_templates.voucher_templates_usage_policy_check",
+      "reference": "src/migrations/1812200000000-CreateVouchers.db.spec.ts:120"
+    },
+    {
+      "signature": "check:voucher_templates.voucher_templates_value_check",
+      "reference": "src/migrations/1812200000000-CreateVouchers.db.spec.ts:127"
+    },
+    {
+      "signature": "check:voucher_templates.voucher_templates_value_type_check",
+      "reference": "src/migrations/1812200000000-CreateVouchers.db.spec.ts:113"
+    },
+    {
+      "signature": "check:voucher_transactions.voucher_transactions_type_check",
+      "reference": "src/migrations/1812200000000-CreateVouchers.db.spec.ts:231"
+    },
+    {
+      "signature": "check:vouchers.vouchers_source_check",
+      "reference": "src/migrations/1812200000000-CreateVouchers.db.spec.ts:165"
+    },
+    {
+      "signature": "check:vouchers.vouchers_status_check",
+      "reference": "src/migrations/1812200000000-CreateVouchers.db.spec.ts:158"
+    },
+    {
       "signature": "check_existing:users.chk_users_security_version_positive",
       "reference": "src/migrations/1783000000000-AddJwtSessionState.db.spec.ts:78"
     },
@@ -84,6 +108,14 @@
     {
       "signature": "fk:promotions.fk_promotions_target_category_tenant",
       "reference": "unresolved"
+    },
+    {
+      "signature": "fk:voucher_transactions.fk_voucher_transactions_voucher",
+      "reference": "src/migrations/1812200000000-CreateVouchers.db.spec.ts:224"
+    },
+    {
+      "signature": "fk:vouchers.fk_vouchers_template",
+      "reference": "src/migrations/1812200000000-CreateVouchers.db.spec.ts:194"
     },
     {
       "signature": "fk_delete:onboarding_activation_attempts.fk_device_sync_credentials_activation_attempt->device_sync_credentials",
@@ -556,6 +588,18 @@
       "reference": "test/identity/users-rls.db.e2e-spec.ts:413"
     },
     {
+      "signature": "rls:voucher_templates",
+      "reference": "src/migrations/1812300000000-EnforceVouchersRls.db.spec.ts:226"
+    },
+    {
+      "signature": "rls:voucher_transactions",
+      "reference": "src/migrations/1812300000000-EnforceVouchersRls.db.spec.ts:240"
+    },
+    {
+      "signature": "rls:vouchers",
+      "reference": "src/migrations/1812300000000-EnforceVouchersRls.db.spec.ts:233"
+    },
+    {
       "signature": "rls:warehouses",
       "reference": "test/inventory/inventory-rls.db.e2e-spec.ts:386"
     },
@@ -643,6 +687,10 @@
     {
       "signature": "unique:uq_tenants_slug",
       "reference": "unresolved"
+    },
+    {
+      "signature": "unique:uq_vouchers_tenant_code",
+      "reference": "src/migrations/1812200000000-CreateVouchers.db.spec.ts:185"
     }
   ]
 }
