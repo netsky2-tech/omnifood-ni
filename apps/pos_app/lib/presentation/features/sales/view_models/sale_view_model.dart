@@ -56,8 +56,10 @@ import 'dart:async';
 import '../../../../domain/services/sales/invoice_fiscal_calculator.dart';
 import '../../../../domain/services/sales/discount_origin_allocator.dart';
 import '../../../../domain/ports/printer_port.dart';
+import '../../../../domain/ports/voucher_redemption_port.dart';
 import '../../../../domain/services/kitchen/kitchen_order_service.dart';
 import '../../../../data/services/sync_service.dart';
+import '../../../../data/services/network_connectivity_service.dart';
 import '../../../../domain/services/sales/tip_engine.dart';
 import '../../../../domain/services/sales/split_bill_engine.dart';
 import '../../../../domain/services/config/business_mode_evaluator.dart';
@@ -130,9 +132,20 @@ class SaleViewModel extends ChangeNotifier {
   final LoyaltyEvaluationService? _evaluationService;
   final OfflineLicenseService? _licenseService;
   final TheoreticalAvailabilityRepository _theoreticalAvailabilityRepository;
+  // Issue #924 (T4/D9): the online-authoritative voucher redemption path.
+  // Null = the terminal cannot redeem vales (fail-closed honest message).
+  final VoucherRedemptionPort? _voucherPort;
+  final VoucherConfirmQueue? _voucherConfirmQueue;
+  final NetworkConnectivityService? _connectivityService;
   static const TheoreticalAvailabilityCalculator _availabilityCalculator =
       TheoreticalAvailabilityCalculator();
   final String _terminalId;
+
+  /// The terminal identity the sale path stamps (same convention everywhere):
+  /// the configured terminal id, or the TERM-01 fallback when unassigned.
+  String get _effectiveTerminalId =>
+      _terminalId.trim().isNotEmpty ? _terminalId.trim() : 'TERM-01';
+
   final bool _hasCustomPrinterPort;
   SyncService? _syncService;
   StreamSubscription<InboundSyncResult>? _syncSubscription;
@@ -158,6 +171,13 @@ class SaleViewModel extends ChangeNotifier {
     /// chain). Null disables identifyCustomer entirely, which is why the
     /// production wiring in main.dart MUST inject it (manual entry included).
     CustomerIdentificationService? identificationService,
+
+    // Issue #924 (T4/D9): the voucher redemption surface and the durable
+    // confirm outbox; null disables the vale flow (tests/fakes, honest
+    // message in production wiring if ever absent).
+    VoucherRedemptionPort? voucherPort,
+    VoucherConfirmQueue? voucherConfirmQueue,
+    NetworkConnectivityService? connectivityService,
   ]) : _tableOrderService = tableOrderService ?? TableOrderService(_database),
        _tenantConfigService =
            tenantConfigService ?? TenantConfigService(_database.localConfigDao),
@@ -178,6 +198,9 @@ class SaleViewModel extends ChangeNotifier {
        _licenseService = null,
        _theoreticalAvailabilityRepository =
            TheoreticalAvailabilityRepository(_database),
+       _voucherPort = voucherPort,
+       _voucherConfirmQueue = voucherConfirmQueue,
+       _connectivityService = connectivityService,
        _terminalId = terminalId {
     _syncService = syncService;
     if (syncService != null) {
@@ -227,6 +250,9 @@ class SaleViewModel extends ChangeNotifier {
     LoyaltyEvaluationService? evaluationService,
     OfflineLicenseService? licenseService,
     TheoreticalAvailabilityRepository? theoreticalAvailabilityRepository,
+    VoucherRedemptionPort? voucherPort,
+    VoucherConfirmQueue? voucherConfirmQueue,
+    NetworkConnectivityService? connectivityService,
   }) : _tableOrderService = tableOrderService ?? TableOrderService(_database),
        _tenantConfigService =
            tenantConfigService ?? TenantConfigService(_database.localConfigDao),
@@ -248,6 +274,9 @@ class SaleViewModel extends ChangeNotifier {
        _theoreticalAvailabilityRepository =
            theoreticalAvailabilityRepository ??
            TheoreticalAvailabilityRepository(_database),
+       _voucherPort = voucherPort,
+       _voucherConfirmQueue = voucherConfirmQueue,
+       _connectivityService = connectivityService,
        _terminalId = terminalId {
     _syncService = syncService;
     if (syncService != null) {
@@ -1513,7 +1542,7 @@ class SaleViewModel extends ChangeNotifier {
   // One shared accumulator let `_applyPromotions()` erase a manual discount
   // (and vice versa) on every cart mutation. `totalDiscounts` stays the
   // fiscal aggregate the calculator, mapper, receipt and sync already
-  // consume: promo + manual + loyalty.
+  // consume: promo + manual + loyalty + voucher (issue #924, D13).
   double _promotionDiscount = 0.0;
   /// SOHO P3: per-product promotion amounts from the LAST engine evaluation
   /// for THIS cart (PromotionsEngineResult.itemDiscounts). The origin
@@ -1550,10 +1579,76 @@ class SaleViewModel extends ChangeNotifier {
   /// no haya código presentado. Null restrictionType (legacy) cuenta como
   /// no-bearer. Pertenece a UN solo carrito: [clearCart] lo limpia.
   Set<String> _appliedPromotionIds = const <String>{};
+
+  /// Issue #924 (T4/D13): el vale aplicado a ESTA venta (descriptor devuelto
+  /// por el backend + id de la reserva). El descuento se expone por el getter
+  /// [voucherDiscount] — recalculado contra el carrito VIGENTE en cada
+  /// evaluación, con la MISMA regla de monto mínimo que el engine de
+  /// promociones: un carrito que deja de calificar suelta el descuento (y
+  /// descarta el vale, que expira por TTL en el backend).
+  ///
+  /// Pertenece a UN solo carrito: [clearCart] lo limpia; quitarlo del carrito
+  /// NO libera ni confirma nada en el backend (la reserva expira por TTL).
+  VoucherDescriptor? _appliedVoucher;
+  VoucherDescriptor? get appliedVoucher => _appliedVoucher;
+
+  /// Issue #924: último rechazo u offline del canje de vale (null = sin
+  /// error). Canal propio, separado de [promotionCodeError].
+  String? _voucherError;
+  String? get voucherError => _voucherError;
   double _manualDiscount = 0.0;
   double get totalDiscounts =>
-      _promotionDiscount + _manualDiscount + loyaltyDiscount;
+      _promotionDiscount + _manualDiscount + loyaltyDiscount + voucherDiscount;
   double get manualDiscount => _manualDiscount;
+
+  /// Issue #924 (T4/D13): el descuento del vale sobre el carrito VIGENTE,
+  /// recalculado en cada consulta (nunca almacenado): porcentaje sobre el
+  /// bruto fiscal del carrito, monto fijo clamped al residual que el
+  /// cliente realmente paga (la MISMA regla de techo del descuento por
+  /// recompensa — nunca un total negativo, nunca más de lo que queda).
+  ///
+  /// min_purchase (S10): un carrito por debajo del mínimo deja el descuento
+  /// en 0 — el MISMO precedente del engine de promociones, que descarta
+  /// silenciosamente las que no califican; el vale entonces no se confirma
+  /// y expira por TTL.
+  double get voucherDiscount {
+    final voucher = _appliedVoucher;
+    if (voucher == null) return 0.0;
+    // El bruto del carrito se calcula DIRECTO de las líneas: el getter no
+    // puede pasar por currentFiscalCalculation — que consume
+    // totalDiscounts, que consume ESTE getter — o se recurriría infinito.
+    // Misma fórmula que el grossSubtotal fiscal (subtotal + extras).
+    final gross = _cart.fold<double>(0.0, (sum, item) => sum + item.grossAmount);
+    final minPurchase = voucher.minPurchase;
+    if (minPurchase != null && minPurchase > 0 && gross < minPurchase) {
+      return 0.0;
+    }
+    final double granted;
+    switch (voucher.valueType) {
+      case VoucherValueType.percentageDiscount:
+        granted = gross * (voucher.value / 100.0).clamp(0.0, 1.0);
+        break;
+      case VoucherValueType.fixedDiscount:
+        granted = voucher.value;
+        break;
+    }
+    final residual =
+        gross - _promotionDiscount - _manualDiscount - loyaltyDiscount;
+    return granted.clamp(0.0, residual > 0 ? residual : 0.0);
+  }
+
+  /// El vale deja de calificar cuando el carrito cae por debajo de su
+  /// min_purchase (o el carrito queda vacío): se descarta en silencio — el
+  /// MISMO precedente de las promociones, que se reevalúan en cada
+  /// mutación. Nunca una mutación de carrito deja un descuento que el vale
+  /// ya no autoriza.
+  void _reconcileVoucherWithCart() {
+    if (_appliedVoucher == null) return;
+    if (voucherDiscount <= 0) {
+      _appliedVoucher = null;
+      _voucherError = null;
+    }
+  }
 
   /// SOHO P3: converts the checkout fiscal snapshot's per-line discounts into
   /// the wire per-line breakdown ({promotion?, manual?, loyalty?}, positive
@@ -1573,6 +1668,10 @@ class SaleViewModel extends ChangeNotifier {
       promotionDiscount: _promotionDiscount,
       manualDiscount: _manualDiscount,
       loyaltyDiscount: loyaltyDiscount,
+      // Issue #924 (D13): el descuento del vale es el origen PROPIO «vale»
+      // del breakdown local — nunca parte de promotion ni de los códigos
+      // aplicados.
+      voucherDiscount: voucherDiscount,
       promotionItemDiscounts: _promotionItemDiscounts,
     );
     return [
@@ -1905,6 +2004,122 @@ class SaleViewModel extends ChangeNotifier {
         // Issue #947: el cupo del convenio está agotado; el admin debe
         // renovarlo desde el dashboard.
         return 'El código «$code» agotó su cupo de usos';
+    }
+  }
+
+  /// Issue #924 (T4/S10/S22/S23/D9): canje ONLINE-AUTHORITATIVE de un vale
+  /// en el carrito actual.
+  ///
+  /// Reglas (nunca un éxito falso):
+  /// 1. Conectividad PRIMERO: sin conexión el mensaje es honesto (la venta
+  ///    continúa sin el vale) y NO se toca el backend.
+  /// 2. Online → `POST /vouchers/redeem` con clave de idempotencia FRESCA
+  ///    (el replay nunca debe re-aplicar una reserva consumida).
+  /// 3. Rechazo 4xx → el mensaje uniforme del backend, verbatim (D8).
+  /// 4. Aceptado → guarda min_purchase contra el bruto del carrito; si no
+  ///    califica, se rechaza accionablemente y el descuento no se aplica
+  ///    (la reserva expira por TTL — nada se confirma).
+  /// 5. Aceptado y calificado → el descuento entra por el camino existente
+  ///    de descuentos (getter [voucherDiscount], origen propio «vale») y
+  ///    el descriptor queda bound a la factura en el commit.
+  ///
+  /// Devuelve null cuando el vale quedó aplicado, o el mensaje operativo
+  /// cuando no (contrato idéntico a [applyPromotionCode]).
+  Future<String?> applyVoucherCode(String rawCode) async {
+    if (_appliedVoucher != null) {
+      const message =
+          'Ya hay un vale aplicado en esta venta. Quita el actual antes de canjear otro.';
+      _voucherError = message;
+      notifyListeners();
+      return message;
+    }
+    // 1. Conectividad primero (S23): la venta continúa sin el vale.
+    if (!(_connectivityService?.isOnline ?? true)) {
+      const message =
+          'Sin conexión con el servidor: el vale no fue canjeado y la venta continúa sin él.';
+      _voucherError = message;
+      notifyListeners();
+      return message;
+    }
+    final port = _voucherPort;
+    if (port == null) {
+      const message =
+          'El canje de vales no está disponible en este terminal. Avisá al encargado.';
+      _voucherError = message;
+      notifyListeners();
+      return message;
+    }
+
+    final outcome = await port.redeem(
+      rawCode,
+      idempotencyKey: const Uuid().v4(),
+      terminalId: _effectiveTerminalId,
+    );
+    switch (outcome) {
+      case VoucherRedemptionRejected(:final message):
+        // El mensaje uniforme del backend viaja verbatim (S22/D8); mutación
+        // de estado: ninguna.
+        _voucherError = message;
+        notifyListeners();
+        return message;
+      case VoucherRedemptionOffline(:final message):
+        // S23: honesto — la venta continúa sin el vale; nada aplicado.
+        _voucherError = message;
+        notifyListeners();
+        return message;
+      case VoucherRedemptionAccepted(:final descriptor):
+        // Guard de min_purchase contra el bruto del carrito (S10). Mismo
+        // cálculo directo que el getter [voucherDiscount] (sin pasar por el
+        // cálculo fiscal, que consume este descuento).
+        final minPurchase = descriptor.minPurchase;
+        final cartGross = _cart.fold<double>(
+          0.0,
+          (sum, item) => sum + item.grossAmount,
+        );
+        if (minPurchase != null &&
+            minPurchase > 0 &&
+            cartGross < minPurchase) {
+          final message = 'El vale «${descriptor.code}» requiere una compra '
+              'mínima de C\$ ${minPurchase.toStringAsFixed(2)}';
+          _voucherError = message;
+          notifyListeners();
+          return message;
+        }
+        _appliedVoucher = descriptor;
+        _voucherError = null;
+        notifyListeners();
+        return null;
+    }
+  }
+
+  /// Issue #924 (D5): quita el vale del carrito. NO libera nada en el
+  /// backend y NO confirma: la reserva expira por TTL y el vale vuelve a
+  /// ACTIVE. Quitar un descuento nunca es una acción restringida (mismo
+  /// precedente que removeManualDiscount).
+  void removeVoucher() {
+    if (_appliedVoucher == null) return;
+    _appliedVoucher = null;
+    _voucherError = null;
+    notifyListeners();
+  }
+
+  /// Issue #924 (T5/S11): display label of the vale discount for the
+  /// complementary slip: amount + type, presentation-only (the canonical
+  /// renderer never recomputes fiscal figures). Same money copy as the
+  /// min_purchase message ('C\$ 12.00').
+  static String _voucherSlipDiscountLabel(
+    VoucherDescriptor voucher,
+    double amount,
+  ) {
+    final money = 'C\$ ${amount.toStringAsFixed(2)}';
+    switch (voucher.valueType) {
+      case VoucherValueType.percentageDiscount:
+        final valueText = voucher.value % 1 == 0
+            ? voucher.value.toStringAsFixed(0)
+            : voucher.value.toString();
+        return '$money ($valueText%)';
+      case VoucherValueType.fixedDiscount:
+        return '$money (monto fijo)';
     }
   }
 
@@ -2420,6 +2635,9 @@ class SaleViewModel extends ChangeNotifier {
     // cart that survived the mutation (void when the cart emptied, reduced
     // to the owner's cap when the cart shrank).
     _reconcileManualDiscountWithCart();
+    // Issue #924 (D13): same cart-scoping for the vale — a cart that no
+    // longer qualifies (empty or below min_purchase) drops it.
+    _reconcileVoucherWithCart();
     // Re-evaluate loyalty when cart changes (fire-and-forget async)
     if (_selectedCustomer != null &&
         _rewardInteraction?.selectedRewardId != null) {
@@ -2443,6 +2661,7 @@ class SaleViewModel extends ChangeNotifier {
     // R-4: a cart change supersedes a stale checkout failure banner.
     _lastCheckoutError = null;
     _reconcileManualDiscountWithCart();
+    _reconcileVoucherWithCart();
     _clearCustomerWhenCartEmptied();
     notifyListeners();
   }
@@ -2469,6 +2688,7 @@ class SaleViewModel extends ChangeNotifier {
       // R-4: a cart change supersedes a stale checkout failure banner.
       _lastCheckoutError = null;
       _reconcileManualDiscountWithCart();
+      _reconcileVoucherWithCart();
       _clearCustomerWhenCartEmptied();
       notifyListeners();
     }
@@ -2509,6 +2729,12 @@ class SaleViewModel extends ChangeNotifier {
     _appliedBearerCodes = const <String>{};
     // Issue #1132: los ids de promociones aplicadas son de este carrito.
     _appliedPromotionIds = const <String>{};
+    // Issue #924 (D13): el vale es de este carrito. clearCart corre tras
+    // cada checkout exitoso y en cada descarte, así que un vale retenido
+    // regalaría el descuento al siguiente cliente (y jamás debe quedar un
+    // confirm pendiente de una venta que ya cerró).
+    _appliedVoucher = null;
+    _voucherError = null;
     _manualDiscount = 0.0;
     _pointsToRedeem = 0.0;
     _activeLoadedHoldTicket = null;
@@ -2708,6 +2934,16 @@ class SaleViewModel extends ChangeNotifier {
     }
 
     final calc = currentFiscalCalculation;
+    // Issue #924 (T4/D13): snapshot del vale de ESTE cobro. Solo un vale que
+    // de verdad descontó (voucherDiscount > 0 contra el carrito VIGENTE)
+    // persiste sus campos y confirma; un vale sin efecto (carrito bajo el
+    // mínimo) no se confirma y expira por TTL en el backend.
+    final checkoutVoucher = voucherDiscount > 0 ? _appliedVoucher : null;
+    // Issue #924 (T5/S11): the discount the vale actually granted at THIS
+    // checkout, snapshotted ONCE here for the complementary slip. The slip
+    // prints after the commit from this snapshot — never recomputed against
+    // a cart that is already cleared.
+    final checkoutVoucherDiscount = voucherDiscount;
     // SOHO P3: split the AUTHORITATIVE per-line discount back into the
     // origin amounts that produced it, ONCE, from this exact fiscal
     // snapshot. The breakdown must reach the persisted InvoiceItem (the
@@ -2794,6 +3030,14 @@ class SaleViewModel extends ChangeNotifier {
       // es estable entre evaluaciones).
       appliedPromotionIds:
           (_appliedPromotionIds.toList()..sort()).toList(growable: false),
+      // Issue #924 (T4/D13): el vale aplicado a ESTA venta queda bound a la
+      // factura (registro local, nunca en el payload de sync). Un vale que
+      // dejó de calificar antes del cobro ya fue descartado por
+      // [_reconcileVoucherWithCart]; aquí solo confirma un vale que de
+      // verdad descontó.
+      voucherCode: checkoutVoucher?.code,
+      voucherId: checkoutVoucher?.voucherId,
+      voucherRedemptionId: checkoutVoucher?.redemptionId,
     );
 
     final payments = customPayments != null && customPayments.isNotEmpty
@@ -2858,6 +3102,36 @@ class SaleViewModel extends ChangeNotifier {
           items: prepResult.items,
           payments: payments,
         );
+      }
+
+      // Issue #924 (T4/D13): la venta COMMITIÓ con un vale — encolar el
+      // confirm atado al id de la factura YA commitida y enviarlo de
+      // inmediato. La encolada ocurre SOLO tras el commit: una venta
+      // abortada o revertida NUNCA confirma (la reserva expira por TTL y el
+      // vale vuelve a ACTIVE). El outbox reintenta si la red cae justo
+      // después del commit (idempotente por factura en el backend).
+      final commitVoucher = checkoutVoucher;
+      if (commitVoucher != null && _voucherConfirmQueue != null) {
+        try {
+          await _voucherConfirmQueue.enqueueAndSend(
+            voucherId: commitVoucher.voucherId,
+            invoiceId: invoiceId,
+            voucherCode: commitVoucher.code,
+            redemptionId: commitVoucher.redemptionId,
+            terminalId: effectiveTerminalId,
+          );
+        } catch (e, st) {
+          // Offline-first: el confirm ya está en cola durable (o su fallo de
+          // encolada es observable en el log); nunca bloquea una venta ya
+          // commitida.
+          developer.log(
+            '[VOUCHER] confirm enqueue/send failed for $invoiceId; '
+            'the outbox retry remains pending',
+            name: 'SaleViewModel',
+            error: e,
+            stackTrace: st,
+          );
+        }
       }
 
       // Fire-and-forget: trigger cloud sync after 3s debounce
@@ -3224,6 +3498,47 @@ class SaleViewModel extends ChangeNotifier {
             buzzerNumber: int.tryParse(effectiveBuzzer ?? ''),
             tableName: liquidatedTicket?.name ?? _activeLoadedHoldTicket?.name,
           );
+        }
+
+        // Issue #924 (T5/S11/S12/S24/D10): complementary NON-FISCAL voucher
+        // slip, printed only when a vale actually discounted THIS sale and
+        // through the SAME printer path the invoice used (config + resolver +
+        // port). A SEPARATE document — never extra lines on the DGI invoice
+        // (S24) — disclosing the dash-grouped code as text (S12/D10: no QR).
+        // A print failure lands in the same non-blocking catch below: it
+        // never blocks nor rolls back the committed sale and never re-triggers
+        // the confirm outbox.
+        final slipVoucher = commitVoucher;
+        // Same auto-print decision as the invoice: with automatic printing off
+        // the terminal prints no slip alone at commit (the reprint path stays
+        // available for the operator).
+        if (slipVoucher != null &&
+            checkoutVoucherDiscount > 0 &&
+            printerConfig.autoPrintInvoice) {
+          final slipResult = await activePrinterPort.printReceiptDocument(
+            ReceiptDocument.nonFiscalVoucherSlip(
+              businessName: printerConfig.headerBusinessName,
+              legalName: printerConfig.headerLegalName,
+              address: printerConfig.headerAddress,
+              phone: printerConfig.headerPhone,
+              cajaLabel: _terminalCajaLabel,
+              cashierName: user.name,
+              date: invoiceToPrint.createdAt,
+              taxRegime: _companyTaxRegime!,
+              voucherCode: slipVoucher.code,
+              discountLabel:
+                  _voucherSlipDiscountLabel(slipVoucher, checkoutVoucherDiscount),
+              saleReference: invoiceToPrint.number,
+              disclosure:
+                  'Vale canjeado en esta venta; no es reutilizable. '
+                  'Documento sin validez fiscal.',
+            ),
+            paperWidthMm: printerConfig.paperWidthMm,
+          );
+          if (!slipResult.isSuccess) {
+            _lastPrintError =
+                slipResult.message ?? 'Error de impresión del vale';
+          }
         }
       } catch (e) {
         debugPrint('[SaleViewModel] Non-blocking hardware printing error: $e');

@@ -372,6 +372,11 @@ class SalesMapper {
       appliedPromotionCodes: _parseCodeList(entity.appliedPromotionCodes),
       appliedPromotionIds: _parseCodeList(entity.appliedPromotionIds),
       loyaltyFeedbackJson: entity.loyaltyFeedbackJson,
+      // Issue #924 (D13): el registro local del vale viaja de la fila a la
+      // factura de dominio (y de vuelta), nunca al payload de sync.
+      voucherCode: entity.voucherCode,
+      voucherId: entity.voucherId,
+      voucherRedemptionId: entity.voucherRedemptionId,
     );
   }
 
@@ -433,6 +438,11 @@ class SalesMapper {
       // deliberately absent from toSyncJson so the sync payload and its hash
       // stay byte-identical (no backend mirror, no contract change).
       loyaltyFeedbackJson: domain.loyaltyFeedbackJson,
+      // Issue #924 (D13): LOCAL-ONLY voucher record — absent from toSyncJson
+      // by the same hash-safety contract.
+      voucherCode: domain.voucherCode,
+      voucherId: domain.voucherId,
+      voucherRedemptionId: domain.voucherRedemptionId,
     );
   }
 
@@ -540,7 +550,17 @@ class SalesMapper {
     return snapshot;
   }
 
-  static const _discountOriginKeys = {'promotion', 'manual', 'loyalty'};
+  /// Fail-safe decode keys of the stored LOCAL breakdown. `vale` is the
+  /// issue #924 (D13) local-only voucher origin: it round-trips the local
+  /// rows so the invoice detail stays 1:1, but the WIRE emission filters it
+  /// out (see [_syncSafeDiscountOrigin]) because the backend breakdown CHECK
+  /// admits only manual | promotion | loyalty.
+  static const _discountOriginKeys = {
+    'promotion',
+    'manual',
+    'loyalty',
+    'vale',
+  };
 
   /// Fail-safe decode of the stored breakdown. The outbound payload is
   /// rebuilt from these rows at upload time, so anything the backend would
@@ -717,6 +737,23 @@ class SalesMapper {
     );
   }
 
+  /// Wire emission of one line's LOCAL breakdown (sync path). Filters the
+  /// local-only «vale» origin (D13) — the backend breakdown CHECK admits
+  /// only manual | promotion | loyalty, and a rejected sale would quarantine
+  /// the whole document (the D-10 outbox-never-drains family). Returns null
+  /// when nothing wire-safe remains, so the key is omitted entirely.
+  static Map<String, double>? _syncSafeDiscountOrigin(Map<String, double>? origin) {
+    if (origin == null) return null;
+    final filtered = <String, double>{
+      for (final entry in origin.entries)
+        if (_discountOriginWireKeys.contains(entry.key)) entry.key: entry.value,
+    };
+    return filtered.isEmpty ? null : filtered;
+  }
+
+  /// The three wire-safe breakdown keys of the backend CHECK.
+  static const _discountOriginWireKeys = {'promotion', 'manual', 'loyalty'};
+
   static Map<String, dynamic> toSyncJson(
     Invoice invoice,
     List<InvoiceItem> items,
@@ -859,8 +896,13 @@ class SalesMapper {
               // null — so a legacy sale and a legacy credit-note replay stay
               // byte-identical: the credit-note conflict hash covers this
               // field and old terminals must keep hashing identically.
-              if (item.discountOrigin != null && item.discountOrigin!.isNotEmpty)
-                'discountOrigin': item.discountOrigin,
+              // Issue #924 (D13): the local-only «vale» origin is FILTERED
+              // OUT here (not just absent): a line with vale + wire-safe
+              // origins emits only the wire-safe ones, and a vale-only line
+              // emits no key at all, so the payload never carries a key the
+              // backend breakdown CHECK would reject.
+              if (_syncSafeDiscountOrigin(item.discountOrigin) != null)
+                'discountOrigin': _syncSafeDiscountOrigin(item.discountOrigin),
               // Issue #949 (D6): per-line promotion attribution. Emitted
               // ONLY when populated — omitted entirely, never emitted as
               // null — under the SAME hash-safety contract as #1132's

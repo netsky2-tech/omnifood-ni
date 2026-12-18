@@ -37,6 +37,8 @@ import 'package:pos_app/data/daos/sales/cashier_session_dao.dart';
 import 'package:pos_app/data/daos/sales/cash_movement_dao.dart';
 import 'package:pos_app/data/daos/sales/hold_ticket_dao.dart';
 import 'package:pos_app/data/daos/sales/promotion_dao.dart';
+import 'package:pos_app/data/daos/sales/voucher_confirm_outbox_dao.dart';
+import 'package:pos_app/data/models/sales/voucher_confirm_outbox_entity.dart';
 import 'package:pos_app/data/daos/modifiers/modifier_dao.dart';
 import 'package:pos_app/data/daos/sales/restaurant_area_dao.dart';
 import 'package:pos_app/data/daos/sales/restaurant_table_dao.dart';
@@ -113,7 +115,7 @@ import 'package:pos_app/data/models/human_authorization/ohac_delivery_entities.d
 part 'app_database.g.dart'; // generated code
 
 @Database(
-  version: 92,
+  version: 93,
   entities: [
     UserEntity,
     SecurityProfileEntity,
@@ -172,6 +174,7 @@ part 'app_database.g.dart'; // generated code
     LoyaltyProgramEntity,
     LoyaltyRewardEntity,
     FiscalConfigLocalEntity,
+    VoucherConfirmOutboxEntity,
     ActivationAttemptLocalEntity,
     ActivationCheckResultLocalEntity,
     FirstSuccessfulSaleClaimEntity,
@@ -226,6 +229,7 @@ abstract class AppDatabase extends FloorDatabase {
   CustomerPointTransactionDao get customerPointTransactionDao;
   LoyaltyProgramDao get loyaltyProgramDao;
   LoyaltyRewardDao get loyaltyRewardDao;
+  VoucherConfirmOutboxDao get voucherConfirmOutboxDao;
   FiscalConfigLocalDao get fiscalConfigLocalDao;
   ActivationAttemptLocalDao get activationAttemptLocalDao;
   ActivationCheckResultLocalDao get activationCheckResultLocalDao;

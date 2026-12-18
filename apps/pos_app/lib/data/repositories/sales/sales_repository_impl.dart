@@ -943,6 +943,12 @@ class SalesRepositoryImpl
       // lo borra, o la copia ANULADO y cualquier reimpresión posterior
       // perderían el bloque.
       loyaltyFeedbackJson: entity.loyaltyFeedbackJson,
+      // Issue #924 (T4/D13): el registro local del vale es parte de lo que
+      // se emitió; una reescritura (void, markAsFailed, applyRemoteVoid)
+      // jamás lo borra, o la trazabilidad del canje se perdería.
+      voucherCode: entity.voucherCode,
+      voucherId: entity.voucherId,
+      voucherRedemptionId: entity.voucherRedemptionId,
     );
   }
 
