@@ -78,6 +78,99 @@ describe("W1 — API integration (fetch-level)", () => {
     expect(apiModule.getAccessToken()).toBe("new-at");
   });
 
+  it("refreshAccessToken is single-flight across concurrent callers (#1195)", async () => {
+    apiModule.setTokens({ accessToken: "old-at", refreshToken: "old-rt" }, "soho");
+    let releaseRefresh!: (response: Response) => void;
+    const refreshGate = new Promise<Response>((resolve) => {
+      releaseRefresh = resolve;
+    });
+    vi.mocked(globalThis.fetch).mockImplementation(() => refreshGate);
+
+    const first = apiModule.refreshAccessToken();
+    const second = apiModule.refreshAccessToken();
+    releaseRefresh({
+      ok: true,
+      json: async () => ({ accessToken: "new-at", refreshToken: "new-rt" }),
+    } as Response);
+    const [tokenA, tokenB] = await Promise.all([first, second]);
+
+    // One rotated token exchange, both callers share it — the backend would
+    // have revoked the refresh token on the first exchange, 401-ing the second.
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(tokenA).toBe("new-at");
+    expect(tokenB).toBe("new-at");
+    expect(apiModule.getAccessToken()).toBe("new-at");
+  });
+
+  it("a boot refresh and a 401-driven request retry share one refresh (#1195)", async () => {
+    apiModule.setTokens({ accessToken: "expired-at", refreshToken: "old-rt" });
+    const urls: string[] = [];
+    let releaseRefresh!: (response: Response) => void;
+    const refreshGate = new Promise<Response>((resolve) => {
+      releaseRefresh = resolve;
+    });
+    vi.mocked(globalThis.fetch).mockImplementation((input) => {
+      const url = String(input);
+      urls.push(url);
+      if (url.endsWith("/identity/refresh")) {
+        return refreshGate;
+      }
+      if (url.endsWith("/items") && urls.filter((u) => u.endsWith("/items")).length === 1) {
+        return Promise.resolve({ ok: false, status: 401 } as Response);
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ ok: true }),
+      } as Response);
+    });
+
+    // Direct boot-style refresh in flight…
+    const boot = apiModule.refreshAccessToken();
+    // …while an API call gets 401 and triggers the 401-path refresh.
+    const pendingCall = apiModule.api.get<{ ok: boolean }>("/items");
+    releaseRefresh({
+      ok: true,
+      json: async () => ({ accessToken: "fresh-at", refreshToken: "fresh-rt" }),
+    } as Response);
+
+    await expect(boot).resolves.toBe("fresh-at");
+    await expect(pendingCall).resolves.toEqual({ ok: true });
+    expect(urls.filter((u) => u.endsWith("/identity/refresh"))).toHaveLength(1);
+  });
+
+  it("concurrent failed refresh (#1195): one fetch, tokens cleared, notify once on 401 path", async () => {
+    apiModule.setTokens({ accessToken: "expired-at", refreshToken: "old-rt" });
+    const onExpired = vi.fn();
+    const off = apiModule.onAuthExpired(onExpired);
+    let release!: (response: Response) => void;
+    const gate = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    vi.mocked(globalThis.fetch).mockImplementation((input) =>
+      String(input).endsWith("/identity/refresh")
+        ? gate
+        : Promise.resolve({ ok: false, status: 401 } as Response),
+    );
+
+    const a = apiModule.api.get("/items").catch((error) => error);
+    const b = apiModule.api.get("/items").catch((error) => error);
+    const boot = apiModule.refreshAccessToken().catch((error) => error);
+    release({ ok: false, status: 401 } as Response);
+    const [ea, eb] = await Promise.all([a, b, boot]);
+
+    expect((ea as Error).message).toBe("Session expired");
+    expect((eb as Error).message).toBe("Session expired");
+    expect(onExpired).toHaveBeenCalledTimes(1);
+    expect(
+      vi
+        .mocked(globalThis.fetch)
+        .mock.calls.filter(([url]) => String(url).endsWith("/identity/refresh")),
+    ).toHaveLength(1);
+    expect(apiModule.getAccessToken()).toBeNull();
+    expect(apiModule.hasStoredRefreshToken()).toBe(false);
+    off();
+  });
+
   it("refreshAccessToken throws and clears tokens on non-ok response", async () => {
     apiModule.setTokens({ accessToken: "old-at", refreshToken: "old-rt" });
     vi.mocked(globalThis.fetch).mockResolvedValue({
