@@ -34,19 +34,37 @@ export const KineticCaptionBar: React.FC<KineticCaptionBarProps> = ({
   frame,
   bottomPx = 326,
 }) => {
-  const activeChunk = chunks.find(
-    (c) => frame >= c.start_frame - 2 && frame <= c.end_frame + 5,
+  const directIdx = chunks.findIndex(
+    (c) => frame >= c.start_frame && frame <= c.end_frame,
   );
-  if (!activeChunk) return null;
+  const activeIdx =
+    directIdx !== -1
+      ? directIdx
+      : chunks.findIndex((c) => frame >= c.start_frame - 2 && frame <= c.end_frame + 5);
+  if (activeIdx === -1) return null;
 
-  const fadeIn = interpolate(frame, [activeChunk.start_frame - 2, activeChunk.start_frame + 3], [0, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
-  const fadeOut = interpolate(frame, [activeChunk.end_frame + 1, activeChunk.end_frame + 5], [1, 0], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
+  const activeChunk = chunks[activeIdx];
+  const prevChunk = activeIdx > 0 ? chunks[activeIdx - 1] : undefined;
+  const nextChunk = activeIdx < chunks.length - 1 ? chunks[activeIdx + 1] : undefined;
+
+  const touchesPrev =
+    prevChunk !== undefined && activeChunk.start_frame - prevChunk.end_frame <= 5;
+  const touchesNext =
+    nextChunk !== undefined && nextChunk.start_frame - activeChunk.end_frame <= 5;
+
+  const fadeIn =
+    (activeChunk.start_frame === 0 && frame <= 3) || touchesPrev
+      ? 1
+      : interpolate(frame, [activeChunk.start_frame - 2, activeChunk.start_frame + 3], [0, 1], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        });
+  const fadeOut = touchesNext
+    ? 1
+    : interpolate(frame, [activeChunk.end_frame + 1, activeChunk.end_frame + 5], [1, 0], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
   const opacity = Math.min(fadeIn, fadeOut);
   if (opacity <= 0.01) return null;
 

@@ -1,6 +1,6 @@
 # Plan de contenido · 14 al 20 de diciembre de 2026 (Semana 8)
 
-Tres piezas, cadencia Martes · Jueves · Sábado. Esta semana cierra el 100% de los dolores `libre` pendientes (`D10` y `D15`), requiere **un solo bloque corto de rodaje físico (25 minutos)** para la pieza del sábado y marca el arranque de la **Semana 1 de 2 de la prueba controlada de horario en Instagram y Facebook (`6:30–7:00 PM CST`)**.
+Tres piezas, cadencia Martes · Jueves · Sábado. **Ajuste del 19/12/2026:** la pieza física del sábado (`D15 · T1`, *Mostrador lleno + pedidos de WhatsApp*) se movió al **Martes 22/12 (Semana 9)** porque no se pudieron grabar los recursos físicos a tiempo. Se reemplaza hoy **Sábado 19/12** por una pieza **100% digital (`D6 · G7 · T3`, 0 min de rodaje)** para no romper la cadencia entre el jueves y el martes. Con este cambio, Semana 8 cierra **100% digital (0 min de rodaje físico)** y mantiene la **Semana 1 de 2 de la prueba controlada de horario en Instagram y Facebook (`6:30–7:00 PM CST`)**.
 
 ---
 
@@ -14,7 +14,7 @@ Tres piezas, cadencia Martes · Jueves · Sábado. Esta semana cierra el 100% de
   - La **Pieza 3** (*Cómo pasar del cuaderno a un POS en una tarde*) se publica mañana **domingo 13/12**.
   - El cierre a 48–72 h de la **Pieza 2** (carrusel del 11/12) y las métricas de **Meta Graph API (IG/FB)** antes de emitir los briefs finales.
 - **Hipótesis S8 (foco de retención + experimento de horario):**
-  1. **La segmentación ya está resuelta (`~98,4%` Nicaragua, `64–68%` de 25–44 años, `+2` seguidores):** el problema no es alcance ni temática, sino el **corte en `0:02`** por aperturas oscuras/estáticas y Reels de `23 s`. En Semana 8 atacamos esa caída con **tope estricto de `15–18 s`** en ambos Reels, **movimiento e iluminación de alto contraste desde el fotograma `0:00`**, y **carrusel de alta utilidad** para llevar guardados de `~6/1k` hacia `>= 15/1k` mientras cerramos los dos dolores `libre` (`D10` y `D15`).
+  1. **La segmentación ya está resuelta (`~98,4%` Nicaragua, `64–68%` de 25–44 años, `+2` seguidores):** el problema no es alcance ni temática, sino el **corte en `0:02`** por aperturas oscuras/estáticas y Reels de `23 s`. En Semana 8 atacamos esa caída con **tope estricto de `15–18 s`** en ambos Reels, **movimiento e iluminación de alto contraste desde el fotograma `0:00`**, y **carrusel de alta utilidad** para llevar guardados de `~6/1k` hacia `>= 15/1k`. El dolor `libre` **`D10`** se cierra el jueves 17/12; el último dolor `libre` (**`D15`**) se reprograma sin perderlo al **Martes 22/12 (Semana 9)**.
   2. **Prueba controlada de horario IG/FB (Semana 1 de 2):** Publicar exactamente en la ventana **6:30–7:00 PM CST** de forma simultánea en TikTok, Instagram y Facebook, registrando la hora exacta en cada fila de [registro_publicaciones.md](./registro_publicaciones.md) para validar si el bloque nocturno supera en ≥20% el alcance promedio de IG (`13,7`).
 
 ---
@@ -25,7 +25,7 @@ Tres piezas, cadencia Martes · Jueves · Sábado. Esta semana cierra el 100% de
 
 - **Ventana única de publicación:** **6:30 PM – 7:00 PM CST** simultáneamente en **TikTok, Instagram y Facebook** (campo `hora` obligatorio en el registro semanal).
 - **Tope de duración en Reels (`15–18 s` máx.):** Ningún Reel de Semana 8 supera los `18 s` (bajando desde `23 s` para elevar `% visto` y `% completado`).
-- **Regla anti-caída `0:00–0:02`:** Prohibido abrir con fondo oscuro, saludos o dispositivos quietos (`frame === 0` sin *fade-in*). En `T2` (Martes 15), cifra grande en movimiento inmediato en `0:00`; en `T1` (Sábado 19), **luz brillante sobre mesa clara** y mano ya en acción en el fotograma `0:00`, con cambio de estímulo cada `3–4 s` (`90–120` cuadros a `30 fps`) y bucle final-inicio.
+- **Regla anti-caída `0:00–0:02`:** Prohibido abrir con fondo oscuro, saludos o dispositivos quietos (`frame === 0` sin *fade-in*). En `T2` (Martes 15), cifra grande en movimiento inmediato en `0:00`; en `T3` (Sábado 19, reemplazo 100% digital), **fondo claro de alto contraste con mostrador isométrico plano SVG y fila en movimiento ya en el fotograma `0:00`**, con cambio de estímulo cada `2.5–3.5 s` (`75–105` cuadros a `30 fps`) y bucle final-inicio.
 - **TikTok SEO (`0–3 s`):** Incluir la palabra clave objetivo en el audio (`0–3 s`), en el texto del cuadro `0` y al inicio de la descripción, usando `3–5` hashtags específicos (primera frase del caption sin hashtags en IG).
 - **Subtítulos, contraste y exportación nativa:** Subtítulos quemados con contraste `>= 4.5:1` (WCAG AA) fuera de zonas seguras (tercio inferior y esquina superior derecha); exportación limpia `1080×1920`, `30 fps`, `H.264` vía FFmpeg sin marcas de agua.
 - **Estándar de carrusel (Jue 17/12):** `4:5` (`1080×1350 px`), titulares `48–64 px`, cuerpo `28–36 px`, `10–20` palabras máx. por lámina, contraste `>= 4.5:1` y capa oscura `40–60%` sobre fotografía.
@@ -34,10 +34,12 @@ Tres piezas, cadencia Martes · Jueves · Sábado. Esta semana cierra el 100% de
   - **Sin impresión de ticket físico en papel** hasta cerrar `#983` (adaptador ESC/POS genérico). No prometer impresión física en pantalla ni en copy.
   - **Sin precios públicos fijos** en pantalla ni en copy salvo confirmación explícita.
 
-| Dispositivo | Rol en Semana 8 | Configuración obligatoria antes de grabar (Sáb 19/12) |
+> **Nota de rodaje (actualizado 19/12/2026):** Semana 8 **no requiere rodaje físico**. La tabla siguiente queda preservada únicamente como referencia del bloque de 25 min trasladado a **Semana 9 · Martes 22/12** ([plan_semana_21_al_27_dic_2026_v1.0.md](./plan_semana_21_al_27_dic_2026_v1.0.md)).
+
+| Dispositivo | Rol (trasladado a S9 · Mar 22/12) | Configuración obligatoria antes de grabar |
 |---|---|---|
 | **iPhone 11** | **Cámara A (principal)** — planos a 45° en mano controlada sobre mostrador | `1080p @ 60fps` (o `4K @ 30fps`), **HDR desactivado**, bloqueo AE/AF sobre la pantalla del S23/iPad, lente limpio. |
-| **iPad Pro 2018 (3rd Gen)** | **Cámara B cenital fija** (segundo ángulo en Sáb 19) u **Owner Dashboard web en Safari** (solo en toma de cierre) | Brillo 85–90%, **No molestar** activo; `pos_app` es solo Android (no corre en iPadOS). |
+| **iPad Pro 2018 (3rd Gen)** | **Cámara B cenital fija** (segundo ángulo en Mar 22) u **Owner Dashboard web en Safari** (solo en toma de cierre) | Brillo 85–90%, **No molestar** activo; `pos_app` es solo Android (no corre en iPadOS). |
 | **Samsung Galaxy S23 Ultra** | **Caja POS Android (`pos_app`)** operando cobro rápido y **Cuentas en espera** | Brillo 100%, **No molestar** activo, **"Mostrar toques"** activado, tenant `Café Demo`. |
 
 ---
@@ -52,12 +54,13 @@ Referencia de rotación contra el cierre de Semana 7:
 |---|---|---|---|---|---|
 | **Martes 15/12** | "Vendiste récord en diciembre… ¿y cuánto te quedó libre?" | Decisión de Compra, Rentabilidad y Escala | `D7` *(nuevo par con `T2`)* · `G3` · `T2` (cinético con cifras) | `Margen` | 100% Remotion (sin rodaje) |
 | **Jueves 17/12** | "4 preguntas que debés hacerle a cualquier POS antes de pagar" | Decisión de Compra, Rentabilidad y Escala | `D10` (**libre**) · `G2` · `T4` (carrusel 6 láminas, 10–20 palabras/lámina) | `Guia` | Diseño + 1 captura limpia + Story IG |
-| **Sábado 19/12** | "Mostrador lleno + pedidos de WhatsApp sin que se crucen" | Continuidad sin Internet y Velocidad | `D15` (**libre**) · `G4` · `T1` (multi-dispositivo S23 + iPad + iPhone 11) | `Demo` | 1 bloque físico (25 min) |
+| **Sábado 19/12** *(reemplazo)* | "45 segundos por cobro en sábado navideño: así se despeja la fila en 3 toques" | Continuidad sin Internet y Velocidad | `D6` *(nuevo par con `T3`)* · `G7` · `T3` (isométrico vectorial plano SVG) | `Rapido` | 100% digital (Remotion SVG + audio, 0 rodaje) |
 
 *Cumplimiento de rotación:*
-- **Cero pares `(D#, T#)` repetidos:** `D7 × T2` no existe en la matriz (`D7` solo se usó con `T5`), `D10` es `libre` y `D15` es `libre`.
-- **Separación de 2 piezas en tratamientos (`T#`):** `T4` (Vie 11) → `T1` (Dom 13) → **`T2` (Mar 15)** → **`T4` (Jue 17)** → **`T1` (Sáb 19)**.
-- **Cero repetición consecutiva de ganchos (`G#`):** `G7` (Vie 11) → `G1` (Dom 13) → **`G3` (Mar 15)** → **`G2` (Jue 17)** → **`G4` (Sáb 19)**.
+- **Cero pares `(D#, T#)` repetidos:** `D7 × T2` no existe en la matriz (`D7` solo se usó con `T5`), `D10` es `libre` y `D6 × T3` no existe en la matriz (`D6` solo se usó con `T5`).
+- **Separación de 2 piezas en tratamientos (`T#`):** `T4` (Vie 11) → `T1` (Dom 13) → **`T2` (Mar 15)** → **`T4` (Jue 17)** → **`T3` (Sáb 19)**.
+- **Cero repetición consecutiva de ganchos (`G#`):** `G7` (Vie 11) → `G1` (Dom 13) → **`G3` (Mar 15)** → **`G2` (Jue 17)** → **`G7` (Sáb 19)**.
+- **Pieza movida a Semana 9:** `D15 · G4 · T1` (*"Mostrador lleno + pedidos de WhatsApp sin que se crucen"*, CTA `Demo`) pasa intacta al **Martes 22/12** en [plan_semana_21_al_27_dic_2026_v1.0.md](./plan_semana_21_al_27_dic_2026_v1.0.md).
 
 ---
 
@@ -113,41 +116,46 @@ Capitaliza el formato carrusel que ya cumplió el objetivo de `15%` completado (
 
 ---
 
-### Pieza 3 · Sábado 19/12 · Reel 15–18 s · "Mostrador lleno + pedidos de WhatsApp sin que se crucen"
+### Pieza 3 · Sábado 19/12 · Reel 16 s · "45 segundos por cobro en sábado navideño: así se despeja la fila en 3 toques"
 
-Ataca el último dolor `libre` de la matriz (**`D15`**) justo en el sábado de mayor movimiento previo a Navidad, usando **mid-action open en `frame === 0`** (arranque en pleno caos sobre mesa clara iluminada), cortes estrictos de **`2.5–3.5 s`** y exportación nativa limpia (`1080×1920`, `30 fps`, `H.264`) para TikTok, IG Reels y Facebook Reels.
+Reemplazo **100% digital (0 min de rodaje físico)** activado el 19/12/2026 para sostener la cadencia antes del martes y capitalizar el pico de fila del último sábado previo a Navidad. Ataca **`D6`** (*"La fila se atasca en hora pico"*) con un par inédito **`D6 × T3`** en **isométrico vectorial plano SVG** (sin `@remotion/three` / WebGL por incompatibilidad con React 19).
 
-- **5 Ejes:** `D15` (**libre**: *"Los pedidos de delivery se me cruzan"*) · `G4` (Escenario que se reconoce) · `T1` (Material real físico multi-ángulo sobre **S23 Ultra Android** usando **Cuentas en espera**, filmado con **iPhone 11** + **iPad Pro** como Cámara B cenital opcional en cortes cada `2.5–3.5 s`) · `CTA`: `Demo`.
-- **Estructura (17 s · tomas `<= 3.5 s` + bucle):**
-  - `0–2.5 s`: **Mid-action open en `frame === 0` (`2.5 s`) + TikTok SEO + CTA temprano (`R9`):** **iPhone 11** plano 45° sobre **mesa clara bien iluminada**; mano en primer plano apartando 3 papelitos de pedidos de WhatsApp ya en movimiento en el cuadro `0` revelando el **S23 Ultra**. Audio `0–3 s`: *"Punto de venta en hora pico: fila en mostrador y pedidos por WhatsApp…"* Texto `< 3 s`: *"¿Se te cruzan pedidos? Escribí **Demo** al 8194 8526"*.
-  - `2.5–5.5 s`: **Toma 2 (`3 s`):** Close-up **iPhone 11** a 2–3 toques en **S23 Ultra** guardando el pedido en **Cuentas en espera** (`"pantalla real · negocio de ejemplo"`).
-  - `5.5–8.5 s`: **Toma 3 (`3 s`):** Cambio de ángulo (cenital o lateral) sobre **S23 Ultra** cobrando rápido al cliente de la fila sin tocar el pedido pendiente.
-  - `8.5–11.5 s`: **Toma 4 (`3 s`):** Tarjeta `T4` legible a `360 px`: *"Cafeterías · Comedores · Pulperías · Tiendas — Managua, León, Matagalpa, Estelí y todo el país"*.
-  - `11.5–14.5 s`: **Toma 5 (`3 s`):** Close-up en **S23 Ultra** abriendo **Cuentas en espera** y retomando intacto el pedido de WhatsApp sin cruces.
-  - `14.5–17 s`: **Cierre + bucle (`2.5 s`):** Plano general ordenado + CTA final: *"Mirá cómo funciona con tu catálogo → **Demo** al **8194 8526**"*, enlazando visualmente al movimiento inicial de `frame === 0`.
-  - *Subtítulos quemados (`>= 4.5:1` WCAG AA) fuera de zonas seguras durante los `17 s`.*
+- **5 Ejes:** `D6` (*La fila se atasca en hora pico*, nuevo par con `T3`) · `G7` (Número que incomoda: `45 s` vs. `12 s` por cobro en hora pico) · `T3` (Isométrico vectorial plano SVG 2:1 en Remotion + cierre breve `T5` etiquetado `"pantalla real · negocio de ejemplo"`) · `CTA`: `Rapido`.
+- **Verificación de las 4 pruebas isométricas (`nhilos_content_system_v1.0.md`):**
+  1. **Se puede nombrar:** *"Un mostrador con una caja, un cronómetro de cobro y 6 clientes haciendo fila"* (no es decoración abstracta).
+  2. **Muestra un cambio de estado:** Compara **antes** (fila acumulada de 6 personas con cobro manual de `45 s` → espera total `4,5 min`) vs. **después** (flujo en 3 toques con código corto de `12 s` → espera total `1,2 min`, fila despejada).
+  3. **Se entiende a `360 px` de ancho:** Fondo claro de alto contraste, siluetas limpias 2:1, un solo cronómetro gigante y contador de fila (`6 → 0`) con relación `>= 4.5:1`.
+  4. **Si se quita, se pierde información:** Sin el diagrama animado no se percibe la acumulación exponencial de la cola en hora pico ni la liberación de clientes frente al mostrador.
+- **Estructura (`16 s` · cortes cada `2.5–3 s` + bucle matemático):**
+  - `0–2.5 s`: **Ruptura de patrón + número en `frame === 0` (sin *fade-in*) + TikTok SEO + CTA temprano (`R9`):** Fondo claro de alto contraste con el mostrador isométrico SVG ya congestionado (6 clientes esperando, reloj marcando `0:45`). Audio `0–3 s`: *"Fila en hora pico navideña: si cada cobro tarda 45 segundos, el sexto cliente espera cuatro minutos y medio."* Texto `< 3 s`: *"Fila en caja · Escribí **Rapido** al 8194 8526"*.
+  - `2.5–5.5 s`: **Dolor visual (`3 s`):** La cola isométrica crece mientras el reloj salta (`Cuaderno + calculadora` → búsqueda entre submenús) y aparece en rojo **`6 personas × 45 s = 4,5 min`** *(ejemplo hipotético ilustrativo)*.
+  - `5.5–8.5 s`: **Cambio de estado (`3 s`):** Transición limpia del mostrador SVG a flujo NHILOS (`Código corto → Enter → Cobro`) con contador bajando a **`12 s`** y **`6 personas × 12 s = 1,2 min`**, mientras los íconos de cliente salen rápido de la cola.
+  - `8.5–11.5 s`: **Prueba real breve (`T5`, `3 s`):** Captura limpia existente de `pos_app` (`"pantalla real · negocio de ejemplo"`) mostrando los 3 toques directos al carrito y cobro con vuelto exacto en la misma pantalla.
+  - `11.5–14 s`: **Verticales y cobertura (`T4`, `2.5 s`):** Tarjeta legible a `360 px`: *"Cafeterías · Comedores · Pulperías · Tiendas — Managua, León, Matagalpa, Estelí y todo el país"*.
+  - `14–16 s`: **Cierre + bucle a `frame === 0` (`2 s`):** *"Escribí **Rapido** al **8194 8526** para tu demo personalizada — y no volvás a estos → [enlace visual al reloj `0:45` y fila de 6 en `frame === 0`]"*.
+  - *Subtítulos quemados (`>= 4.5:1` WCAG AA) fuera del tercio inferior y esquina superior derecha durante los `16 s`.*
 
 **Copy sugerido (TikTok / IG / FB):**
 
-> Punto de venta en hora pico de Navidad: tenés clientes esperando en mostrador y al mismo tiempo te entran pedidos por WhatsApp o delivery.
+> Fila en hora pico navideña: si cada cobro tarda 45 segundos entre anotar, buscar precio y sacar vuelto a mano, el sexto cliente ya lleva más de cuatro minutos esperando.
 >
-> Si anotás en papelitos sueltos, terminás entregando tarde o cruzando órdenes. Con NHILOS dejás cada pedido de WhatsApp en Cuentas en espera desde tu celular Android mientras seguís cobrando la fila del mostrador y lo retomás intacto al despachar. Compartilo con quien atiende tu mostrador este fin de semana.
+> En este ejemplo hipotético ves la diferencia visual de despejar el mostrador en 3 toques desde la misma pantalla (sin cambiar de aplicación ni depender de internet). Pasáselo a quien atiende tu caja este fin de semana.
 >
 > Para cafeterías, comedores, pulperías y tiendas en Managua, León, Matagalpa, Estelí o cualquier departamento de Nicaragua.
 >
-> 📩 Escribinos **Demo** al WhatsApp **+505 8194 8526** y coordinamos una demostración personalizada con tu catálogo real.
+> 📩 Escribinos **Rapido** al WhatsApp **+505 8194 8526** y coordinamos una demostración personalizada con los productos reales de tu negocio. *(En horario festivo te respondemos al siguiente bloque hábil; también podés dejar tus datos en nhilospos.com/#demo).*
 >
-> #puntodeventa #negociosnicaragua #deliverynicaragua #cafeteriasnicaragua #nhilosapp
+> #puntodeventa #negociosnicaragua #cafeteriasnicaragua #controldecaja #nhilosapp
+
+*(Nota: la pieza original `D15 · G4 · T1`, **"Mostrador lleno + pedidos de WhatsApp sin que se crucen"**, se trasladó sin cambios al **Martes 22/12** en [plan_semana_21_al_27_dic_2026_v1.0.md](./plan_semana_21_al_27_dic_2026_v1.0.md).)*
 
 ---
 
-## 4. Checklist de producción (1 bloque corto de 25 min)
+## 4. Checklist de producción (100% digital, 0 min de rodaje)
 
 1. **Pieza 1 · Martes 15/12 (`T2` digital, sin rodaje):** Renderizar en Remotion y exportar con FFmpeg (`1080×1920`, `30 fps`, `H.264`, sin marcas de agua) con **tope `<= 17 s`**, verificar resta animada en `frame === 0` sin *fade-in*, cortes cada `2–3.5 s`, subtítulos quemados `>= 4.5:1` fuera de zonas seguras, bucle final-inicio, legibilidad a `360 px` y etiqueta `"pantalla real · negocio de ejemplo"`.
 2. **Pieza 2 · Jueves 17/12 (`T4` carrusel de 6 láminas, sin rodaje):** Diseñar las **6 láminas** en `1080×1350` (`4:5` para IG/FB) y adaptar a `1080×1920` (`9:16` para TikTok Modo Foto), cumpliendo `10–20` palabras máx./lámina, titulares `48–64 px`, cuerpo `28–36 px`, contraste `>= 4.5:1` y margen seguro de `120 px`. Programar Story en IG el jueves noche con encuesta interactiva.
-3. **Pieza 3 · Sábado 19/12 (`T1` físico, 25 min totales, tope `<= 18 s`):**
-   - **Preparación (10 min):** Grabar con **luz de día o lámpara brillante sobre superficie clara (nunca fondo oscuro)**. Activar `Café Demo` en **S23 Ultra** (brillo 100%, No molestar ON, Mostrar toques ON). Si usás el **iPad Pro**, colocarlo como **Cámara B cenital** (o en Safari `Owner Dashboard` solo para la toma de cierre). Limpiar lentes del **iPhone 11**, apagar HDR y bloquear AE/AF.
-   - **Rodaje (15 min):** Grabar las 5 tomas cortas (`2.5–3.0 s` útiles c/u) sobre **S23 Ultra**: (1) *mid-action open* barriendo papelitos de WhatsApp, (2) guardar pedido en **Cuentas en espera**, (3) otro ángulo cobrando fila del mostrador, (4) retomar pedido exacto de **Cuentas en espera**, (5) plano general de cierre para bucle. Exportar variante limpia `1080×1920 30 fps H.264` con subtítulos quemados `>= 4.5:1` para TikTok, IG Reels y Facebook Reels.
+3. **Pieza 3 · Sábado 19/12 (`T3` isométrico SVG digital, reemplazo sin rodaje, `16 s`):** Construir la escena SVG 2:1 en Remotion (mostrador + caja + cola `6 → 0` + reloj `0:45 → 0:12`), reutilizar captura existente de `pos_app` (`"pantalla real · negocio de ejemplo"`) para el beat de prueba `8.5–11.5 s`, mezclar locución/SFX con `scripts/audio` (`-14 LUFS / -1 dBTP / LRA <= 6`) y exportar variante limpia `1080×1920`, `30 fps`, `H.264` vía FFmpeg con subtítulos quemados `>= 4.5:1` y verificación a `360 px`. *(El rodaje físico de `D15 · T1` pasa al Martes 22/12 en Semana 9).*
 
 ---
 
@@ -158,9 +166,9 @@ Ataca el último dolor `libre` de la matriz (**`D15`**) justo en el sábado de m
 
 | Fecha | Hora exacta CST (obligatoria) | Pieza | Red | DMs / WhatsApp | Demos agendadas |
 |---|---|---|---|---|---|
-| Martes 15/12 | `pendiente` | Margen real en diciembre (`Margen`) | TikTok / IG / FB | `n/d` | `n/d` |
-| Jueves 17/12 | `pendiente` | 4 preguntas antes de pagar un POS (`Guia`) | TikTok / IG / FB | `n/d` | `n/d` |
-| Sábado 19/12 | `pendiente` | Mostrador lleno + pedidos WhatsApp (`Demo`) | TikTok / IG / FB | `n/d` | `n/d` |
+| Martes 15/12 | `6:30 PM CST (en ventana)` | Margen real en diciembre (`Margen`) | TikTok / IG / FB | `0` | `0` |
+| Jueves 17/12 | `6:30 PM CST (en ventana)` | 4 preguntas antes de pagar un POS (`Guia`) | TikTok / IG / FB | `0` | `0` |
+| Sábado 19/12 | `8:36 PM CST TikTok / 9:05 PM CST IG y FB (fuera de ventana 6:30–7:00 PM)` | Fila en sábado navideño `0:45 → 0:12` (`Rapido`, reemplazo `T3` + clip real S23) | TikTok / IG / FB | `0` | `0` |
 
 ---
 
@@ -170,4 +178,6 @@ Ataca el último dolor `libre` de la matriz (**`D15`**) justo en el sábado de m
 |---|---|---|
 | **Martes 15/12 · Margen diciembre** | [creative_production_brief_martes15_margen_diciembre_v1.0.md](./briefs/creative_production_brief_martes15_margen_diciembre_v1.0.md) | **POST-RENDER QA PASSED** (`17,57 s`, `-13.9 LUFS`, listo para publicar) |
 | **Jueves 17/12 · 4 preguntas POS** | [creative_production_brief_jueves17_4_preguntas_pos_v1.0.md](./briefs/creative_production_brief_jueves17_4_preguntas_pos_v1.0.md) | **POST-RENDER QA PASSED** (7 láminas `4:5` + `9:16`, portada sin logo + tabla guardable, listo para publicar) |
-| **Sábado 19/12 · Mostrador + Delivery** | [creative_production_brief_sabado19_mostrador_delivery_v1.0.md](./briefs/creative_production_brief_sabado19_mostrador_delivery_v1.0.md) | **Listo para grabar** (Plan A con amigo / Plan B solo · S23 + iPad + iPhone 11) |
+| **Sábado 19/12 · Fila en sábado navideño (`D6 · T3`)** | [creative_production_brief_sabado19_fila_navidad_v1.0.md](./briefs/creative_production_brief_sabado19_fila_navidad_v1.0.md) | **POST-RENDER QA PASSED** (`17,33 s`, `-14.1 LUFS`, `-1.5 dBFS`, `LRA 1.9 LU`, S23 completo + matemática exacta) |
+
+> **Pieza reprogramada:** [creative_production_brief_sabado19_mostrador_delivery_v1.0.md](./briefs/creative_production_brief_sabado19_mostrador_delivery_v1.0.md) (`D15 · G4 · T1`, *Mostrador lleno + pedidos de WhatsApp*, listo para grabar) se movió sin cambios a **Semana 9 · Martes 22/12** ([plan_semana_21_al_27_dic_2026_v1.0.md](./plan_semana_21_al_27_dic_2026_v1.0.md)).

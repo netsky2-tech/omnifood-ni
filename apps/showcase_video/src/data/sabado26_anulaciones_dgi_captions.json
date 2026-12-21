@@ -1,0 +1,499 @@
+{
+  "fps": 30,
+  "chunks": [
+    {
+      "text": "Anulación de facturas:",
+      "start_s": 0.0,
+      "end_s": 1.026,
+      "start_frame": 0,
+      "end_frame": 31,
+      "words": [
+        {
+          "word": "Anulación",
+          "start_s": 0.0,
+          "end_s": 0.472,
+          "start_frame": 0,
+          "end_frame": 14
+        },
+        {
+          "word": "de",
+          "start_s": 0.482,
+          "end_s": 0.554,
+          "start_frame": 14,
+          "end_frame": 17
+        },
+        {
+          "word": "facturas",
+          "start_s": 0.564,
+          "end_s": 1.026,
+          "start_frame": 17,
+          "end_frame": 31
+        }
+      ]
+    },
+    {
+      "text": "si 4 cobros de C$350 quedan sin motivo,",
+      "start_s": 1.221,
+      "end_s": 3.756,
+      "start_frame": 37,
+      "end_frame": 113,
+      "words": [
+        {
+          "word": "si",
+          "start_s": 1.221,
+          "end_s": 1.375,
+          "start_frame": 37,
+          "end_frame": 41
+        },
+        {
+          "word": "cuatro",
+          "start_s": 1.385,
+          "end_s": 1.663,
+          "start_frame": 42,
+          "end_frame": 50
+        },
+        {
+          "word": "cobros",
+          "start_s": 1.673,
+          "end_s": 1.96,
+          "start_frame": 50,
+          "end_frame": 59
+        },
+        {
+          "word": "de",
+          "start_s": 1.97,
+          "end_s": 2.053,
+          "start_frame": 59,
+          "end_frame": 62
+        },
+        {
+          "word": "trescientos",
+          "start_s": 2.063,
+          "end_s": 2.494,
+          "start_frame": 62,
+          "end_frame": 75
+        },
+        {
+          "word": "cincuenta",
+          "start_s": 2.504,
+          "end_s": 2.894,
+          "start_frame": 75,
+          "end_frame": 87
+        },
+        {
+          "word": "quedan",
+          "start_s": 2.904,
+          "end_s": 3.192,
+          "start_frame": 87,
+          "end_frame": 96
+        },
+        {
+          "word": "sin",
+          "start_s": 3.202,
+          "end_s": 3.356,
+          "start_frame": 96,
+          "end_frame": 101
+        },
+        {
+          "word": "motivo",
+          "start_s": 3.366,
+          "end_s": 3.756,
+          "start_frame": 101,
+          "end_frame": 113
+        }
+      ]
+    },
+    {
+      "text": "son C$1.400 sin rastro.",
+      "start_s": 3.992,
+      "end_s": 5.413,
+      "start_frame": 120,
+      "end_frame": 162,
+      "words": [
+        {
+          "word": "son",
+          "start_s": 3.992,
+          "end_s": 4.156,
+          "start_frame": 120,
+          "end_frame": 125
+        },
+        {
+          "word": "mil",
+          "start_s": 4.167,
+          "end_s": 4.331,
+          "start_frame": 125,
+          "end_frame": 130
+        },
+        {
+          "word": "cuatrocientos",
+          "start_s": 4.341,
+          "end_s": 4.926,
+          "start_frame": 130,
+          "end_frame": 148
+        },
+        {
+          "word": "sin",
+          "start_s": 4.936,
+          "end_s": 5.08,
+          "start_frame": 148,
+          "end_frame": 152
+        },
+        {
+          "word": "rastro",
+          "start_s": 5.09,
+          "end_s": 5.413,
+          "start_frame": 153,
+          "end_frame": 162
+        }
+      ]
+    },
+    {
+      "text": "DT 09-2007: no se borran.",
+      "start_s": 5.433,
+      "end_s": 7.763,
+      "start_frame": 163,
+      "end_frame": 233,
+      "words": [
+        {
+          "word": "Bajo",
+          "start_s": 5.433,
+          "end_s": 5.669,
+          "start_frame": 163,
+          "end_frame": 170
+        },
+        {
+          "word": "la",
+          "start_s": 5.68,
+          "end_s": 5.741,
+          "start_frame": 170,
+          "end_frame": 172
+        },
+        {
+          "word": "DT",
+          "start_s": 5.752,
+          "end_s": 5.988,
+          "start_frame": 173,
+          "end_frame": 180
+        },
+        {
+          "word": "09-2007",
+          "start_s": 5.998,
+          "end_s": 7.168,
+          "start_frame": 180,
+          "end_frame": 215
+        },
+        {
+          "word": "no",
+          "start_s": 7.178,
+          "end_s": 7.311,
+          "start_frame": 215,
+          "end_frame": 219
+        },
+        {
+          "word": "se",
+          "start_s": 7.322,
+          "end_s": 7.424,
+          "start_frame": 220,
+          "end_frame": 223
+        },
+        {
+          "word": "borran",
+          "start_s": 7.435,
+          "end_s": 7.763,
+          "start_frame": 223,
+          "end_frame": 233
+        }
+      ]
+    },
+    {
+      "text": "Mismo día con motivo; previos, Nota de Crédito.",
+      "start_s": 8.02,
+      "end_s": 10.77,
+      "start_frame": 241,
+      "end_frame": 323,
+      "words": [
+        {
+          "word": "mismo",
+          "start_s": 8.02,
+          "end_s": 8.297,
+          "start_frame": 241,
+          "end_frame": 249
+        },
+        {
+          "word": "día",
+          "start_s": 8.307,
+          "end_s": 8.502,
+          "start_frame": 249,
+          "end_frame": 255
+        },
+        {
+          "word": "con",
+          "start_s": 8.512,
+          "end_s": 8.656,
+          "start_frame": 255,
+          "end_frame": 260
+        },
+        {
+          "word": "motivo",
+          "start_s": 8.666,
+          "end_s": 9.046,
+          "start_frame": 260,
+          "end_frame": 271
+        },
+        {
+          "word": "días",
+          "start_s": 9.313,
+          "end_s": 9.528,
+          "start_frame": 279,
+          "end_frame": 286
+        },
+        {
+          "word": "previos",
+          "start_s": 9.538,
+          "end_s": 9.867,
+          "start_frame": 286,
+          "end_frame": 296
+        },
+        {
+          "word": "con",
+          "start_s": 9.877,
+          "end_s": 10.021,
+          "start_frame": 296,
+          "end_frame": 301
+        },
+        {
+          "word": "nota",
+          "start_s": 10.031,
+          "end_s": 10.236,
+          "start_frame": 301,
+          "end_frame": 307
+        },
+        {
+          "word": "de",
+          "start_s": 10.247,
+          "end_s": 10.339,
+          "start_frame": 307,
+          "end_frame": 310
+        },
+        {
+          "word": "crédito",
+          "start_s": 10.349,
+          "end_s": 10.77,
+          "start_frame": 310,
+          "end_frame": 323
+        }
+      ]
+    },
+    {
+      "text": "Elegís el motivo en tu celular.",
+      "start_s": 10.8,
+      "end_s": 13.027,
+      "start_frame": 324,
+      "end_frame": 391,
+      "words": [
+        {
+          "word": "En",
+          "start_s": 10.8,
+          "end_s": 10.954,
+          "start_frame": 324,
+          "end_frame": 329
+        },
+        {
+          "word": "tu",
+          "start_s": 10.964,
+          "end_s": 11.046,
+          "start_frame": 329,
+          "end_frame": 331
+        },
+        {
+          "word": "celular",
+          "start_s": 11.057,
+          "end_s": 11.416,
+          "start_frame": 332,
+          "end_frame": 342
+        },
+        {
+          "word": "elegís",
+          "start_s": 11.426,
+          "end_s": 11.754,
+          "start_frame": 343,
+          "end_frame": 353
+        },
+        {
+          "word": "el",
+          "start_s": 11.765,
+          "end_s": 11.837,
+          "start_frame": 353,
+          "end_frame": 355
+        },
+        {
+          "word": "motivo",
+          "start_s": 11.847,
+          "end_s": 12.237,
+          "start_frame": 355,
+          "end_frame": 367
+        },
+        {
+          "word": "queda",
+          "start_s": 12.473,
+          "end_s": 12.658,
+          "start_frame": 374,
+          "end_frame": 380
+        },
+        {
+          "word": "marcada",
+          "start_s": 12.668,
+          "end_s": 13.027,
+          "start_frame": 380,
+          "end_frame": 391
+        }
+      ]
+    },
+    {
+      "text": "Queda ANULADA y el folio intacto.",
+      "start_s": 13.037,
+      "end_s": 15.28,
+      "start_frame": 391,
+      "end_frame": 458,
+      "words": [
+        {
+          "word": "anulada",
+          "start_s": 13.037,
+          "end_s": 13.386,
+          "start_frame": 391,
+          "end_frame": 402
+        },
+        {
+          "word": "con",
+          "start_s": 13.396,
+          "end_s": 13.54,
+          "start_frame": 402,
+          "end_frame": 406
+        },
+        {
+          "word": "responsable",
+          "start_s": 13.55,
+          "end_s": 14.084,
+          "start_frame": 406,
+          "end_frame": 423
+        },
+        {
+          "word": "y",
+          "start_s": 14.094,
+          "end_s": 14.197,
+          "start_frame": 423,
+          "end_frame": 426
+        },
+        {
+          "word": "nunca",
+          "start_s": 14.207,
+          "end_s": 14.525,
+          "start_frame": 426,
+          "end_frame": 436
+        },
+        {
+          "word": "se",
+          "start_s": 14.536,
+          "end_s": 14.659,
+          "start_frame": 436,
+          "end_frame": 440
+        },
+        {
+          "word": "borra",
+          "start_s": 14.669,
+          "end_s": 14.874,
+          "start_frame": 440,
+          "end_frame": 446
+        },
+        {
+          "word": "el",
+          "start_s": 14.885,
+          "end_s": 14.946,
+          "start_frame": 447,
+          "end_frame": 448
+        },
+        {
+          "word": "folio",
+          "start_s": 14.956,
+          "end_s": 15.28,
+          "start_frame": 449,
+          "end_frame": 458
+        }
+      ]
+    },
+    {
+      "text": "Escribí Control al 8194 8526",
+      "start_s": 15.3,
+      "end_s": 18.819,
+      "start_frame": 459,
+      "end_frame": 565,
+      "words": [
+        {
+          "word": "Escribí",
+          "start_s": 15.3,
+          "end_s": 15.707,
+          "start_frame": 459,
+          "end_frame": 471
+        },
+        {
+          "word": "Control",
+          "start_s": 15.718,
+          "end_s": 16.104,
+          "start_frame": 472,
+          "end_frame": 483
+        },
+        {
+          "word": "al",
+          "start_s": 16.114,
+          "end_s": 16.198,
+          "start_frame": 483,
+          "end_frame": 486
+        },
+        {
+          "word": "8194 8526",
+          "start_s": 16.209,
+          "end_s": 18.819,
+          "start_frame": 486,
+          "end_frame": 565
+        }
+      ]
+    },
+    {
+      "text": "y evitá pérdidas por...",
+      "start_s": 18.83,
+      "end_s": 19.913,
+      "start_frame": 565,
+      "end_frame": 597,
+      "words": [
+        {
+          "word": "y",
+          "start_s": 18.83,
+          "end_s": 18.913,
+          "start_frame": 565,
+          "end_frame": 567
+        },
+        {
+          "word": "evitá",
+          "start_s": 18.924,
+          "end_s": 19.206,
+          "start_frame": 568,
+          "end_frame": 576
+        },
+        {
+          "word": "pérdidas",
+          "start_s": 19.216,
+          "end_s": 19.686,
+          "start_frame": 576,
+          "end_frame": 591
+        },
+        {
+          "word": "por",
+          "start_s": 19.696,
+          "end_s": 19.913,
+          "start_frame": 591,
+          "end_frame": 597
+        }
+      ]
+    }
+  ]
+}

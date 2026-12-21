@@ -270,4 +270,67 @@ export const COMPOSITION_PRESETS = {
     fps: VIDEO_FPS,
     durationInFrames: 7, // Pieza 2 S8 · D10×T4 · 7 láminas 9:16 TikTok Modo Foto
   },
+  sabado19FilaNavidadReel: {
+    id: 'Sabado19FilaNavidadReel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 520, // Pieza 3 S8 · D6×T3 · G7 · Fila sábado navideño (17.33s @ 30fps)
+  },
+  martes22MostradorDeliveryReel: {
+    id: 'Martes22MostradorDeliveryReel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 585, // Pieza 1 S9 · D15×T1 · G4 · Mostrador vs Delivery (19.50s @ 30fps)
+  },
+  jueves24CarruselCajero: {
+    id: 'Jueves24CarruselCajero',
+    width: 1080,
+    height: 1350,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // Pieza 2 S9 · D9×T4 · 4 láminas 4:5 IG/FB (checklist al frente)
+  },
+  jueves24CarruselCajeroVertical: {
+    id: 'Jueves24CarruselCajeroVertical',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // Pieza 2 S9 · D9×T4 · 4 láminas 9:16 TikTok Modo Foto
+  },
+  sabado26AnulacionesDgiReel: {
+    id: 'Sabado26AnulacionesDgiReel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 598, // Pieza 3 S9 · D4×T2 + S23 · G3 · DT 09-2007 (19.93s @ 30fps)
+  },
+  martes29InventarioCierreReel: {
+    id: 'Martes29InventarioCierreReel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 575, // Pieza 1 S10 · D5×T1 · G1 · Inventario cierre 31/12 (19.17s @ 30fps)
+  },
+  jueves31Carrusel2027: {
+    id: 'Jueves31Carrusel2027',
+    width: 1080,
+    height: 1350,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // Pieza 2 S10 · D11×T4 · 4 láminas 4:5 IG/FB (checklist al frente)
+  },
+  jueves31Carrusel2027Vertical: {
+    id: 'Jueves31Carrusel2027Vertical',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 4, // Pieza 2 S10 · D11×T4 · 4 láminas 9:16 TikTok Modo Foto
+  },
+  sabado02Arqueo2027Reel: {
+    id: 'Sabado02Arqueo2027Reel',
+    width: 1080,
+    height: 1920,
+    fps: VIDEO_FPS,
+    durationInFrames: 648, // Pieza 3 S10 · D1×T2 + S23 · G7 · Arqueo ciego (21.60s @ 30fps)
+  },
 } as const;

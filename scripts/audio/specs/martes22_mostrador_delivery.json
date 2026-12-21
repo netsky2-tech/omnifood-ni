@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "fps": 30,
+  "video": "apps/showcase_video/out/martes22_mostrador_delivery_raw.mp4",
+  "voice_track": "@video",
+  "music_bed": {
+    "path": "assets/sfx/music/112bpm-catchy-reverb-synth-loop-wav-1b9408c7.mp3",
+    "gain_db": -20,
+    "loop": true
+  },
+  "ducking": { "threshold_db": -30, "ratio": 5.0, "attack_ms": 20, "release_ms": 260 },
+  "output": "apps/showcase_video/out/martes22_mostrador_delivery_final.mp4",
+  "loudness": { "target_lufs": -14, "true_peak_db": -1, "lra": 6 },
+  "sfx_cues": [
+    { "cue_id": "hook-hit", "frame": 2, "kind": "hit", "source": { "type": "synth", "preset": "sine", "freq_hz": 120, "duration_s": 0.12 }, "gain_db": -16 },
+    { "cue_id": "reset-zero-papelitos", "frame": 30, "kind": "chime", "source": { "type": "synth", "preset": "sine", "freq_hz": 920, "duration_s": 0.08 }, "gain_db": -18 },
+    { "cue_id": "to-espera-whoosh", "frame": 87, "kind": "whoosh", "source": { "type": "openverse", "query": "whoosh", "role": "whoosh" }, "gain_db": -18, "length_s": 0.32 },
+    { "cue_id": "hud-en-espera-pop", "frame": 183, "kind": "chime", "source": { "type": "synth", "preset": "sine", "freq_hz": 988, "duration_s": 0.08 }, "gain_db": -18 },
+    { "cue_id": "to-cobro-whoosh", "frame": 213, "kind": "whoosh", "source": { "type": "openverse", "query": "whoosh", "role": "whoosh" }, "gain_db": -18, "length_s": 0.32 },
+    { "cue_id": "hud-cobrado-pop", "frame": 317, "kind": "chime", "source": { "type": "synth", "preset": "sine", "freq_hz": 1046, "duration_s": 0.08 }, "gain_db": -18 },
+    { "cue_id": "to-retoma-whoosh", "frame": 344, "kind": "whoosh", "source": { "type": "openverse", "query": "whoosh", "role": "whoosh" }, "gain_db": -18, "length_s": 0.32 },
+    { "cue_id": "hud-retomado-pop", "frame": 392, "kind": "chime", "source": { "type": "synth", "preset": "sine", "freq_hz": 1046, "duration_s": 0.08 }, "gain_db": -18 },
+    { "cue_id": "to-cta-whoosh", "frame": 450, "kind": "whoosh", "source": { "type": "openverse", "query": "whoosh", "role": "whoosh" }, "gain_db": -18, "length_s": 0.38 },
+    { "cue_id": "cta-flip-chime", "frame": 514, "kind": "chime", "source": { "type": "synth", "preset": "sine", "freq_hz": 880, "duration_s": 0.08 }, "gain_db": -18 },
+    { "cue_id": "loop-fade-chime", "frame": 573, "kind": "chime", "source": { "type": "synth", "preset": "sine", "freq_hz": 660, "duration_s": 0.14 }, "gain_db": -16 }
+  ],
+  "license_manifest": "assets/sfx/licenses.json"
+}

@@ -119,6 +119,35 @@ For **any UI/UX or design-related change** in this monorepo, apply the following
 
 These documents define the required design language, interaction rules, accessibility, and audit criteria for backoffice modules, dashboards, and any user-facing components in OmniFood NI. Agents must reference and adhere to them without needing explicit reminders.
 
+## 🎬 Content & Social Production Standards (Mandatory)
+
+For **every social piece** (Reels, TikToks, Shorts, or carousels) produced in this repository, agents MUST apply all of the following **automatically — without waiting for the user to ask**:
+
+1. **Mandatory 2026 Marketing Audit before delivery:** Audit every piece criterion-by-criterion against `@docs/nhilos/content/estrategia_integral_marketing_digital_2026_v1.0.md` and the active weekly plan (`docs/nhilos/content/plan_semana_*.md`). Include the explicit audit table/checklist (PASS / minor observations) directly in the final delivery report.
+2. **Winning Interactive Formula & Natural Dynamism (Sábado 19 / Semana 9 benchmark):**
+   - **Reels (`1080×1920`, `30 fps`, `H.264`, clean export without watermarks):**
+     - Giant centered scroll-stopping hook at **`frame === 0`** with **zero fade-in** and a **single dominant focal point**.
+     - Delay `EarlyCtaChip` to `~f34` (`~1.13 s`, strictly `< 3 s` rule) so it never competes with `f0`.
+     - **TikTok SEO:** Target keyword in `frame 0` text, `0–3 s` audio, and opening sentence of description + `3–5` specific hashtags.
+     - **Natural stimulus changes every `<= 3–4 s`:** Subtle push-ins (`1.00 → 1.04`), live interactive HUD state flips synced to real hand actions/taps, and mid-beat card highlights — never monotonous, never forced unrelated interrupts.
+     - **Seamless loop:** Both semantic (closing VO phrase connects into `f0`) and visual (short crossfade back to `f0`).
+     - **Audio QA gate:** Full SFX cues + sidechain-ducked music bed via `scripts/audio/mixer.py`, passing `scripts/audio/qa.py` (`delivery: PASS`, `-14 LUFS`, `<= -1.0 dBTP`, `LRA <= 6.0 LU`, `silence: []`).
+   - **Carousels (`8–12` slides, `4:5` `1080×1350` IG/FB + `9:16` `1080×1920` TikTok Photo Mode):**
+     - Cohesive deep editorial atmosphere across **all** slides (zero harsh white jumps; subtle 2:1 isometric grid + frosted glass cards).
+     - Titles `>= 48 px`, body `28–36 px`, `10–20` words/slide target, WCAG AA `>= 4.5:1` contrast, `40–60%` dark scrim over real photos.
+     - Dedicated **1-screen saveable summary slide** with explicit share/save cue for DM Shares and Saves.
+3. **Mandatory Raw Asset Refinement & Visual QA:** Always inspect raw shoots/photos first, pick the best variant, and refine via FFmpeg before composing:
+   - Respect EXIF orientation on iPhone `.JPG` photos (do **not** double-rotate with `transpose=1`).
+   - Apply tight crops to remove browser IP/URL bars, stray desk items, and dark borders; keep key labels legible.
+   - Apply subtle exposure/contrast/saturation grading + mild `unsharp`, and tune clip speed (`setpts`) to remove dead air while keeping every clip longer than its beat VO.
+   - Visually inspect 1 fps contact sheets and key full-res stills (`f0`, transitions, legal/UI beats, CTA) before exporting to `C:\Users\Octavio Morales\Pictures\nhilos\entregables\Semana<N>\`.
+4. **Ready-to-Paste Plain-Text Copy (NO `>` blockquotes):** Always deliver separated **Instagram / Facebook** and **TikTok** copies as clean plain text **without `>` markdown blockquote prefixes** (no left bar), ready to copy and paste verbatim.
+5. **Active Compliance & Claim Exclusions:**
+   - Visible `"Pantalla real · negocio de ejemplo"` label on every real UI capture.
+   - Never say `"Android"` in `es-NI-FedericoNeural` VO (use `"En tu celular"`).
+   - Never promise physical receipt printing (`#983`), fixed public prices, `"prueba gratis"`, or `"factura electrónica"`.
+   - Always cite legal rules accurately (e.g. `Ley 822 art. 44 / Regl. art. 33`, `DT 09-2007`) with `"validá siempre criterios tributarios con tu contador"`.
+
 ## 📱 Social & Content Production Standards (Mandatory)
 
 For **any social media, video, carousel, script, brief, or marketing strategy task**, any agent MUST read and align its decisions with both the master 2026 strategy and the active weekly plan before creating or editing content:

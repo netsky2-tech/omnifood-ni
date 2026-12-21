@@ -1,0 +1,145 @@
+{
+  "fps": 30,
+  "chunks": [
+    {
+      "text": "Fila en hora pico:",
+      "start_s": 0.0,
+      "end_s": 1.15,
+      "start_frame": -3,
+      "end_frame": 35,
+      "words": [
+        { "word": "Fila", "start_s": 0.0, "end_s": 0.25, "start_frame": 0, "end_frame": 8 },
+        { "word": "en", "start_s": 0.25, "end_s": 0.4, "start_frame": 8, "end_frame": 12 },
+        { "word": "hora", "start_s": 0.4, "end_s": 0.68, "start_frame": 12, "end_frame": 20 },
+        { "word": "pico:", "start_s": 0.68, "end_s": 1.15, "start_frame": 20, "end_frame": 35 }
+      ]
+    },
+    {
+      "text": "si cada cobro tarda 45 s,",
+      "start_s": 1.15,
+      "end_s": 2.8,
+      "start_frame": 35,
+      "end_frame": 84,
+      "words": [
+        { "word": "si", "start_s": 1.15, "end_s": 1.32, "start_frame": 35, "end_frame": 40 },
+        { "word": "cada", "start_s": 1.32, "end_s": 1.56, "start_frame": 40, "end_frame": 47 },
+        { "word": "cobro", "start_s": 1.56, "end_s": 1.88, "start_frame": 47, "end_frame": 56 },
+        { "word": "tarda", "start_s": 1.88, "end_s": 2.18, "start_frame": 56, "end_frame": 65 },
+        { "word": "45", "start_s": 2.18, "end_s": 2.48, "start_frame": 65, "end_frame": 74 },
+        { "word": "s,", "start_s": 2.48, "end_s": 2.8, "start_frame": 74, "end_frame": 84 }
+      ]
+    },
+    {
+      "text": "seis toman 4 min 30 s.",
+      "start_s": 2.8,
+      "end_s": 4.42,
+      "start_frame": 84,
+      "end_frame": 133,
+      "words": [
+        { "word": "seis", "start_s": 2.8, "end_s": 3.16, "start_frame": 84, "end_frame": 95 },
+        { "word": "toman", "start_s": 3.16, "end_s": 3.55, "start_frame": 95, "end_frame": 107 },
+        { "word": "4 min", "start_s": 3.55, "end_s": 4.02, "start_frame": 107, "end_frame": 121 },
+        { "word": "30 s.", "start_s": 4.02, "end_s": 4.42, "start_frame": 121, "end_frame": 133 }
+      ]
+    },
+    {
+      "text": "En papel se atasca la caja.",
+      "start_s": 4.65,
+      "end_s": 5.9,
+      "start_frame": 140,
+      "end_frame": 177,
+      "words": [
+        { "word": "En", "start_s": 4.65, "end_s": 4.82, "start_frame": 140, "end_frame": 145 },
+        { "word": "papel", "start_s": 4.82, "end_s": 5.1, "start_frame": 145, "end_frame": 153 },
+        { "word": "se", "start_s": 5.1, "end_s": 5.26, "start_frame": 153, "end_frame": 158 },
+        { "word": "atasca", "start_s": 5.26, "end_s": 5.55, "start_frame": 158, "end_frame": 167 },
+        { "word": "la", "start_s": 5.55, "end_s": 5.68, "start_frame": 167, "end_frame": 170 },
+        { "word": "caja.", "start_s": 5.68, "end_s": 5.9, "start_frame": 170, "end_frame": 177 }
+      ]
+    },
+    {
+      "text": "En 3 toques: 12 s en este ejemplo.",
+      "start_s": 6.1,
+      "end_s": 8.35,
+      "start_frame": 183,
+      "end_frame": 251,
+      "words": [
+        { "word": "En", "start_s": 6.1, "end_s": 6.28, "start_frame": 183, "end_frame": 188 },
+        { "word": "3", "start_s": 6.28, "end_s": 6.5, "start_frame": 188, "end_frame": 195 },
+        { "word": "toques:", "start_s": 6.5, "end_s": 6.9, "start_frame": 195, "end_frame": 207 },
+        { "word": "12", "start_s": 6.9, "end_s": 7.22, "start_frame": 207, "end_frame": 217 },
+        { "word": "s", "start_s": 7.22, "end_s": 7.45, "start_frame": 217, "end_frame": 224 },
+        { "word": "en", "start_s": 7.45, "end_s": 7.62, "start_frame": 224, "end_frame": 229 },
+        { "word": "este", "start_s": 7.62, "end_s": 7.9, "start_frame": 229, "end_frame": 237 },
+        { "word": "ejemplo.", "start_s": 7.9, "end_s": 8.35, "start_frame": 237, "end_frame": 251 }
+      ]
+    },
+    {
+      "text": "En tu celular tocás cobrar,",
+      "start_s": 8.6,
+      "end_s": 10.1,
+      "start_frame": 258,
+      "end_frame": 303,
+      "words": [
+        { "word": "En", "start_s": 8.6, "end_s": 8.78, "start_frame": 258, "end_frame": 263 },
+        { "word": "tu", "start_s": 8.78, "end_s": 8.95, "start_frame": 263, "end_frame": 269 },
+        { "word": "celular", "start_s": 8.95, "end_s": 9.35, "start_frame": 269, "end_frame": 281 },
+        { "word": "tocás", "start_s": 9.35, "end_s": 9.72, "start_frame": 281, "end_frame": 292 },
+        { "word": "cobrar,", "start_s": 9.72, "end_s": 10.1, "start_frame": 292, "end_frame": 303 }
+      ]
+    },
+    {
+      "text": "elegís billete y sale vuelto exacto.",
+      "start_s": 10.1,
+      "end_s": 11.58,
+      "start_frame": 303,
+      "end_frame": 347,
+      "words": [
+        { "word": "elegís", "start_s": 10.1, "end_s": 10.42, "start_frame": 303, "end_frame": 313 },
+        { "word": "billete", "start_s": 10.42, "end_s": 10.74, "start_frame": 313, "end_frame": 322 },
+        { "word": "y", "start_s": 10.74, "end_s": 10.84, "start_frame": 322, "end_frame": 325 },
+        { "word": "sale", "start_s": 10.84, "end_s": 11.08, "start_frame": 325, "end_frame": 332 },
+        { "word": "vuelto", "start_s": 11.08, "end_s": 11.34, "start_frame": 332, "end_frame": 340 },
+        { "word": "exacto.", "start_s": 11.34, "end_s": 11.58, "start_frame": 340, "end_frame": 347 }
+      ]
+    },
+    {
+      "text": "Cafeterías, pulperías y tiendas",
+      "start_s": 11.86,
+      "end_s": 13.24,
+      "start_frame": 356,
+      "end_frame": 397,
+      "words": [
+        { "word": "Cafeterías,", "start_s": 11.86, "end_s": 12.34, "start_frame": 356, "end_frame": 370 },
+        { "word": "pulperías", "start_s": 12.34, "end_s": 12.8, "start_frame": 370, "end_frame": 384 },
+        { "word": "y", "start_s": 12.8, "end_s": 12.9, "start_frame": 384, "end_frame": 387 },
+        { "word": "tiendas", "start_s": 12.9, "end_s": 13.24, "start_frame": 387, "end_frame": 397 }
+      ]
+    },
+    {
+      "text": "en Nicaragua.",
+      "start_s": 13.24,
+      "end_s": 13.92,
+      "start_frame": 397,
+      "end_frame": 418,
+      "words": [
+        { "word": "en", "start_s": 13.24, "end_s": 13.42, "start_frame": 397, "end_frame": 403 },
+        { "word": "Nicaragua.", "start_s": 13.42, "end_s": 13.92, "start_frame": 403, "end_frame": 418 }
+      ]
+    },
+    {
+      "text": "Escribí Rapido al 8194 8526",
+      "start_s": 14.22,
+      "end_s": 17.18,
+      "start_frame": 427,
+      "end_frame": 515,
+      "words": [
+        { "word": "Escribí", "start_s": 14.22, "end_s": 14.72, "start_frame": 427, "end_frame": 442 },
+        { "word": "Rapido", "start_s": 14.72, "end_s": 15.3, "start_frame": 442, "end_frame": 459 },
+        { "word": "al", "start_s": 15.3, "end_s": 15.52, "start_frame": 459, "end_frame": 466 },
+        { "word": "8194", "start_s": 15.52, "end_s": 16.34, "start_frame": 466, "end_frame": 490 },
+        { "word": "8526", "start_s": 16.34, "end_s": 17.18, "start_frame": 490, "end_frame": 515 }
+      ]
+    }
+  ]
+}

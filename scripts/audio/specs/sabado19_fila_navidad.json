@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "fps": 30,
+  "video": "apps/showcase_video/out/sabado19_fila_navidad_raw.mp4",
+  "voice_track": "@video",
+  "music_bed": {
+    "path": "assets/sfx/music/112bpm-catchy-reverb-synth-loop-wav-1b9408c7.mp3",
+    "gain_db": -20,
+    "loop": true
+  },
+  "ducking": {
+    "threshold_db": -30,
+    "ratio": 5.0,
+    "attack_ms": 20,
+    "release_ms": 260
+  },
+  "output": "apps/showcase_video/out/sabado19_fila_navidad_final.mp4",
+  "loudness": {
+    "target_lufs": -14,
+    "true_peak_db": -1,
+    "lra": 6
+  },
+  "sfx_cues": [
+    {
+      "cue_id": "hook-open-hit",
+      "frame": 2,
+      "kind": "hit",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 120,
+        "duration_s": 0.12
+      },
+      "gain_db": -16
+    },
+    {
+      "cue_id": "reset-f45-pop",
+      "frame": 45,
+      "kind": "hit",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 165,
+        "duration_s": 0.10
+      },
+      "gain_db": -15
+    },
+    {
+      "cue_id": "dolor-cut-hit",
+      "frame": 135,
+      "kind": "hit",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 105,
+        "duration_s": 0.12
+      },
+      "gain_db": -16
+    },
+    {
+      "cue_id": "state-change-whoosh",
+      "frame": 180,
+      "kind": "whoosh",
+      "source": {
+        "type": "openverse",
+        "query": "whoosh",
+        "role": "whoosh"
+      },
+      "gain_db": -17,
+      "length_s": 0.38
+    },
+    {
+      "cue_id": "tap-1",
+      "frame": 190,
+      "kind": "click",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 880,
+        "duration_s": 0.05
+      },
+      "gain_db": -22
+    },
+    {
+      "cue_id": "tap-2",
+      "frame": 204,
+      "kind": "click",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 1046,
+        "duration_s": 0.05
+      },
+      "gain_db": -22
+    },
+    {
+      "cue_id": "tap-3",
+      "frame": 218,
+      "kind": "click",
+      "source": {
+        "type": "synth",
+        "preset": "sine",
+        "freq_hz": 1318,
+        "duration_s": 0.07
+      },
+      "gain_db": -20
+    },
+    {
+      "cue_id": "to-prueba-whoosh",
+      "frame": 254,
+      "kind": "whoosh",
+      "source": {
+        "type": "openverse",
+        "query": "whoosh",
+        "role": "whoosh"
+      },
+      "gain_db": -18,
+      "length_s": 0.35
+    },
+    {
+      "cue_id": "to-cta-whoosh",
+      "frame": 422,
+      "kind": "whoosh",
+      "source": {
+        "type": "openverse",
+        "query": "whoosh",
+        "role": "whoosh"
+      },
+      "gain_db": -18,
+      "length_s": 0.38
+    }
+  ],
+  "license_manifest": "assets/sfx/licenses.json"
+}

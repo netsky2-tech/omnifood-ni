@@ -1,0 +1,445 @@
+{
+  "fps": 30,
+  "chunks": [
+    {
+      "text": "Punto de venta en hora pico:",
+      "start_s": 0.0,
+      "end_s": 1.169,
+      "start_frame": 0,
+      "end_frame": 35,
+      "words": [
+        {
+          "word": "Punto",
+          "start_s": 0.0,
+          "end_s": 0.255,
+          "start_frame": 0,
+          "end_frame": 8
+        },
+        {
+          "word": "de",
+          "start_s": 0.266,
+          "end_s": 0.34,
+          "start_frame": 8,
+          "end_frame": 10
+        },
+        {
+          "word": "venta",
+          "start_s": 0.351,
+          "end_s": 0.595,
+          "start_frame": 11,
+          "end_frame": 18
+        },
+        {
+          "word": "en",
+          "start_s": 0.606,
+          "end_s": 0.68,
+          "start_frame": 18,
+          "end_frame": 20
+        },
+        {
+          "word": "hora",
+          "start_s": 0.691,
+          "end_s": 0.85,
+          "start_frame": 21,
+          "end_frame": 26
+        },
+        {
+          "word": "pico",
+          "start_s": 0.861,
+          "end_s": 1.169,
+          "start_frame": 26,
+          "end_frame": 35
+        }
+      ]
+    },
+    {
+      "text": "fila y pedidos por WhatsApp.",
+      "start_s": 1.392,
+      "end_s": 2.732,
+      "start_frame": 42,
+      "end_frame": 82,
+      "words": [
+        {
+          "word": "fila",
+          "start_s": 1.392,
+          "end_s": 1.658,
+          "start_frame": 42,
+          "end_frame": 50
+        },
+        {
+          "word": "y",
+          "start_s": 1.669,
+          "end_s": 1.722,
+          "start_frame": 50,
+          "end_frame": 52
+        },
+        {
+          "word": "pedidos",
+          "start_s": 1.733,
+          "end_s": 2.147,
+          "start_frame": 52,
+          "end_frame": 64
+        },
+        {
+          "word": "por",
+          "start_s": 2.158,
+          "end_s": 2.307,
+          "start_frame": 65,
+          "end_frame": 69
+        },
+        {
+          "word": "WhatsApp",
+          "start_s": 2.317,
+          "end_s": 2.732,
+          "start_frame": 70,
+          "end_frame": 82
+        }
+      ]
+    },
+    {
+      "text": "1. Guardás el pedido",
+      "start_s": 3.2,
+      "end_s": 5.092,
+      "start_frame": 96,
+      "end_frame": 153,
+      "words": [
+        {
+          "word": "Primero",
+          "start_s": 3.2,
+          "end_s": 3.593,
+          "start_frame": 96,
+          "end_frame": 108
+        },
+        {
+          "word": "dejás",
+          "start_s": 3.87,
+          "end_s": 4.157,
+          "start_frame": 116,
+          "end_frame": 125
+        },
+        {
+          "word": "el",
+          "start_s": 4.167,
+          "end_s": 4.274,
+          "start_frame": 125,
+          "end_frame": 128
+        },
+        {
+          "word": "pedido",
+          "start_s": 4.284,
+          "end_s": 4.582,
+          "start_frame": 129,
+          "end_frame": 137
+        },
+        {
+          "word": "de",
+          "start_s": 4.592,
+          "end_s": 4.677,
+          "start_frame": 138,
+          "end_frame": 140
+        },
+        {
+          "word": "WhatsApp",
+          "start_s": 4.688,
+          "end_s": 5.092,
+          "start_frame": 141,
+          "end_frame": 153
+        }
+      ]
+    },
+    {
+      "text": "en cuentas en espera.",
+      "start_s": 5.103,
+      "end_s": 6.431,
+      "start_frame": 153,
+      "end_frame": 193,
+      "words": [
+        {
+          "word": "guardado",
+          "start_s": 5.103,
+          "end_s": 5.475,
+          "start_frame": 153,
+          "end_frame": 164
+        },
+        {
+          "word": "en",
+          "start_s": 5.485,
+          "end_s": 5.57,
+          "start_frame": 165,
+          "end_frame": 167
+        },
+        {
+          "word": "cuentas",
+          "start_s": 5.581,
+          "end_s": 5.942,
+          "start_frame": 167,
+          "end_frame": 178
+        },
+        {
+          "word": "en",
+          "start_s": 5.953,
+          "end_s": 6.017,
+          "start_frame": 179,
+          "end_frame": 181
+        },
+        {
+          "word": "espera",
+          "start_s": 6.027,
+          "end_s": 6.431,
+          "start_frame": 181,
+          "end_frame": 193
+        }
+      ]
+    },
+    {
+      "text": "2. Cobrás la fila",
+      "start_s": 7.4,
+      "end_s": 8.931,
+      "start_frame": 222,
+      "end_frame": 268,
+      "words": [
+        {
+          "word": "Segundo",
+          "start_s": 7.4,
+          "end_s": 7.911,
+          "start_frame": 222,
+          "end_frame": 237
+        },
+        {
+          "word": "seguís",
+          "start_s": 8.144,
+          "end_s": 8.463,
+          "start_frame": 244,
+          "end_frame": 254
+        },
+        {
+          "word": "cobrando",
+          "start_s": 8.474,
+          "end_s": 8.835,
+          "start_frame": 254,
+          "end_frame": 265
+        },
+        {
+          "word": "la",
+          "start_s": 8.846,
+          "end_s": 8.931,
+          "start_frame": 265,
+          "end_frame": 268
+        }
+      ]
+    },
+    {
+      "text": "sin tocar el pedido.",
+      "start_s": 8.942,
+      "end_s": 10.419,
+      "start_frame": 268,
+      "end_frame": 313,
+      "words": [
+        {
+          "word": "fila",
+          "start_s": 8.942,
+          "end_s": 9.165,
+          "start_frame": 268,
+          "end_frame": 275
+        },
+        {
+          "word": "del",
+          "start_s": 9.175,
+          "end_s": 9.314,
+          "start_frame": 275,
+          "end_frame": 279
+        },
+        {
+          "word": "mostrador",
+          "start_s": 9.324,
+          "end_s": 9.771,
+          "start_frame": 280,
+          "end_frame": 293
+        },
+        {
+          "word": "sin",
+          "start_s": 9.781,
+          "end_s": 9.951,
+          "start_frame": 293,
+          "end_frame": 299
+        },
+        {
+          "word": "tocarlo",
+          "start_s": 9.962,
+          "end_s": 10.419,
+          "start_frame": 299,
+          "end_frame": 313
+        }
+      ]
+    },
+    {
+      "text": "3. Retomás el pedido exacto,",
+      "start_s": 11.467,
+      "end_s": 13.486,
+      "start_frame": 344,
+      "end_frame": 405,
+      "words": [
+        {
+          "word": "Tercero",
+          "start_s": 11.467,
+          "end_s": 11.902,
+          "start_frame": 344,
+          "end_frame": 357
+        },
+        {
+          "word": "retomás",
+          "start_s": 12.158,
+          "end_s": 12.551,
+          "start_frame": 365,
+          "end_frame": 377
+        },
+        {
+          "word": "el",
+          "start_s": 12.561,
+          "end_s": 12.647,
+          "start_frame": 377,
+          "end_frame": 379
+        },
+        {
+          "word": "pedido",
+          "start_s": 12.657,
+          "end_s": 12.923,
+          "start_frame": 380,
+          "end_frame": 388
+        },
+        {
+          "word": "exacto",
+          "start_s": 12.933,
+          "end_s": 13.306,
+          "start_frame": 388,
+          "end_frame": 399
+        },
+        {
+          "word": "sin",
+          "start_s": 13.316,
+          "end_s": 13.486,
+          "start_frame": 399,
+          "end_frame": 405
+        }
+      ]
+    },
+    {
+      "text": "sin papelitos ni cruces.",
+      "start_s": 13.497,
+      "end_s": 14.942,
+      "start_frame": 405,
+      "end_frame": 448,
+      "words": [
+        {
+          "word": "papelitos",
+          "start_s": 13.497,
+          "end_s": 13.975,
+          "start_frame": 405,
+          "end_frame": 419
+        },
+        {
+          "word": "sueltos",
+          "start_s": 13.986,
+          "end_s": 14.358,
+          "start_frame": 420,
+          "end_frame": 431
+        },
+        {
+          "word": "ni",
+          "start_s": 14.368,
+          "end_s": 14.464,
+          "start_frame": 431,
+          "end_frame": 434
+        },
+        {
+          "word": "cruces",
+          "start_s": 14.475,
+          "end_s": 14.942,
+          "start_frame": 434,
+          "end_frame": 448
+        }
+      ]
+    },
+    {
+      "text": "Escribí Demo al 8194 8526",
+      "start_s": 15.0,
+      "end_s": 18.32,
+      "start_frame": 450,
+      "end_frame": 550,
+      "words": [
+        {
+          "word": "Escribí",
+          "start_s": 15.0,
+          "end_s": 15.417,
+          "start_frame": 450,
+          "end_frame": 463
+        },
+        {
+          "word": "Demo",
+          "start_s": 15.428,
+          "end_s": 15.616,
+          "start_frame": 463,
+          "end_frame": 468
+        },
+        {
+          "word": "al",
+          "start_s": 15.626,
+          "end_s": 15.699,
+          "start_frame": 469,
+          "end_frame": 471
+        },
+        {
+          "word": "8194 8526",
+          "start_s": 15.71,
+          "end_s": 18.32,
+          "start_frame": 471,
+          "end_frame": 550
+        }
+      ]
+    },
+    {
+      "text": "y evitá este caos en...",
+      "start_s": 18.331,
+      "end_s": 19.48,
+      "start_frame": 550,
+      "end_frame": 584,
+      "words": [
+        {
+          "word": "y",
+          "start_s": 18.331,
+          "end_s": 18.404,
+          "start_frame": 550,
+          "end_frame": 552
+        },
+        {
+          "word": "evitá",
+          "start_s": 18.414,
+          "end_s": 18.728,
+          "start_frame": 552,
+          "end_frame": 562
+        },
+        {
+          "word": "este",
+          "start_s": 18.738,
+          "end_s": 18.947,
+          "start_frame": 562,
+          "end_frame": 568
+        },
+        {
+          "word": "caos",
+          "start_s": 18.957,
+          "end_s": 19.271,
+          "start_frame": 569,
+          "end_frame": 578
+        },
+        {
+          "word": "en",
+          "start_s": 19.281,
+          "end_s": 19.48,
+          "start_frame": 578,
+          "end_frame": 584
+        }
+      ]
+    }
+  ]
+}

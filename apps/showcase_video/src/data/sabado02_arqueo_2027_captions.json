@@ -1,0 +1,580 @@
+{
+  "fps": 30,
+  "chunks": [
+    {
+      "text": "Cierre de caja en 2027:",
+      "start_s": 0.0,
+      "end_s": 1.137,
+      "start_frame": 0,
+      "end_frame": 34,
+      "words": [
+        {
+          "word": "Cierre",
+          "start_s": 0.0,
+          "end_s": 0.379,
+          "start_frame": 0,
+          "end_frame": 11
+        },
+        {
+          "word": "de",
+          "start_s": 0.379,
+          "end_s": 0.505,
+          "start_frame": 11,
+          "end_frame": 15
+        },
+        {
+          "word": "caja",
+          "start_s": 0.505,
+          "end_s": 0.758,
+          "start_frame": 15,
+          "end_frame": 23
+        },
+        {
+          "word": "en",
+          "start_s": 0.758,
+          "end_s": 0.885,
+          "start_frame": 23,
+          "end_frame": 27
+        },
+        {
+          "word": "2027",
+          "start_s": 0.885,
+          "end_s": 1.137,
+          "start_frame": 27,
+          "end_frame": 34
+        }
+      ]
+    },
+    {
+      "text": "si descuadra C$80 diarios,",
+      "start_s": 1.137,
+      "end_s": 3.728,
+      "start_frame": 34,
+      "end_frame": 112,
+      "words": [
+        {
+          "word": "si",
+          "start_s": 1.137,
+          "end_s": 1.264,
+          "start_frame": 34,
+          "end_frame": 38
+        },
+        {
+          "word": "tu",
+          "start_s": 1.264,
+          "end_s": 1.39,
+          "start_frame": 38,
+          "end_frame": 42
+        },
+        {
+          "word": "gaveta",
+          "start_s": 1.39,
+          "end_s": 1.769,
+          "start_frame": 42,
+          "end_frame": 53
+        },
+        {
+          "word": "descuadra",
+          "start_s": 1.769,
+          "end_s": 2.338,
+          "start_frame": 53,
+          "end_frame": 70
+        },
+        {
+          "word": "ochenta",
+          "start_s": 2.338,
+          "end_s": 2.78,
+          "start_frame": 70,
+          "end_frame": 83
+        },
+        {
+          "word": "córdobas",
+          "start_s": 2.78,
+          "end_s": 3.286,
+          "start_frame": 83,
+          "end_frame": 99
+        },
+        {
+          "word": "diarios",
+          "start_s": 3.286,
+          "end_s": 3.728,
+          "start_frame": 99,
+          "end_frame": 112
+        }
+      ]
+    },
+    {
+      "text": "al año son C$28.800.",
+      "start_s": 3.728,
+      "end_s": 6.129,
+      "start_frame": 112,
+      "end_frame": 184,
+      "words": [
+        {
+          "word": "en",
+          "start_s": 3.728,
+          "end_s": 3.854,
+          "start_frame": 112,
+          "end_frame": 116
+        },
+        {
+          "word": "el",
+          "start_s": 3.854,
+          "end_s": 3.981,
+          "start_frame": 116,
+          "end_frame": 119
+        },
+        {
+          "word": "año",
+          "start_s": 3.981,
+          "end_s": 4.17,
+          "start_frame": 119,
+          "end_frame": 125
+        },
+        {
+          "word": "se",
+          "start_s": 4.17,
+          "end_s": 4.296,
+          "start_frame": 125,
+          "end_frame": 129
+        },
+        {
+          "word": "te",
+          "start_s": 4.296,
+          "end_s": 4.423,
+          "start_frame": 129,
+          "end_frame": 133
+        },
+        {
+          "word": "van",
+          "start_s": 4.423,
+          "end_s": 4.612,
+          "start_frame": 133,
+          "end_frame": 138
+        },
+        {
+          "word": "veintiocho",
+          "start_s": 4.612,
+          "end_s": 5.244,
+          "start_frame": 138,
+          "end_frame": 157
+        },
+        {
+          "word": "mil",
+          "start_s": 5.244,
+          "end_s": 5.434,
+          "start_frame": 157,
+          "end_frame": 163
+        },
+        {
+          "word": "ochocientos",
+          "start_s": 5.434,
+          "end_s": 6.129,
+          "start_frame": 163,
+          "end_frame": 184
+        }
+      ]
+    },
+    {
+      "text": "Si el cajero ve la meta,",
+      "start_s": 6.4,
+      "end_s": 7.367,
+      "start_frame": 192,
+      "end_frame": 221,
+      "words": [
+        {
+          "word": "Si",
+          "start_s": 6.4,
+          "end_s": 6.507,
+          "start_frame": 192,
+          "end_frame": 195
+        },
+        {
+          "word": "el",
+          "start_s": 6.507,
+          "end_s": 6.615,
+          "start_frame": 195,
+          "end_frame": 198
+        },
+        {
+          "word": "cajero",
+          "start_s": 6.615,
+          "end_s": 6.937,
+          "start_frame": 198,
+          "end_frame": 208
+        },
+        {
+          "word": "ve",
+          "start_s": 6.937,
+          "end_s": 7.044,
+          "start_frame": 208,
+          "end_frame": 211
+        },
+        {
+          "word": "la",
+          "start_s": 7.044,
+          "end_s": 7.152,
+          "start_frame": 211,
+          "end_frame": 215
+        },
+        {
+          "word": "meta",
+          "start_s": 7.152,
+          "end_s": 7.367,
+          "start_frame": 215,
+          "end_frame": 221
+        }
+      ]
+    },
+    {
+      "text": "las diferencias se maquillan.",
+      "start_s": 7.367,
+      "end_s": 9.408,
+      "start_frame": 221,
+      "end_frame": 282,
+      "words": [
+        {
+          "word": "antes",
+          "start_s": 7.367,
+          "end_s": 7.635,
+          "start_frame": 221,
+          "end_frame": 229
+        },
+        {
+          "word": "de",
+          "start_s": 7.635,
+          "end_s": 7.743,
+          "start_frame": 229,
+          "end_frame": 232
+        },
+        {
+          "word": "contar",
+          "start_s": 7.743,
+          "end_s": 8.065,
+          "start_frame": 232,
+          "end_frame": 242
+        },
+        {
+          "word": "las",
+          "start_s": 8.065,
+          "end_s": 8.226,
+          "start_frame": 242,
+          "end_frame": 247
+        },
+        {
+          "word": "diferencias",
+          "start_s": 8.226,
+          "end_s": 8.817,
+          "start_frame": 247,
+          "end_frame": 265
+        },
+        {
+          "word": "se",
+          "start_s": 8.817,
+          "end_s": 8.924,
+          "start_frame": 265,
+          "end_frame": 268
+        },
+        {
+          "word": "maquillan",
+          "start_s": 8.924,
+          "end_s": 9.408,
+          "start_frame": 268,
+          "end_frame": 282
+        }
+      ]
+    },
+    {
+      "text": "Con arqueo ciego, contás",
+      "start_s": 9.7,
+      "end_s": 10.84,
+      "start_frame": 291,
+      "end_frame": 325,
+      "words": [
+        {
+          "word": "Con",
+          "start_s": 9.7,
+          "end_s": 9.871,
+          "start_frame": 291,
+          "end_frame": 296
+        },
+        {
+          "word": "arqueo",
+          "start_s": 9.871,
+          "end_s": 10.213,
+          "start_frame": 296,
+          "end_frame": 306
+        },
+        {
+          "word": "ciego",
+          "start_s": 10.213,
+          "end_s": 10.498,
+          "start_frame": 306,
+          "end_frame": 315
+        },
+        {
+          "word": "contás",
+          "start_s": 10.498,
+          "end_s": 10.84,
+          "start_frame": 315,
+          "end_frame": 325
+        }
+      ]
+    },
+    {
+      "text": "tus billetes sin ver el saldo.",
+      "start_s": 10.84,
+      "end_s": 12.607,
+      "start_frame": 325,
+      "end_frame": 378,
+      "words": [
+        {
+          "word": "tus",
+          "start_s": 10.84,
+          "end_s": 11.011,
+          "start_frame": 325,
+          "end_frame": 330
+        },
+        {
+          "word": "billetes",
+          "start_s": 11.011,
+          "end_s": 11.467,
+          "start_frame": 330,
+          "end_frame": 344
+        },
+        {
+          "word": "primero",
+          "start_s": 11.467,
+          "end_s": 11.866,
+          "start_frame": 344,
+          "end_frame": 356
+        },
+        {
+          "word": "sin",
+          "start_s": 11.866,
+          "end_s": 12.037,
+          "start_frame": 356,
+          "end_frame": 361
+        },
+        {
+          "word": "ver",
+          "start_s": 12.037,
+          "end_s": 12.208,
+          "start_frame": 361,
+          "end_frame": 366
+        },
+        {
+          "word": "el",
+          "start_s": 12.208,
+          "end_s": 12.322,
+          "start_frame": 366,
+          "end_frame": 370
+        },
+        {
+          "word": "saldo",
+          "start_s": 12.322,
+          "end_s": 12.607,
+          "start_frame": 370,
+          "end_frame": 378
+        }
+      ]
+    },
+    {
+      "text": "Ingresás tu conteo real",
+      "start_s": 12.9,
+      "end_s": 14.011,
+      "start_frame": 387,
+      "end_frame": 420,
+      "words": [
+        {
+          "word": "Ingresás",
+          "start_s": 12.9,
+          "end_s": 13.344,
+          "start_frame": 387,
+          "end_frame": 400
+        },
+        {
+          "word": "tu",
+          "start_s": 13.344,
+          "end_s": 13.455,
+          "start_frame": 400,
+          "end_frame": 404
+        },
+        {
+          "word": "conteo",
+          "start_s": 13.455,
+          "end_s": 13.789,
+          "start_frame": 404,
+          "end_frame": 414
+        },
+        {
+          "word": "real",
+          "start_s": 13.789,
+          "end_s": 14.011,
+          "start_frame": 414,
+          "end_frame": 420
+        }
+      ]
+    },
+    {
+      "text": "y el Corte Z muestra −C$80.",
+      "start_s": 14.011,
+      "end_s": 16.51,
+      "start_frame": 420,
+      "end_frame": 495,
+      "words": [
+        {
+          "word": "y",
+          "start_s": 14.011,
+          "end_s": 14.122,
+          "start_frame": 420,
+          "end_frame": 424
+        },
+        {
+          "word": "el",
+          "start_s": 14.122,
+          "end_s": 14.233,
+          "start_frame": 424,
+          "end_frame": 427
+        },
+        {
+          "word": "Corte Z",
+          "start_s": 14.233,
+          "end_s": 14.566,
+          "start_frame": 427,
+          "end_frame": 437
+        },
+        {
+          "word": "te",
+          "start_s": 14.566,
+          "end_s": 14.677,
+          "start_frame": 437,
+          "end_frame": 440
+        },
+        {
+          "word": "muestra",
+          "start_s": 14.677,
+          "end_s": 15.066,
+          "start_frame": 440,
+          "end_frame": 452
+        },
+        {
+          "word": "la",
+          "start_s": 15.066,
+          "end_s": 15.177,
+          "start_frame": 452,
+          "end_frame": 455
+        },
+        {
+          "word": "diferencia",
+          "start_s": 15.177,
+          "end_s": 15.732,
+          "start_frame": 455,
+          "end_frame": 472
+        },
+        {
+          "word": "exacta",
+          "start_s": 15.732,
+          "end_s": 16.066,
+          "start_frame": 472,
+          "end_frame": 482
+        },
+        {
+          "word": "por",
+          "start_s": 16.066,
+          "end_s": 16.232,
+          "start_frame": 482,
+          "end_frame": 487
+        },
+        {
+          "word": "turno",
+          "start_s": 16.232,
+          "end_s": 16.51,
+          "start_frame": 487,
+          "end_frame": 495
+        }
+      ]
+    },
+    {
+      "text": "Escribí Arqueo al 8194 8526",
+      "start_s": 17.1,
+      "end_s": 19.696,
+      "start_frame": 513,
+      "end_frame": 591,
+      "words": [
+        {
+          "word": "Escribí",
+          "start_s": 17.1,
+          "end_s": 17.727,
+          "start_frame": 513,
+          "end_frame": 532
+        },
+        {
+          "word": "Arqueo",
+          "start_s": 17.727,
+          "end_s": 18.264,
+          "start_frame": 532,
+          "end_frame": 548
+        },
+        {
+          "word": "al",
+          "start_s": 18.264,
+          "end_s": 18.443,
+          "start_frame": 548,
+          "end_frame": 553
+        },
+        {
+          "word": "8194 8526",
+          "start_s": 18.443,
+          "end_s": 19.696,
+          "start_frame": 553,
+          "end_frame": 591
+        }
+      ]
+    },
+    {
+      "text": "y empezá con orden tu...",
+      "start_s": 19.696,
+      "end_s": 21.307,
+      "start_frame": 591,
+      "end_frame": 639,
+      "words": [
+        {
+          "word": "y",
+          "start_s": 19.696,
+          "end_s": 19.875,
+          "start_frame": 591,
+          "end_frame": 596
+        },
+        {
+          "word": "empezá",
+          "start_s": 19.875,
+          "end_s": 20.412,
+          "start_frame": 596,
+          "end_frame": 612
+        },
+        {
+          "word": "con",
+          "start_s": 20.412,
+          "end_s": 20.68,
+          "start_frame": 612,
+          "end_frame": 620
+        },
+        {
+          "word": "orden",
+          "start_s": 20.68,
+          "end_s": 21.128,
+          "start_frame": 620,
+          "end_frame": 634
+        },
+        {
+          "word": "tu",
+          "start_s": 21.128,
+          "end_s": 21.307,
+          "start_frame": 634,
+          "end_frame": 639
+        }
+      ]
+    }
+  ]
+}

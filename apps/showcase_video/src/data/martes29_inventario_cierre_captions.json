@@ -1,0 +1,508 @@
+{
+  "fps": 30,
+  "chunks": [
+    {
+      "text": "Inventario físico de cierre:",
+      "start_s": 0.0,
+      "end_s": 1.314,
+      "start_frame": 0,
+      "end_frame": 39,
+      "words": [
+        {
+          "word": "Inventario",
+          "start_s": 0.0,
+          "end_s": 0.547,
+          "start_frame": 0,
+          "end_frame": 16
+        },
+        {
+          "word": "físico",
+          "start_s": 0.547,
+          "end_s": 0.876,
+          "start_frame": 16,
+          "end_frame": 26
+        },
+        {
+          "word": "de",
+          "start_s": 0.876,
+          "end_s": 0.985,
+          "start_frame": 26,
+          "end_frame": 30
+        },
+        {
+          "word": "cierre",
+          "start_s": 0.985,
+          "end_s": 1.314,
+          "start_frame": 30,
+          "end_frame": 39
+        }
+      ]
+    },
+    {
+      "text": "¿tu bodega cuadra con lo que vendiste?",
+      "start_s": 1.314,
+      "end_s": 2.956,
+      "start_frame": 39,
+      "end_frame": 89,
+      "words": [
+        {
+          "word": "tu",
+          "start_s": 1.314,
+          "end_s": 1.423,
+          "start_frame": 39,
+          "end_frame": 43
+        },
+        {
+          "word": "bodega",
+          "start_s": 1.423,
+          "end_s": 1.752,
+          "start_frame": 43,
+          "end_frame": 53
+        },
+        {
+          "word": "cuadra",
+          "start_s": 1.752,
+          "end_s": 2.08,
+          "start_frame": 53,
+          "end_frame": 62
+        },
+        {
+          "word": "con",
+          "start_s": 2.08,
+          "end_s": 2.245,
+          "start_frame": 62,
+          "end_frame": 67
+        },
+        {
+          "word": "lo",
+          "start_s": 2.245,
+          "end_s": 2.354,
+          "start_frame": 67,
+          "end_frame": 71
+        },
+        {
+          "word": "que",
+          "start_s": 2.354,
+          "end_s": 2.518,
+          "start_frame": 71,
+          "end_frame": 76
+        },
+        {
+          "word": "vendiste",
+          "start_s": 2.518,
+          "end_s": 2.956,
+          "start_frame": 76,
+          "end_frame": 89
+        }
+      ]
+    },
+    {
+      "text": "Si no anotás cada merma,",
+      "start_s": 3.2,
+      "end_s": 4.853,
+      "start_frame": 96,
+      "end_frame": 146,
+      "words": [
+        {
+          "word": "Si",
+          "start_s": 3.2,
+          "end_s": 3.322,
+          "start_frame": 96,
+          "end_frame": 100
+        },
+        {
+          "word": "no",
+          "start_s": 3.322,
+          "end_s": 3.445,
+          "start_frame": 100,
+          "end_frame": 103
+        },
+        {
+          "word": "anotás",
+          "start_s": 3.445,
+          "end_s": 3.812,
+          "start_frame": 103,
+          "end_frame": 114
+        },
+        {
+          "word": "cada",
+          "start_s": 3.812,
+          "end_s": 4.057,
+          "start_frame": 114,
+          "end_frame": 122
+        },
+        {
+          "word": "salida",
+          "start_s": 4.057,
+          "end_s": 4.424,
+          "start_frame": 122,
+          "end_frame": 133
+        },
+        {
+          "word": "o",
+          "start_s": 4.424,
+          "end_s": 4.547,
+          "start_frame": 133,
+          "end_frame": 136
+        },
+        {
+          "word": "merma",
+          "start_s": 4.547,
+          "end_s": 4.853,
+          "start_frame": 136,
+          "end_frame": 146
+        }
+      ]
+    },
+    {
+      "text": "el desfase te golpea al cerrar.",
+      "start_s": 4.853,
+      "end_s": 6.383,
+      "start_frame": 146,
+      "end_frame": 191,
+      "words": [
+        {
+          "word": "el",
+          "start_s": 4.853,
+          "end_s": 4.975,
+          "start_frame": 146,
+          "end_frame": 149
+        },
+        {
+          "word": "desfase",
+          "start_s": 4.975,
+          "end_s": 5.404,
+          "start_frame": 149,
+          "end_frame": 162
+        },
+        {
+          "word": "te",
+          "start_s": 5.404,
+          "end_s": 5.526,
+          "start_frame": 162,
+          "end_frame": 166
+        },
+        {
+          "word": "golpea",
+          "start_s": 5.526,
+          "end_s": 5.893,
+          "start_frame": 166,
+          "end_frame": 177
+        },
+        {
+          "word": "al",
+          "start_s": 5.893,
+          "end_s": 6.016,
+          "start_frame": 177,
+          "end_frame": 180
+        },
+        {
+          "word": "cerrar",
+          "start_s": 6.016,
+          "end_s": 6.383,
+          "start_frame": 180,
+          "end_frame": 191
+        }
+      ]
+    },
+    {
+      "text": "Ley 822: listas firmadas por página,",
+      "start_s": 6.7,
+      "end_s": 9.28,
+      "start_frame": 201,
+      "end_frame": 278,
+      "words": [
+        {
+          "word": "En",
+          "start_s": 6.7,
+          "end_s": 6.817,
+          "start_frame": 201,
+          "end_frame": 205
+        },
+        {
+          "word": "Nicaragua",
+          "start_s": 6.817,
+          "end_s": 7.345,
+          "start_frame": 205,
+          "end_frame": 220
+        },
+        {
+          "word": "la",
+          "start_s": 7.345,
+          "end_s": 7.462,
+          "start_frame": 220,
+          "end_frame": 224
+        },
+        {
+          "word": "ley",
+          "start_s": 7.462,
+          "end_s": 7.638,
+          "start_frame": 224,
+          "end_frame": 229
+        },
+        {
+          "word": "exige",
+          "start_s": 7.638,
+          "end_s": 7.931,
+          "start_frame": 229,
+          "end_frame": 238
+        },
+        {
+          "word": "listas",
+          "start_s": 7.931,
+          "end_s": 8.283,
+          "start_frame": 238,
+          "end_frame": 248
+        },
+        {
+          "word": "firmadas",
+          "start_s": 8.283,
+          "end_s": 8.752,
+          "start_frame": 248,
+          "end_frame": 263
+        },
+        {
+          "word": "por",
+          "start_s": 8.752,
+          "end_s": 8.928,
+          "start_frame": 263,
+          "end_frame": 268
+        },
+        {
+          "word": "página",
+          "start_s": 8.928,
+          "end_s": 9.28,
+          "start_frame": 268,
+          "end_frame": 278
+        }
+      ]
+    },
+    {
+      "text": "al menor entre costo o mercado.",
+      "start_s": 9.28,
+      "end_s": 10.805,
+      "start_frame": 278,
+      "end_frame": 324,
+      "words": [
+        {
+          "word": "al",
+          "start_s": 9.28,
+          "end_s": 9.397,
+          "start_frame": 278,
+          "end_frame": 282
+        },
+        {
+          "word": "menor",
+          "start_s": 9.397,
+          "end_s": 9.691,
+          "start_frame": 282,
+          "end_frame": 291
+        },
+        {
+          "word": "entre",
+          "start_s": 9.691,
+          "end_s": 9.984,
+          "start_frame": 291,
+          "end_frame": 300
+        },
+        {
+          "word": "costo",
+          "start_s": 9.984,
+          "end_s": 10.277,
+          "start_frame": 300,
+          "end_frame": 308
+        },
+        {
+          "word": "o",
+          "start_s": 10.277,
+          "end_s": 10.394,
+          "start_frame": 308,
+          "end_frame": 312
+        },
+        {
+          "word": "mercado",
+          "start_s": 10.394,
+          "end_s": 10.805,
+          "start_frame": 312,
+          "end_frame": 324
+        }
+      ]
+    },
+    {
+      "text": "En tu panel ves cada entrada,",
+      "start_s": 11.033,
+      "end_s": 12.355,
+      "start_frame": 331,
+      "end_frame": 371,
+      "words": [
+        {
+          "word": "En",
+          "start_s": 11.033,
+          "end_s": 11.148,
+          "start_frame": 331,
+          "end_frame": 334
+        },
+        {
+          "word": "tu",
+          "start_s": 11.148,
+          "end_s": 11.263,
+          "start_frame": 334,
+          "end_frame": 338
+        },
+        {
+          "word": "panel",
+          "start_s": 11.263,
+          "end_s": 11.55,
+          "start_frame": 338,
+          "end_frame": 347
+        },
+        {
+          "word": "ves",
+          "start_s": 11.55,
+          "end_s": 11.723,
+          "start_frame": 347,
+          "end_frame": 352
+        },
+        {
+          "word": "cada",
+          "start_s": 11.723,
+          "end_s": 11.953,
+          "start_frame": 352,
+          "end_frame": 359
+        },
+        {
+          "word": "entrada",
+          "start_s": 11.953,
+          "end_s": 12.355,
+          "start_frame": 359,
+          "end_frame": 371
+        }
+      ]
+    },
+    {
+      "text": "salida y ajuste con responsable.",
+      "start_s": 12.355,
+      "end_s": 13.965,
+      "start_frame": 371,
+      "end_frame": 419,
+      "words": [
+        {
+          "word": "salida",
+          "start_s": 12.355,
+          "end_s": 12.7,
+          "start_frame": 371,
+          "end_frame": 381
+        },
+        {
+          "word": "y",
+          "start_s": 12.7,
+          "end_s": 12.815,
+          "start_frame": 381,
+          "end_frame": 384
+        },
+        {
+          "word": "ajuste",
+          "start_s": 12.815,
+          "end_s": 13.16,
+          "start_frame": 384,
+          "end_frame": 395
+        },
+        {
+          "word": "con",
+          "start_s": 13.16,
+          "end_s": 13.333,
+          "start_frame": 395,
+          "end_frame": 400
+        },
+        {
+          "word": "responsable",
+          "start_s": 13.333,
+          "end_s": 13.965,
+          "start_frame": 400,
+          "end_frame": 419
+        }
+      ]
+    },
+    {
+      "text": "Escribí Kardex al 8194 8526",
+      "start_s": 14.433,
+      "end_s": 17.031,
+      "start_frame": 433,
+      "end_frame": 511,
+      "words": [
+        {
+          "word": "Escribí",
+          "start_s": 14.433,
+          "end_s": 15.06,
+          "start_frame": 433,
+          "end_frame": 452
+        },
+        {
+          "word": "Kardex",
+          "start_s": 15.06,
+          "end_s": 15.598,
+          "start_frame": 452,
+          "end_frame": 468
+        },
+        {
+          "word": "al",
+          "start_s": 15.598,
+          "end_s": 15.777,
+          "start_frame": 468,
+          "end_frame": 473
+        },
+        {
+          "word": "8194 8526",
+          "start_s": 15.777,
+          "end_s": 17.031,
+          "start_frame": 473,
+          "end_frame": 511
+        }
+      ]
+    },
+    {
+      "text": "y evitá sorpresas en tu...",
+      "start_s": 17.031,
+      "end_s": 18.823,
+      "start_frame": 511,
+      "end_frame": 565,
+      "words": [
+        {
+          "word": "y",
+          "start_s": 17.031,
+          "end_s": 17.211,
+          "start_frame": 511,
+          "end_frame": 516
+        },
+        {
+          "word": "evitá",
+          "start_s": 17.211,
+          "end_s": 17.659,
+          "start_frame": 516,
+          "end_frame": 530
+        },
+        {
+          "word": "sorpresas",
+          "start_s": 17.659,
+          "end_s": 18.465,
+          "start_frame": 530,
+          "end_frame": 554
+        },
+        {
+          "word": "en",
+          "start_s": 18.465,
+          "end_s": 18.644,
+          "start_frame": 554,
+          "end_frame": 559
+        },
+        {
+          "word": "tu",
+          "start_s": 18.644,
+          "end_s": 18.823,
+          "start_frame": 559,
+          "end_frame": 565
+        }
+      ]
+    }
+  ]
+}

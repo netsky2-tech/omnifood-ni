@@ -492,3 +492,83 @@ nocturno no existe todavía; sin medirlo, la intuición no se puede sostener.
 - **Confound declarado:** si el bloque nocturno coincide con un cambio de formato, de
   audiencia o con temporada navideña, la comparación se rompe; se anota en la línea de la
   pieza y se ajusta la lectura.
+
+## Semana del 14 al 20 de diciembre
+
+Corte de métricas: 21/12/2026 12:30 CST. Fuentes: Meta Graph API (`python3 scripts/meta_insights.py all 15`), Apify (`python3 scripts/tiktok_apify.py profile "nhilosapp" 10`, `hashtag "puntodeventa,posnicaragua" 10`, `profile "sistemas_defacturacion,randt_innova" 10`), exportaciones nativas de TikTok Studio (capturas de detalle de las 3 publicaciones + `Overview.csv` de 7 días) y confirmación manual de WhatsApp Business (`+505 8194 8526`: **0 mensajes entrantes, 0 demos agendadas**). Esta semana corresponde a la **Semana 1 de 2** de la prueba controlada de horario IG/FB (`6:30–7:00 PM CST`).
+
+### Resumen de cuenta (Semana 6 vs. Semana 7 vs. Semana 8)
+
+| Métrica | Semana 6 (01–06/12) | Semana 7 (09–13/12)* | Semana 8 (15–19/12) | Variación vs. S7 |
+|---|---|---|---|---|
+| Seguidores IG (`@nhilosapp`) | 9 | 10 | **10** | `=` (`+0`) |
+| Alcance promedio IG (3 piezas) | 13,7 *(baseline AM)* | 32,3 | **21,0** | **−35,0%** (`+53,3%` vs. baseline `13,7`) |
+| Guardados / Comentarios / Compartidos IG | 0 / 0 / 0 | 0 / 0 / 0 | **0 / 0 / 0** | `=` |
+| Seguidores FB (`NHILOS`) | 16 | 16 | **16** | `=` |
+| Reacciones / Compartidos / Comentarios FB | 1 / 0 / 0 | 1 / 0 / 0 | **1 / 1 / 0** | `+1` compartido (P1) |
+| Reproducciones TikTok (3 piezas) | 1.091 (mediana 417) | 1.297 (mediana 431) | **1.371 (mediana 461)** | **+5,7%** |
+| Me gusta TikTok (tasa/1k) | 33 (30,2/1k) | 41 (31,6/1k) | **31 (22,6/1k)** | **−24,4%** |
+| Guardados TikTok (tasa/1k) | 4 (3,67/1k) | 7 (5,40/1k) | **1 (0,73/1k)** | **−85,7%** |
+| Comentarios / Compartidos TikTok | 0 / 0 | 0 / 1 | **0 / 0** | `= / −100%` |
+| Nuevos seguidores TikTok (Studio) | `n/d` | +2 *(al 12/12)* | **+1** *(P3)* | — |
+| DMs / Leads WhatsApp (`+505 8194 8526`) | `n/d` | `n/d` | **0** | Sin conversión |
+| Demos agendadas | `n/d` | `n/d` | **0** | Sin conversión |
+
+*\*Cifras de Semana 7 actualizadas con acumulados vivos de Apify y Meta Graph API al corte 21/12/2026.*
+
+- **TikTok Studio `Overview.csv` (14–20/12):** **2.316** video views · **7** visitas al perfil · **58** likes · **0** comentarios · **1** share (14/12, cola de *Cuaderno* de S7). Patrón diario de 4 picos de ~550 vistas al día siguiente de cada publicación (`14/12: 560`, `16/12: 563`, `18/12: 547`, `20/12: 553`) y valles de `17–54` vistas; pico de visitas al perfil el **20/12 (`3`)**.
+- **Veredicto FASE 06 (Anti-Vanidad):** Aunque Semana 8 marcó el mejor volumen de reproducciones en TikTok desde Semana 5 (`1.371`), cerró con **0 mensajes en WhatsApp (`+505 8194 8526`), 0 demos agendadas, 0 guardados/comentarios/compartidos en IG y caída de −85,7% en guardados de TikTok (`1` total)**. Tres hallazgos accionables:
+  1. **Techo digital de retención (`4,64–4,76 s`):** Bajar ambos Reels a `~17 s` subió ligeramente el tiempo promedio desde `4,16–4,50 s` (`~27%` visto), pero ambos siguieron cayendo en **`0:01–0:02`** y sin superar **`4,5%`** de completado (objetivo `15%`). Confirma el retorno a **grabación física real** en Semana 9.
+  2. **Carrusel de 7 láminas rompió el completado:** Pasar de `3–4` láminas (S6–S7) a `7` láminas (P2) mantuvo la lectura (`6,86 s`) y concentró el mejor ICP (`65%` edad 25–44), pero desplomó el completado de **`15,0–21,75%` a `4,8%`** y dejó los guardados en **`0`**. Para el Jueves 24/12 conviene volver a `3–4` láminas con el artefacto guardable en la lámina 2 o 3.
+  3. **Prueba controlada de horario IG/FB (Semana 1 de 2):** El promedio de IG (`21,0`) superó en **`+53,3%`** el baseline AM (`13,7`), pero el efecto vino del **Reel de sábado noche (9:05 PM CST, alcance `46`, fuera de ventana)**, replicando el pico de S7 (**domingo 6:30 PM CST, alcance `72`**), mientras que las piezas de martes y jueves a las 6:30 PM CST rindieron **`11` y `6`** (promedio `8,5`).
+
+### Martes 15/12 · Reel "Control de caja en diciembre: vendiste C$45,000..."
+
+- **Hora exacta CST:** **6:30 PM CST** en TikTok, IG y FB *(dentro de ventana `6:30–7:00 PM`)*
+- **Archivo / Formato:** Reel 100% digital (`D7 · G3 · T2`), 17,57 s
+- **CTA único:** `Margen` al WhatsApp `+505 8194 8526`
+- **Redes:** Instagram Reels (`https://www.instagram.com/reel/Dg_UekdBKKN/`), Facebook Reels (`https://www.facebook.com/reel/4107347459561976/`), TikTok (`https://www.tiktok.com/@nhilosapp/video/7719624957847686452`)
+- **Métricas (corte 21/12/2026):**
+  - **Instagram (Graph API):** alcance 11 · 2 me gusta · 0 comentarios · 0 guardados · 0 compartidos · 4 interacciones totales.
+  - **Facebook (Graph API):** **1 reacción · 1 compartido** · 0 comentarios *(única pieza con share en Meta en S8)*.
+  - **TikTok (Apify + TikTok Studio):** 440 vistas (505 espectadores) · **4,76 s promedio** (`27,1%` visto) · **3,6% completado** · 10 me gusta (`22,7/1k`, mayoría dio like en `0:01`) · **1 guardado** (`2,27/1k`) · 0 comentarios · 0 compartidos · 0 seguidores nuevos · caída *"Most viewers stopped watching at 0:02"*. Tráfico: `98,4%` For You · `97,6%` Nicaragua · `57%` nuevos / `43%` recurrentes · `80%` H / `20%` M · **`54%` edad 25–44** (`43%` 25–34, `11%` 35–44, `40%` 18–24). Nota: Apify reportó `hashtags: []`.
+  - **WhatsApp / Demos:** 0 mensajes · 0 demos.
+- **Veredicto FASE 06:** Generó el único guardado de TikTok y el único compartido de Facebook en la semana, pero el abandono en `0:02` (`3,6%` completado) frenó el empuje y no produjo mensajes.
+
+### Jueves 17/12 · Carrusel "Punto de venta en Nicaragua: 4 preguntas obligatorias..."
+
+- **Hora exacta CST:** **6:30 PM CST** en TikTok, IG y FB *(dentro de ventana `6:30–7:00 PM`)*
+- **Archivo / Formato:** Carrusel 7 láminas (`D10 · G2 · T4`)
+- **CTA único:** `Guia` al WhatsApp `+505 8194 8526`
+- **Redes:** Instagram Feed (`https://www.instagram.com/p/DhEeD9DnfKQ/`), Facebook (`https://www.facebook.com/122112667953529030/posts/122116518993529030`), TikTok Modo Foto (`https://www.tiktok.com/@nhilosapp/video/7720397809471687956`)
+- **Métricas (corte 21/12/2026):**
+  - **Instagram (Graph API):** alcance **6** *(el más bajo de S8)* · 2 me gusta · 0 comentarios · 0 guardados · 0 compartidos · 4 interacciones totales.
+  - **Facebook (Graph API):** 0 reacciones · 0 comentarios · compartidos `n/d`.
+  - **TikTok (Apify + TikTok Studio):** **470 vistas** *(mayor alcance TikTok de S8)* · 466 espectadores · **6,86 s promedio** *(mayor retención de S8)* · **4,8% completado** *(vs. `21,75%` en 3 láminas S6 y `15,0%` en 4 láminas S7)* · 8 me gusta (`17,0/1k`) · **0 guardados** · 0 comentarios · 0 compartidos · 0 seguidores nuevos. Tráfico: `99,3%` For You · `97,9%` Nicaragua · `53%` nuevos / `47%` recurrentes · `75%` H / `25%` M · **`65%` edad 25–44** (`48%` 25–34, `17%` 35–44 — *mejor ICP de la semana*). Nota: Apify reportó `hashtags: []`.
+  - **WhatsApp / Demos:** 0 mensajes · 0 demos.
+- **Veredicto FASE 06:** Mejor afinidad de audiencia (`65%` de 25–44 años) y mayor alcance en TikTok, pero la extensión a 7 láminas impidió llegar a la tabla final de la lámina 6/7 (`4,8%` completado, `0` guardados, `0` mensajes).
+
+### Sábado 19/12 · Reel "Fila en hora pico: si cada cobro tarda 45 segundos en papel"
+
+- **Hora exacta CST:** TikTok **8:36 PM CST** · IG y FB **9:05 PM CST** *(fuera de ventana `6:30–7:00 PM`)*
+- **Archivo / Formato:** Reel digital isométrico + clip real S23 (`D6 · G7 · T3`), 17,33 s (reemplazo del rodaje físico reprogramado al Martes 22/12)
+- **CTA único:** `Rapido` al WhatsApp `+505 8194 8526`
+- **Redes:** Instagram Reels (`https://www.instagram.com/reel/DhJ5OCaB1Vz/`), Facebook Reels (`https://www.facebook.com/reel/1637779407671843/`), TikTok (`https://www.tiktok.com/@nhilosapp/video/7721209330057432340`)
+- **Métricas (corte 21/12/2026, ~40 h de vida):**
+  - **Instagram (Graph API):** **alcance 46** *(4,2× P1 y 7,7× P2)* · 1 me gusta · 0 comentarios · 0 guardados · 0 compartidos · 2 interacciones totales.
+  - **Facebook (Graph API):** 0 reacciones · 0 comentarios · compartidos `n/d`.
+  - **TikTok (Apify + TikTok Studio):** 461 vistas · **4,64 s promedio** (`26,8%` visto) · **4,5% completado** *(mejor completado entre Reels de S7–S8)* · **13 me gusta (`28,2/1k`, mejor tasa de S8)** · 0 guardados · 0 comentarios · 0 compartidos · **+1 seguidor nuevo** *(única conversión a seguidor de S8)* · caída *"Most viewers stopped watching at 0:01"*. Curva horaria con dos olas: hora `4` (~12:30 AM) y horas `13–15` (9:30–11:30 AM del domingo). Tráfico: `99,4%` For You · **`98,8%` Nicaragua** · `62%` H / `38%` M · **`56%` edad 25–44** (`46%` 25–34, `10%` 35–44).
+  - **WhatsApp / Demos:** 0 mensajes · 0 demos.
+- **Veredicto FASE 06:** Mejor señal de distribución en IG (`46` alcance) y única ganancia de seguidor en TikTok (`+1`), pero con **0 guardados, 0 comentarios y 0 mensajes**. Confirma el confound de horario nocturno de fin de semana en IG (`46` vs. `6–11` entre semana).
+
+### Pulso competitivo y tendencias · corte 21/12/2026
+
+Relevamiento con Apify (`#puntodeventa`, `#posnicaragua` y perfiles locales `sistemas_defacturacion`, `randt_innova`):
+
+- **Competidores locales activos en Nicaragua (17–20/12):**
+  - **`@sistemas_defacturacion` (Tecno Soluciones Ramos):** 4 publicaciones (18–20/12) con `501–1.232` plays. Su mejor pieza del 20/12 (*"viaja a todo el territorio Nacional, contáctanos al 8338-9839"*) logró **1.232 plays, 48 likes, 5 comentarios, 10 compartidos y 18 guardados (`14,6/1k`)**. Incluso con `600–700` plays genera `1–4` comentarios y `6–7` guardados mostrando **instalaciones físicas reales en Chinandega y cobertura nacional**.
+  - **`@aripos25` (17/12):** **1.884 plays**, 55 likes, 5 guardados y 1 compartido promocionando módulo de Agente Bancario.
+  - **`@ark.pos.venta.nic` (18/12):** 473 plays, 8 likes, 3 compartidos, 1 guardado.
+  - **`@olm.systems` (18/12, enfoque offline para pulperías/minisúper):** 373 plays, 18 likes, 1 guardado, 0 comentarios.
+- **Referentes regionales (`#puntodeventa`):** siguen liderando guías paso a paso y demostraciones físicas reales con guardados de `15–33/1k` (`@ossielemejia` 275,6k plays / 4.194 guardados; `@papeleria.juquili40` 168k / 5.512 guardados; `@maxsbbq` 71,8k / 2.335 guardados).
+- **Lectura operativa:** A diferencia de nuestras piezas digitales sin interacción, los competidores locales que muestran **instalaciones físicas reales, departamentos concretos y un teléfono visible** sí generan comentarios y guardados incluso con `600–1.200` reproducciones. También corregir la verificación de hashtags al programar en TikTok Studio Web (`P1` y `P2` aparecieron con `hashtags: []` en Apify).

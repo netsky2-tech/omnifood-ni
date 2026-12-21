@@ -31,6 +31,15 @@ import { Sabado12CuadernoAPosReel } from './compositions/Sabado12CuadernoAPosRee
 import { Martes15MargenDiciembreReel } from './compositions/Martes15MargenDiciembreReel';
 import { Jueves17Carrusel4Preguntas } from './compositions/Jueves17Carrusel4Preguntas';
 import { Jueves17Carrusel4PreguntasVertical } from './compositions/Jueves17Carrusel4PreguntasVertical';
+import { Sabado19FilaNavidadReel } from './compositions/Sabado19FilaNavidadReel';
+import { Martes22MostradorDeliveryReel } from './compositions/Martes22MostradorDeliveryReel';
+import { Jueves24CarruselCajero } from './compositions/Jueves24CarruselCajero';
+import { Jueves24CarruselCajeroVertical } from './compositions/Jueves24CarruselCajeroVertical';
+import { Sabado26AnulacionesDgiReel } from './compositions/Sabado26AnulacionesDgiReel';
+import { Martes29InventarioCierreReel } from './compositions/Martes29InventarioCierreReel';
+import { Jueves31Carrusel2027 } from './compositions/Jueves31Carrusel2027';
+import { Jueves31Carrusel2027Vertical } from './compositions/Jueves31Carrusel2027Vertical';
+import { Sabado02Arqueo2027Reel } from './compositions/Sabado02Arqueo2027Reel';
 import { MetricsShowcase } from './compositions/MetricsShowcase';
 import { COMPOSITION_PRESETS } from './tokens/brand';
 import './styles/global.css';
@@ -382,6 +391,92 @@ export const RemotionRoot: React.FC = () => {
         fps={COMPOSITION_PRESETS.jueves17Carrusel4PreguntasVertical.fps}
         width={COMPOSITION_PRESETS.jueves17Carrusel4PreguntasVertical.width}
         height={COMPOSITION_PRESETS.jueves17Carrusel4PreguntasVertical.height}
+      />
+
+      {/* 34. Video 9:16 - Pieza 3 S8: Fila en sábado navideño (D6×T3 · 17.33s @ 30fps) */}
+      <Composition
+        id={COMPOSITION_PRESETS.sabado19FilaNavidadReel.id}
+        component={Sabado19FilaNavidadReel}
+        durationInFrames={COMPOSITION_PRESETS.sabado19FilaNavidadReel.durationInFrames}
+        fps={COMPOSITION_PRESETS.sabado19FilaNavidadReel.fps}
+        width={COMPOSITION_PRESETS.sabado19FilaNavidadReel.width}
+        height={COMPOSITION_PRESETS.sabado19FilaNavidadReel.height}
+      />
+
+      {/* 34b. Video 9:16 - Pieza 1 S9: Mostrador vs Delivery (D15×T1 · 21.30s @ 30fps) */}
+      <Composition
+        id={COMPOSITION_PRESETS.martes22MostradorDeliveryReel.id}
+        component={Martes22MostradorDeliveryReel}
+        durationInFrames={COMPOSITION_PRESETS.martes22MostradorDeliveryReel.durationInFrames}
+        fps={COMPOSITION_PRESETS.martes22MostradorDeliveryReel.fps}
+        width={COMPOSITION_PRESETS.martes22MostradorDeliveryReel.width}
+        height={COMPOSITION_PRESETS.martes22MostradorDeliveryReel.height}
+      />
+
+      {/* 35–36. Carrusel S9 Jue 24/12: Cajero temporal en 15 min */}
+      <Composition
+        id={COMPOSITION_PRESETS.jueves24CarruselCajero.id}
+        component={Jueves24CarruselCajero}
+        durationInFrames={COMPOSITION_PRESETS.jueves24CarruselCajero.durationInFrames}
+        fps={COMPOSITION_PRESETS.jueves24CarruselCajero.fps}
+        width={COMPOSITION_PRESETS.jueves24CarruselCajero.width}
+        height={COMPOSITION_PRESETS.jueves24CarruselCajero.height}
+      />
+      <Composition
+        id={COMPOSITION_PRESETS.jueves24CarruselCajeroVertical.id}
+        component={Jueves24CarruselCajeroVertical}
+        durationInFrames={COMPOSITION_PRESETS.jueves24CarruselCajeroVertical.durationInFrames}
+        fps={COMPOSITION_PRESETS.jueves24CarruselCajeroVertical.fps}
+        width={COMPOSITION_PRESETS.jueves24CarruselCajeroVertical.width}
+        height={COMPOSITION_PRESETS.jueves24CarruselCajeroVertical.height}
+      />
+
+      {/* 37. Video 9:16 - Pieza 3 S9: Anulaciones DT 09-2007 */}
+      <Composition
+        id={COMPOSITION_PRESETS.sabado26AnulacionesDgiReel.id}
+        component={Sabado26AnulacionesDgiReel}
+        durationInFrames={COMPOSITION_PRESETS.sabado26AnulacionesDgiReel.durationInFrames}
+        fps={COMPOSITION_PRESETS.sabado26AnulacionesDgiReel.fps}
+        width={COMPOSITION_PRESETS.sabado26AnulacionesDgiReel.width}
+        height={COMPOSITION_PRESETS.sabado26AnulacionesDgiReel.height}
+      />
+
+      {/* 37b. Video 9:16 - Pieza 1 S10: Inventario cierre 31/12 */}
+      <Composition
+        id={COMPOSITION_PRESETS.martes29InventarioCierreReel.id}
+        component={Martes29InventarioCierreReel}
+        durationInFrames={COMPOSITION_PRESETS.martes29InventarioCierreReel.durationInFrames}
+        fps={COMPOSITION_PRESETS.martes29InventarioCierreReel.fps}
+        width={COMPOSITION_PRESETS.martes29InventarioCierreReel.width}
+        height={COMPOSITION_PRESETS.martes29InventarioCierreReel.height}
+      />
+
+      {/* 38–39. Carrusel S10 Jue 31/12: Checklist 2027 */}
+      <Composition
+        id={COMPOSITION_PRESETS.jueves31Carrusel2027.id}
+        component={Jueves31Carrusel2027}
+        durationInFrames={COMPOSITION_PRESETS.jueves31Carrusel2027.durationInFrames}
+        fps={COMPOSITION_PRESETS.jueves31Carrusel2027.fps}
+        width={COMPOSITION_PRESETS.jueves31Carrusel2027.width}
+        height={COMPOSITION_PRESETS.jueves31Carrusel2027.height}
+      />
+      <Composition
+        id={COMPOSITION_PRESETS.jueves31Carrusel2027Vertical.id}
+        component={Jueves31Carrusel2027Vertical}
+        durationInFrames={COMPOSITION_PRESETS.jueves31Carrusel2027Vertical.durationInFrames}
+        fps={COMPOSITION_PRESETS.jueves31Carrusel2027Vertical.fps}
+        width={COMPOSITION_PRESETS.jueves31Carrusel2027Vertical.width}
+        height={COMPOSITION_PRESETS.jueves31Carrusel2027Vertical.height}
+      />
+
+      {/* 40. Video 9:16 - Pieza 3 S10: Arqueo ciego 2027 */}
+      <Composition
+        id={COMPOSITION_PRESETS.sabado02Arqueo2027Reel.id}
+        component={Sabado02Arqueo2027Reel}
+        durationInFrames={COMPOSITION_PRESETS.sabado02Arqueo2027Reel.durationInFrames}
+        fps={COMPOSITION_PRESETS.sabado02Arqueo2027Reel.fps}
+        width={COMPOSITION_PRESETS.sabado02Arqueo2027Reel.width}
+        height={COMPOSITION_PRESETS.sabado02Arqueo2027Reel.height}
       />
     </>
   );

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "fps": 30,
+  "video": "apps/showcase_video/out/sabado26_anulaciones_dgi_raw.mp4",
+  "voice_track": "@video",
+  "music_bed": {
+    "path": "assets/sfx/music/112bpm-catchy-reverb-synth-loop-wav-1b9408c7.mp3",
+    "gain_db": -20,
+    "loop": true
+  },
+  "ducking": { "threshold_db": -30, "ratio": 5.0, "attack_ms": 20, "release_ms": 260 },
+  "output": "apps/showcase_video/out/sabado26_anulaciones_dgi_final.mp4",
+  "loudness": { "target_lufs": -14, "true_peak_db": -1, "lra": 6 },
+  "sfx_cues": [
+    { "cue_id": "hook-hit", "frame": 2, "kind": "hit", "source": { "type": "synth", "preset": "sine", "freq_hz": 115, "duration_s": 0.12 }, "gain_db": -16 },
+    { "cue_id": "reset-f45", "frame": 45, "kind": "hit", "source": { "type": "synth", "preset": "sine", "freq_hz": 165, "duration_s": 0.10 }, "gain_db": -15 },
+    { "cue_id": "to-norma-whoosh", "frame": 163, "kind": "whoosh", "source": { "type": "openverse", "query": "whoosh", "role": "whoosh" }, "gain_db": -18, "length_s": 0.35 },
+    { "cue_id": "norma-flip-chime", "frame": 238, "kind": "chime", "source": { "type": "synth", "preset": "sine", "freq_hz": 880, "duration_s": 0.08 }, "gain_db": -18 },
+    { "cue_id": "to-prueba-whoosh", "frame": 324, "kind": "whoosh", "source": { "type": "openverse", "query": "whoosh", "role": "whoosh" }, "gain_db": -18, "length_s": 0.35 },
+    { "cue_id": "hud-anulada-pop", "frame": 421, "kind": "chime", "source": { "type": "synth", "preset": "sine", "freq_hz": 1046, "duration_s": 0.09 }, "gain_db": -18 },
+    { "cue_id": "to-cta-whoosh", "frame": 459, "kind": "whoosh", "source": { "type": "openverse", "query": "whoosh", "role": "whoosh" }, "gain_db": -18, "length_s": 0.38 },
+    { "cue_id": "cta-flip-chime", "frame": 521, "kind": "chime", "source": { "type": "synth", "preset": "sine", "freq_hz": 880, "duration_s": 0.08 }, "gain_db": -18 },
+    { "cue_id": "loop-fade-chime", "frame": 586, "kind": "chime", "source": { "type": "synth", "preset": "sine", "freq_hz": 660, "duration_s": 0.14 }, "gain_db": -16 }
+  ],
+  "license_manifest": "assets/sfx/licenses.json"
+}
