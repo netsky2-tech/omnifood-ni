@@ -78,54 +78,16 @@ class HardwareSettingsView extends StatelessWidget {
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         const SizedBox(height: 12),
-                        SegmentedButton<PrinterDriverType>(
-                          segments: const [
-                            ButtonSegment(
-                              value: PrinterDriverType.sunmiV2s,
-                              label: Text('Sunmi V2s'),
-                              icon: Icon(Icons.phone_android),
-                            ),
-                            ButtonSegment(
-                              value: PrinterDriverType.mock,
-                              label: Text('Simulador'),
-                              icon: Icon(Icons.computer),
-                            ),
-                            ButtonSegment(
-                              value: PrinterDriverType.iPosQ80,
-                              label: Text('Q80 / iPos'),
-                              icon: Icon(Icons.point_of_sale),
-                            ),
-                            ButtonSegment(
-                              value: PrinterDriverType.none,
-                              label: Text('Sin impresora'),
-                              icon: Icon(Icons.print_disabled),
-                            ),
-                          ],
-                          // #70 T1: a persisted escPosNetwork profile has no
-                          // matching segment (a SegmentedButton whose selected
-                          // value has no segment throws), so the configured
-                          // selection renders as empty until the operator
-                          // picks a real driver.
-                          emptySelectionAllowed: profileUnconfigured ||
-                              viewModel.isPersistedDriverUnsupported,
-                          selected: profileUnconfigured
-                              ? (viewModel.pendingDriverType == null
-                                  ? <PrinterDriverType>{}
-                                  : {viewModel.pendingDriverType!})
+                        _buildDriverSelector(
+                          context: context,
+                          selectedDriver: profileUnconfigured
+                              ? viewModel.pendingDriverType
                               : (viewModel.isPersistedDriverUnsupported
-                                  ? <PrinterDriverType>{}
-                                  : {config.driverType}),
-                          onSelectionChanged: profileUnconfigured
-                              ? (set) {
-                                  if (set.isNotEmpty) {
-                                    viewModel.selectDriverType(set.first);
-                                  }
-                                }
-                              : (set) {
-                                  if (set.isNotEmpty) {
-                                    viewModel.setDriverType(set.first);
-                                  }
-                                },
+                                  ? null
+                                  : config.driverType),
+                          onSelected: profileUnconfigured
+                              ? viewModel.selectDriverType
+                              : viewModel.setDriverType,
                         ),
                         const SizedBox(height: 8),
                         if (viewModel.selectedDriverCompatibilityWarning !=
@@ -971,6 +933,122 @@ class HardwareSettingsView extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildDriverSelector({
+    required BuildContext context,
+    required PrinterDriverType? selectedDriver,
+    required ValueChanged<PrinterDriverType> onSelected,
+  }) {
+    const options = <({PrinterDriverType value, String label, IconData icon})>[
+      (
+        value: PrinterDriverType.sunmiV2s,
+        label: 'Sunmi V2s',
+        icon: Icons.phone_android,
+      ),
+      (
+        value: PrinterDriverType.mock,
+        label: 'Simulador',
+        icon: Icons.computer,
+      ),
+      (
+        value: PrinterDriverType.iPosQ80,
+        label: 'Q80 / iPos',
+        icon: Icons.point_of_sale,
+      ),
+      (
+        value: PrinterDriverType.none,
+        label: 'Sin impresora',
+        icon: Icons.print_disabled,
+      ),
+    ];
+
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 560 ? 4 : 2;
+        const spacing = 10.0;
+        final tileWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: options.map((option) {
+            final isSelected = selectedDriver == option.value;
+            final foregroundColor = isSelected
+                ? colorScheme.onSecondaryContainer
+                : colorScheme.onSurfaceVariant;
+
+            return SizedBox(
+              width: tileWidth,
+              child: Semantics(
+                button: true,
+                selected: isSelected,
+                child: Material(
+                  color: isSelected
+                      ? colorScheme.secondaryContainer
+                      : colorScheme.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(
+                      color: isSelected
+                          ? colorScheme.primary
+                          : colorScheme.outlineVariant,
+                      width: isSelected ? 1.5 : 1.0,
+                    ),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => onSelected(option.value),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 52),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(option.icon, size: 20, color: foregroundColor),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                option.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelLarge
+                                    ?.copyWith(
+                                      color: foregroundColor,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                    ),
+                              ),
+                            ),
+                            if (isSelected) ...[
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.check_circle,
+                                size: 18,
+                                color: colorScheme.primary,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        );
+      },
     );
   }
 }

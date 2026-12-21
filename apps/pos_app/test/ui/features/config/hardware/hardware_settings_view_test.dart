@@ -660,4 +660,55 @@ void main() {
       verify(mockConfigService.savePrinterConfig(any)).called(1);
     });
   });
+
+  group('HardwareSettingsView responsive driver selector', () {
+    testWidgets(
+      'renders driver options in a 2x2 single-line grid on narrow phone widths',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+        addTearDown(() => tester.view.resetDevicePixelRatio());
+
+        await tester.pumpWidget(buildTestWidget());
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+
+        final sunmiFinder = find.text('Sunmi V2s');
+        final mockFinder = find.text('Simulador');
+        final iposFinder = find.text('Q80 / iPos');
+        final noneFinder = find.text('Sin impresora');
+
+        expect(sunmiFinder, findsOneWidget);
+        expect(mockFinder, findsOneWidget);
+        expect(iposFinder, findsOneWidget);
+        expect(noneFinder, findsOneWidget);
+
+        // Two rows x two columns on 360px portrait.
+        expect(
+          tester.getCenter(sunmiFinder).dy,
+          closeTo(tester.getCenter(mockFinder).dy, 1.0),
+        );
+        expect(
+          tester.getCenter(iposFinder).dy,
+          closeTo(tester.getCenter(noneFinder).dy, 1.0),
+        );
+        expect(
+          tester.getCenter(iposFinder).dy,
+          greaterThan(tester.getCenter(sunmiFinder).dy + 20),
+        );
+
+        // Each label stays on a single line without wrapping mid-word.
+        for (final finder in [sunmiFinder, mockFinder, iposFinder, noneFinder]) {
+          expect(tester.getSize(finder).height, lessThanOrEqualTo(28));
+        }
+
+        await tester.tap(noneFinder);
+        await tester.pumpAndSettle();
+
+        verify(mockConfigService.savePrinterConfig(any)).called(1);
+      },
+    );
+  });
 }
