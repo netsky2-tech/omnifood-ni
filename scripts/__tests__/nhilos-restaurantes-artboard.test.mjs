@@ -532,5 +532,5 @@ test("G31 (#1029): #alcance-cocina covers subrecipes, yield/technical shrinkage,
   assert.match(scopeTxt, /impresoras separadas de cocina o barra ni monitores dedicados en cocina/i);
   assert.match(scopeTxt, /aplicaciones externas de delivery ni cambios automáticos de menú por horario/i);
   assert.match(scopeTxt, /menú QR/i);
-  assert.match(scopeTxt, /Sin división, traslado ni unión de cuentas abiertas/i);
+  assert.match(scopeTxt, /cuentas abiertas \(incluyendo dividir o unir al pagar\) operan localmente en cada terminal, sin sincronización ni traslado entre cajas distintas/i);
 });

@@ -75,12 +75,10 @@
             "Tuesday",
             "Wednesday",
             "Thursday",
-            "Friday",
-            "Saturday",
-            "Sunday"
+            "Friday"
           ],
-          "opens": "00:00",
-          "closes": "23:59"
+          "opens": "08:00",
+          "closes": "17:00"
         }
       },
       "sameAs": [
@@ -132,7 +130,7 @@
           "name": "¿Puedo anular una factura en NHILOS POS?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Sí: NHILOS POS permite anular facturas en Nicaragua sin borrarlas, exigiendo motivo obligatorio, autorización con PIN de supervisor y Nota de Crédito con folio correlativo propio vinculada a la factura original. Todo el evento queda registrado con fecha, hora, terminal y usuario."
+            "text": "Sí: NHILOS POS permite anular facturas en Nicaragua sin borrarlas. En el mismo día exige motivo obligatorio y autorización con PIN de supervisor (conservando el folio marcado como anulado); para fechas anteriores o devoluciones parciales por línea exige Nota de Crédito con folio correlativo propio vinculada a la factura original. Todo el evento queda registrado con fecha, hora, terminal y usuario."
           }
         },
         {
@@ -498,7 +496,7 @@
               </li>
               <li>
                 <span class="fisc-step-idx">04</span>
-                <span class="fisc-step-body"><strong>Nota de Crédito total o parcial con folio correlativo propio.</strong> El sistema genera la Nota de Crédito con su propio consecutivo (tanto para anulación total como para devoluciones parciales por línea) y la deja vinculada a la factura original.</span>
+                <span class="fisc-step-body"><strong>Mismo día vs. Nota de Crédito con folio correlativo propio.</strong> Si la anulación ocurre el mismo día, la factura conserva su folio marcada como anulada; para fechas anteriores o devoluciones parciales por línea, el sistema emite una Nota de Crédito con su propio consecutivo vinculada a la factura original.</span>
               </li>
               <li>
                 <span class="fisc-step-idx">05</span>
@@ -515,7 +513,7 @@
             </ol>
             <div class="fisc-callout">
               <h3>Por qué una anulación bien hecha protege tu numeración</h3>
-              <p>La secuencia fiscal sigue sin saltos ni huecos: la factura anulada conserva su número original marcada como anulada, y tanto las anulaciones totales como las devoluciones parciales por línea emiten una Nota de Crédito con su propio correlativo. Así el libro cuadra de principio a fin sin parches manuales.</p>
+              <p>La secuencia fiscal sigue sin saltos ni huecos: la factura anulada el mismo día conserva su número original marcada como anulada, y las devoluciones parciales por línea o correcciones de fechas anteriores emiten una Nota de Crédito con su propio correlativo. Así el libro cuadra de principio a fin sin parches manuales.</p>
             </div>
             <!-- enlace interno /facturacion-dgi/como-anular-factura-vet/ pendiente de publicación: el trámite en la VET corresponde al contribuyente y se documentará aparte -->
           </div>
@@ -550,7 +548,7 @@
           <div class="fisc-mech-item">
             <span class="fisc-mech-num">02 · TRAZABILIDAD</span>
             <p class="fisc-mech-title">Anulación con motivo y rastro</p>
-            <p>Nada se borra de la base de datos. Cada anulación exige motivo formal, autorización de supervisor y genera una Nota de Crédito vinculada a la factura original.</p>
+            <p>Nada se borra de la base de datos. Cada anulación exige motivo formal y autorización de supervisor (mismo día marcada como anulada; fechas anteriores o devoluciones parciales mediante Nota de Crédito vinculada a la factura original).</p>
           </div>
           <div class="fisc-mech-item">
             <span class="fisc-mech-num">03 · REPORTES</span>
@@ -647,7 +645,7 @@
         <div class="fisc-inspect-grid stagger">
           <div class="fisc-inspect-card">
             <span class="fisc-inspect-label">Lo que puedes mostrar con el sistema</span>
-            <p>La secuencia completa de comprobantes sin saltos, cada anulación con su motivo, su responsable y su Nota de Crédito vinculada, y los libros de ventas del periodo exportables en limpio para entregarlos a tu contador.</p>
+            <p>La secuencia completa de comprobantes sin saltos, cada anulación con su motivo y responsable, las Notas de Crédito vinculadas cuando aplica, y los libros de ventas del periodo exportables en limpio para entregarlos a tu contador.</p>
           </div>
           <div class="fisc-inspect-card fisc-inspect-card--limit">
             <span class="fisc-inspect-label">Lo que el sistema no hace</span>
@@ -698,7 +696,7 @@
             </div>
             <div class="faq-cell" data-event="faq_facturacion_abre">
               <h3>¿Puedo anular una factura en NHILOS POS?</h3>
-              <p>Sí: NHILOS POS permite anular facturas en Nicaragua sin borrarlas, exigiendo motivo obligatorio, autorización con PIN de supervisor y Nota de Crédito con folio correlativo propio vinculada a la factura original. Todo el evento queda registrado con fecha, hora, terminal y usuario.</p>
+              <p>Sí: NHILOS POS permite anular facturas en Nicaragua sin borrarlas. En el mismo día exige motivo obligatorio y autorización con PIN de supervisor (conservando el folio marcado como anulado); para fechas anteriores o devoluciones parciales por línea exige Nota de Crédito con folio correlativo propio vinculada a la factura original. Todo el evento queda registrado con fecha, hora, terminal y usuario.</p>
             </div>
             <div class="faq-cell" data-event="faq_facturacion_abre">
               <h3>¿NHILOS POS es factura electrónica?</h3>

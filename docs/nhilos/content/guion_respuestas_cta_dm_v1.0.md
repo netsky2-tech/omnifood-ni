@@ -31,7 +31,7 @@
 
 > Hola, gracias por comentar **DEMO**.
 >
-> En NHILOS no te pasamos una cuenta vacía para que te pierdas probando solo: armamos un escenario con tu tipo de negocio, tus precios de ejemplo y tu tipo de cambio, y te hacemos el recorrido guiado en vivo (15–20 min) enfocado en lo que hoy necesitas resolver.
+> En NHILOS no te pasamos una cuenta vacía para que te pierdas probando solo: armamos un escenario ilustrativo de tu tipo de negocio sobre nuestro entorno `NHILOS Market & Café · datos de demostración` (sin ingresar datos reales ni fiscales de tu negocio), y te hacemos el recorrido guiado en vivo (~20 min, ajustable a tu operación) enfocado en lo que hoy necesitas resolver.
 >
 > Puedes dejar tus datos aquí (toma 30 segundos) y nos llega directo a WhatsApp para coordinar el horario:
 > 👉 https://www.nhilospos.com/#demo
@@ -47,7 +47,7 @@ Datos que captura `nhilospos.com/#demo` (o que pides en DM antes de pasar a What
 4. **Nombre, negocio y WhatsApp** (correo opcional).
 
 Antes de la sesión:
-- Cargar **3–5 productos reales de su giro** y el **tipo de cambio del día**.
+- Preparar **3–5 productos de ejemplo de su giro** y el tipo de cambio de referencia dentro del entorno de demostración (nunca datos reales ni fiscales del prospecto).
 - Arrancar el recorrido **por el dolor de la pieza que vio** (ej. cobro con billete de `$20` y vuelto exacto, o búsqueda por código corto en hora pico).
 - Cerrar con **alcance, cronograma real y cotización por escrito** (coherente con [nhilospos.com/precios/](https://www.nhilospos.com/precios/)).
 
@@ -132,3 +132,4 @@ Antes de la sesión:
 - Tono NHILOS: sobrio, claro, directo, sin hype ni frases de vendedor agresivo; usar `tú` de forma consistente.
 - No enviar PDFs largos ni listas de precios sin entender primero giro y número de cajas.
 - Nunca mencionar stack técnico interno (`Flutter`, `SQLite`, `PostgreSQL`, etc.) ni claims prohibidos (`autorizado por DGI`, `solución 360`, `el mejor`).
+- Aclarar siempre cuando pregunten por hardware: la app POS corre **solo en Android** (no iPad/iOS; el panel web sí abre en cualquier navegador) y **no prometer impresoras térmicas externas Bluetooth/USB/genéricas** hasta cerrar `#983`.

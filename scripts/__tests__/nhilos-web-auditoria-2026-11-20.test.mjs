@@ -268,7 +268,7 @@ const ESTADO_PARAGRAFO_ORIGINAL =
   "precio de mercado por insumo con fecha de vigencia, valuar al menor entre el costo promedio ponderado y ese " +
   "precio declarado, y registrar el castigo contable correspondiente; si un insumo no tiene precio de mercado " +
   "cargado, toma el último costo de compra como referencia. Hoy el sistema no registra autorizaciones escritas " +
-  "de cambio de método ni genera las hojas firmadas del inventario físico anual; la conformidad fiscal del caso " +
+  "de cambio de método ante la DGI (sí genera las hojas imprimibles de conteo físico en PDF listas para firma y fecha); la conformidad fiscal del caso " +
   "concreto siempre la valida y firma tu contador.";
 
 test("fix4: the estado-actual paragraph becomes three bullets that preserve every word", () => {

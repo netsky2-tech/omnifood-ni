@@ -194,18 +194,14 @@ test("G08 (S8.10): inherited site bans and IVA claims are absent", () => {
   assert.ok(!/\bkds\b/i.test(combined), "banned term KDS found");
 });
 
-// 9. S8.2 / S17.9: Zero duration in minutes or hours
-test("G09 (S8.2): zero demo duration published in minutes or hours", () => {
+// 9. S8.2 / S17.9: Aligned reference duration (20 minutos, ajustable) with no conflicting durations
+test("G09 (S8.2): states aligned reference duration (20 minutos, ajustable) with no conflicting durations", () => {
   const { vis, ld } = loadPage();
   const combined = `${txt(vis)} ${JSON.stringify(ld || {})}`.toLowerCase();
-  // Strip the single approved response SLA before scanning for time durations
-  const withoutSla = combined.replace(/menos de 24 horas hábiles/g, "");
-  assert.ok(
-    !/\b\d+\s*(min|mins|minuto|minutos|hora|horas)\b/.test(withoutSla),
-    "numeric duration in minutes/hours found outside approved response SLA",
-  );
+  assert.ok(combined.includes("20 minutos"), "missing aligned reference duration '20 minutos'");
+  assert.ok(combined.includes("ajustable según tu operación"), "missing 'ajustable según tu operación' qualifier");
   for (const phrase of ["media hora", "una hora", "dos horas", "quince minutos", "treinta minutos", "cuarenta y cinco minutos"]) {
-    assert.ok(!withoutSla.includes(phrase), `duration phrase found: "${phrase}"`);
+    assert.ok(!combined.includes(phrase), `conflicting duration phrase found: "${phrase}"`);
   }
 });
 
