@@ -55,7 +55,7 @@ Future<void> showCloseShiftFlow(
         title: const Text('Bloqueo de Corte Z — Cuentas Abiertas'),
         content: const Text(
           'No se pudieron verificar las cuentas abiertas de esta terminal.\n\n'
-          'Por disposición de control fiscal (INV-16.5), sin verificación no se emite Reporte Z. Intente de nuevo.',
+          'Por disposición de control fiscal, sin verificación no se emite Reporte Z. Intente de nuevo.',
         ),
         actions: [
           FilledButton(
@@ -219,11 +219,13 @@ String openAccountsBlockMessage(List<HoldTicket> accounts) {
     final n = a.items.length;
     return '• ${a.name} — $n ${n == 1 ? 'línea' : 'líneas'} · C\$ ${total.toStringAsFixed(2)}';
   }).join('\n');
-  return 'Existen ${accounts.length} '
-      '${accounts.length == 1 ? 'cuenta abierta' : 'cuentas abiertas'} '
+  final existLabel = accounts.length == 1
+      ? 'Existe 1 cuenta abierta'
+      : 'Existen ${accounts.length} cuentas abiertas';
+  return '$existLabel '
       'en esta terminal:\n\n'
       '$lines\n\n'
-      'Por disposición de control fiscal (INV-16.5), mientras haya cuentas '
+      'Por disposición de control fiscal, mientras haya cuentas '
       'abiertas no se factura nada y no se emite Reporte Z.\n\n'
       'Resuelva cada cuenta en Ventas en Espera: cóbrela o abandónela. '
       'Abandonar la descarta definitivamente: no se puede deshacer. '

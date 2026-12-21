@@ -87,7 +87,7 @@ String _editAccountBanner(HoldTicket account, List<CartItem> cart) {
 class SaleView extends StatefulWidget {
   const SaleView({super.key});
 
-  static void showHoldTicketDialog(BuildContext context) async {
+  static Future<void> showHoldTicketDialog(BuildContext context) async {
     final vm = context.read<SaleViewModel>();
     if (vm.cart.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -117,7 +117,7 @@ class SaleView extends StatefulWidget {
     String? selectedTableId;
     int guestCount = 2;
 
-    showDialog(
+    await showDialog(
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (context, setState) {
@@ -2618,9 +2618,28 @@ class CartSidebar extends StatelessWidget {
                   color: colorScheme.surfaceContainerHigh,
                   border: Border(top: BorderSide(color: colorScheme.outlineVariant)),
                 ),
-                child: const CartSummary(),
+                child: CartSummary(
+                  isMobileSheet: isMobileSheet,
+                  includeFooter: false,
+                ),
               ),
             ],
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Container(
+            padding: EdgeInsets.fromLTRB(
+              isMobileSheet ? 12 : 16,
+              10,
+              isMobileSheet ? 12 : 16,
+              isMobileSheet ? 12 : 16,
+            ),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHigh,
+              border: Border(top: BorderSide(color: colorScheme.outlineVariant)),
+            ),
+            child: CartSummaryFooter(isMobileSheet: isMobileSheet),
           ),
         ),
       ],
@@ -2629,7 +2648,14 @@ class CartSidebar extends StatelessWidget {
 }
 
 class CartSummary extends StatelessWidget {
-  const CartSummary({super.key});
+  const CartSummary({
+    super.key,
+    this.isMobileSheet = false,
+    this.includeFooter = true,
+  });
+
+  final bool isMobileSheet;
+  final bool includeFooter;
 
   @override
   Widget build(BuildContext context) {
@@ -2837,11 +2863,12 @@ class CartSummary extends StatelessWidget {
         const SizedBox(height: 8),
         SizedBox(
           width: double.infinity,
-          child: ElevatedButton(
+          child: OutlinedButton.icon(
             onPressed: viewModel.cart.isEmpty
                 ? null
                 : () => _requestSupervisorOverrideForManualDiscount(context),
-            child: const Text('DESCUENTO MANUAL'),
+            icon: const Icon(Icons.percent, size: 18),
+            label: const Text('DESCUENTO MANUAL'),
           ),
         ),
         const SizedBox(height: 8),
@@ -2970,66 +2997,11 @@ class CartSummary extends StatelessWidget {
         CheckoutAvailabilityBanner(
           bottlenecks: viewModel.checkoutBottlenecks,
         ),
-        // #805 U4: the FX checkout block reason is a persistent banner in
-        // the same column as the checkout action, directly above it, so it
-        // can never be covered or lost as a transient SnackBar.
-        const FxRateBlockBanner(),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: viewModel.cart.isEmpty
-                    ? () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Agregue productos al carrito antes de poner en espera.'),
-                            duration: Duration(seconds: 2),
-                          ),
-                        );
-                      }
-                    : () => SaleView.showHoldTicketDialog(context),
-                icon: const Icon(Icons.pause, size: 18),
-                label: const Text('EN ESPERA'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 2,
-              child: ElevatedButton(
-                onPressed: viewModel.cart.isEmpty
-                    ? null
-                    : () => _showCheckoutDialog(context),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-                child: const Text('COBRAR'),
-              ),
-            ),
-          ],
-        ),
+        if (includeFooter) ...[
+          const SizedBox(height: 8),
+          CartSummaryFooter(isMobileSheet: isMobileSheet),
+        ],
       ],
-    );
-  }
-
-  Future<void> _showCheckoutDialog(BuildContext context) async {
-    // D-5: refresh the FX rates before every checkout. `loadExchangeRates()`
-    // otherwise only runs in the SaleViewModel constructors, so a rate change
-    // (business profile edit, or a synced fiscal config) would not reach an
-    // already-running terminal until the POS was restarted — wrong USD
-    // equivalents on the day of the change.
-    final vm = context.read<SaleViewModel>();
-    await vm.loadExchangeRates();
-    if (!context.mounted) return;
-    // #67/T2a: with an unreliable rate the checkout dialog never opens —
-    // the operator learns BEFORE ringing up the whole sale, not after
-    // pressing COBRAR. The directive message rides the standard error path.
-    if (vm.gateCheckoutOnFxRates() != null) return;
-    showDialog(
-      context: context,
-      builder: (context) => const MultiCurrencyCheckoutDialog(),
     );
   }
 
@@ -3174,7 +3146,7 @@ class CartSummary extends StatelessWidget {
         pricesIncludeTax: vm.pricesIncludeTax,
         onPayShare: (share) {
           Navigator.of(context).pop();
-          _showCheckoutDialog(context);
+          CartSummaryFooter.showCheckoutDialog(context);
         },
       ),
     );
@@ -3369,6 +3341,95 @@ class CartSummary extends StatelessWidget {
           backgroundColor: Colors.green.shade700,
         ),
       );
+    }
+  }
+}
+
+class CartSummaryFooter extends StatelessWidget {
+  const CartSummaryFooter({super.key, this.isMobileSheet = false});
+
+  final bool isMobileSheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final viewModel = context.watch<SaleViewModel>();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // #805 U4: the FX checkout block reason is a persistent banner in
+        // the same column as the checkout action, directly above it, so it
+        // can never be covered or lost as a transient SnackBar.
+        const FxRateBlockBanner(),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: viewModel.cart.isEmpty
+                    ? () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Agregue productos al carrito antes de poner en espera.'),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      }
+                    : () async {
+                        await SaleView.showHoldTicketDialog(context);
+                        if (isMobileSheet && context.mounted && viewModel.cart.isEmpty) {
+                          Navigator.of(context).pop();
+                        }
+                      },
+                icon: const Icon(Icons.pause, size: 18),
+                label: const Text('EN ESPERA'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: ElevatedButton(
+                onPressed: viewModel.cart.isEmpty
+                    ? null
+                    : () => showCheckoutDialog(
+                          context,
+                          closeSheetOnEmpty: isMobileSheet,
+                        ),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                child: const Text('COBRAR'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static Future<void> showCheckoutDialog(
+    BuildContext context, {
+    bool closeSheetOnEmpty = false,
+  }) async {
+    // D-5: refresh the FX rates before every checkout. `loadExchangeRates()`
+    // otherwise only runs in the SaleViewModel constructors, so a rate change
+    // (business profile edit, or a synced fiscal config) would not reach an
+    // already-running terminal until the POS was restarted — wrong USD
+    // equivalents on the day of the change.
+    final vm = context.read<SaleViewModel>();
+    await vm.loadExchangeRates();
+    if (!context.mounted) return;
+    // #67/T2a: with an unreliable rate the checkout dialog never opens —
+    // the operator learns BEFORE ringing up the whole sale, not after
+    // pressing COBRAR. The directive message rides the standard error path.
+    if (vm.gateCheckoutOnFxRates() != null) return;
+    await showDialog(
+      context: context,
+      builder: (context) => const MultiCurrencyCheckoutDialog(),
+    );
+    if (closeSheetOnEmpty && context.mounted && vm.cart.isEmpty) {
+      Navigator.of(context).pop();
     }
   }
 }

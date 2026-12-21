@@ -552,6 +552,13 @@ class HardwareSettingsView extends StatelessWidget {
           'producción. Elegí Sunmi V2s o Q80 / iPos cuando la impresora '
           'esté conectada.';
       statusIcon = Icons.info;
+    } else if (viewModel.config.driverType == PrinterDriverType.none) {
+      statusColor = Colors.blueGrey;
+      statusTitle = 'Modo sin impresora (BYOD)';
+      statusDescription =
+          'Operación solo digital sin impresora física. Las ventas y '
+          'comprobantes se registran con normalidad en el terminal.';
+      statusIcon = Icons.phonelink_setup;
     }
 
     return Container(
@@ -1007,13 +1014,13 @@ class HardwareSettingsView extends StatelessWidget {
                       constraints: const BoxConstraints(minHeight: 52),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
+                          horizontal: 8,
                           vertical: 10,
                         ),
                         child: Row(
                           children: [
-                            Icon(option.icon, size: 20, color: foregroundColor),
-                            const SizedBox(width: 8),
+                            Icon(option.icon, size: 18, color: foregroundColor),
+                            const SizedBox(width: 6),
                             Expanded(
                               child: Text(
                                 option.label,
@@ -1023,6 +1030,7 @@ class HardwareSettingsView extends StatelessWidget {
                                     .textTheme
                                     .labelLarge
                                     ?.copyWith(
+                                      fontSize: 13,
                                       color: foregroundColor,
                                       fontWeight: isSelected
                                           ? FontWeight.w600

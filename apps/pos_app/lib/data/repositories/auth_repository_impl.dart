@@ -283,9 +283,13 @@ class AuthRepositoryImpl implements AuthRepository {
 
       if (!isFallbackAllowed) {
         final status = e.response?.statusCode;
+        final detail = e.message?.trim();
+        final hasDetail = detail != null && detail.isNotEmpty;
         _lastAuthError = status != null
-            ? 'Error del servidor (HTTP $status): ${e.response?.data ?? e.message}'
-            : 'Error de red: ${e.message}';
+            ? 'Error del servidor (HTTP $status): ${e.response?.data ?? (hasDetail ? detail : 'solicitud rechazada')}'
+            : (hasDetail
+                ? 'Error de red: $detail'
+                : 'No se pudo conectar con el servidor. Verifique la red o la configuración.');
         debugPrint(
           '[AuthRepository] Online login failed without fallback eligibility: $e',
         );

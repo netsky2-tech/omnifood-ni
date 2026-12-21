@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../../domain/models/user.dart';
 import '../viewmodels/lock_screen_viewmodel.dart';
 import '../../../widgets/pin_pad.dart';
 
@@ -135,6 +136,19 @@ class _LockScreenViewState extends State<LockScreenView> {
     );
   }
 
+  String _roleLabelEs(UserRole role) {
+    switch (role) {
+      case UserRole.owner:
+        return 'PROPIETARIO';
+      case UserRole.manager:
+        return 'GERENTE';
+      case UserRole.cashier:
+        return 'CAJERO';
+      case UserRole.waiter:
+        return 'MESERO';
+    }
+  }
+
   Widget _buildUserList(
     BuildContext context,
     LockScreenViewModel viewModel,
@@ -195,7 +209,7 @@ class _LockScreenViewState extends State<LockScreenView> {
                                       ),
                                     ),
                                     Text(
-                                      user.role.name.toUpperCase(),
+                                      _roleLabelEs(user.role),
                                       style: textTheme.bodySmall?.copyWith(
                                         color: isSelected ? Colors.white70 : colorScheme.outline,
                                       ),
