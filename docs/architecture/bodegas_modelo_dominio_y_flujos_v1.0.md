@@ -90,7 +90,7 @@ erDiagram
 
 | Tabla | Estado actual (Batch 3B) | Cambio requerido | Fase |
 | --- | --- | --- | --- |
-| `warehouses` | `id`, `tenant_id`, `name`, `description`, `is_active`, `created_at`, `updated_at` | Agregar: `is_default boolean NOT NULL DEFAULT false` (`UNIQUE (tenant_id) WHERE is_default = true`), `warehouse_type enum('MAIN','SALES_POINT','STORAGE','PRODUCTION','DAMAGED_ADJUSTMENT','CONSIGNMENT') NOT NULL DEFAULT 'MAIN'`, `allows_sales boolean NOT NULL DEFAULT true`. *(En Fase 3: `branch_id uuid NULL`).* | Fase 1 |
+| `warehouses` | `id`, `tenant_id`, `name`, `description`, `is_active`, `created_at`, `updated_at` | Agregar: `is_default boolean NOT NULL DEFAULT false` (`UNIQUE (tenant_id) WHERE is_default = true`), `warehouse_type enum('MAIN','SALES_POINT','STORAGE','PRODUCTION','DAMAGED_ADJUSTMENT','CONSIGNMENT') NOT NULL DEFAULT 'MAIN'`, `allows_sales boolean NOT NULL DEFAULT true`, **`status enum('ACTIVE','FROZEN','INACTIVE','ARCHIVED') NOT NULL DEFAULT 'ACTIVE'`** (manteniendo `is_active` sincronizado: `true` para `ACTIVE`/`FROZEN`, `false` para `INACTIVE`/`ARCHIVED`). *(En Fase 3: `branch_id uuid NULL`).* | Fase 1 |
 | `warehouse_insumo_balances` | `id`, `tenant_id`, `warehouse_id`, `insumo_id`, `stock decimal(14,4)`, `updated_at` | **Fase 1:** sin cambios estructurales (se mantiene sincronizada por `WarehouseBalanceService`). **Fase 2:** agregar `in_transit_stock decimal(14,4) NOT NULL DEFAULT 0`. | Fase 1 / 2 |
 | `warehouse_transfers` | `id`, `tenant_id`, `insumo_id`, `from_warehouse_id`, `to_warehouse_id`, `quantity`, `unit_cost_nio`, `total_cost_nio`, `notes`, `performed_by`, `occurred_at`, `created_at` | **Fase 2:** agregar `status enum('COMPLETED','IN_TRANSIT','RECEIVED','CANCELLED') NOT NULL DEFAULT 'COMPLETED'`, `quantity_dispatched`, `quantity_received`, `quantity_missing`, `dispatched_at`, `dispatched_by`, `received_at`, `received_by`, `cancelled_at`, `cancelled_by`. | Fase 2 |
 | `inventory_kardex` | Sin `warehouse_id` | Agregar `warehouse_id uuid NULL` (FK → `warehouses.id`, índice `(tenant_id, warehouse_id, created_at)`). Backfill con la `Bodega Principal` del tenant; nuevos asientos siempre llevan `warehouse_id`. | Fase 1 |
@@ -106,7 +106,29 @@ erDiagram
    - Un traslado entre bodegas **nunca** altera `insumo.averageCost` ni `insumo.stock` consolidado.
    - Los asientos pareados en `inventory_kardex` (`WAREHOUSE_TRANSFER_OUT` / `WAREHOUSE_TRANSFER_IN`) se emiten al `averageCost` vigente al momento del evento.
 4. **Invariante de bodega principal:**
-   - Todo tenant tiene **exactamente una** bodega activa con `is_default = true`.
+   - Todo tenant tiene **exactamente una** bodega con `is_default = true`, siempre en estado `ACTIVE` (o `FROZEN` temporalmente durante un conteo físico `R-05`; nunca `INACTIVE` ni `ARCHIVED`).
+
+### 3.1 Ciclo de vida de estado de bodega (`status`)
+
+En lugar de depender solo del booleano binario `is_active` (como en CapSoft), `warehouses.status` modela explícitamente los estados operativos reales, manteniendo **`is_active` sincronizado** para 100% retrocompatibilidad:
+
+| Estado | Comportamiento operativo | `is_active` | Reglas de transición |
+| --- | --- | --- | --- |
+| **`ACTIVE`** | Operación normal (compras, traslados, conteos y ventas si `allows_sales = true`). | `true` | → `FROZEN` (siempre) · → `INACTIVE` (solo si `!is_default`, no es la única activa y `stock == 0 && in_transit_stock == 0`). |
+| **`FROZEN`** *(Congelada / En conteo)* | Bloquea ventas, salidas, compras y traslados temporalmente durante conteo físico (`R-05`) o auditoría **sin exigir stock = 0**. | `true` | → `ACTIVE` (al cerrar/descongelar conteo). |
+| **`INACTIVE`** *(Desactivada)* | Fuera de operación; no acepta movimientos nuevos pero conserva su histórico. | `false` | → `ACTIVE` (reactivable) · → `ARCHIVED` (solo si `!is_default` y `stock == 0 && in_transit_stock == 0`). |
+| **`ARCHIVED`** *(Cierre definitivo)* | Solo lectura histórica para Kardex y auditorías DGI (`R-06`). **Irreversible.** | `false` | Estado terminal (no admite transiciones salientes). |
+
+```mermaid
+stateDiagram-v2
+    [*] --> ACTIVE
+    ACTIVE --> FROZEN : "Congelar (conteo físico / auditoría)"
+    FROZEN --> ACTIVE : "Descongelar"
+    ACTIVE --> INACTIVE : "Desactivar (!is_default && stock == 0 && in_transit == 0)"
+    INACTIVE --> ACTIVE : "Reactivar"
+    INACTIVE --> ARCHIVED : "Archivar definitivamente (irreversible)"
+    ARCHIVED --> [*]
+```
 
 ---
 
@@ -136,7 +158,8 @@ En vez de duplicar lógica de saldos en 6 servicios, crear un servicio de domini
 | --- | --- |
 | `resolveWarehouseOrDefault(manager, tenantId, warehouseId?)` | Valida que `warehouseId` pertenezca al tenant y esté activa; si es `undefined`/`null`, resuelve la bodega `is_default = true` del tenant. |
 | `applyDelta(manager, { tenantId, warehouseId, insumoId, delta, enforceNegativePolicy })` | Hace *lock + upsert* de `warehouse_insumo_balances`, respeta `negativeStockPolicy === 'RESTRICT'` (nunca permite stock negativo si está restringido) y retorna el saldo actualizado. |
-| `assertCanDeactivate(manager, tenantId, warehouse)` | Rechaza con `400` desactivar o eliminar la bodega `is_default = true`, la única activa, o una bodega con `stock > 0` / `in_transit_stock > 0`. |
+| `assertCanOperate(warehouse, operation)` | Verifica que la bodega esté en `status = ACTIVE` (rechaza con `409 Conflict` / `400` movimientos operativos en `FROZEN`, `INACTIVE` o `ARCHIVED`, permitiendo solo conteo físico sobre `FROZEN`). |
+| `assertCanTransitionStatus(manager, tenantId, warehouse, targetStatus)` | Valida la máquina de estados `ACTIVE ↔ FROZEN`, `ACTIVE ↔ INACTIVE` y `INACTIVE → ARCHIVED` (irreversible). Rechaza con `400` pasar a `INACTIVE`/`ARCHIVED` la bodega `is_default = true`, la única activa, o cualquier bodega con `stock > 0` / `in_transit_stock > 0`; mantiene `is_active` sincronizado. |
 
 **Servicios que deben invocarlo (100% de los mutadores reales auditados en `apps/admin_backend/src/`):**
 
@@ -184,11 +207,11 @@ stateDiagram-v2
 ### 4.4 Sincronización Offline-First POS ↔ Nube
 
 1. **Inbound (`apps/admin_backend/src/modules/sales/services/inbound-sync.service.ts` + `inbound-sync.dto.ts`):**
-   - Agregar `warehouses` a `InboundSyncDeltasDto`: `{ id, name, description, warehouseType, allowsSales, isDefault, isActive, updatedAt }`.
+   - Agregar `warehouses` a `InboundSyncDeltasDto`: `{ id, name, description, warehouseType, allowsSales, isDefault, status, isActive, updatedAt }`.
    - Hidratar `WarehouseDao` en `apps/pos_app/lib/data/services/sync_service.dart` sin borrar bodegas locales pendientes de subida.
    - *(Fase 1 o Fase 2 opcional):* incluir `warehouseBalances` de solo lectura para consulta en el POS, respetando `InboundStockProtector` para no pisar ventas locales pendientes.
 2. **Floor SQLite (`apps/pos_app/lib/data/models/inventory/warehouse_entity.dart`):**
-   - Agregar `isDefault`, `warehouseType`, `allowsSales`, `updatedAt`, `syncStatus` con migración segura de Floor (`schema version +1`).
+   - Agregar `isDefault`, `warehouseType`, `allowsSales`, `status`, `updatedAt`, `syncStatus` con migración segura de Floor (`schema version +1`).
 3. **Outbound:**
    - Si se crean/editan bodegas en el POS, sincronizarlas con UUID estable hacia `POST /inventory/warehouses` (idempotente por `id`) antes de subir conteos físicos o compras que las referencien.
 
@@ -213,7 +236,7 @@ stateDiagram-v2
 
 | Fase | Alcance | Dependencia / Tracking |
 | --- | --- | --- |
-| **Fase 1 (alcance directo de #1205)** | `is_default`, `warehouse_type`, `allows_sales` en `warehouses`; auto-creación de `"Bodega Principal"` en `platform-tenants.service.ts`; backfill idempotente; `inventory_kardex.warehouse_id`; `WarehouseBalanceService` en los 6 servicios mutadores + `CountSession` (adiós `'WEB_MAIN'`); protección contra desactivar default/con stock; sync inbound/outbound de `warehouses` en POS; UI Owner Dashboard (editar/desactivar bodega, badge `Principal`, selector de bodega en compras/ajustes/mermas/conteos, saldo disponible en `TransferWarehouseDialog`) y UI POS (`warehouse_view.dart` sincronizado). | **Issue #1205** |
+| **Fase 1 (alcance directo de #1205)** | `is_default`, `warehouse_type`, `allows_sales` y `status` (`ACTIVE \| FROZEN \| INACTIVE \| ARCHIVED` con `is_active` sincronizado) en `warehouses`; auto-creación de `"Bodega Principal"` en `platform-tenants.service.ts`; backfill idempotente; `inventory_kardex.warehouse_id`; `WarehouseBalanceService` en los 8 servicios mutadores + `CountSession` (adiós `'WEB_MAIN'`); validación de transiciones de estado (`FROZEN`, `INACTIVE`, `ARCHIVED`); sync inbound/outbound de `warehouses` en POS; UI Owner Dashboard (editar/congelar/desactivar/archivar bodega, badge `Principal`, selector de bodega en compras/ajustes/mermas/conteos, saldo disponible en `TransferWarehouseDialog`) y UI POS (`warehouse_view.dart` sincronizado). | **Issue #1205** |
 | **Fase 2 (follow-up traslados inter-sucursal)** | `warehouse_insumo_balances.in_transit_stock`, `warehouse_transfers` con estados (`COMPLETED`, `IN_TRANSIT`, `RECEIVED`, `CANCELLED`), recepción con discrepancias y cancelación reversible antes de recibir. | Follow-up de #1205 |
 | **Fase 3 (multi-sucursal completo)** | Entidad `Branch/Sucursal`, `warehouses.branch_id`, `batches.warehouse_id` (FEFO multi-bodega), asignación de Terminal POS → bodega vendible (`allows_sales = true`). | **Épico #818** |
 
@@ -225,7 +248,7 @@ stateDiagram-v2
   - Tenant nuevo nace con `"Bodega Principal"` (`is_default = true`, `warehouse_type = 'MAIN'`, `allows_sales = true`).
   - Backfill inicializa `warehouse_id` y `warehouse_insumo_balances` sin alterar `inventory_kardex` ni `average_cost`.
   - Compras, ajustes, mermas, conteos, producción, ventas, anulaciones y NC con restock mantienen `SUM(balances) == insumos.stock`.
-  - Desactivar bodega `is_default = true`, única activa, o con saldo > 0 retorna `400`.
+  - Transiciones de `status`: `FROZEN` bloquea ventas/salidas/traslados sin exigir `stock = 0`; desactivar/archivar bodega `is_default = true`, única activa, o con saldo > 0 retorna `400`; `ARCHIVED` es irreversible (rechaza reactivación y movimientos).
   - Aislamiento FORCE RLS intacto y `schema-rls-coverage-manifest.txt` actualizado.
 - [ ] **Owner Dashboard (`*.live.spec.ts` + screenshots `1440×900` y `390×844`):**
   - `"Bodega Principal"` visible con badge `Principal` y saldos reales.
