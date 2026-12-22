@@ -15,6 +15,7 @@ import { FxRateResolverService } from '../../src/modules/inventory/fx-rate-resol
 import { FX_RATE_RESOLVER } from '../../src/modules/inventory/inventory-purchase.service';
 import { InventoryPurchaseService } from '../../src/modules/inventory/inventory-purchase.service';
 import { ProductionService } from '../../src/modules/inventory/production.service';
+import { InventoryAdjustmentService } from '../../src/modules/inventory/services/inventory-adjustment.service';
 import {
   type IngestPosVersionInput,
   type IngestPosVersionResult,
@@ -244,6 +245,12 @@ describe('Recipe version ingestion route (integration)', () => {
           provide: ProductionService,
           useValue: {
             replayProductionClose: jest.fn(),
+          },
+        },
+        {
+          provide: InventoryAdjustmentService,
+          useValue: {
+            recordManualAdjustment: jest.fn(),
           },
         },
         {

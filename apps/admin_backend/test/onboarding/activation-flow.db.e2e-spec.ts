@@ -25,6 +25,7 @@ import {
   ProductType,
 } from '../../src/modules/inventory/entities/product.entity';
 import { FiscalConfigRevision } from '../../src/modules/onboarding/entities/fiscal-config-revision.entity';
+import { VatExonerationCampaign } from '../../src/modules/onboarding/entities/vat-exoneration-campaign.entity';
 import {
   OnboardingSession,
   OnboardingLifecycleState,
@@ -119,6 +120,7 @@ describe('ONB1.7A–C Activation Flow (E2E with Real PostgreSQL Persistence)', (
         SystemParametersConfig,
         SystemParametersConfigActiveView,
         FiscalConfigRevision,
+        VatExonerationCampaign,
         Product,
         OnboardingSession,
         ActivationAttempt,

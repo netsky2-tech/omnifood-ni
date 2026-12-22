@@ -27,6 +27,7 @@ import { SyncBatchController } from '../../src/modules/sales/controllers/sync-ba
 import { SalesReportsService } from '../../src/modules/sales/services/sales-reports.service';
 import { FiscalReportsService } from '../../src/modules/sales/services/fiscal-reports.service';
 import { SalesExportService } from '../../src/modules/sales/services/sales-export.service';
+import { VetExonerationReportService } from '../../src/modules/sales/services/vet-exoneration-report.service';
 import { InvoicesService } from '../../src/modules/sales/services/invoices.service';
 import { SyncCreditNoteAuthGuard } from '../../src/modules/sales/guards/sync-credit-note-auth.guard';
 import {
@@ -384,6 +385,7 @@ describe('Convenio report & per-line promotion traceability (Real HTTP + Postgre
         SalesReportsService,
         { provide: FiscalReportsService, useValue: {} },
         { provide: SalesExportService, useValue: {} },
+        { provide: VetExonerationReportService, useValue: {} },
         CurrentUserAuthorizationService,
         AuthGuard,
         AuthoritativeCurrentUserGuard,

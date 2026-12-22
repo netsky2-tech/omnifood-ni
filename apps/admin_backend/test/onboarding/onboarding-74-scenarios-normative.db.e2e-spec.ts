@@ -66,6 +66,7 @@ import {
 } from '../../src/modules/onboarding/entities/onboarding-session.entity';
 import { OnboardingIdempotencyRecord } from '../../src/modules/onboarding/entities/onboarding-idempotency.entity';
 import { FiscalConfigRevision } from '../../src/modules/onboarding/entities/fiscal-config-revision.entity';
+import { VatExonerationCampaign } from '../../src/modules/onboarding/entities/vat-exoneration-campaign.entity';
 import {
   ActivationAttempt,
   ActivationAttemptStatus,
@@ -246,6 +247,7 @@ async function with74ScenariosIsolatedSchema(
         OnboardingSession,
         OnboardingIdempotencyRecord,
         FiscalConfigRevision,
+        VatExonerationCampaign,
         ActivationAttempt,
         ActivationCheckResult,
         ActivationFollowUp,

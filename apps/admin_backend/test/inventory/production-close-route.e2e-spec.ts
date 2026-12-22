@@ -18,6 +18,7 @@ import { CountSessionService } from '../../src/modules/inventory/count-session.s
 import { FxRateResolverService } from '../../src/modules/inventory/fx-rate-resolver.service';
 import { InventoryPurchaseService } from '../../src/modules/inventory/inventory-purchase.service';
 import { ProductionService } from '../../src/modules/inventory/production.service';
+import { InventoryAdjustmentService } from '../../src/modules/inventory/services/inventory-adjustment.service';
 import { RecipeService } from '../../src/modules/inventory/recipe.service';
 import { ShrinkageService } from '../../src/modules/inventory/shrinkage.service';
 import { InventoryReportsService } from '../../src/modules/inventory/services/inventory-reports.service';
@@ -180,6 +181,10 @@ describe('Production close route (integration)', () => {
       controllers: [InventoryMovementController],
       providers: [
         { provide: ProductionService, useValue: { replayProductionClose } },
+        {
+          provide: InventoryAdjustmentService,
+          useValue: { recordManualAdjustment: jest.fn() },
+        },
         {
           provide: CountSessionService,
           useValue: { replayCountSession: jest.fn() },

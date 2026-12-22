@@ -29,6 +29,7 @@ import {
 import { Supplier } from '../../src/modules/inventory/entities/supplier.entity';
 import { Insumo } from '../../src/modules/inventory/entities/insumo.entity';
 import { ProductionService } from '../../src/modules/inventory/production.service';
+import { InventoryAdjustmentService } from '../../src/modules/inventory/services/inventory-adjustment.service';
 import { RecipeService } from '../../src/modules/inventory/recipe.service';
 import { ShrinkageService } from '../../src/modules/inventory/shrinkage.service';
 import { InventoryReportsService } from '../../src/modules/inventory/services/inventory-reports.service';
@@ -326,6 +327,12 @@ describe('Inventory purchase routes (integration)', () => {
           provide: ProductionService,
           useValue: {
             replayProductionClose: jest.fn(),
+          },
+        },
+        {
+          provide: InventoryAdjustmentService,
+          useValue: {
+            recordManualAdjustment: jest.fn(),
           },
         },
         {

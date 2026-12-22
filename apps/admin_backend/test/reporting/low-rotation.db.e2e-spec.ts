@@ -24,6 +24,7 @@ import { ReportsController } from '../../src/modules/sales/controllers/reports.c
 import { SalesReportsService } from '../../src/modules/sales/services/sales-reports.service';
 import { FiscalReportsService } from '../../src/modules/sales/services/fiscal-reports.service';
 import { SalesExportService } from '../../src/modules/sales/services/sales-export.service';
+import { VetExonerationReportService } from '../../src/modules/sales/services/vet-exoneration-report.service';
 import {
   REPORTS_PER_TENANT_LIMIT,
   REPORT_THROTTLE_TTL_MS,
@@ -438,6 +439,10 @@ describe('Low-Rotation & Zero-Sales Report (Real HTTP + PostgreSQL RLS E2E, #102
         },
         {
           provide: SalesExportService,
+          useValue: {},
+        },
+        {
+          provide: VetExonerationReportService,
           useValue: {},
         },
         CurrentUserAuthorizationService,
