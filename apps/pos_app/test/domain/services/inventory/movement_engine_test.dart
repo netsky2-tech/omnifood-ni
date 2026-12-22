@@ -63,6 +63,7 @@ void main() {
     mockAlerts = MockAlertService();
     engine = MovementEngineImpl(mockRepo, mockAlerts);
     when(mockRepo.getProductById(any)).thenAnswer((_) async => null);
+    when(mockRepo.getBatchesByInsumoId(any)).thenAnswer((_) async => const []);
   });
 
   group('MovementEngine - recordSale', () {
