@@ -12,6 +12,8 @@ import type {
   SupplierItem,
   SupplierFilters,
   ManualPurchaseInput,
+  ManualPurchaseBatchInput,
+  PurchaseCorrectionInput,
   CreateSupplierInput,
   UpdateSupplierInput,
   PurchasePreviewResult,
@@ -162,6 +164,24 @@ export function fetchResaleInsumos(opts?: ApiClientMethodOptions) {
 export function createManualPurchase(input: ManualPurchaseInput) {
   return api.post<{ purchaseDocument: PurchaseDocumentItem }>(
     "/inventory/purchases/manual",
+    input,
+  );
+}
+
+/** P1-5: Atomic multi-line manual purchase registration under one invoice. */
+export function createManualPurchaseBatch(input: ManualPurchaseBatchInput) {
+  return api.post<{
+    invoiceNumber: string;
+    supplierId: string;
+    lineCount: number;
+    lines: Array<{ purchaseDocument: PurchaseDocumentItem }>;
+  }>("/inventory/purchases/manual/batch", input);
+}
+
+/** P1-5: Full purchase reversal via POST /inventory/purchases/:id/correction. */
+export function correctPurchase(id: string, input: PurchaseCorrectionInput) {
+  return api.post<{ correctionDocument: PurchaseDocumentItem }>(
+    `/inventory/purchases/${encodeURIComponent(id)}/correction`,
     input,
   );
 }

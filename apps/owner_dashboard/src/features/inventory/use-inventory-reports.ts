@@ -11,6 +11,8 @@ import {
   createSupplier,
   updateSupplier,
   createManualPurchase,
+  createManualPurchaseBatch,
+  correctPurchase,
   fetchCountSessions,
   fetchShrinkageSummary,
   fetchLotExpirations,
@@ -22,6 +24,8 @@ import type {
   CreateSupplierInput,
   UpdateSupplierInput,
   ManualPurchaseInput,
+  ManualPurchaseBatchInput,
+  PurchaseCorrectionInput,
   CountSessionFilters,
 } from "./types";
 
@@ -133,6 +137,71 @@ export function useCreateManualPurchase() {
       // appears in the history tab without a manual reload.
       queryClient.invalidateQueries({
         queryKey: ["inventory", tenantId, "purchases"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "insumos"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "kardex"],
+      });
+    },
+  });
+}
+
+export function useCreateManualPurchaseBatch() {
+  const queryClient = useQueryClient();
+  const tenantId = useTenantId();
+
+  return useMutation({
+    mutationFn: (input: ManualPurchaseBatchInput) =>
+      createManualPurchaseBatch(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "purchases"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "insumos"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "kardex"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "alerts"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "cogs"],
+      });
+    },
+  });
+}
+
+export function useCorrectPurchase() {
+  const queryClient = useQueryClient();
+  const tenantId = useTenantId();
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      input,
+    }: {
+      id: string;
+      input: PurchaseCorrectionInput;
+    }) => correctPurchase(id, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "purchases"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "insumos"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "kardex"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "alerts"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "cogs"],
       });
     },
   });

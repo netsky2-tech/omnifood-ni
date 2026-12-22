@@ -27,6 +27,7 @@ import { UomConversion } from './entities/uom-conversion.entity';
 import { SyncRecipeVersionDocumentDto } from './dto/sync-recipe-version-document.dto';
 import { RecipeSuggestionListItemDto } from './dto/recipe-version-response.dto';
 import { UomConversionCalculator } from './uom-conversion-calculator';
+import { resolveUom } from './uom-catalog';
 
 const SCALE_4 = 4;
 const POSTGRES_UNIQUE_VIOLATION = '23505';
@@ -224,14 +225,8 @@ export class RecipeService {
           input.components,
         );
 
-        const details = input.components.map((component) => {
-          // P0-1: RecipeDetail.quantity is physical consumption for one sold unit.
-          // technicalShrinkPct is already included inside grossQuantity, so we
-          // deduct grossQuantity / yieldQuantity to match CostCalculatorService.
-          const consumptionQuantity = round4(
-            component.grossQuantity / yieldQuantity,
-          );
-
+        const details: RecipeDetail[] = [];
+        for (const component of input.components) {
           const identity = identities.get(component.insumoId);
           const ingredientName =
             identity?.name ?? component.ingredientName?.trim() ?? '';
@@ -245,26 +240,59 @@ export class RecipeService {
             );
           }
 
-          return recipeDetailRepo.create({
-            tenant_id: input.tenantId,
-            recipe_version_id: savedVersion.id,
-            insumo_id: component.insumoId,
-            ingredient_name: ingredientName,
-            gross_quantity: round4(component.grossQuantity),
-            technical_shrink_pct: round4(component.technicalShrinkPct),
-            quantity: consumptionQuantity,
-            ingredient_type: component.ingredientType ?? 'INSUMO',
-            // A NULL component_uom on a legacy row is filled from the insumo's
-            // own consumption unit, so the row is complete even when the
-            // client sends nothing.
-            component_uom:
-              component.componentUom ??
-              (component.ingredientType === 'SUB_RECIPE'
-                ? null
-                : (identity?.consumptionUom ?? null)),
-            reference_version_id: component.referenceVersionId ?? null,
-          });
-        });
+          const ingredientType = component.ingredientType ?? 'INSUMO';
+          const effectiveComponentUom =
+            ingredientType === 'SUB_RECIPE'
+              ? component.componentUom?.trim() || null
+              : component.componentUom?.trim() ||
+                identity?.consumptionUom ||
+                null;
+
+          // P1-8: convert componentUom into the insumo's consumptionUom via
+          // tenant UomConversion or universal platform catalog anchors.
+          let grossQuantityInBase = round4(component.grossQuantity);
+          if (
+            ingredientType !== 'SUB_RECIPE' &&
+            effectiveComponentUom &&
+            identity?.consumptionUom &&
+            effectiveComponentUom !== identity.consumptionUom
+          ) {
+            const insumo = await manager.getRepository(Insumo).findOne({
+              where: { id: component.insumoId, tenant_id: input.tenantId },
+            });
+            if (insumo) {
+              grossQuantityInBase = await this.resolveGrossQuantityInBase(
+                manager,
+                insumo,
+                effectiveComponentUom,
+                component.grossQuantity,
+                ingredientName,
+              );
+            }
+          }
+
+          // P0-1: RecipeDetail.quantity is physical consumption for one sold unit.
+          // technicalShrinkPct is already included inside grossQuantity, so we
+          // deduct grossQuantityInBase / yieldQuantity to match CostCalculatorService.
+          const consumptionQuantity = round4(
+            grossQuantityInBase / yieldQuantity,
+          );
+
+          details.push(
+            recipeDetailRepo.create({
+              tenant_id: input.tenantId,
+              recipe_version_id: savedVersion.id,
+              insumo_id: component.insumoId,
+              ingredient_name: ingredientName,
+              gross_quantity: round4(component.grossQuantity),
+              technical_shrink_pct: round4(component.technicalShrinkPct),
+              quantity: consumptionQuantity,
+              ingredient_type: ingredientType,
+              component_uom: effectiveComponentUom,
+              reference_version_id: component.referenceVersionId ?? null,
+            }),
+          );
+        }
 
         await recipeDetailRepo.save(details);
 
@@ -1104,6 +1132,24 @@ export class RecipeService {
     });
 
     if (!conversion || conversion.factor <= 0) {
+      // P1-8: fallback to platform universal UoM catalog when both units share
+      // the same measurable dimension (mass, volume, count) and anchor factors.
+      const sourceUom = resolveUom(componentUom);
+      const targetUom = resolveUom(insumo.consumptionUom);
+      if (
+        sourceUom &&
+        targetUom &&
+        sourceUom.dimension === targetUom.dimension &&
+        sourceUom.factorToAnchor !== null &&
+        targetUom.factorToAnchor !== null &&
+        targetUom.factorToAnchor > 0
+      ) {
+        const factor = sourceUom.factorToAnchor / targetUom.factorToAnchor;
+        return this.uomConversionCalculator.toInventoryBaseQuantity(
+          grossQuantity,
+          factor,
+        );
+      }
       throw new BadRequestException(
         `componentUom '${componentUom}' is not compatible with insumo '${insumo.name}' base consumption UOM '${insumo.consumptionUom}' (no positive conversion registered) (${label})`,
       );

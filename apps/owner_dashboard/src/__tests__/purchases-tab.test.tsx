@@ -23,6 +23,8 @@ import {
   useSuppliers,
   useCreateSupplier,
   useCreateManualPurchase,
+  useCreateManualPurchaseBatch,
+  useCorrectPurchase,
 } from "@/features/inventory/use-inventory-reports";
 import { useInsumos } from "@/features/recipes/use-recipes";
 import { fetchPurchasePreview, fetchResaleInsumos } from "@/features/inventory/inventory-api";
@@ -38,6 +40,8 @@ vi.mock("@/features/inventory/use-inventory-reports", () => ({
   useSuppliers: vi.fn(),
   useCreateSupplier: vi.fn(),
   useCreateManualPurchase: vi.fn(),
+  useCreateManualPurchaseBatch: vi.fn(),
+  useCorrectPurchase: vi.fn(),
   // The insumo form derives its conversion-factor presets from the PLATFORM
   // UoM catalog (protocol data with the physical anchor factors).
   usePlatformUomCatalog: vi.fn(() => ({ data: [], isLoading: false })),
@@ -180,6 +184,35 @@ function mockInsumos() {
   } as unknown as ReturnType<typeof useInsumos>);
 }
 
+function mockCreatePurchaseBatch(
+  overrides: Partial<ReturnType<typeof useCreateManualPurchaseBatch>> = {},
+) {
+  const mutateAsync = vi.fn().mockResolvedValue({
+    invoiceNumber: "F-BATCH-1",
+    supplierId: "sup-1",
+    lineCount: 2,
+    lines: [],
+  });
+  vi.mocked(useCreateManualPurchaseBatch).mockReturnValue({
+    mutateAsync,
+    isPending: false,
+    ...overrides,
+  } as unknown as ReturnType<typeof useCreateManualPurchaseBatch>);
+  return mutateAsync;
+}
+
+function mockCorrectPurchase(
+  overrides: Partial<ReturnType<typeof useCorrectPurchase>> = {},
+) {
+  const mutateAsync = vi.fn().mockResolvedValue({});
+  vi.mocked(useCorrectPurchase).mockReturnValue({
+    mutateAsync,
+    isPending: false,
+    ...overrides,
+  } as unknown as ReturnType<typeof useCorrectPurchase>);
+  return mutateAsync;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   window.history.replaceState(null, "", "/");
@@ -187,6 +220,8 @@ beforeEach(() => {
   mockSuppliers([{ id: "sup-1", name: "Café Supplier" }]);
   mockCreateSupplier();
   mockCreatePurchase();
+  mockCreatePurchaseBatch();
+  mockCorrectPurchase();
   mockInsumos();
   vi.mocked(fetchPurchasePreview).mockResolvedValue(PREVIEW_RESULT);
   vi.mocked(fetchResaleInsumos).mockResolvedValue([
@@ -215,9 +250,11 @@ describe("PurchasesTab", () => {
     // 5 × 350 = 1,750 for the first document
     expect(screen.getByText("C$200.00")).toBeInTheDocument();
     expect(screen.getByText("Documentos de Compra")).toBeInTheDocument();
-    // Correction documents are visually distinguished.
-    expect(screen.getByText("Corrección")).toBeInTheDocument();
+    // Correction documents are visually distinguished (in Tipo and Acciones).
+    expect(screen.getAllByText("Corrección").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Compra")).toBeInTheDocument();
+    expect(screen.getByText("Corregida")).toBeInTheDocument();
+    expect(screen.getByText("Precio incorrecto")).toBeInTheDocument();
   });
 
   it("counts distinct invoices, not line items (AT-07 / BX-012)", () => {
@@ -444,8 +481,11 @@ describe("PurchasesTab — manual purchase form (SOHO purchases)", () => {
 
     await openAndFillForm(user);
 
-    // Preview in flight: no blind submit (§49 +1.7).
+    // Preview in flight (wait until debounce actually fires the request): no blind submit (§49 +1.7).
     expect(screen.getByTestId("purchases-form-submit")).toBeDisabled();
+    await waitFor(() => {
+      expect(fetchPurchasePreview).toHaveBeenCalledTimes(1);
+    });
     expect(screen.getByTestId("purchases-form-preview")).toHaveTextContent(
       /Calculando el costo proyectado/i,
     );

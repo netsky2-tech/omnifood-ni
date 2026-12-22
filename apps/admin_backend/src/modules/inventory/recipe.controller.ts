@@ -275,7 +275,7 @@ export class RecipeController {
         ingredientName: c.ingredientName ?? null,
       })),
       yieldQuantity: dto.yieldQuantity,
-      technicalShrinkPct: dto.technicalShrinkPct,
+      technicalShrinkPct: dto.technicalShrinkPct ?? 0,
       versionNote: dto.versionNote,
       effectiveAt: dto.effectiveAt ? new Date(dto.effectiveAt) : undefined,
     });

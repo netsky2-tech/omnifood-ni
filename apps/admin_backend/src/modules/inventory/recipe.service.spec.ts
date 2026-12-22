@@ -948,7 +948,9 @@ describe('RecipeService', () => {
                 ingredientType: 'INSUMO',
                 grossQuantity: 5,
                 technicalShrinkPct: 0,
-                componentUom: 'lb',
+                // P1-8: lb→kg is now universally compatible via mass anchors;
+                // use cross-dimension ml vs kg to verify incompatibility rejection.
+                componentUom: 'ml',
               },
             ],
           }),

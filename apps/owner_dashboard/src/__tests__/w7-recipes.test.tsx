@@ -319,18 +319,22 @@ describe('W7 — RecipeForm', () => {
     onCancel: vi.fn(),
   };
 
-  it('renders form fields', () => {
+  it('renders form fields (compact summary + expandable version options, P1-8)', async () => {
+    const user = userEvent.setup();
     render(<RecipeForm {...defaultProps} />, { wrapper: TestWrapper });
-    expect(screen.getByText(/Número de Versión/)).toBeInTheDocument();
-    expect(screen.getByText(/Rendimiento/)).toBeInTheDocument();
-    expect(screen.getByText(/Merma Técnica/)).toBeInTheDocument();
+    expect(screen.getByTestId('recipe-live-cost-summary')).toBeInTheDocument();
     expect(screen.getByText('Ingredientes')).toBeInTheDocument();
     expect(screen.getByText('Agregar Ingrediente')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Opciones de versión/i }));
+    expect(screen.getByText(/Número de Versión/)).toBeInTheDocument();
+    expect(screen.getByText(/Rendimiento/)).toBeInTheDocument();
   });
 
-  it('shows recipe explanation alert', () => {
+  it('shows live cost summary bar (P1-8)', () => {
     render(<RecipeForm {...defaultProps} />, { wrapper: TestWrapper });
-    expect(screen.getByText(/Las recetas definen los ingredientes/)).toBeInTheDocument();
+    expect(screen.getByTestId('recipe-live-cost-summary')).toBeInTheDocument();
+    expect(screen.getByText(/Costo lote/i)).toBeInTheDocument();
+    expect(screen.getByText(/Margen bruto/i)).toBeInTheDocument();
   });
 
   it('shows validation error when submitting without ingredients', async () => {
@@ -349,18 +353,22 @@ describe('W7 — RecipeForm', () => {
     render(<RecipeForm {...defaultProps} />, { wrapper: TestWrapper });
 
     await user.click(screen.getByText('Agregar Ingrediente'));
-    expect(screen.getByLabelText('Ingrediente *')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /Ingrediente/i })).toBeInTheDocument();
   });
 
-  it('pre-fills form when editing existing recipe', () => {
+  it('pre-fills form when editing existing recipe (version options expandable)', async () => {
+    const user = userEvent.setup();
     render(
       <RecipeForm {...defaultProps} existingRecipe={MOCK_ACTIVE_RECIPE} />,
       { wrapper: TestWrapper },
     );
+    // Compact summary is visible by default (P1-8).
+    await user.click(screen.getByRole('button', { name: /Opciones de versión/i }));
     expect(screen.getByDisplayValue('2')).toBeInTheDocument();
     expect(screen.getByDisplayValue('10')).toBeInTheDocument();
-    expect(screen.getAllByDisplayValue('5').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByDisplayValue('Receta original')).toBeInTheDocument();
+    // Component-level shrink is still rendered; version-level dead shrink was removed.
+    expect(screen.getAllByDisplayValue('5').length).toBeGreaterThanOrEqual(1);
   });
 
   it('states the scope of the edit: a new version, the previous one kept as history (Nhilos §22)', () => {
@@ -442,13 +450,15 @@ describe('W7 — Triangulation: form edge cases', () => {
     });
   });
 
-  it('rejects technical shrink >= 100%', async () => {
+  it('rejects component technical shrink >= 100%', async () => {
     const recipeWithMaxShrink: RecipeSnapshot = {
       recipeVersion: {
         ...MOCK_ACTIVE_RECIPE.recipeVersion,
-        technical_shrink_pct: 100,
+        technical_shrink_pct: 0,
       },
-      components: MOCK_ACTIVE_RECIPE.components,
+      components: MOCK_ACTIVE_RECIPE.components.map((c, idx) =>
+        idx === 0 ? { ...c, technical_shrink_pct: 100 } : c,
+      ),
     };
     render(
       <RecipeForm {...defaultProps} existingRecipe={recipeWithMaxShrink} />,
@@ -459,7 +469,7 @@ describe('W7 — Triangulation: form edge cases', () => {
     fireEvent.submit(form);
 
     await waitFor(() => {
-      expect(screen.getByText('La merma técnica debe ser entre 0 y 99.99%')).toBeInTheDocument();
+      expect(screen.getByText('La merma debe ser entre 0 y 99.99%')).toBeInTheDocument();
     });
   });
 

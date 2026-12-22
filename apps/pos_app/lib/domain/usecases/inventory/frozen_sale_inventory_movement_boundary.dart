@@ -60,12 +60,10 @@ class FrozenSaleInventoryMovementBoundary {
     if (lines.isEmpty || !_validLines(lines) || !_validBindings(lines)) {
       throw const FrozenSaleInventoryMovementBoundaryException();
     }
-    if (lines.any(
+    final hasPendingRecipe = lines.any(
       (line) =>
           line.snapshot.disposition == SaleInventoryDisposition.pendingRecipe,
-    )) {
-      return _suppressed(LocalSaleMovementOutcome.suppressedInventoryPending);
-    }
+    );
     final movements = [
       for (final line in lines)
         if (line.snapshot.disposition == SaleInventoryDisposition.direct ||
@@ -80,6 +78,15 @@ class FrozenSaleInventoryMovementBoundary {
               saleCorrelationId: binding.saleCorrelationId,
             ),
     ];
+    // P1-7: isolate PENDING_RECIPE per line — still emit movements for
+    // resolved DIRECT/RECIPE lines on the same ticket while keeping the
+    // ticket outcome as suppressedInventoryPending.
+    if (hasPendingRecipe) {
+      return FrozenSaleInventoryMovementResult(
+        outcome: LocalSaleMovementOutcome.suppressedInventoryPending,
+        movements: movements,
+      );
+    }
     if (movements.isEmpty) {
       return _suppressed(LocalSaleMovementOutcome.suppressedNoInventoryImpact);
     }

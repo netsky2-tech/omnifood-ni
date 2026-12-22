@@ -18,6 +18,7 @@ import {
   MovementType,
 } from '../entities/inventory-movement.entity';
 import { AuditLog } from '../../identity/entities/audit-log.entity';
+import { bindTenantContext } from '../../../core/database/tenant-transaction';
 
 interface ProhibitedActorFields {
   actor?: unknown;
@@ -66,44 +67,9 @@ export class SaleInventoryRemediationService {
       dto.reason,
     );
 
-    const existingByKey = await this.dataSource
-      .getRepository(InventoryRemediationReceipt)
-      .findOne({
-        where: {
-          tenant_id: tenantId,
-          idempotency_key: dto.idempotencyKey,
-        },
-      });
-
-    if (existingByKey) {
-      if (existingByKey.request_hash === requestHash) {
-        return existingByKey;
-      }
-      throw new ConflictException({
-        code: 'IDEMPOTENCY_MISMATCH',
-        message: 'Idempotency key reused with differing request payload',
-      });
-    }
-
-    const existingByInvoice = await this.dataSource
-      .getRepository(InventoryRemediationReceipt)
-      .findOne({
-        where: {
-          tenant_id: tenantId,
-          source_invoice_id: dto.invoiceId,
-          command_type: 'SALE_INVENTORY_REMEDIATION',
-        },
-      });
-
-    if (existingByInvoice) {
-      throw new ConflictException({
-        code: 'ALREADY_REMEDIATED',
-        message: 'Invoice has already been remediated',
-        priorReceiptId: existingByInvoice.id,
-      });
-    }
-
     return this.dataSource.transaction('SERIALIZABLE', async (manager) => {
+      await bindTenantContext(manager, tenantId);
+
       const concurrentByKey = await manager.findOne(
         InventoryRemediationReceipt,
         {
@@ -116,7 +82,28 @@ export class SaleInventoryRemediationService {
       if (concurrentByKey) {
         if (concurrentByKey.request_hash === requestHash)
           return concurrentByKey;
-        throw new ConflictException({ code: 'IDEMPOTENCY_MISMATCH' });
+        throw new ConflictException({
+          code: 'IDEMPOTENCY_MISMATCH',
+          message: 'Idempotency key reused with differing request payload',
+        });
+      }
+
+      const existingByInvoice = await manager.findOne(
+        InventoryRemediationReceipt,
+        {
+          where: {
+            tenant_id: tenantId,
+            source_invoice_id: dto.invoiceId,
+            command_type: 'SALE_INVENTORY_REMEDIATION',
+          },
+        },
+      );
+      if (existingByInvoice) {
+        throw new ConflictException({
+          code: 'ALREADY_REMEDIATED',
+          message: 'Invoice has already been remediated',
+          priorReceiptId: existingByInvoice.id,
+        });
       }
 
       const concurrentByInvoice = await manager.findOne(
@@ -138,7 +125,7 @@ export class SaleInventoryRemediationService {
 
       const invoice = await manager
         .createQueryBuilder(Invoice, 'inv')
-        .setLock('pessimistic_write')
+        .setLock('pessimistic_write', undefined, ['inv'])
         .leftJoinAndSelect('inv.items', 'items')
         .where('inv.id = :invoiceId AND inv.tenant_id = :tenantId', {
           invoiceId: dto.invoiceId,
@@ -200,8 +187,32 @@ export class SaleInventoryRemediationService {
         saleCorrelationId: string;
       }> = [];
 
+      // P1-7: on mixed tickets (some lines already deducted, others pending
+      // recipe), remediate ONLY the pending line(s) matching the recipe's
+      // product instead of summing every item on the invoice.
+      const reasonLines = Array.isArray(
+        (invoice.inventoryOutcomeReason as { lines?: unknown } | null)?.lines,
+      )
+        ? new Set(
+            (
+              invoice.inventoryOutcomeReason as {
+                lines: unknown[];
+              }
+            ).lines.filter((id): id is string => typeof id === 'string'),
+          )
+        : null;
+      const itemsToRemediate = (invoice.items ?? []).filter((item) => {
+        const matchesPendingLine =
+          !reasonLines || reasonLines.size === 0 || reasonLines.has(item.id);
+        const matchesProduct =
+          !recipeVersion.product_id ||
+          item.productId === recipeVersion.product_id;
+        return matchesPendingLine && matchesProduct;
+      });
+      const fallbackItems =
+        itemsToRemediate.length > 0 ? itemsToRemediate : (invoice.items ?? []);
       const totalSoldUnits =
-        invoice.items?.reduce(
+        fallbackItems.reduce(
           (sum, item) => sum + Number(item.quantity || 1),
           0,
         ) || 1;
@@ -236,6 +247,9 @@ export class SaleInventoryRemediationService {
           )
           .digest('hex');
 
+        const unitCostNio = Number(insumo.averageCost ?? 0);
+        const totalCostNio = Number((deductQty * unitCostNio).toFixed(4));
+
         const movement = manager.create(InventoryMovement, {
           tenant_id: tenantId,
           insumoId: insumo.id,
@@ -243,6 +257,9 @@ export class SaleInventoryRemediationService {
           quantity: -deductQty,
           previousStock,
           newStock,
+          unitCostNio,
+          totalCostNio,
+          averageCostAfterNio: unitCostNio,
           sourceDocumentType: 'INVENTORY_REMEDIATION',
           sourceDocumentId: `remediation:${receiptId}`,
           saleCorrelationId: correlationId,

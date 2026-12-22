@@ -442,18 +442,23 @@ export class InventoryPurchaseService {
               tenant_id: tenantId,
               supplier_id: input.supplierId,
               invoice_number: invoiceNumber,
+              insumo_id: insumo.id,
+              document_type: 'PURCHASE',
             },
           });
 
           if (existingDocument) {
             // The supplier row is loaded above, so the Spanish message can
             // name the supplier by NAME instead of leaking its UUID.
+            const insumoLabel = insumo.name
+              ? ` y el insumo '${insumo.name}'`
+              : '';
             throw messagesInSpanish
               ? new ConflictException(
-                  `Ya existe una compra registrada con la factura '${invoiceNumber}' para el proveedor '${supplier.name}'.`,
+                  `Ya existe una compra registrada con la factura '${invoiceNumber}' para el proveedor '${supplier.name}'${insumoLabel}.`,
                 )
               : new ConflictException(
-                  `Purchase invoice ${invoiceNumber} is already registered for supplier ${input.supplierId}`,
+                  `Purchase invoice ${invoiceNumber} for insumo ${insumo.id} is already registered for supplier ${input.supplierId}`,
                 );
           }
 
@@ -554,6 +559,289 @@ export class InventoryPurchaseService {
         // Race loser of the supplier+invoice unique guard: the supplier row
         // is out of scope here, so the Spanish message omits the supplier
         // clause entirely rather than falling back to the raw UUID.
+        throw messagesInSpanish
+          ? new ConflictException(
+              `Ya existe una compra registrada con la factura '${invoiceNumber}'.`,
+            )
+          : new ConflictException(
+              `Purchase invoice ${invoiceNumber} is already registered for supplier ${input.supplierId}`,
+            );
+      }
+
+      throw error;
+    }
+  }
+
+  /**
+   * P1-5: record multiple distinct insumo lines under a single supplier
+   * invoice inside ONE SERIALIZABLE transaction. Insumo rows are locked in
+   * deterministic sorted UUID order to prevent deadlocks.
+   */
+  async recordManualPurchaseBatch(input: {
+    tenantId: string;
+    supplierId: string;
+    invoiceNumber: string;
+    fiscalAuthorizationCode?: string;
+    currency: Currency;
+    invoiceDate: string;
+    entryTimestamp: string;
+    fxRateMode?: PurchaseFxRateMode;
+    bcnRate?: number;
+    costIncludesIva?: boolean;
+    lines: Array<{
+      insumoId: string;
+      quantity: number;
+      unitCost: number;
+      costIncludesIva?: boolean;
+      lotCode?: string;
+      receivedDate?: string;
+      expirationDate?: string;
+    }>;
+    messageLocale?: PurchaseMessageLocale;
+  }) {
+    const tenantId = this.requireTenantId(input.tenantId);
+    const invoiceNumber = this.requireInvoiceNumber(input.invoiceNumber);
+    const messagesInSpanish = input.messageLocale === 'es';
+
+    if (!Array.isArray(input.lines) || input.lines.length === 0) {
+      throw new BadRequestException(
+        messagesInSpanish
+          ? 'La factura debe incluir al menos una línea.'
+          : 'Purchase invoice must contain at least one line.',
+      );
+    }
+
+    const seenInsumoIds = new Set<string>();
+    for (const line of input.lines) {
+      const normalizedId = line.insumoId.trim();
+      if (seenInsumoIds.has(normalizedId)) {
+        throw new BadRequestException(
+          messagesInSpanish
+            ? 'Un mismo insumo no puede repetirse en la misma factura. Consolidá la cantidad en una sola línea.'
+            : `Duplicate insumo ${normalizedId} in purchase invoice lines.`,
+        );
+      }
+      seenInsumoIds.add(normalizedId);
+    }
+
+    try {
+      return await this.dataSource.transaction(
+        'SERIALIZABLE',
+        async (manager) => {
+          await bindTenantContext(manager, tenantId);
+
+          const supplier = await manager.findOne(Supplier, {
+            where: {
+              id: input.supplierId,
+              tenant_id: tenantId,
+            },
+          });
+
+          if (!supplier) {
+            throw messagesInSpanish
+              ? new NotFoundException('El proveedor seleccionado no existe.')
+              : new NotFoundException(`Supplier ${input.supplierId} not found`);
+          }
+
+          // Deterministic lock order to prevent deadlocks across concurrent multi-line invoices.
+          const sortedInsumoIds = Array.from(seenInsumoIds).sort((a, b) =>
+            a.localeCompare(b),
+          );
+          const lockedInsumos = new Map<string, Insumo>();
+          for (const insumoId of sortedInsumoIds) {
+            const insumo = await manager
+              .createQueryBuilder(Insumo, 'insumo')
+              .setLock('pessimistic_write')
+              .where('insumo.id = :insumoId', { insumoId })
+              .andWhere('insumo.tenant_id = :tenantId', { tenantId })
+              .getOne();
+            if (!insumo) {
+              throw messagesInSpanish
+                ? new NotFoundException('El insumo seleccionado no existe.')
+                : new NotFoundException(`Insumo ${insumoId} not found`);
+            }
+            lockedInsumos.set(insumoId, insumo);
+          }
+
+          const entryTimestamp = new Date(input.entryTimestamp);
+          const entryDate = toCalendarDay(input.entryTimestamp);
+          const invoiceDate = toCalendarDay(input.invoiceDate);
+
+          const results: Array<{
+            purchaseDocument: PurchaseDocument;
+            insumo: Insumo;
+            preview: Awaited<
+              ReturnType<InventoryPurchaseService['buildPreview']>
+            >;
+          }> = [];
+
+          for (const line of input.lines) {
+            const insumoId = line.insumoId.trim();
+            const insumo = lockedInsumos.get(insumoId);
+            if (!insumo) {
+              throw messagesInSpanish
+                ? new NotFoundException('El insumo seleccionado no existe.')
+                : new NotFoundException(`Insumo ${insumoId} not found`);
+            }
+            const effectiveCostIncludesIva =
+              line.costIncludesIva ?? input.costIncludesIva;
+
+            const ivaRatePct = Number(insumo.ivaRatePct ?? 0);
+            if (ivaRatePct > 0) {
+              if (effectiveCostIncludesIva === undefined) {
+                throw messagesInSpanish
+                  ? new BadRequestException(
+                      `El insumo '${insumo.name}' declara IVA ${ivaRatePct}%. Debe declarar si el costo que carga es neto (sin IVA) o con IVA incluido.`,
+                    )
+                  : new BadRequestException(
+                      `Insumo declares IVA ${ivaRatePct}%. Declare whether the loaded cost is net (without IVA) or IVA-inclusive.`,
+                    );
+              }
+              if (effectiveCostIncludesIva) {
+                throw messagesInSpanish
+                  ? new BadRequestException(
+                      `El costo cargado para '${insumo.name}' trae IVA incluido. Cargue el costo NETO (sin IVA): divida el precio de factura entre ${(1 + ivaRatePct / 100).toFixed(4)} para este insumo con IVA ${ivaRatePct}%.`,
+                    )
+                  : new BadRequestException(
+                      `The loaded cost carries IVA. Load the NET cost (without IVA): divide the invoice price by ${(1 + ivaRatePct / 100).toFixed(4)} for this insumo with IVA ${ivaRatePct}%.`,
+                    );
+              }
+            }
+
+            const existingDocument = await manager.findOne(PurchaseDocument, {
+              where: {
+                tenant_id: tenantId,
+                supplier_id: input.supplierId,
+                invoice_number: invoiceNumber,
+                insumo_id: insumo.id,
+                document_type: 'PURCHASE',
+              },
+            });
+
+            if (existingDocument) {
+              throw messagesInSpanish
+                ? new ConflictException(
+                    `Ya existe una compra registrada con la factura '${invoiceNumber}' para el proveedor '${supplier.name}' y el insumo '${insumo.name}'.`,
+                  )
+                : new ConflictException(
+                    `Purchase invoice ${invoiceNumber} for insumo ${insumo.id} is already registered for supplier ${input.supplierId}`,
+                  );
+            }
+
+            const previewInput = {
+              tenantId,
+              insumoId: insumo.id,
+              quantity: line.quantity,
+              unitCost: line.unitCost,
+              currency: input.currency,
+              invoiceDate: input.invoiceDate,
+              fxRateMode: input.fxRateMode,
+              bcnRate: input.bcnRate,
+              lotCode: line.lotCode,
+              receivedDate: line.receivedDate,
+              expirationDate: line.expirationDate,
+            };
+
+            const preview = await this.buildPreview(
+              previewInput,
+              insumo,
+              await this.countExistingBatches(manager, tenantId, insumo.id),
+            );
+
+            if (preview.requiresBatchTracking) {
+              this.assertBatchMetadata(previewInput, {
+                becauseExistingBatches: !insumo.is_perishable,
+              });
+            }
+
+            const purchaseDocument = manager.create(PurchaseDocument, {
+              id: randomUUID(),
+              tenant_id: tenantId,
+              insumo_id: insumo.id,
+              supplier_id: input.supplierId,
+              invoice_number: invoiceNumber,
+              fiscal_authorization_code:
+                input.fiscalAuthorizationCode?.trim() || null,
+              invoice_date: invoiceDate,
+              entry_date: entryDate,
+              entry_timestamp: entryTimestamp,
+              quantity: round4(line.quantity),
+              unit_cost: round4(line.unitCost),
+              currency: input.currency,
+              bcn_rate: preview.bcnRate,
+              unit_cost_nio: preview.invoiceUnitCostNio,
+              projected_cpp_nio: preview.projectedCppNio,
+              lot_code: line.lotCode ?? null,
+              received_date: line.receivedDate
+                ? toCalendarDay(line.receivedDate)
+                : null,
+              expiration_date: line.expirationDate
+                ? toCalendarDay(line.expirationDate)
+                : null,
+            });
+            await manager.save(PurchaseDocument, purchaseDocument);
+
+            insumo.stock = preview.projectedStock;
+            insumo.existenciaActual = preview.projectedStock;
+            insumo.averageCost = preview.projectedCppNio;
+            const savedInsumo = await manager.save(Insumo, insumo);
+            await mirrorManagedResaleProductStock(
+              manager,
+              tenantId,
+              savedInsumo,
+            );
+
+            const movement = manager.create(InventoryMovement, {
+              tenant_id: tenantId,
+              insumoId: insumo.id,
+              type: MovementType.ENTRADA_COMPRA,
+              quantity: preview.entryQuantityConsumption,
+              previousStock: preview.previousStock,
+              newStock: preview.projectedStock,
+              averageCostAfterNio: preview.projectedCppNio,
+              unitCostNio: preview.unitCostNio,
+              totalCostNio: round4(
+                preview.entryQuantityConsumption * preview.unitCostNio,
+              ),
+              sourceDocumentId: purchaseDocument.id,
+              sourceDocumentType: 'PURCHASE',
+            });
+            await manager.save(InventoryMovement, movement);
+
+            if (preview.requiresBatchTracking) {
+              const batch = manager.create(Batch, {
+                tenant_id: tenantId,
+                insumo_id: insumo.id,
+                batch_number: line.lotCode?.trim(),
+                received_date: toCalendarDay(line.receivedDate),
+                expiration_date: toCalendarDay(line.expirationDate),
+                remaining_stock: preview.entryQuantityConsumption,
+                cost: preview.unitCostNio,
+              });
+              await manager.save(Batch, batch);
+            }
+
+            results.push({
+              purchaseDocument,
+              insumo: savedInsumo,
+              preview,
+            });
+          }
+
+          return {
+            invoiceNumber,
+            supplierId: input.supplierId,
+            lineCount: results.length,
+            lines: results,
+          };
+        },
+      );
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as QueryFailedDriverError | undefined)?.code ===
+          POSTGRES_UNIQUE_VIOLATION
+      ) {
         throw messagesInSpanish
           ? new ConflictException(
               `Ya existe una compra registrada con la factura '${invoiceNumber}'.`,

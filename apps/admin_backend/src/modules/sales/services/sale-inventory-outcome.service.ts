@@ -376,13 +376,15 @@ export class SaleInventoryOutcomeService {
     let finalAckIds: string[] = [];
 
     if (pendingLines.length > 0) {
+      // P1-7: isolate PENDING_RECIPE per line — resolved DIRECT/RECIPE lines
+      // on the same ticket still deduct inventory and get ACKed.
       calculatedOutcome = 'APPLIED_INVENTORY_PENDING';
       calculatedReason = {
         code: 'MISSING_PUBLISHED_RECIPE',
         lines: pendingLines,
       };
-      finalBindings = [];
-      finalAckIds = [];
+      finalBindings = bindingsToApply;
+      finalAckIds = allCorrelationIds;
     } else if (deviationMismatchLines.length > 0) {
       // R28 / M4: the terminal declared a deviation and the demand it sent
       // is not the one the cloud recomputed. The line is NOT applied (the
@@ -716,13 +718,19 @@ export class SaleInventoryOutcomeService {
         `Snapshot outcome mismatch: client sent '${invoice.inventoryOutcome}', calculated '${outcome}'`,
       );
 
+    // P1-7: preserve resolved bindings & ACKs even when another line is pending recipe.
     return {
       policyVersion: 'LEGACY_SYNC_TIME_V1',
       outcome,
       reason,
       acknowledgedMovementCorrelationIds:
-        outcome === 'APPLIED' ? allCorrelationIds : [],
-      bindingsToApply: outcome === 'APPLIED' ? bindingsToApply : [],
+        outcome === 'APPLIED' || outcome === 'APPLIED_INVENTORY_PENDING'
+          ? allCorrelationIds
+          : [],
+      bindingsToApply:
+        outcome === 'APPLIED' || outcome === 'APPLIED_INVENTORY_PENDING'
+          ? bindingsToApply
+          : [],
     };
   }
 

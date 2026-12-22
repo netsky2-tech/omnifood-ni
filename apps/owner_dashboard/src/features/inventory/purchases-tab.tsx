@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react";
-import { usePurchases } from "./use-inventory-reports";
+import { useMemo, useRef, useState } from "react";
+import { useCorrectPurchase, usePurchases } from "./use-inventory-reports";
 import { downloadPurchasesExport } from "./inventory-api";
 import { PurchasesForm } from "./purchases-form";
+import type { PurchaseDocumentItem } from "./types";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { ExportButtons } from "@/components/export-buttons";
 import { useSafeSearchParams } from "@/lib/safe-search-params";
 import { StatCard } from "@/components/ui/stat-card";
@@ -11,7 +13,24 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
-import { Search, ShoppingCart, X, Plus, AlertTriangle } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { toast } from "@/hooks/use-toast";
+import {
+  Search,
+  ShoppingCart,
+  X,
+  Plus,
+  AlertTriangle,
+  RotateCcw,
+} from "lucide-react";
 
 /** Newest-row cap requested from the backend (server accepts up to 500). */
 const TRUNCATION_LIMIT = 200;
@@ -32,6 +51,12 @@ function formatNumber(n: number): string {
 
 function formatDate(iso: string): string {
   if (!iso) return "—";
+  // Calendar days (YYYY-MM-DD) must NOT pass through `new Date(...)`:
+  // UTC midnight shifts to the previous day in UTC-6 (America/Managua).
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (match && iso.length <= 10) {
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  }
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat("es-NI", {
@@ -53,7 +78,8 @@ interface PurchasesTabProps {
  * decision 2026-09-30 — NO purchase-order lifecycle); physical receiving
  * stays on the POS (device transport writes via `POST /inventory/purchases`).
  * This tab gives visibility: history, supplier, unit cost, CPP projection,
- * filters — plus the manual "Registrar compra" flow.
+ * filters — plus the manual "Registrar compra" flow and one-time irreversible
+ * purchase corrections.
  */
 export function PurchasesTab({ startDate, endDate }: PurchasesTabProps) {
   const [searchParams, setSearchParams] = useSafeSearchParams();
@@ -63,6 +89,12 @@ export function PurchasesTab({ startDate, endDate }: PurchasesTabProps) {
   const [search, setSearch] = useState(
     () => searchParams.get("q_compras") ?? "",
   );
+  const [correctionTarget, setCorrectionTarget] =
+    useState<PurchaseDocumentItem | null>(null);
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [correctionError, setCorrectionError] = useState<string | null>(null);
+  const correctionErrorRef = useRef<HTMLDivElement>(null);
+
   const filters = useMemo(
     () => ({
       startDate: startDate || undefined,
@@ -72,6 +104,18 @@ export function PurchasesTab({ startDate, endDate }: PurchasesTabProps) {
     [startDate, endDate],
   );
   const { data, isLoading, error, refetch } = usePurchases(filters);
+  const correctPurchase = useCorrectPurchase();
+
+  const correctedOriginIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (!data) return ids;
+    for (const doc of data) {
+      if (doc.correction_for_purchase_document_id) {
+        ids.add(doc.correction_for_purchase_document_id);
+      }
+    }
+    return ids;
+  }, [data]);
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
@@ -90,6 +134,54 @@ export function PurchasesTab({ startDate, endDate }: PurchasesTabProps) {
     );
   };
 
+  const openCorrectionDialog = (doc: PurchaseDocumentItem) => {
+    setCorrectionTarget(doc);
+    setCorrectionReason("");
+    setCorrectionError(null);
+  };
+
+  const closeCorrectionDialog = (nextOpen: boolean) => {
+    if (!nextOpen && !correctPurchase.isPending) {
+      setCorrectionTarget(null);
+      setCorrectionReason("");
+      setCorrectionError(null);
+    }
+  };
+
+  const handleConfirmCorrection = async () => {
+    if (!correctionTarget) return;
+    const trimmedReason = correctionReason.trim();
+    if (!trimmedReason) {
+      setCorrectionError("Ingresa el motivo de la corrección.");
+      correctionErrorRef.current?.focus();
+      return;
+    }
+
+    setCorrectionError(null);
+    try {
+      await correctPurchase.mutateAsync({
+        id: correctionTarget.id,
+        input: { reason: trimmedReason },
+      });
+      toast({
+        variant: "success",
+        title: "Compra corregida",
+        description: `Se registró la reversión de la factura ${correctionTarget.invoice_number}.`,
+      });
+      setCorrectionTarget(null);
+      setCorrectionReason("");
+      setCorrectionError(null);
+    } catch (err: unknown) {
+      setCorrectionError(
+        getApiErrorMessage(
+          err,
+          "No se pudo corregir la compra. Verifica los datos e intenta de nuevo.",
+        ),
+      );
+      correctionErrorRef.current?.focus();
+    }
+  };
+
   const filtered = useMemo(() => {
     if (!data) return [];
     if (!search.trim()) return data;
@@ -100,7 +192,8 @@ export function PurchasesTab({ startDate, endDate }: PurchasesTabProps) {
         doc.insumo?.name?.toLowerCase().includes(term) ||
         doc.supplier?.name?.toLowerCase().includes(term) ||
         doc.lot_code?.toLowerCase().includes(term) ||
-        (doc.fiscal_authorization_code && doc.fiscal_authorization_code.toLowerCase().includes(term)),
+        (doc.fiscal_authorization_code &&
+          doc.fiscal_authorization_code.toLowerCase().includes(term)),
     );
   }, [data, search]);
 
@@ -175,8 +268,14 @@ export function PurchasesTab({ startDate, endDate }: PurchasesTabProps) {
     );
   }
 
+  const targetQty = correctionTarget ? Number(correctionTarget.quantity) || 0 : 0;
+  const targetUnitNio = correctionTarget
+    ? Number(correctionTarget.unit_cost_nio) || 0
+    : 0;
+  const targetSubtotal = targetQty * targetUnitNio;
+
   return (
-    <div className="space-y-6" data-testid="purchases-tab-container">
+    <div className="space-y-6 min-w-0" data-testid="purchases-tab-container">
       <div className="flex flex-wrap items-center justify-end gap-2">
         <ExportButtons
           labelPrefix="Exportar compras"
@@ -218,7 +317,7 @@ export function PurchasesTab({ startDate, endDate }: PurchasesTabProps) {
         </Alert>
       )}
 
-      <div className="relative max-w-md">
+      <div className="relative max-w-md w-full">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           data-testid="purchases-search-input"
@@ -241,41 +340,64 @@ export function PurchasesTab({ startDate, endDate }: PurchasesTabProps) {
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyState
-          message={`No se encontraron compras para "${search}"`}
-        />
+        <EmptyState message={`No se encontraron compras para "${search}"`} />
       ) : (
-        <div className="rounded-lg border border-border bg-card shadow-xs overflow-hidden">
+        <div className="rounded-lg border border-border bg-card shadow-xs overflow-hidden max-w-full">
           <div className="overflow-x-auto w-full">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/60 text-muted-foreground uppercase text-xs">
-                  <th className="px-4 py-3 text-left font-semibold">Fecha</th>
-                  <th className="px-4 py-3 text-left font-semibold">Factura</th>
-                  <th className="px-4 py-3 text-left font-semibold">Insumo</th>
-                  <th className="px-4 py-3 text-left font-semibold">Proveedor</th>
-                  <th className="px-4 py-3 text-right font-semibold">Cantidad</th>
-                  <th className="px-4 py-3 text-right font-semibold">Costo Unit. (NIO)</th>
-                  <th className="px-4 py-3 text-right font-semibold">Subtotal</th>
-                  <th className="px-4 py-3 text-center font-semibold">Tipo</th>
+                  <th className="px-4 py-3 text-left font-semibold whitespace-nowrap">
+                    Fecha
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold whitespace-nowrap">
+                    Factura
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold whitespace-nowrap">
+                    Insumo
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold whitespace-nowrap">
+                    Proveedor
+                  </th>
+                  <th className="px-4 py-3 text-right font-semibold whitespace-nowrap">
+                    Cantidad
+                  </th>
+                  <th className="px-4 py-3 text-right font-semibold whitespace-nowrap">
+                    Costo Unit. (NIO)
+                  </th>
+                  <th className="px-4 py-3 text-right font-semibold whitespace-nowrap">
+                    Subtotal
+                  </th>
+                  <th className="px-4 py-3 text-center font-semibold whitespace-nowrap">
+                    Tipo
+                  </th>
+                  <th className="px-4 py-3 text-right font-semibold whitespace-nowrap">
+                    Acciones
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {paginated.map((doc) => {
                   const qty = Number(doc.quantity) || 0;
                   const unitNio = Number(doc.unit_cost_nio) || 0;
-                  const isCorrection = doc.document_type !== "PURCHASE";
+                  const isPurchase = doc.document_type === "PURCHASE";
+                  const isCorrected = isPurchase && correctedOriginIds.has(doc.id);
+                  const isCorrection = !isPurchase;
+
                   return (
                     <tr
                       key={doc.id}
                       data-testid={`purchase-row-${doc.id}`}
                       className="hover:bg-muted/30 transition-colors"
                     >
-                      <td className="px-4 py-3 tabular-nums text-muted-foreground">
+                      <td className="px-4 py-3 tabular-nums text-muted-foreground whitespace-nowrap">
                         {formatDate(doc.invoice_date)}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs">
-                        {doc.invoice_number}
+                      <td
+                        className="px-3 py-3 font-mono text-xs whitespace-nowrap"
+                        title={doc.invoice_number}
+                      >
+                        {doc.invoice_number.split("#CORRECTION-")[0]}
                       </td>
                       <td className="px-4 py-3 font-medium text-foreground">
                         {doc.insumo?.name ?? "—"}
@@ -283,22 +405,65 @@ export function PurchasesTab({ startDate, endDate }: PurchasesTabProps) {
                       <td className="px-4 py-3 text-muted-foreground">
                         {doc.supplier?.name ?? "—"}
                       </td>
-                      <td className="px-4 py-3 text-right tabular-nums">
+                      <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
                         {formatNumber(qty)}
                       </td>
-                      <td className="px-4 py-3 text-right tabular-nums">
+                      <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
                         {formatCurrency(unitNio)}
                       </td>
-                      <td className="px-4 py-3 text-right tabular-nums font-semibold">
+                      <td className="px-4 py-3 text-right tabular-nums font-semibold whitespace-nowrap">
                         {formatCurrency(qty * unitNio)}
                       </td>
-                      <td className="px-4 py-3 text-center">
+                      <td className="px-4 py-3 text-center whitespace-nowrap">
                         <Badge
                           variant={isCorrection ? "secondary" : "outline"}
                           className="text-[10px]"
                         >
                           {isCorrection ? "Corrección" : "Compra"}
                         </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-right align-top">
+                        {isPurchase && !isCorrected && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            data-testid={`purchase-correct-btn-${doc.id}`}
+                            onClick={() => openCorrectionDialog(doc)}
+                            className="h-7 px-2.5 text-xs whitespace-nowrap"
+                          >
+                            <RotateCcw className="h-3 w-3 mr-1" />
+                            Corregir
+                          </Button>
+                        )}
+                        {isCorrected && (
+                          <Badge
+                            variant="secondary"
+                            data-testid={`purchase-corrected-badge-${doc.id}`}
+                            className="text-[10px] font-normal text-muted-foreground whitespace-nowrap"
+                          >
+                            Corregida
+                          </Badge>
+                        )}
+                        {isCorrection && (
+                          <div className="flex flex-col items-end gap-1 max-w-[200px] ml-auto">
+                            <Badge
+                              variant="secondary"
+                              data-testid={`purchase-correction-badge-${doc.id}`}
+                              className="text-[10px] whitespace-nowrap"
+                            >
+                              Corrección
+                            </Badge>
+                            {doc.correction_reason && (
+                              <span
+                                data-testid={`purchase-correction-reason-${doc.id}`}
+                                className="text-[11px] leading-snug text-muted-foreground text-right break-words"
+                              >
+                                {doc.correction_reason}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );
@@ -310,7 +475,7 @@ export function PurchasesTab({ startDate, endDate }: PurchasesTabProps) {
       )}
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between px-4 py-3 border border-border bg-card rounded-lg shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border border-border bg-card rounded-lg shadow-2xs">
           <span className="text-xs text-muted-foreground">
             Página {safePage} de {totalPages} ({filtered.length} compras)
           </span>
@@ -337,7 +502,7 @@ export function PurchasesTab({ startDate, endDate }: PurchasesTabProps) {
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
         <p>
           Puedes registrar compras aquí; la recepción física de mercadería
           sigue gestionándose en el POS.
@@ -352,6 +517,154 @@ export function PurchasesTab({ startDate, endDate }: PurchasesTabProps) {
       </div>
 
       <PurchasesForm open={formOpen} onOpenChange={setFormOpen} />
+
+      {/* Purchase correction confirmation dialog */}
+      <Dialog
+        open={correctionTarget !== null}
+        onOpenChange={closeCorrectionDialog}
+      >
+        <DialogContent
+          className="max-w-md w-[calc(100vw-1.5rem)] max-h-[90vh] overflow-y-auto"
+          data-testid="purchase-correction-dialog"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleConfirmCorrection();
+            }}
+            className="space-y-4 min-w-0"
+          >
+            <DialogHeader>
+              <DialogTitle>Corregir compra</DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
+                Revisa el detalle y las consecuencias antes de registrar la
+                reversión de esta compra.
+              </DialogDescription>
+            </DialogHeader>
+
+            {correctionTarget && (
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-md border border-border bg-muted/30 p-3 text-xs">
+                <div>
+                  <dt className="text-muted-foreground">Factura</dt>
+                  <dd className="font-mono font-medium text-foreground break-words">
+                    {correctionTarget.invoice_number}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Proveedor</dt>
+                  <dd className="font-medium text-foreground break-words">
+                    {correctionTarget.supplier?.name ?? "—"}
+                  </dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="text-muted-foreground">Insumo</dt>
+                  <dd className="font-medium text-foreground break-words">
+                    {correctionTarget.insumo?.name ?? "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Cantidad</dt>
+                  <dd className="tabular-nums font-medium text-foreground">
+                    {formatNumber(targetQty)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Subtotal (NIO)</dt>
+                  <dd className="tabular-nums font-semibold text-foreground">
+                    {formatCurrency(targetSubtotal)}
+                  </dd>
+                </div>
+                {correctionTarget.lot_code && (
+                  <div className="col-span-2">
+                    <dt className="text-muted-foreground">Lote</dt>
+                    <dd className="font-mono text-foreground break-words">
+                      {correctionTarget.lot_code}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            )}
+
+            <Alert variant="warning" className="text-xs py-2.5 px-3">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertTitle className="text-xs font-semibold">
+                Consecuencias de esta acción
+              </AlertTitle>
+              <AlertDescription className="text-[11px] leading-relaxed">
+                <ul className="list-disc pl-4 space-y-0.5 mt-1">
+                  <li>Reversión total del stock ingresado por esta compra.</li>
+                  <li>Recálculo del costo promedio ponderado (CPP) del insumo.</li>
+                  <li>
+                    Ajuste del lote correspondiente si aplica
+                    {correctionTarget?.lot_code
+                      ? ` (${correctionTarget.lot_code})`
+                      : ""}
+                    .
+                  </li>
+                  <li>
+                    Acción irreversible: no podrás volver a corregir esta misma
+                    compra.
+                  </li>
+                </ul>
+              </AlertDescription>
+            </Alert>
+
+            {correctionError && (
+              <div
+                ref={correctionErrorRef}
+                tabIndex={-1}
+                role="alert"
+                data-testid="purchase-correction-error"
+                className="p-2.5 text-xs bg-destructive/10 text-destructive rounded-md border border-destructive/20 flex items-start gap-2 focus-visible:outline-none"
+              >
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span className="break-words min-w-0">{correctionError}</span>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="purchase_correction_reason" className="text-xs">
+                Motivo de corrección *
+              </Label>
+              <textarea
+                id="purchase_correction_reason"
+                data-testid="purchase-correction-reason-input"
+                rows={3}
+                placeholder="Ej: Precio unitario mal digitado en la factura"
+                value={correctionReason}
+                onChange={(e) => setCorrectionReason(e.target.value)}
+                disabled={correctPurchase.isPending}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs shadow-2xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
+              />
+            </div>
+
+            <DialogFooter className="flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={correctPurchase.isPending}
+                onClick={() => closeCorrectionDialog(false)}
+                className="text-xs h-8"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                data-testid="purchase-correction-confirm-btn"
+                disabled={
+                  correctPurchase.isPending || !correctionReason.trim()
+                }
+                className="text-xs h-8 min-w-[9rem]"
+              >
+                {correctPurchase.isPending
+                  ? "Corrigiendo..."
+                  : "Confirmar corrección"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
