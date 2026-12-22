@@ -950,7 +950,7 @@ describe('Inventory purchase routes (integration)', () => {
 
     const body = response.body as ConflictResponseBody;
     expect(body.message).toBe(
-      `Purchase invoice INV-1001 is already registered for supplier ${VALID_SUPPLIER_UUID}`,
+      `Purchase invoice INV-1001 for insumo ${validPurchasePayload.insumoId} is already registered for supplier ${VALID_SUPPLIER_UUID}`,
     );
     expect(body.statusCode).toBe(409);
     expect(manager.findOne).toHaveBeenCalledWith(
@@ -960,6 +960,8 @@ describe('Inventory purchase routes (integration)', () => {
           tenant_id: 'tenant-A',
           supplier_id: validPurchasePayload.supplierId,
           invoice_number: validPurchasePayload.invoiceNumber,
+          insumo_id: validPurchasePayload.insumoId,
+          document_type: 'PURCHASE',
         },
       }),
     );

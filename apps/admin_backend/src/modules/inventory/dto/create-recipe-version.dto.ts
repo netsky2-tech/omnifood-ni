@@ -80,10 +80,11 @@ export class CreateRecipeVersionDto {
   @Min(0.0001)
   yieldQuantity: number;
 
+  @IsOptional()
   @IsNumber()
   @Min(0)
   @Max(99.9999)
-  technicalShrinkPct: number;
+  technicalShrinkPct?: number;
 
   @IsOptional()
   @IsString()

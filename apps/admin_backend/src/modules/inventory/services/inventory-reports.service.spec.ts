@@ -697,6 +697,42 @@ describe('InventoryReportsService', () => {
       ]);
     });
 
+    it('treats APPLIED_WITH_DIVERGENCE with a costed SALE movement as costed (P1-6)', async () => {
+      insumoRepo.find.mockResolvedValue([]);
+      mockSaleInvoices([
+        {
+          id: 'inv-div-1',
+          type: 'regular',
+          isCanceled: false,
+          inventoryOutcome: 'APPLIED_WITH_DIVERGENCE',
+          inventoryOutcomeReason: { code: 'INVENTORY_DIVERGENCE_DECLARED' },
+        },
+      ]);
+
+      const qb = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getMany: jest.fn().mockResolvedValue([
+          {
+            id: 'mov-div-1',
+            sourceDocumentId: 'invoice:inv-div-1',
+            type: MovementType.SALE,
+            quantity: -2,
+            unitCostNio: 22.5,
+            totalCostNio: 45,
+          },
+        ]),
+      } as unknown as ReturnType<typeof movementRepo.createQueryBuilder>;
+      movementRepo.createQueryBuilder.mockReturnValue(qb);
+
+      const report = await service.getCogsReport('tenant-1');
+
+      expect(report.inventoryCoverage.status).toBe('COMPLETE');
+      expect(report.inventoryCoverage.costedSalesCount).toBe(1);
+      expect(report.inventoryCoverage.uncostedSalesCount).toBe(0);
+      expect(report.inventoryCoverage.reasonCodes).toBeUndefined();
+    });
+
     it('reports PARTIAL inventoryCoverage with UNRESOLVED_SOURCE_DOCUMENT for legacy sales without an outcome fact', async () => {
       insumoRepo.find.mockResolvedValue([]);
       mockSaleInvoices([

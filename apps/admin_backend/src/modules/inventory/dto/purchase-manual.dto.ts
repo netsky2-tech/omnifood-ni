@@ -1,5 +1,7 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsIn,
@@ -9,6 +11,7 @@ import {
   IsString,
   Min,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import {
   PURCHASE_CURRENCY,
@@ -109,4 +112,96 @@ export class ManualPurchaseDto {
   @ValidateIf((dto: ManualPurchaseDto) => dto.expirationDate != null)
   @IsDateString()
   expirationDate?: string;
+}
+
+export class ManualPurchaseBatchLineDto {
+  @IsString()
+  @IsNotEmpty()
+  @Transform(trimString)
+  insumoId: string;
+
+  @IsNumber()
+  @Min(0.0001)
+  quantity: number;
+
+  @IsNumber()
+  @Min(0.0001)
+  unitCost: number;
+
+  @IsOptional()
+  @IsBoolean()
+  costIncludesIva?: boolean;
+
+  @ValidateIf((dto: ManualPurchaseBatchLineDto) => dto.lotCode != null)
+  @IsString()
+  @IsNotEmpty()
+  @Transform(trimString)
+  lotCode?: string;
+
+  @ValidateIf((dto: ManualPurchaseBatchLineDto) => dto.receivedDate != null)
+  @IsDateString()
+  receivedDate?: string;
+
+  @ValidateIf((dto: ManualPurchaseBatchLineDto) => dto.expirationDate != null)
+  @IsDateString()
+  expirationDate?: string;
+}
+
+/**
+ * P1-5: Multi-line manual purchase entry under one supplier invoice.
+ * All lines share header fields and execute atomically inside one SERIALIZABLE
+ * transaction with deterministic insumo lock ordering.
+ */
+export class ManualPurchaseBatchDto {
+  @IsString()
+  @IsNotEmpty()
+  @Transform(trimString)
+  supplierId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @Transform(trimString)
+  invoiceNumber: string;
+
+  @ValidateIf(
+    (dto: ManualPurchaseBatchDto) => dto.fiscalAuthorizationCode != null,
+  )
+  @IsString()
+  @IsNotEmpty()
+  @Transform(trimString)
+  fiscalAuthorizationCode?: string;
+
+  @IsIn(Object.values(PURCHASE_CURRENCY))
+  currency: 'NIO' | 'USD';
+
+  @IsDateString()
+  invoiceDate: string;
+
+  @IsDateString()
+  entryTimestamp: string;
+
+  @IsOptional()
+  @IsBoolean()
+  costIncludesIva?: boolean;
+
+  @IsOptional()
+  @IsIn(Object.values(PURCHASE_FX_RATE_MODE))
+  fxRateMode?: 'explicit' | 'official';
+
+  @ValidateIf(
+    (dto: ManualPurchaseBatchDto) =>
+      dto.bcnRate != null ||
+      (dto.currency === PURCHASE_CURRENCY.USD &&
+        resolvePurchaseFxRateMode(dto.fxRateMode) ===
+          PURCHASE_FX_RATE_MODE.EXPLICIT),
+  )
+  @IsNumber()
+  @Min(0.0001)
+  bcnRate?: number;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => ManualPurchaseBatchLineDto)
+  lines: ManualPurchaseBatchLineDto[];
 }

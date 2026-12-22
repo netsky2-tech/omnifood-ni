@@ -159,9 +159,8 @@ describe('RecipeForm componentes: Tipo, ingrediente y UOM (R15 / S12)', () => {
     await user.click(ingredienteTrigger());
     await user.click(await screen.findByRole('option', { name: /Arroz/ }));
 
-    // Síntoma 3: el ingrediente quedaba sin fijar y el UOM nunca se
-    // desbloqueaba ("aparece bloqueado" en receta nueva).
-    expect(ingredienteTrigger()).toHaveTextContent(/Arroz/);
+    // P1-8: EntitySearchSelect shows selected value in a chip below the input.
+    expect(screen.getByText(/Seleccionado:.*Arroz/)).toBeInTheDocument();
     expect(uomTrigger()).toBeEnabled();
     expect(uomTrigger()).toHaveTextContent('kg');
   });
@@ -191,7 +190,7 @@ describe('RecipeForm componentes: Tipo, ingrediente y UOM (R15 / S12)', () => {
     await user.click(await screen.findByRole('option', { name: 'Sub-receta' }));
 
     expect(tipoTrigger()).toHaveTextContent('Sub-receta');
-    expect(ingredienteTrigger()).toHaveTextContent(/Seleccione un ingrediente/);
+    expect(screen.queryByText(/Seleccionado:.*Arroz/)).toBeNull();
   });
 
   it('un componente sin unidad guardada muestra la unidad real del insumo, nunca "Base"', () => {
@@ -213,7 +212,7 @@ describe('RecipeForm componentes: Tipo, ingrediente y UOM (R15 / S12)', () => {
     await addComponent(user);
     await user.click(ingredienteTrigger());
 
-    expect(await screen.findByRole('option', { name: 'Arroz (kg)' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: /Arroz \(kg\)/ })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /undefined/ })).toBeNull();
   });
 

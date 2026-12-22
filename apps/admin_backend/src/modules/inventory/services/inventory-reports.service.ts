@@ -407,11 +407,12 @@ export class InventoryReportsService {
 
     for (const invoice of coverageRelevantSales) {
       const outcome = (invoice.inventoryOutcome ?? '').trim();
-      if (outcome === 'APPLIED') {
-        // APPLIED: the sale recorded inventory impact, so it is costed only
-        // when a SALE movement with a real non-zero cost basis exists for
-        // it (WU12: a recorded totalCostNio of 0 is NOT a cost basis — it
-        // usually means the insumo has no purchase cost yet).
+      if (outcome === 'APPLIED' || outcome === 'APPLIED_WITH_DIVERGENCE') {
+        // APPLIED / APPLIED_WITH_DIVERGENCE (P1-6): the sale recorded
+        // inventory impact (divergence means a lot/stock shortfall was logged
+        // alongside the deducted SALE movement), so it is costed whenever a
+        // SALE movement with a real non-zero cost basis exists for it (WU12:
+        // a recorded totalCostNio of 0 is NOT a cost basis).
         const saleMovements = saleMovementsByInvoiceId.get(invoice.id) ?? [];
         const evidence = classifySaleCostEvidence(saleMovements);
         if (evidence === 'costed') {

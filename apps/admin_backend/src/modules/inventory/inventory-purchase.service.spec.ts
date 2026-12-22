@@ -1010,7 +1010,7 @@ describe('InventoryPurchaseService', () => {
         entryTimestamp: '2026-01-05T10:00:00.000Z',
       }),
     ).rejects.toThrow(
-      'Purchase invoice INV-1005 is already registered for supplier sup-1',
+      'Purchase invoice INV-1005 for insumo ins-1 is already registered for supplier sup-1',
     );
   });
 
@@ -1026,6 +1026,8 @@ describe('InventoryPurchaseService', () => {
           tenant_id: 'tenant-A',
           supplier_id: 'sup-1',
           invoice_number: 'INV-1005',
+          insumo_id: 'ins-1',
+          document_type: 'PURCHASE',
         });
       }
 
@@ -1047,7 +1049,7 @@ describe('InventoryPurchaseService', () => {
         messageLocale: 'es',
       }),
     ).rejects.toThrow(
-      "Ya existe una compra registrada con la factura 'INV-1005' para el proveedor 'Proveedor X'.",
+      "Ya existe una compra registrada con la factura 'INV-1005' para el proveedor 'Proveedor X'",
     );
   });
 

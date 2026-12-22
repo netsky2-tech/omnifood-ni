@@ -1595,6 +1595,8 @@ describe('InboundSyncService', () => {
         severity: 'high',
         message: 'Conteo con variación relevante.',
         actorRole: 'MANAGER',
+        status: 'active',
+        acknowledgedAt: null,
         resolvedAt: null,
         createdAt: new Date('2026-09-01T10:00:00Z'),
       });

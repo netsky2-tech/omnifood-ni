@@ -17,9 +17,12 @@ import { Supplier } from './supplier.entity';
   'invoice_date',
 ])
 @Index(
-  'uq_inventory_purchase_documents_tenant_supplier_invoice',
-  ['tenant_id', 'supplier_id', 'invoice_number'],
-  { unique: true },
+  'uq_inventory_purchase_documents_tenant_supplier_invoice_insumo',
+  ['tenant_id', 'supplier_id', 'invoice_number', 'insumo_id'],
+  {
+    unique: true,
+    where: `"document_type" = 'PURCHASE'`,
+  },
 )
 @Index('idx_inventory_purchase_documents_correction_origin', [
   'tenant_id',

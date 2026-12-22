@@ -198,6 +198,7 @@ export interface ManualPurchaseInput {
   insumoId: string;
   supplierId: string;
   invoiceNumber: string;
+  fiscalAuthorizationCode?: string;
   quantity: number;
   unitCost: number;
   currency: 'NIO' | 'USD';
@@ -209,6 +210,33 @@ export interface ManualPurchaseInput {
   receivedDate?: string;
   expirationDate?: string;
   costIncludesIva?: boolean;
+}
+
+export interface ManualPurchaseBatchLineInput {
+  insumoId: string;
+  quantity: number;
+  unitCost: number;
+  costIncludesIva?: boolean;
+  lotCode?: string;
+  receivedDate?: string;
+  expirationDate?: string;
+}
+
+export interface ManualPurchaseBatchInput {
+  supplierId: string;
+  invoiceNumber: string;
+  fiscalAuthorizationCode?: string;
+  currency: 'NIO' | 'USD';
+  invoiceDate: string;
+  entryTimestamp: string;
+  fxRateMode?: 'explicit' | 'official';
+  bcnRate?: number;
+  costIncludesIva?: boolean;
+  lines: ManualPurchaseBatchLineInput[];
+}
+
+export interface PurchaseCorrectionInput {
+  reason: string;
 }
 
 export interface CreateSupplierInput {

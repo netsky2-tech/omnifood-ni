@@ -21,6 +21,7 @@ describe('SaleInventoryRemediationService (Slice 10)', () => {
     };
 
     mockManager = {
+      query: jest.fn().mockResolvedValue([]),
       findOne: jest.fn(),
       find: jest.fn(),
       createQueryBuilder: jest.fn(),
@@ -80,7 +81,7 @@ describe('SaleInventoryRemediationService (Slice 10)', () => {
       dto.reason,
     );
 
-    mockReceiptRepo.findOne.mockResolvedValueOnce({
+    mockManager.findOne.mockResolvedValueOnce({
       id: 'receipt-1',
       tenant_id: tenantId,
       idempotency_key: dto.idempotencyKey,
@@ -91,7 +92,7 @@ describe('SaleInventoryRemediationService (Slice 10)', () => {
 
     const result = await service.remediateSaleInventory(tenantId, dto, actor);
     expect(result.id).toBe('receipt-1');
-    expect(dataSource.transaction).not.toHaveBeenCalled();
+    expect(mockManager.query).toHaveBeenCalled();
   });
 
   it('throws IDEMPOTENCY_MISMATCH when same idempotencyKey is reused with different payload hash', async () => {
@@ -102,7 +103,7 @@ describe('SaleInventoryRemediationService (Slice 10)', () => {
       reason: 'new reason',
     };
 
-    mockReceiptRepo.findOne.mockResolvedValueOnce({
+    mockManager.findOne.mockResolvedValueOnce({
       id: 'receipt-prior',
       tenant_id: tenantId,
       idempotency_key: dto.idempotencyKey,
@@ -122,7 +123,7 @@ describe('SaleInventoryRemediationService (Slice 10)', () => {
       reason: 'second attempt',
     };
 
-    mockReceiptRepo.findOne
+    mockManager.findOne
       .mockResolvedValueOnce(null) // key check
       .mockResolvedValueOnce({
         id: 'receipt-prior',

@@ -65,14 +65,16 @@ class SalesRepositoryImpl
     final ackSet = acknowledgedCorrelationIds.toSet();
     final effectiveOutcome = outcome ?? invoice.inventoryOutcome;
 
-    if (effectiveOutcome == 'APPLIED_NO_INVENTORY_IMPACT' ||
-        effectiveOutcome == 'APPLIED_INVENTORY_PENDING') {
+    if (effectiveOutcome == 'APPLIED_NO_INVENTORY_IMPACT') {
       if (ackSet.isNotEmpty) {
         throw StateError(
           'Integrity failure: Non-empty ACK set for invoice $invoiceId with outcome $effectiveOutcome: $ackSet',
         );
       }
     } else {
+      // P1-7: APPLIED_INVENTORY_PENDING may carry resolved DIRECT/RECIPE
+      // movement correlations on mixed tickets, or be empty when every line
+      // is pending a recipe.
       if (ackSet.length != expectedCorrelations.length ||
           !ackSet.containsAll(expectedCorrelations)) {
         throw StateError(

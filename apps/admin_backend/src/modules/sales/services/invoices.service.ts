@@ -2231,7 +2231,9 @@ export class InvoicesService {
         // the invoice is persisted) and turned into the outcome.
         declaredDivergences = [];
         if (v1Outcome) {
-          if (v1Outcome.outcome === 'APPLIED') {
+          // P1-7: apply resolved bindings even when another line on the same
+          // ticket is APPLIED_INVENTORY_PENDING.
+          if (v1Outcome.bindingsToApply.length > 0) {
             const nextSourceSequence = this.recordSequenceAllocator(record);
             for (const b of v1Outcome.bindingsToApply) {
               const declared = await this.appendV1Movement(
@@ -2265,10 +2267,26 @@ export class InvoicesService {
             : null;
 
         if (divergenceReason && v1Outcome) {
+          // P1-7: never overwrite APPLIED_INVENTORY_PENDING with
+          // APPLIED_WITH_DIVERGENCE — losing MISSING_PUBLISHED_RECIPE would
+          // block retroactive recipe remediation on the pending line(s).
+          const isPending = v1Outcome.outcome === 'APPLIED_INVENTORY_PENDING';
+          const nextOutcome = isPending
+            ? 'APPLIED_INVENTORY_PENDING'
+            : 'APPLIED_WITH_DIVERGENCE';
+          const nextReason = isPending
+            ? {
+                ...(v1Outcome.reason ?? {
+                  code: 'MISSING_PUBLISHED_RECIPE',
+                  lines: [],
+                }),
+                divergences: declaredDivergences,
+              }
+            : divergenceReason;
           v1Outcome = {
             ...v1Outcome,
-            outcome: 'APPLIED_WITH_DIVERGENCE',
-            reason: divergenceReason,
+            outcome: nextOutcome,
+            reason: nextReason,
           };
           // The invoice is the fiscal record: it carries the truth about its
           // own inventory, so the amendment reaches the invoice too (not only
@@ -2277,8 +2295,8 @@ export class InvoicesService {
             Invoice,
             { id: record.invoice.id, tenant_id: tenantId },
             {
-              inventoryOutcome: 'APPLIED_WITH_DIVERGENCE',
-              inventoryOutcomeReason: divergenceReason as unknown as Record<
+              inventoryOutcome: nextOutcome,
+              inventoryOutcomeReason: nextReason as unknown as Record<
                 string,
                 any
               >,

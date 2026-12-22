@@ -26,7 +26,10 @@ import {
   PurchaseCorrectionDto,
   PurchaseDocumentDto,
 } from './dto/purchase-document.dto';
-import { ManualPurchaseDto } from './dto/purchase-manual.dto';
+import {
+  ManualPurchaseBatchDto,
+  ManualPurchaseDto,
+} from './dto/purchase-manual.dto';
 import { PreviewPurchaseDto } from './dto/preview-purchase.dto';
 import {
   CreateSupplierDto,
@@ -501,6 +504,41 @@ export class InventoryMovementController {
     return {
       ...result,
       purchaseDocument: serializePurchaseDocument(result.purchaseDocument),
+    };
+  }
+
+  /**
+   * P1-5: multi-line manual purchase entry under one supplier invoice.
+   * Executes all lines atomically inside a single SERIALIZABLE transaction.
+   */
+  @Post('purchases/manual/batch')
+  @UseGuards(AuthGuard, RolesGuard, CapabilitiesGuard)
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @RequireCapability('inventory.retail')
+  async recordManualPurchaseBatch(
+    @Body() dto: ManualPurchaseBatchDto,
+    @GetTenantId() tenantId: string,
+  ) {
+    const result = await this.purchaseService.recordManualPurchaseBatch({
+      tenantId,
+      supplierId: dto.supplierId,
+      invoiceNumber: dto.invoiceNumber,
+      fiscalAuthorizationCode: dto.fiscalAuthorizationCode,
+      currency: dto.currency,
+      invoiceDate: dto.invoiceDate,
+      entryTimestamp: dto.entryTimestamp,
+      fxRateMode: dto.fxRateMode,
+      bcnRate: dto.bcnRate,
+      costIncludesIva: dto.costIncludesIva,
+      lines: dto.lines,
+      messageLocale: 'es',
+    });
+    return {
+      ...result,
+      lines: result.lines.map((line) => ({
+        ...line,
+        purchaseDocument: serializePurchaseDocument(line.purchaseDocument),
+      })),
     };
   }
 

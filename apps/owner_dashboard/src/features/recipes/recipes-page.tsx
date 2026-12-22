@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, Search, ChefHat, Package, Edit } from 'lucide-react';
 import { useProducts } from '@/features/catalog/use-product';
+import type { StoredProductType } from '@/features/catalog/product-types';
 import { useActiveRecipe, useActiveRecipes, useInsumos } from './use-recipes';
 import type { ActiveRecipeSummary } from './types';
 import { fetchPendingSuggestions, suggestionsQueryKey } from './recipes-api';
@@ -48,8 +49,12 @@ function usePendingSuggestionCount() {
   });
 }
 
+function isRecipeProductType(productType: StoredProductType): boolean {
+  return productType === 'COMPOUND' || productType === 'PREPARED';
+}
+
 function RecipesOverview() {
-  const { data: products, isLoading: productsLoading, error: productsError, refetch: refetchProducts } = useProducts('COMPOUND');
+  const { data: products, isLoading: productsLoading, error: productsError, refetch: refetchProducts } = useProducts();
   const { data: insumos } = useInsumos();
   // Every product with an active published recipe, with the recipe's own
   // figures. The grid needs the recipe data for ALL its cards, not only for
@@ -62,13 +67,22 @@ function RecipesOverview() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingRecipe, setEditingRecipe] = useState<{ productId: string; productName: string } | null>(null);
+  const [editingRecipe, setEditingRecipe] = useState<{
+    productId: string;
+    productName: string;
+    sellPrice: number | null;
+  } | null>(null);
 
   const {
     data: activeRecipe,
     isLoading: activeRecipeLoading,
     refetch: refetchRecipe,
   } = useActiveRecipe(selectedProductId || '', !!selectedProductId);
+
+  const recipeProducts = useMemo(
+    () => (products ?? []).filter((p) => isRecipeProductType(p.product_type)),
+    [products],
+  );
 
   const recipeByProductId = useMemo(() => {
     const map = new Map<string, ActiveRecipeSummary>();
@@ -78,17 +92,31 @@ function RecipesOverview() {
     return map;
   }, [activeRecipes]);
 
-  const filteredProducts = products?.filter((p: { name: string; id: string }) =>
+  const recipeCostByProductId = useMemo<Record<string, number>>(() => {
+    const map: Record<string, number> = {};
+    for (const summary of activeRecipes ?? []) {
+      if (
+        typeof summary.estimatedCostNio === 'number' &&
+        Number.isFinite(summary.estimatedCostNio) &&
+        summary.estimatedCostNio > 0
+      ) {
+        map[summary.productId] = summary.estimatedCostNio;
+      }
+    }
+    return map;
+  }, [activeRecipes]);
+
+  const filteredProducts = recipeProducts.filter((p) =>
     p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     p.id.toLowerCase().includes(searchQuery.toLowerCase())
-  ) ?? [];
+  );
 
-  const handleOpenForm = (productId: string, productName: string) => {
+  const handleOpenForm = (productId: string, productName: string, sellPrice: number | null) => {
     // Selecting the product loads its active recipe snapshot, so "Editar
     // Receta" opens the EXISTING recipe instead of an empty form (which
     // would silently replace it on save).
     setSelectedProductId(productId);
-    setEditingRecipe({ productId, productName });
+    setEditingRecipe({ productId, productName, sellPrice });
     setIsFormOpen(true);
   };
 
@@ -171,18 +199,25 @@ function RecipesOverview() {
               className={`relative border rounded-lg p-4 transition-all ${selectedProductId === product.id ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50'}`}
               onClick={() => setSelectedProductId(product.id)}
             >
-              <div className="flex items-start justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <ChefHat className="h-5 w-5 text-primary" />
-                  <h3 className="font-semibold text-foreground">{product.name}</h3>
+              <div className="flex items-start justify-between gap-2 mb-3 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ChefHat className="h-5 w-5 text-primary shrink-0" />
+                  <h3 className="font-semibold text-foreground break-words min-w-0">{product.name}</h3>
                 </div>
-                {/* §26: INACTIVE is a neutral lifecycle state, not an
-                    exception — a destructive badge misreports a quiet
-                    state as a problem (the Insumos table already carries
-                    the neutral badge). */}
-                <Badge variant={product.is_active ? 'success' : 'secondary'}>
-                  {product.is_active ? 'Activo' : 'Inactivo'}
-                </Badge>
+                <div className="flex flex-wrap items-center justify-end gap-1 shrink-0">
+                  {product.product_type === 'PREPARED' && (
+                    <Badge variant="outline" className="text-[11px] font-normal">
+                      Heredado
+                    </Badge>
+                  )}
+                  {/* §26: INACTIVE is a neutral lifecycle state, not an
+                      exception — a destructive badge misreports a quiet
+                      state as a problem (the Insumos table already carries
+                      the neutral badge). */}
+                  <Badge variant={product.is_active ? 'success' : 'secondary'}>
+                    {product.is_active ? 'Activo' : 'Inactivo'}
+                  </Badge>
+                </div>
               </div>
 
               <div className="space-y-2 text-sm">
@@ -267,7 +302,10 @@ function RecipesOverview() {
                     variant="outline"
                     size="sm"
                     className="w-full mt-2"
-                    onClick={(e) => { e.stopPropagation(); handleOpenForm(product.id, product.name); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleOpenForm(product.id, product.name, product.sellPrice ?? null);
+                    }}
                   >
                     <Edit className="h-3 w-3 mr-1" />
                     Editar Receta
@@ -280,7 +318,10 @@ function RecipesOverview() {
                   variant="outline"
                   size="sm"
                   className="w-full mt-3"
-                  onClick={(e) => { e.stopPropagation(); handleOpenForm(product.id, product.name); }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleOpenForm(product.id, product.name, product.sellPrice ?? null);
+                  }}
                 >
                   <Plus className="h-3 w-3 mr-1" />
                   Crear Receta
@@ -293,7 +334,7 @@ function RecipesOverview() {
       </div>
 
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-1rem)] sm:w-full max-w-4xl max-h-[90vh] overflow-y-auto overflow-x-hidden p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>
               {editingRecipe ? `Editar Receta: ${editingRecipe.productName}` : 'Crear Nueva Receta'}
@@ -301,7 +342,7 @@ function RecipesOverview() {
             <DialogDescription>
               {editingRecipe
                 ? 'Modifique los ingredientes, cantidades y rendimiento de la receta'
-                : 'Defina los ingredientes, cantidades, merma técnica y rendimiento del producto compuesto'}
+                : 'Defina los ingredientes, cantidades y rendimiento del producto compuesto'}
             </DialogDescription>
           </DialogHeader>
           {editingRecipe && (
@@ -316,8 +357,10 @@ function RecipesOverview() {
                 productId={editingRecipe.productId}
                 productName={editingRecipe.productName}
                 insumos={insumos ?? []}
-                compoundProducts={products?.filter(p => p.id !== editingRecipe?.productId) ?? []}
+                compoundProducts={recipeProducts.filter((p) => p.id !== editingRecipe.productId)}
                 existingRecipe={activeRecipe && activeRecipe.recipeVersion.product_id === editingRecipe.productId ? activeRecipe : null}
+                sellPrice={editingRecipe.sellPrice}
+                recipeCostByProductId={recipeCostByProductId}
                 onSuccess={handleFormSuccess}
                 onCancel={handleFormClose}
               />

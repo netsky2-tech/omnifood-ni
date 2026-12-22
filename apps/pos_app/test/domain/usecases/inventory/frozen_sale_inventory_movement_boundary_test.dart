@@ -46,14 +46,22 @@ void main() {
       );
     }
   });
-  test('suppresses the whole invoice for pending and no-impact snapshots', () {
+  test('isolates pending recipe per line while suppressing no-impact snapshots (P1-7)', () {
     final pending = boundary.derive([
       _line('direct-line', 2, _direct()),
       _line('pending-line', 1, _pending()),
     ]);
+    final allPending = boundary.derive([_line('pending-only', 1, _pending())]);
     final noImpact = boundary.derive([_line('no-impact-line', 1, _noImpact())]);
     expect(pending.outcome, LocalSaleMovementOutcome.suppressedInventoryPending);
-    expect(pending.movements, isEmpty);
+    expect(pending.movements, hasLength(1));
+    expect(pending.movements.single.invoiceItemId, 'direct-line');
+    expect(pending.movements.single.quantity, closeTo(2.5, 1e-6));
+    expect(
+      allPending.outcome,
+      LocalSaleMovementOutcome.suppressedInventoryPending,
+    );
+    expect(allPending.movements, isEmpty);
     expect(noImpact.outcome, LocalSaleMovementOutcome.suppressedNoInventoryImpact);
     expect(noImpact.movements, isEmpty);
   });

@@ -555,10 +555,15 @@ describe('SaleInventoryOutcomeService (SALE_TIME_V1)', () => {
       createMockManager(),
     );
     expect(result).not.toBeNull();
-    // Atomic: any pending line gives APPLIED_INVENTORY_PENDING and zero cloud movements for entire invoice!
+    // P1-7: pending line keeps APPLIED_INVENTORY_PENDING with its line ID,
+    // while resolved DIRECT/RECIPE lines on the same ticket still apply and ACK.
     expect(result.outcome).toBe('APPLIED_INVENTORY_PENDING');
-    expect(result.acknowledgedMovementCorrelationIds).toEqual([]);
-    expect(result.bindingsToApply).toEqual([]);
+    expect(result.acknowledgedMovementCorrelationIds).toEqual([
+      'corr-sha256-1',
+    ]);
+    expect(result.bindingsToApply).toHaveLength(1);
+    expect(result.bindingsToApply[0].item.id).toBe('item-1');
+    expect(result.bindingsToApply[0].explodedQuantity).toBe(2);
     expect(result.reason).toEqual({
       code: 'MISSING_PUBLISHED_RECIPE',
       lines: ['item-2'],
