@@ -190,4 +190,95 @@ describe('batch-allocation outflow trace (R3)', () => {
 
     expect(batchSave).not.toHaveBeenCalled();
   });
+
+  it('restores a partial quantity proportionally across multiple batches', async () => {
+    const batches = [
+      {
+        id: 'b-soon',
+        tenant_id: 't1',
+        insumo_id: 'ins-1',
+        batch_number: 'SOON',
+        expiration_date: '2026-11-01',
+        remaining_stock: 0,
+        cost: 200,
+      },
+      {
+        id: 'b-late',
+        tenant_id: 't1',
+        insumo_id: 'ins-1',
+        batch_number: 'LATE',
+        expiration_date: '2026-12-31',
+        remaining_stock: 5,
+        cost: 100,
+      },
+    ] as Array<Partial<Batch>>;
+    const traces = [
+      {
+        id: 'tr-1',
+        tenant_id: 't1',
+        movement_id: 'mov-1',
+        batch_id: 'b-soon',
+        quantity: 10,
+      },
+      {
+        id: 'tr-2',
+        tenant_id: 't1',
+        movement_id: 'mov-1',
+        batch_id: 'b-late',
+        quantity: 5,
+      },
+    ] as Array<Partial<BatchOutflowTrace>>;
+    const { manager } = makeManager(batches, traces);
+
+    // Two 50% credit note restores (7.5 each) must sum to the full 15 traced.
+    await restoreBatchInflow({
+      manager,
+      tenantId: 't1',
+      movementId: 'mov-1',
+      quantity: 7.5,
+    });
+    expect(batches.find((b) => b.id === 'b-soon')?.remaining_stock).toBe(5);
+    expect(batches.find((b) => b.id === 'b-late')?.remaining_stock).toBe(7.5);
+
+    await restoreBatchInflow({
+      manager,
+      tenantId: 't1',
+      movementId: 'mov-1',
+      quantity: 7.5,
+    });
+    expect(batches.find((b) => b.id === 'b-soon')?.remaining_stock).toBe(10);
+    expect(batches.find((b) => b.id === 'b-late')?.remaining_stock).toBe(10);
+  });
+
+  it('restores a partial quantity on a single batch', async () => {
+    const batches = [
+      {
+        id: 'b-1',
+        tenant_id: 't1',
+        insumo_id: 'ins-1',
+        batch_number: 'L1',
+        expiration_date: '2026-12-31',
+        remaining_stock: 200,
+        cost: 10,
+      },
+    ] as Array<Partial<Batch>>;
+    const traces = [
+      {
+        id: 'tr-1',
+        tenant_id: 't1',
+        movement_id: 'mov-single',
+        batch_id: 'b-1',
+        quantity: 220,
+      },
+    ] as Array<Partial<BatchOutflowTrace>>;
+    const { manager } = makeManager(batches, traces);
+
+    await restoreBatchInflow({
+      manager,
+      tenantId: 't1',
+      movementId: 'mov-single',
+      quantity: 110,
+    });
+    expect(batches.find((b) => b.id === 'b-1')?.remaining_stock).toBe(310);
+  });
 });

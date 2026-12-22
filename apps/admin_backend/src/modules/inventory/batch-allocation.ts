@@ -314,6 +314,11 @@ export const restoreBatchInflow = async (input: {
   tenantId: string;
   /** The movement whose outflow is being reversed. */
   movementId: string;
+  /**
+   * Optional partial quantity to restore (e.g. a partial credit note).
+   * When omitted, restores the full traced quantity of every trace.
+   */
+  quantity?: number;
 }): Promise<void> => {
   const traceRepo = input.manager.getRepository(BatchOutflowTrace);
   const traces = await traceRepo.find({
@@ -324,10 +329,38 @@ export const restoreBatchInflow = async (input: {
     return;
   }
 
+  let shares: number[];
+  if (input.quantity === undefined) {
+    shares = traces.map((trace) => Number(trace.quantity));
+  } else {
+    const totalTraced = round4(
+      traces.reduce((sum, trace) => sum + Number(trace.quantity), 0),
+    );
+    if (totalTraced <= 0 || input.quantity <= 0) {
+      return;
+    }
+    const targetToRestore = round4(Math.min(input.quantity, totalTraced));
+    let allocated = 0;
+    shares = traces.map((trace, index) => {
+      if (index === traces.length - 1) {
+        return round4(Math.max(0, targetToRestore - allocated));
+      }
+      const share = round4(
+        targetToRestore * (Number(trace.quantity) / totalTraced),
+      );
+      allocated = round4(allocated + share);
+      return share;
+    });
+  }
+
   const batchRepo = input.manager.getRepository(Batch);
   const restored = new Map<string, Batch>();
 
-  for (const trace of traces) {
+  for (let i = 0; i < traces.length; i++) {
+    const trace = traces[i];
+    const share = shares[i];
+    if (share <= 0) continue;
+
     let batch = restored.get(trace.batch_id);
     if (!batch) {
       batch = await batchRepo.findOne({
@@ -342,9 +375,7 @@ export const restoreBatchInflow = async (input: {
       restored.set(trace.batch_id, batch);
     }
 
-    batch.remaining_stock = round4(
-      Number(batch.remaining_stock) + Number(trace.quantity),
-    );
+    batch.remaining_stock = round4(Number(batch.remaining_stock) + share);
   }
 
   for (const batch of restored.values()) {

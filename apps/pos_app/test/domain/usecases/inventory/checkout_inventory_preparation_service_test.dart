@@ -1391,4 +1391,26 @@ void main() {
       );
     },
   );
+
+  test(
+    'P0-1: netQuantityPerSaleUnit deducts grossQuantity / yieldQuantity regardless of technicalShrinkPct',
+    () {
+      expect(
+        CheckoutInventoryPreparationService.netQuantityPerSaleUnit(
+          grossQuantity: 200,
+          technicalShrinkPct: 20,
+          yieldQuantity: 1,
+        ),
+        200.0,
+      );
+      expect(
+        CheckoutInventoryPreparationService.netQuantityPerSaleUnit(
+          grossQuantity: 200,
+          technicalShrinkPct: 20,
+          yieldQuantity: 2,
+        ),
+        100.0,
+      );
+    },
+  );
 }

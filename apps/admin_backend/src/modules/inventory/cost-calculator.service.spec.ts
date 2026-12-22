@@ -94,7 +94,7 @@ describe('CostCalculatorService', () => {
       });
     });
 
-    it('resets projected stock and CPP when stock reaches zero', () => {
+    it('uses entry unit cost directly when stock reaches zero from negative', () => {
       const result = service.calculatePurchaseCpp({
         currentStock: -10,
         currentCppNio: 50,
@@ -108,7 +108,25 @@ describe('CostCalculatorService', () => {
         previousCppNio: 50,
         projectedStock: 0,
         unitCostNio: 80,
-        projectedCppNio: 0,
+        projectedCppNio: 80,
+      });
+    });
+
+    it('uses entry unit cost when recovering from negative stock to positive', () => {
+      const result = service.calculatePurchaseCpp({
+        currentStock: -10,
+        currentCppNio: 100,
+        entryQuantity: 12,
+        entryUnitCost: 60,
+        currency: 'NIO',
+      });
+
+      expect(result).toEqual({
+        previousStock: -10,
+        previousCppNio: 100,
+        projectedStock: 2,
+        unitCostNio: 60,
+        projectedCppNio: 60,
       });
     });
 

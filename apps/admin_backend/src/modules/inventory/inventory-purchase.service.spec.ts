@@ -43,6 +43,8 @@ describe('InventoryPurchaseService', () => {
     where: jest.fn().mockReturnThis(),
     andWhere: jest.fn().mockReturnThis(),
     getOne: jest.fn(),
+    orderBy: jest.fn().mockReturnThis(),
+    getMany: jest.fn().mockResolvedValue([]),
   };
 
   const dataSource = {
@@ -78,6 +80,7 @@ describe('InventoryPurchaseService', () => {
     );
     findOne.mockResolvedValue(perishableInsumo);
     queryBuilder.getOne.mockResolvedValue({ ...perishableInsumo });
+    queryBuilder.getMany.mockResolvedValue([]);
     manager.findOne.mockImplementation((entity: unknown) => {
       if (entity === Supplier) {
         return Promise.resolve(supplier);
@@ -1357,6 +1360,97 @@ describe('InventoryPurchaseService', () => {
     // valued stock (-4.5360 kg).
     expect(savedCorrectionDocument?.quantity).toBe(-10);
     expect(savedMovement?.quantity).toBe(-4.536);
+  });
+
+  it('deducts matching batch remaining_stock when correcting a lot-tracked purchase (P0-2)', async () => {
+    const originalDocument: Partial<PurchaseDocument> = {
+      id: 'purchase-doc-lot-1',
+      tenant_id: 'tenant-A',
+      insumo_id: 'ins-1',
+      supplier_id: 'sup-1',
+      invoice_number: 'INV-LOT-1',
+      fiscal_authorization_code: null,
+      invoice_date: '2026-01-03',
+      entry_date: '2026-01-03',
+      entry_timestamp: new Date('2026-01-03T08:15:00.000Z'),
+      quantity: 10,
+      unit_cost: 50,
+      currency: CURRENCY.NIO,
+      bcn_rate: 1,
+      unit_cost_nio: 50,
+      projected_cpp_nio: 50,
+      lot_code: 'LOT-A',
+      received_date: '2026-01-03',
+      expiration_date: '2026-02-03',
+    };
+    const originalMovement: Partial<InventoryMovement> = {
+      id: '9201',
+      tenant_id: 'tenant-A',
+      insumoId: 'ins-1',
+      type: 'ENTRADA_COMPRA' as InventoryMovement['type'],
+      quantity: 10,
+      previousStock: 0,
+      newStock: 10,
+      averageCostAfterNio: 50,
+      unitCostNio: 50,
+      totalCostNio: 500,
+      sourceDocumentId: 'purchase-doc-lot-1',
+      sourceDocumentType: 'PURCHASE',
+      compensationForKardexId: null,
+    };
+    const batch = {
+      id: 'batch-a',
+      tenant_id: 'tenant-A',
+      insumo_id: 'ins-1',
+      batch_number: 'LOT-A',
+      received_date: '2026-01-03',
+      expiration_date: '2026-02-03',
+      remaining_stock: 6,
+      cost: 50,
+    };
+
+    queryBuilder.getOne.mockResolvedValue({
+      ...perishableInsumo,
+      stock: 6,
+      existenciaActual: 6,
+      averageCost: 50,
+      is_perishable: true,
+    });
+    queryBuilder.getMany.mockResolvedValue([batch]);
+    manager.findOne.mockImplementation((entity: unknown, options?: unknown) => {
+      if (entity === PurchaseDocument) {
+        const where = (options as { where?: Record<string, unknown> })?.where;
+        if (where?.id === 'purchase-doc-lot-1') {
+          return Promise.resolve(originalDocument);
+        }
+        if (
+          where?.correction_for_purchase_document_id === 'purchase-doc-lot-1'
+        ) {
+          return Promise.resolve(null);
+        }
+      }
+      if (entity === InventoryMovement) {
+        return Promise.resolve(originalMovement);
+      }
+      return Promise.resolve(null);
+    });
+
+    await service.correctPurchase({
+      tenantId: 'tenant-A',
+      purchaseDocumentId: 'purchase-doc-lot-1',
+      reason: 'Lot reversal check',
+    });
+
+    // Partially consumed batch (6 remaining vs 10 original) clamps at 0.
+    expect(batch.remaining_stock).toBe(0);
+    // Negative resulting stock keeps previous CPP instead of corrupting it (P0-3).
+    expect(manager.save).toHaveBeenCalledWith(
+      Insumo,
+      expect.objectContaining({
+        stock: -4,
+        averageCost: 50,
+      }),
+    );
   });
 
   it('does not correct a purchase document outside the requested tenant scope', async () => {

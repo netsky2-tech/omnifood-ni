@@ -1603,13 +1603,9 @@ class _ProductOptionsDialogState extends State<ProductOptionsDialog> {
         if (component.ingredientType != 'INSUMO') continue;
         facts[component.insumoId] = _RecipeComponentFact(
           insumoId: component.insumoId,
-          // The SAME formula the explosion uses: the gross quantity, less the
-          // technical shrink, spread over the yield (the per-sold-unit
-          // consumption).
-          quantityPerSaleUnit:
-              (component.grossQuantity *
-                      (1 - component.technicalShrinkPct / 100)) /
-                  yieldQuantity,
+          // P0-1: The SAME formula the explosion uses: gross quantity spread
+          // over the yield (technicalShrinkPct is already inside grossQuantity).
+          quantityPerSaleUnit: component.grossQuantity / yieldQuantity,
           unit: component.componentUom,
         );
       }

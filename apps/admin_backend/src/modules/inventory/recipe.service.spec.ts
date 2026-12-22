@@ -248,7 +248,7 @@ describe('RecipeService', () => {
       expect.objectContaining({
         gross_quantity: 1,
         technical_shrink_pct: 15,
-        quantity: 0.085,
+        quantity: 0.1,
       }),
     );
 
@@ -1223,6 +1223,61 @@ describe('RecipeService', () => {
       );
 
       expect(versions).toEqual([]);
+    });
+  });
+
+  describe('P0-1 gross quantity deduction with technicalShrinkPct', () => {
+    it('stores grossQuantity / yieldQuantity in RecipeDetail.quantity regardless of technicalShrinkPct', async () => {
+      mgrProductRepo.findOne.mockResolvedValue({
+        id: 'prod-burger',
+        name: 'Hamburguesa clásica',
+        product_type: 'COMPOUND',
+      });
+      recipeVersionRepo.findOne.mockResolvedValue(null);
+      recipeVersionRepo.create.mockImplementation((value: unknown) => value);
+      recipeVersionRepo.save.mockResolvedValue({
+        id: 'v1',
+        version_number: 1,
+        is_active: true,
+      });
+      recipeDetailRepo.create.mockImplementation((value: unknown) => value);
+      recipeDetailRepo.save.mockResolvedValue([]);
+
+      await service.createNewVersion({
+        tenantId: 'tenant-A',
+        productId: 'prod-burger',
+        components: [
+          { insumoId: 'ins-1', grossQuantity: 200, technicalShrinkPct: 20 },
+        ],
+        yieldQuantity: 1,
+        technicalShrinkPct: 0,
+      });
+
+      expect(recipeDetailRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          gross_quantity: 200,
+          technical_shrink_pct: 20,
+          quantity: 200,
+        }),
+      );
+
+      await service.createNewVersion({
+        tenantId: 'tenant-A',
+        productId: 'prod-burger',
+        components: [
+          { insumoId: 'ins-1', grossQuantity: 200, technicalShrinkPct: 20 },
+        ],
+        yieldQuantity: 2,
+        technicalShrinkPct: 0,
+      });
+
+      expect(recipeDetailRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          gross_quantity: 200,
+          technical_shrink_pct: 20,
+          quantity: 100,
+        }),
+      );
     });
   });
 });

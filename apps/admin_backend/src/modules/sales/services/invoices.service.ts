@@ -4106,6 +4106,14 @@ export class InvoicesService {
         user_id: invoice.userId,
       }),
     );
+
+    // P0-2: keep batches.remaining_stock in parity with insumo.stock.
+    await restoreBatchInflow({
+      manager,
+      tenantId,
+      movementId: originMovement.id,
+      quantity,
+    });
   }
 
   private resolveManaguaIssueDate(
@@ -4290,6 +4298,14 @@ export class InvoicesService {
             user_id: userId,
           }),
         );
+
+        // P0-2: keep batches.remaining_stock in parity with insumo.stock.
+        await restoreBatchInflow({
+          manager,
+          tenantId,
+          movementId: originMovement.id,
+          quantity,
+        });
       }
     }
   }
