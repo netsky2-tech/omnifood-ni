@@ -7,6 +7,7 @@ import {
   SystemParametersConfigActiveView,
 } from '../../inventory/entities/system-parameters-config.entity';
 import { FiscalConfigRevision } from '../entities/fiscal-config-revision.entity';
+import { VatExonerationCampaign } from '../entities/vat-exoneration-campaign.entity';
 import { FiscalConfigVersionService } from './fiscal-config-version.service';
 import { FiscalRegime } from '../dto/fiscal-setup.dto';
 import { ConflictException } from '@nestjs/common';
@@ -62,6 +63,7 @@ async function withIsolatedSchema(
         SystemParametersConfig,
         SystemParametersConfigActiveView,
         FiscalConfigRevision,
+        VatExonerationCampaign,
       ],
       synchronize: true,
     });
