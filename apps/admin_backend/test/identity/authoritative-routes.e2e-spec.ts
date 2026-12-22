@@ -25,6 +25,7 @@ import { SupervisorOverrideService } from '../../src/modules/identity/services/s
 import { SalesReportsService } from '../../src/modules/sales/services/sales-reports.service';
 import { FiscalReportsService } from '../../src/modules/sales/services/fiscal-reports.service';
 import { SalesExportService } from '../../src/modules/sales/services/sales-export.service';
+import { VetExonerationReportService } from '../../src/modules/sales/services/vet-exoneration-report.service';
 import { UsersController } from '../../src/modules/identity/controllers/users.controller';
 import { ReportsController } from '../../src/modules/sales/controllers/reports.controller';
 import { InventoryMovementController } from '../../src/modules/inventory/inventory-movement.controller';
@@ -35,6 +36,7 @@ import { ShrinkageService } from '../../src/modules/inventory/shrinkage.service'
 import { RecipeService } from '../../src/modules/inventory/recipe.service';
 import { CountSessionService } from '../../src/modules/inventory/count-session.service';
 import { ProductionService } from '../../src/modules/inventory/production.service';
+import { InventoryAdjustmentService } from '../../src/modules/inventory/services/inventory-adjustment.service';
 import { InventoryReportsService } from '../../src/modules/inventory/services/inventory-reports.service';
 import { CatalogService } from '../../src/modules/catalog/catalog.service';
 import {
@@ -269,6 +271,7 @@ describe('authoritative remaining sensitive routes (e2e)', () => {
         { provide: SupervisorOverrideService, useValue: {} },
         { provide: SalesReportsService, useValue: {} },
         { provide: FiscalReportsService, useValue: {} },
+        { provide: VetExonerationReportService, useValue: {} },
         // G1 (issue #522 Finding 1): the /x and /z handlers now delegate to
         // SalesExportService, so the 200-expecting authoritative-route cases
         // need real resolvers behind the mocked service.
@@ -296,6 +299,7 @@ describe('authoritative remaining sensitive routes (e2e)', () => {
         { provide: RecipeService, useValue: {} },
         { provide: CountSessionService, useValue: {} },
         { provide: ProductionService, useValue: {} },
+        { provide: InventoryAdjustmentService, useValue: {} },
         {
           provide: InventoryReportsService,
           useValue: { getAlertsSummaryReport: jest.fn() },

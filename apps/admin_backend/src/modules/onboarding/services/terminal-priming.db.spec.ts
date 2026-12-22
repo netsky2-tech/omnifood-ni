@@ -9,6 +9,7 @@ import {
   SystemParametersConfigActiveView,
 } from '../../inventory/entities/system-parameters-config.entity';
 import { FiscalConfigRevision } from '../entities/fiscal-config-revision.entity';
+import { VatExonerationCampaign } from '../entities/vat-exoneration-campaign.entity';
 import type { Insumo } from '../../inventory/entities/insumo.entity';
 import type { Recipe } from '../../inventory/entities/recipe.entity';
 import type { RecipeVersion } from '../../inventory/entities/recipe-version.entity';
@@ -104,6 +105,7 @@ const schemaEntities = [
   Product,
   CatalogValue,
   FiscalConfigRevision,
+  VatExonerationCampaign,
   SystemParametersConfig,
   SystemParametersConfigActiveView,
 ];
@@ -312,7 +314,8 @@ async function withIsolatedRlsSchema(
                         "${schema}".tenant_brand_assets,
                         "${schema}".sys_parametros_config,
                         "${schema}".v_sys_parametros_config_active,
-                        "${schema}".invoices
+                        "${schema}".invoices,
+                        "${schema}".vat_exoneration_campaigns
          TO "${roleName}"`,
     );
     await bootstrap.query(

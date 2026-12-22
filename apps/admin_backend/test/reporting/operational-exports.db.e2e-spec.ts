@@ -39,10 +39,12 @@ import { RecipeService } from '../../src/modules/inventory/recipe.service';
 import { ShrinkageService } from '../../src/modules/inventory/shrinkage.service';
 import { CountSessionService } from '../../src/modules/inventory/count-session.service';
 import { ProductionService } from '../../src/modules/inventory/production.service';
+import { InventoryAdjustmentService } from '../../src/modules/inventory/services/inventory-adjustment.service';
 import { ReportsController } from '../../src/modules/sales/controllers/reports.controller';
 import { SalesReportsService } from '../../src/modules/sales/services/sales-reports.service';
 import { FiscalReportsService } from '../../src/modules/sales/services/fiscal-reports.service';
 import { SalesExportService } from '../../src/modules/sales/services/sales-export.service';
+import { VetExonerationReportService } from '../../src/modules/sales/services/vet-exoneration-report.service';
 import {
   REPORTS_PER_TENANT_LIMIT,
   REPORT_THROTTLE_TTL_MS,
@@ -375,9 +377,11 @@ describe('Operational CSV/XLSX Exports (Real HTTP + PostgreSQL RLS E2E, #1017)',
         { provide: ShrinkageService, useValue: {} },
         { provide: CountSessionService, useValue: {} },
         { provide: ProductionService, useValue: {} },
+        { provide: InventoryAdjustmentService, useValue: {} },
         SalesReportsService,
         { provide: FiscalReportsService, useValue: {} },
         { provide: SalesExportService, useValue: {} },
+        { provide: VetExonerationReportService, useValue: {} },
         ChangeLogService,
         AuditEventsService,
         AuditLogsService,

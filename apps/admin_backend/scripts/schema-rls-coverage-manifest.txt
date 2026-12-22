@@ -153,6 +153,8 @@ tenant_topology_revisions|direct:SI
 tenant_brand_assets|direct:SIU
 terminal_hardware_custody|direct:SIUD
 warehouses|direct:SIUD
+warehouse_insumo_balances|direct:SIUD
+warehouse_transfers|direct:SIUD
 uom_conversions|direct:SIUD
 # Onboarding Install Kit (#958) & Terminal Reactivation (#566): tenant_id + ENABLE/FORCE RLS + SIUD policies.
 install_tokens|direct:SIUD

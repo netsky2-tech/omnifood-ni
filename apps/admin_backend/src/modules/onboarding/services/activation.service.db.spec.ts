@@ -8,6 +8,7 @@ import {
 } from '../../inventory/entities/system-parameters-config.entity';
 import { Product, ProductType } from '../../inventory/entities/product.entity';
 import { FiscalConfigRevision } from '../entities/fiscal-config-revision.entity';
+import { VatExonerationCampaign } from '../entities/vat-exoneration-campaign.entity';
 import {
   OnboardingSession,
   OnboardingLifecycleState,
@@ -92,6 +93,7 @@ async function withIsolatedSchema(
         SystemParametersConfig,
         SystemParametersConfigActiveView,
         FiscalConfigRevision,
+        VatExonerationCampaign,
         Product,
         OnboardingSession,
         ActivationAttempt,

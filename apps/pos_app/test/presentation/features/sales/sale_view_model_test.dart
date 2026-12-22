@@ -1977,15 +1977,23 @@ void main() {
       () async {
         viewModel.addToCart(noRecipeProduct);
         final saveGate = Completer<void>();
+        final enteredSave = Completer<void>();
         when(
           mockSalesRepo.saveSale(
             invoice: anyNamed('invoice'),
             items: anyNamed('items'),
             payments: anyNamed('payments'),
           ),
-        ).thenAnswer((_) => saveGate.future);
+        ).thenAnswer((_) {
+          if (!enteredSave.isCompleted) enteredSave.complete();
+          return saveGate.future;
+        });
 
         final first = viewModel.processSale([PaymentMethod.cash]);
+        Object? firstError;
+        final firstDone = first.catchError((Object error) {
+          firstError = error;
+        });
         expect(viewModel.isProcessingSale, isTrue);
 
         // A second call while the first attempt is in flight is rejected.
@@ -1994,12 +2002,14 @@ void main() {
           throwsA(isA<StateError>()),
         );
 
+        await enteredSave.future;
         saveGate.completeError(
           StateError(
             'Prepared product 7b0d5f2e-1c3a-4d5e-9f80-a1b2c3d4e5f6 cannot be sold without a published active recipe version.',
           ),
         );
-        await expectLater(first, throwsA(isA<StateError>()));
+        await firstDone;
+        expect(firstError, isA<StateError>());
 
         // Exactly ONE sale attempt was launched in total: the rejected
         // second call never reached the repository.

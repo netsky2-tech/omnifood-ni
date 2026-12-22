@@ -22,6 +22,7 @@ import {
 } from '../../src/modules/inventory/entities/system-parameters-config.entity';
 import { Product } from '../../src/modules/inventory/entities/product.entity';
 import { FiscalConfigRevision } from '../../src/modules/onboarding/entities/fiscal-config-revision.entity';
+import { VatExonerationCampaign } from '../../src/modules/onboarding/entities/vat-exoneration-campaign.entity';
 import {
   OnboardingSession,
   OnboardingLifecycleState,
@@ -131,6 +132,7 @@ describe('ONB1.10C: Security & Multi-Tenant Isolation Hardening (Real PostgreSQL
         SystemParametersConfigActiveView,
         Product,
         FiscalConfigRevision,
+        VatExonerationCampaign,
         OnboardingSession,
         ActivationAttempt,
         ActivationCheckResult,

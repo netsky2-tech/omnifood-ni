@@ -14,6 +14,7 @@ import { InventoryPurchaseService } from '../../src/modules/inventory/inventory-
 import { RecipeService } from '../../src/modules/inventory/recipe.service';
 import { ShrinkageService } from '../../src/modules/inventory/shrinkage.service';
 import { ProductionService } from '../../src/modules/inventory/production.service';
+import { InventoryAdjustmentService } from '../../src/modules/inventory/services/inventory-adjustment.service';
 import { InventoryReportsService } from '../../src/modules/inventory/services/inventory-reports.service';
 import { Insumo } from '../../src/modules/inventory/entities/insumo.entity';
 // R13: the count-session flow reads `batches` through drawBatchOutflow when
@@ -293,6 +294,10 @@ async function withIsolatedSchema(
         {
           provide: ProductionService,
           useValue: { replayProductionClose: jest.fn() },
+        },
+        {
+          provide: InventoryAdjustmentService,
+          useValue: { recordManualAdjustment: jest.fn() },
         },
         {
           provide: InventoryReportsService,

@@ -12,6 +12,7 @@ import { ReportsController } from '../../src/modules/sales/controllers/reports.c
 import { SalesReportsService } from '../../src/modules/sales/services/sales-reports.service';
 import { FiscalReportsService } from '../../src/modules/sales/services/fiscal-reports.service';
 import { SalesExportService } from '../../src/modules/sales/services/sales-export.service';
+import { VetExonerationReportService } from '../../src/modules/sales/services/vet-exoneration-report.service';
 import { FiscalSetupService } from '../../src/modules/onboarding/services/fiscal-setup.service';
 import { Invoice } from '../../src/modules/sales/entities/invoice.entity';
 import { InvoiceItem } from '../../src/modules/sales/entities/invoice-item.entity';
@@ -496,6 +497,7 @@ describe('Sales & Fiscal Reports & Exports E2E Integration', () => {
         SalesReportsService,
         FiscalReportsService,
         SalesExportService,
+        { provide: VetExonerationReportService, useValue: {} },
         {
           provide: getRepositoryToken(Invoice),
           useValue: mockInvoiceRepo,
