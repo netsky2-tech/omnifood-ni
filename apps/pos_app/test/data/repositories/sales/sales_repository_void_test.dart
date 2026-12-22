@@ -4,10 +4,16 @@ import 'package:pos_app/data/database/app_database.dart';
 import 'package:pos_app/data/models/customer/customer_entity.dart';
 import 'package:pos_app/data/models/customer/customer_point_transaction_entity.dart';
 import 'package:pos_app/data/mappers/sales_mapper.dart';
+import 'package:pos_app/data/models/inventory/insumo_entity.dart';
+import 'package:pos_app/data/models/inventory/movement_entity.dart';
 import 'package:pos_app/data/models/local_config_entity.dart';
 import 'package:pos_app/data/models/sales/cashier_session_entity.dart';
 import 'package:pos_app/data/models/sales/invoice_entity.dart';
+import 'package:pos_app/data/models/sales/invoice_item_entity.dart';
 import 'package:pos_app/data/repositories/sales/sales_repository_impl.dart';
+import 'package:pos_app/domain/repositories/sales/sales_repository.dart'
+    show CreditNoteRefundLine, RefundReasonPolicy;
+import 'package:pos_app/domain/models/user.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'sales_repository_impl_test.mocks.dart';
@@ -517,5 +523,258 @@ void main() {
         usuarioAutorizadorId: 'sup-manager-99',
       )).called(1);
     });
+
+    test(
+      'P0-4: voidInvoice on SALE_TIME_V1 restores frozen SWAP/ADD movements and skips reverseInventoryUseCase',
+      () async {
+        await database.insumoDao.insertInsumos([
+          InsumoEntity(
+            id: 'ins-whole-milk',
+            name: 'Leche entera',
+            consumptionUom: 'ml',
+            stock: 1000,
+            averageCost: 0.05,
+            isActive: true,
+          ),
+          InsumoEntity(
+            id: 'ins-almond-milk',
+            name: 'Leche de almendra',
+            consumptionUom: 'ml',
+            stock: 780,
+            averageCost: 0.12,
+            isActive: true,
+          ),
+          InsumoEntity(
+            id: 'ins-coffee',
+            name: 'Cafe',
+            consumptionUom: 'g',
+            stock: 964,
+            averageCost: 0.75,
+            isActive: true,
+          ),
+        ]);
+        await database.invoiceDao.insertInvoice(
+          InvoiceEntity(
+            id: 'inv-v1-swap',
+            number: '001-001-01-00000201',
+            createdAt: DateTime(2026, 9, 24, 9, 0).millisecondsSinceEpoch,
+            userId: 'cashier-1',
+            subtotal: 165,
+            totalTax: 0,
+            total: 165,
+            isCanceled: false,
+            syncStatus: 'pending',
+            paymentStatus: 'paid',
+            type: 'regular',
+            localIssueDate: '2026-09-24',
+            inventoryPolicyVersion: 'SALE_TIME_V1',
+            inventoryOutcome: 'APPLIED',
+          ),
+        );
+        await database.salesTransactionDao.insertInvoiceItems([
+          InvoiceItemEntity(
+            id: 'item-latte-1',
+            invoiceId: 'inv-v1-swap',
+            productId: 'prod-latte',
+            productName: 'Latte 12oz',
+            quantity: 1,
+            unitPrice: 165,
+            originalTaxRate: 0,
+            appliedTaxRate: 0,
+            taxAmount: 0,
+            total: 165,
+            discount: 0,
+          ),
+        ]);
+        await database.inventoryDao.insertMovement(
+          MovementEntity(
+            id: 'mov-swap-almond',
+            insumoId: 'ins-almond-milk',
+            type: 'sale',
+            quantity: -220,
+            previousStock: 1000,
+            newStock: 780,
+            timestamp: '2026-09-24T09:00:00Z',
+            userId: 'cashier-1',
+            sourceDocumentType: 'SALE',
+            sourceDocumentId: 'inv-v1-swap',
+            originInvoiceItemId: 'item-latte-1',
+            saleId: 'inv-v1-swap',
+          ),
+        );
+        await database.inventoryDao.insertMovement(
+          MovementEntity(
+            id: 'mov-add-coffee',
+            insumoId: 'ins-coffee',
+            type: 'sale',
+            quantity: -36,
+            previousStock: 1000,
+            newStock: 964,
+            timestamp: '2026-09-24T09:00:00Z',
+            userId: 'cashier-1',
+            sourceDocumentType: 'SALE',
+            sourceDocumentId: 'inv-v1-swap',
+            originInvoiceItemId: 'item-latte-1',
+            saleId: 'inv-v1-swap',
+          ),
+        );
+
+        await repository.voidInvoice('inv-v1-swap', 'ERR_SELECTION');
+
+        verifyNever(reverseInventoryUseCase.execute(any, any));
+        expect(
+          (await database.salesTransactionDao.getInsumoById('ins-whole-milk'))!
+              .stock,
+          1000,
+        );
+        expect(
+          (await database.salesTransactionDao.getInsumoById('ins-almond-milk'))!
+              .stock,
+          1000,
+        );
+        expect(
+          (await database.salesTransactionDao.getInsumoById('ins-coffee'))!
+              .stock,
+          1000,
+        );
+      },
+    );
+
+    test(
+      'P0-4: voidInvoice on SALE_TIME_V1 PENDING_RECIPE (0 frozen movements) creates 0 reversals',
+      () async {
+        await database.invoiceDao.insertInvoice(
+          InvoiceEntity(
+            id: 'inv-v1-pending',
+            number: '001-001-01-00000202',
+            createdAt: DateTime(2026, 9, 24, 9, 5).millisecondsSinceEpoch,
+            userId: 'cashier-1',
+            subtotal: 70,
+            totalTax: 0,
+            total: 70,
+            isCanceled: false,
+            syncStatus: 'pending',
+            paymentStatus: 'paid',
+            type: 'regular',
+            localIssueDate: '2026-09-24',
+            inventoryPolicyVersion: 'SALE_TIME_V1',
+            inventoryOutcome: 'APPLIED_INVENTORY_PENDING',
+          ),
+        );
+        await database.salesTransactionDao.insertInvoiceItems([
+          InvoiceItemEntity(
+            id: 'item-brownie-1',
+            invoiceId: 'inv-v1-pending',
+            productId: 'prod-brownie',
+            productName: 'Brownie prueba',
+            quantity: 1,
+            unitPrice: 70,
+            originalTaxRate: 0,
+            appliedTaxRate: 0,
+            taxAmount: 0,
+            total: 70,
+            discount: 0,
+          ),
+        ]);
+
+        await repository.voidInvoice('inv-v1-pending', 'ERR_SELECTION');
+
+        verifyNever(reverseInventoryUseCase.execute(any, any));
+        final movements =
+            await database.salesTransactionDao.getMovementsBySaleId(
+          'inv-v1-pending',
+        );
+        expect(movements, isEmpty);
+      },
+    );
+
+    test(
+      'P0-4: createCreditNote on SALE_TIME_V1 restores proportional frozen movements',
+      () async {
+        when(numberingService.getNextNumber())
+            .thenAnswer((_) async => '001-001-04-00000001');
+        when(numberingService.incrementNumber()).thenAnswer((_) async {});
+        await database.insumoDao.insertInsumos([
+          InsumoEntity(
+            id: 'ins-almond-cn',
+            name: 'Leche de almendra',
+            consumptionUom: 'ml',
+            stock: 560,
+            averageCost: 0.12,
+            isActive: true,
+          ),
+        ]);
+        await database.invoiceDao.insertInvoice(
+          InvoiceEntity(
+            id: 'inv-v1-cn',
+            number: '001-001-01-00000203',
+            createdAt: DateTime(2026, 9, 24, 9, 10).millisecondsSinceEpoch,
+            userId: 'cashier-1',
+            subtotal: 270,
+            totalTax: 0,
+            total: 270,
+            isCanceled: false,
+            syncStatus: 'synced',
+            paymentStatus: 'paid',
+            type: 'regular',
+            localIssueDate: '2026-09-24',
+            inventoryPolicyVersion: 'SALE_TIME_V1',
+            inventoryOutcome: 'APPLIED',
+          ),
+        );
+        await database.salesTransactionDao.insertInvoiceItems([
+          InvoiceItemEntity(
+            id: 'item-latte-cn',
+            invoiceId: 'inv-v1-cn',
+            productId: 'prod-latte',
+            productName: 'Latte 12oz',
+            quantity: 2,
+            unitPrice: 135,
+            originalTaxRate: 0,
+            appliedTaxRate: 0,
+            taxAmount: 0,
+            total: 270,
+            discount: 0,
+          ),
+        ]);
+        await database.inventoryDao.insertMovement(
+          MovementEntity(
+            id: 'mov-cn-almond',
+            insumoId: 'ins-almond-cn',
+            type: 'sale',
+            quantity: -440,
+            previousStock: 1000,
+            newStock: 560,
+            timestamp: '2026-09-24T09:10:00Z',
+            userId: 'cashier-1',
+            sourceDocumentType: 'SALE',
+            sourceDocumentId: 'inv-v1-cn',
+            originInvoiceItemId: 'item-latte-cn',
+            saleId: 'inv-v1-cn',
+          ),
+        );
+
+        await repository.createCreditNote(
+          originalInvoiceId: 'inv-v1-cn',
+          reason: 'Devolución parcial',
+          authorizedByUserId: 'mgr-1',
+          authorizedByRole: UserRole.manager,
+          refundReasonPolicy: RefundReasonPolicy.restockOriginalBom,
+          lines: const [
+            CreditNoteRefundLine(
+              originInvoiceItemId: 'item-latte-cn',
+              quantity: 1,
+            ),
+          ],
+        );
+
+        verifyNever(reverseInventoryUseCase.execute(any, any));
+        expect(
+          (await database.salesTransactionDao.getInsumoById('ins-almond-cn'))!
+              .stock,
+          780,
+        );
+      },
+    );
   });
 }

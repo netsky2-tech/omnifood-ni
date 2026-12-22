@@ -635,12 +635,12 @@ class CheckoutInventoryPreparationService {
     }
   }
 
-  /// Backend parity with `recipe.service.ts` createNewVersion:
-  /// `recipe_details.quantity` (consumption for ONE sold unit) is
-  /// `gross × (1 − componentShrink/100) ÷ yieldQuantity`. Hydrating the
-  /// authority from `grossQuantity` alone made every lote recipe
-  /// (yield > 1) deduct the whole batch per sold unit — a silent
-  /// over-deduction the V1 freeze then froze into the kardex.
+  /// P0-1: Backend parity with `recipe.service.ts` createNewVersion:
+  /// `recipe_details.quantity` (physical consumption for ONE sold unit) is
+  /// `gross ÷ yieldQuantity`. `technicalShrinkPct` is already embedded in
+  /// `grossQuantity` (raw input required to achieve the usable portion), so
+  /// multiplying by `(1 − componentShrink/100)` under-deducted physical stock
+  /// and diverged permanently from theoretical costing.
   /// A non-positive yield fails closed like any other authority gap.
   static double netQuantityPerSaleUnit({
     required double grossQuantity,
@@ -648,10 +648,7 @@ class CheckoutInventoryPreparationService {
     required double yieldQuantity,
   }) {
     if (yieldQuantity <= 0) throw const CheckoutAuthorityException();
-    return double.parse(
-      (grossQuantity * (1 - technicalShrinkPct / 100) / yieldQuantity)
-          .toStringAsFixed(4),
-    );
+    return double.parse((grossQuantity / yieldQuantity).toStringAsFixed(4));
   }
 
   static AuthorityInventoryKind inventoryKindOf(String? productType) =>

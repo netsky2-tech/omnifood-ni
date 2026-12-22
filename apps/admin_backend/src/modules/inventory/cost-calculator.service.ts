@@ -85,8 +85,13 @@ export class CostCalculatorService {
     const newBatchCost = Number(purchaseQuantity) * Number(purchaseUnitCost);
     const totalQuantity = Number(currentStock) + Number(purchaseQuantity);
 
-    if (totalQuantity === 0) {
+    if (totalQuantity === 0 && Number(purchaseQuantity) === 0) {
       return 0;
+    }
+
+    // P0-3: never average negative debt stock or divide by zero.
+    if (Number(currentStock) <= 0 || totalQuantity <= 0) {
+      return Number(Number(purchaseUnitCost).toFixed(8));
     }
 
     const newAverageCost = (currentTotalCost + newBatchCost) / totalQuantity;
@@ -105,13 +110,17 @@ export class CostCalculatorService {
     const unitCostNio = this.calculatePurchaseUnitCostNio(input);
     const projectedStock = roundPurchaseCpp(previousStock + entryQuantity);
 
-    const projectedCppNio =
-      projectedStock === 0
-        ? 0
-        : roundPurchaseCpp(
-            (previousStock * previousCppNio + entryQuantity * unitCostNio) /
-              projectedStock,
-          );
+    // P0-3: never average negative debt stock or divide by zero.
+    const projectedCppNio = (() => {
+      if (previousStock <= 0 || projectedStock <= 0) {
+        return unitCostNio;
+      }
+      const computed = roundPurchaseCpp(
+        (previousStock * previousCppNio + entryQuantity * unitCostNio) /
+          projectedStock,
+      );
+      return computed >= 0 ? computed : unitCostNio;
+    })();
 
     return {
       previousStock,

@@ -1154,23 +1154,59 @@ class SalesRepositoryImpl
     // invoices, so cancellation is an audit-safe flag flip that must
     // always be committed together with its compensating movements.
     final itemEntities = await itemDao.getItemsByInvoiceId(invoiceId);
-    final items = itemEntities.map(SalesMapper.toItemDomain).toList();
-
-    final movements = await reverseInventoryUseCase.execute(
-      items,
-      'Anulación Factura: ${entity.number}',
-    );
-    final movementEntities = movements
-        .map(
-          (m) => InventoryMapper.toMovementEntity(
-            m.copyWith(
-              userId: entity.userId,
-              sourceDocumentType: 'invoice',
-              sourceDocumentId: entity.id,
+    final List<MovementEntity> movementEntities;
+    if (entity.inventoryPolicyVersion == 'SALE_TIME_V1') {
+      // P0-4: reverse the exact frozen SALE_TIME_V1 movements (preserving
+      // SWAP/ADD modifiers and emitting 0 movements for PENDING_RECIPE /
+      // NO_IMPACT sales) instead of re-exploding the base recipe.
+      final frozenSaleMovements = (await transactionDao.getMovementsBySaleId(
+        invoiceId,
+      ))
+          .where((m) => m.type == 'sale' && m.quantity < 0)
+          .toList(growable: false);
+      if (frozenSaleMovements.isEmpty) {
+        movementEntities = const <MovementEntity>[];
+      } else {
+        final reversalTimestamp = DateTime.now().toIso8601String();
+        movementEntities = frozenSaleMovements
+            .map(
+              (origin) => MovementEntity(
+                id: const Uuid().v4(),
+                insumoId: origin.insumoId,
+                type: 'reversal',
+                quantity: origin.quantity.abs(),
+                previousStock: 0,
+                newStock: 0,
+                timestamp: reversalTimestamp,
+                reason: 'Anulación Factura: ${entity.number}',
+                userId: entity.userId,
+                unitCostNio: origin.unitCostNio,
+                sourceDocumentType: 'invoice',
+                sourceDocumentId: entity.id,
+                originMovementId: origin.id,
+                originInvoiceItemId: origin.originInvoiceItemId,
+              ),
+            )
+            .toList(growable: false);
+      }
+    } else {
+      final items = itemEntities.map(SalesMapper.toItemDomain).toList();
+      final movements = await reverseInventoryUseCase.execute(
+        items,
+        'Anulación Factura: ${entity.number}',
+      );
+      movementEntities = movements
+          .map(
+            (m) => InventoryMapper.toMovementEntity(
+              m.copyWith(
+                userId: entity.userId,
+                sourceDocumentType: 'invoice',
+                sourceDocumentId: entity.id,
+              ),
             ),
-          ),
-        )
-        .toList();
+          )
+          .toList();
+    }
 
     // T5/B5 (arch §4.3 per-movement REVERSAL, owner decision 2026-10-12):
     // the loyalty reversal rides the SAME transaction. The sale
@@ -1505,6 +1541,7 @@ class SalesRepositoryImpl
 
     final movementEntities = await _buildCreditNoteMovements(
       refundReasonPolicy,
+      items,
       selectedItems,
       original,
       creditNoteId,
@@ -1628,6 +1665,7 @@ class SalesRepositoryImpl
 
   Future<List<MovementEntity>> _buildCreditNoteMovements(
     RefundReasonPolicy policy,
+    List<InvoiceItemEntity> originalItems,
     List<InvoiceItemEntity> selectedItems,
     InvoiceEntity original,
     String creditNoteId,
@@ -1637,6 +1675,57 @@ class SalesRepositoryImpl
         policy == RefundReasonPolicy.wasteNoRestock ||
         policy == RefundReasonPolicy.managerReviewHold) {
       return [];
+    }
+
+    if (original.inventoryPolicyVersion == 'SALE_TIME_V1') {
+      // P0-4: reverse the exact frozen SALE_TIME_V1 movements proportionally
+      // per refunded invoice line (preserving SWAP/ADD modifiers and avoiding
+      // phantom restock for PENDING_RECIPE / NO_IMPACT sales).
+      final frozenSaleMovements = (await transactionDao.getMovementsBySaleId(
+        original.id,
+      ))
+          .where((m) => m.type == 'sale' && m.quantity < 0)
+          .toList(growable: false);
+      if (frozenSaleMovements.isEmpty) {
+        return const <MovementEntity>[];
+      }
+
+      final originalsById = {for (final item in originalItems) item.id: item};
+      final reversalTimestamp = DateTime.now().toIso8601String();
+      final reversals = <MovementEntity>[];
+      for (final selectedItem in selectedItems) {
+        final originalItem = originalsById[selectedItem.id];
+        if (originalItem == null || originalItem.quantity <= 0) continue;
+        final refundRatio = selectedItem.quantity / originalItem.quantity;
+        final matchedMovements = frozenSaleMovements.where(
+          (m) => m.originInvoiceItemId == selectedItem.id,
+        );
+        for (final origin in matchedMovements) {
+          final qty = double.parse(
+            (origin.quantity.abs() * refundRatio).toStringAsFixed(4),
+          );
+          if (qty <= 0) continue;
+          reversals.add(
+            MovementEntity(
+              id: const Uuid().v4(),
+              insumoId: origin.insumoId,
+              type: 'reversal',
+              quantity: qty,
+              previousStock: 0,
+              newStock: 0,
+              timestamp: reversalTimestamp,
+              reason: 'Credit note ${original.number}: $reason',
+              userId: original.userId,
+              unitCostNio: origin.unitCostNio,
+              sourceDocumentType: 'CREDIT_NOTE_RESTOCK',
+              sourceDocumentId: creditNoteId,
+              originMovementId: origin.id,
+              originInvoiceItemId: selectedItem.id,
+            ),
+          );
+        }
+      }
+      return reversals;
     }
 
     final movements = await reverseInventoryUseCase.execute(

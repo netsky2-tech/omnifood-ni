@@ -650,13 +650,16 @@ export class InventoryPurchaseService {
             -Number(originalMovement.totalCostNio),
           );
           const newStock = round4(previousStock + correctedQuantity);
-          const projectedCppNio =
-            newStock === 0
-              ? 0
-              : round4(
-                  (previousStock * previousCppNio + correctedTotalCostNio) /
-                    newStock,
-                );
+          // P0-3: never produce a negative CPP from negative/zero remaining stock.
+          const projectedCppNio = (() => {
+            if (newStock === 0) return 0;
+            if (newStock < 0) return previousCppNio;
+            const raw = round4(
+              (previousStock * previousCppNio + correctedTotalCostNio) /
+                newStock,
+            );
+            return raw < 0 ? previousCppNio : raw;
+          })();
 
           const correctionDocumentId = randomUUID();
           const correctionDocument = manager.create(PurchaseDocument, {
@@ -711,6 +714,45 @@ export class InventoryPurchaseService {
             InventoryMovement,
             compensatingMovement,
           );
+
+          // P0-2: keep batches.remaining_stock in parity with insumo.stock
+          // when reversing a lot-tracked purchase. Clamp each batch at 0 so
+          // partially-consumed batches never go negative.
+          if (
+            originalDocument.lot_code &&
+            originalDocument.received_date &&
+            originalDocument.expiration_date
+          ) {
+            const matchingBatches = await manager
+              .createQueryBuilder(Batch, 'batch')
+              .setLock('pessimistic_write')
+              .where('batch.tenant_id = :tenantId', { tenantId })
+              .andWhere('batch.insumo_id = :insumoId', {
+                insumoId: originalDocument.insumo_id,
+              })
+              .andWhere('batch.batch_number = :batchNumber', {
+                batchNumber: originalDocument.lot_code.trim(),
+              })
+              .andWhere('batch.received_date = :receivedDate', {
+                receivedDate: originalDocument.received_date,
+              })
+              .andWhere('batch.expiration_date = :expirationDate', {
+                expirationDate: originalDocument.expiration_date,
+              })
+              .orderBy('batch.created_at', 'DESC')
+              .getMany();
+
+            let remainingToDeduct = round4(Number(originalMovement.quantity));
+            for (const batch of matchingBatches) {
+              if (remainingToDeduct <= 0) break;
+              const available = Number(batch.remaining_stock);
+              if (available <= 0) continue;
+              const deduct = Math.min(available, remainingToDeduct);
+              batch.remaining_stock = round4(available - deduct);
+              remainingToDeduct = round4(remainingToDeduct - deduct);
+              await manager.save(Batch, batch);
+            }
+          }
 
           return {
             correctionDocument,

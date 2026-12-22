@@ -97,7 +97,14 @@ class MovementEngineImpl implements MovementEngine {
     final newStock = insumo.stock + quantity;
     final currentTotalCost = insumo.stock * insumo.averageCost;
     final newBatchCost = quantity * cost;
-    final newAverageCost = (currentTotalCost + newBatchCost) / newStock;
+    // P0-3: never divide by zero (NaN/Infinity) or average negative debt stock.
+    final double newAverageCost;
+    if (insumo.stock <= 0 || newStock <= 0) {
+      newAverageCost = cost;
+    } else {
+      final computed = (currentTotalCost + newBatchCost) / newStock;
+      newAverageCost = computed.isFinite && computed >= 0 ? computed : cost;
+    }
 
     await repository.updateInsumoStock(insumoId, newStock);
     await repository.updateInsumoCost(insumoId, newAverageCost);

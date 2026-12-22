@@ -500,7 +500,9 @@ void main() {
           b.insumoId: b.quantityPerSaleUnit,
       };
       expect(tacosInsumos['ins-tortilla'], 3.0);
-      expect(tacosInsumos['ins-pollo'], closeTo(0.225, 0.0001));
+      // P0-1: grossQuantity (0.5) / yieldQuantity (2.0) = 0.25 (technicalShrinkPct
+      // is already embedded in grossQuantity).
+      expect(tacosInsumos['ins-pollo'], closeTo(0.25, 0.0001));
 
       // 6. COMPOUND without published recipe -> pendingRecipe (never blocks checkout)
       expect(
@@ -529,7 +531,7 @@ void main() {
       expect(qtyByInsumo['ins-beef'], closeTo(0.2, 0.0001));
       expect(qtyByInsumo['ins-bacon'], 2.0);
       expect(qtyByInsumo['ins-tortilla'], 6.0);
-      expect(qtyByInsumo['ins-pollo'], closeTo(0.45, 0.0001));
+      expect(qtyByInsumo['ins-pollo'], closeTo(0.5, 0.0001));
 
       // Including pendingRecipe line in boundary suppresses cleanly without throwing
       final withPendingBoundary = boundary.derive([

@@ -2494,6 +2494,57 @@ void main() {
         expect(captured.metadata?['error'], contains('kardex queue down'));
       },
     );
+
+    test(
+      'P0-3: recordPurchase uses purchase cost when stock + qty == 0 (never NaN/Infinity)',
+      () async {
+        final insumo = Insumo(
+          id: 'ins-zero',
+          name: 'Leche',
+          stock: -5.0,
+          averageCost: 100.0,
+          consumptionUom: 'L',
+        );
+        when(mockRepo.getInsumoById('ins-zero'))
+            .thenAnswer((_) async => insumo);
+        when(mockRepo.updateInsumoStock(any, any)).thenAnswer((_) async {});
+        when(mockRepo.updateInsumoCost(any, any)).thenAnswer((_) async {});
+        when(mockRepo.saveMovement(any)).thenAnswer((_) async {});
+
+        await engine.recordPurchase('ins-zero', 5.0, 60.0);
+
+        verify(mockRepo.updateInsumoStock('ins-zero', 0.0)).called(1);
+        final savedCost =
+            verify(mockRepo.updateInsumoCost('ins-zero', captureAny))
+                .captured
+                .single as double;
+        expect(savedCost.isFinite, isTrue);
+        expect(savedCost, 60.0);
+      },
+    );
+
+    test(
+      'P0-3: recordPurchase uses purchase cost when recovering from negative stock (never negative CPP)',
+      () async {
+        final insumo = Insumo(
+          id: 'ins-neg',
+          name: 'Cafe',
+          stock: -10.0,
+          averageCost: 100.0,
+          consumptionUom: 'g',
+        );
+        when(mockRepo.getInsumoById('ins-neg'))
+            .thenAnswer((_) async => insumo);
+        when(mockRepo.updateInsumoStock(any, any)).thenAnswer((_) async {});
+        when(mockRepo.updateInsumoCost(any, any)).thenAnswer((_) async {});
+        when(mockRepo.saveMovement(any)).thenAnswer((_) async {});
+
+        await engine.recordPurchase('ins-neg', 12.0, 60.0);
+
+        verify(mockRepo.updateInsumoStock('ins-neg', 2.0)).called(1);
+        verify(mockRepo.updateInsumoCost('ins-neg', 60.0)).called(1);
+      },
+    );
   });
 }
 

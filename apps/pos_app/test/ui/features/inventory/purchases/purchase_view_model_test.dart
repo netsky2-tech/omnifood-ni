@@ -766,5 +766,51 @@ void main() {
         expect(savedBatch.remainingStock, 10.0);
       },
     );
+
+    test(
+      'P0-3: buildPurchaseReview uses unitCostNio when stock <= 0 or projectedStock <= 0 (never 0/negative/NaN)',
+      () async {
+        const negInsumo = Insumo(
+          id: 'i-neg',
+          name: 'Azúcar Blanca',
+          consumptionUom: 'g',
+          stock: -10,
+          averageCost: 100,
+          isPerishable: false,
+        );
+        final negConversion = UomConversion(
+          id: 'c-neg',
+          insumoId: 'i-neg',
+          unitName: 'g',
+          factor: 1,
+          isDefault: true,
+        );
+        when(mockRepo.getActiveInsumos()).thenAnswer((_) async => [negInsumo]);
+        when(mockRepo.getConversionsByInsumoId('i-neg'))
+            .thenAnswer((_) async => [negConversion]);
+        when(mockRepo.getBatchesByInsumoId('i-neg'))
+            .thenAnswer((_) async => []);
+
+        await viewModel.loadInitialData(insumoId: 'i-neg');
+
+        final zeroReview = viewModel.buildPurchaseReview(
+          insumoId: 'i-neg',
+          uomConversionId: 'c-neg',
+          quantity: 10,
+          unitCost: 60,
+          currency: 'NIO',
+        );
+        expect(zeroReview.projectedCppNio, 60.0);
+
+        final posReview = viewModel.buildPurchaseReview(
+          insumoId: 'i-neg',
+          uomConversionId: 'c-neg',
+          quantity: 12,
+          unitCost: 60,
+          currency: 'NIO',
+        );
+        expect(posReview.projectedCppNio, 60.0);
+      },
+    );
   });
 }

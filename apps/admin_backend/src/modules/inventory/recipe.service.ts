@@ -225,11 +225,11 @@ export class RecipeService {
         );
 
         const details = input.components.map((component) => {
-          // RecipeDetail.quantity is consumption for one sold unit, not one batch.
-          const netUsableQuantity = round4(
-            (component.grossQuantity *
-              (1 - component.technicalShrinkPct / 100)) /
-              yieldQuantity,
+          // P0-1: RecipeDetail.quantity is physical consumption for one sold unit.
+          // technicalShrinkPct is already included inside grossQuantity, so we
+          // deduct grossQuantity / yieldQuantity to match CostCalculatorService.
+          const consumptionQuantity = round4(
+            component.grossQuantity / yieldQuantity,
           );
 
           const identity = identities.get(component.insumoId);
@@ -252,7 +252,7 @@ export class RecipeService {
             ingredient_name: ingredientName,
             gross_quantity: round4(component.grossQuantity),
             technical_shrink_pct: round4(component.technicalShrinkPct),
-            quantity: netUsableQuantity,
+            quantity: consumptionQuantity,
             ingredient_type: component.ingredientType ?? 'INSUMO',
             // A NULL component_uom on a legacy row is filled from the insumo's
             // own consumption unit, so the row is complete even when the
@@ -903,11 +903,7 @@ export class RecipeService {
         insumo_id: component.ingredientId,
         gross_quantity: round4(component.grossQuantity),
         technical_shrink_pct: round4(component.technicalShrinkPct),
-        quantity: round4(
-          (component.grossQuantityInBase *
-            (1 - component.technicalShrinkPct / 100)) /
-            input.yieldQuantity,
-        ),
+        quantity: round4(component.grossQuantityInBase / input.yieldQuantity),
         ingredient_name: component.ingredientName,
         ingredient_type: component.ingredientType,
         component_uom: component.componentUom ?? null,
