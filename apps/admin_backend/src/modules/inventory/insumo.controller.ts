@@ -29,6 +29,7 @@ import { UserRole } from '../identity/entities/user.entity';
 import { DataSource, EntityManager } from 'typeorm';
 import { runInTenantTransaction } from '../../core/database/tenant-transaction';
 import {
+  resolveUom,
   UnconfiguredConversionError,
   validateInsumoConversion,
 } from './uom-catalog';
@@ -73,11 +74,13 @@ export class InsumoController {
     consumptionUom: string,
     conversionFactor: number,
     manager?: EntityManager,
+    allowDensityConversion?: boolean,
   ): Promise<void> {
     const tenantUomCodes = await this.loadTenantUomCodes(tenantId, manager);
     try {
       validateInsumoConversion(purchaseUom, consumptionUom, conversionFactor, {
         tenantUomCodes,
+        allowDensityConversion,
       });
     } catch (error) {
       if (error instanceof UnconfiguredConversionError) {
@@ -132,12 +135,30 @@ export class InsumoController {
       return;
     }
 
+    const nextPurchaseUom = dto.purchaseUom ?? insumo.purchaseUom;
+    const nextConsumptionUom = dto.consumptionUom ?? insumo.consumptionUom;
+    const uomsUnchanged =
+      (dto.purchaseUom === undefined ||
+        dto.purchaseUom === insumo.purchaseUom) &&
+      (dto.consumptionUom === undefined ||
+        dto.consumptionUom === insumo.consumptionUom);
+    const prevPurchase = resolveUom(insumo.purchaseUom);
+    const prevConsumption = resolveUom(insumo.consumptionUom);
+    const existingIsMassVolume =
+      prevPurchase !== null &&
+      prevConsumption !== null &&
+      ((prevPurchase.dimension === 'mass' &&
+        prevConsumption.dimension === 'volume') ||
+        (prevPurchase.dimension === 'volume' &&
+          prevConsumption.dimension === 'mass'));
+
     await this.assertUomConversion(
       tenantId,
-      dto.purchaseUom ?? insumo.purchaseUom,
-      dto.consumptionUom ?? insumo.consumptionUom,
+      nextPurchaseUom,
+      nextConsumptionUom,
       dto.conversionFactor ?? Number(insumo.conversionFactor ?? 1),
       manager,
+      dto.allowDensityConversion ?? (uomsUnchanged && existingIsMassVolume),
     );
   }
 
@@ -199,6 +220,8 @@ export class InsumoController {
       dto.purchaseUom,
       dto.consumptionUom,
       dto.conversionFactor ?? 1,
+      undefined,
+      dto.allowDensityConversion,
     );
 
     const saved = await runInTenantTransaction(

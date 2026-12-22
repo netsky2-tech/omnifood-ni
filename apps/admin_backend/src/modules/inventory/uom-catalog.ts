@@ -348,6 +348,12 @@ function resolveTenantUom(
 export interface UomResolutionOptions {
   /** The tenant's UOM catalog codes (`catalog_values` of type UOM). */
   tenantUomCodes?: readonly string[];
+  /**
+   * When true, allows cross-dimension `mass ↔ volume` conversions with an
+   * explicit declared density factor (e.g. `1 lb miel = 320 ml`). Factor 1 and
+   * non-positive factors remain rejected.
+   */
+  allowDensityConversion?: boolean;
 }
 
 export class UnconfiguredConversionError extends Error {
@@ -424,9 +430,14 @@ export function validateInsumoConversion(
   // at all (mass vs volume needs a per-insumo density — a content
   // declaration, not a universal constant). A tenant-declared unit has no
   // known dimension, so it is always a content declaration.
+  const isMassVolumePair =
+    (purchase.dimension === 'mass' && consumption.dimension === 'volume') ||
+    (purchase.dimension === 'volume' && consumption.dimension === 'mass');
+
   if (
     !sameUnit &&
     !isTenantDeclared &&
+    !(options.allowDensityConversion === true && isMassVolumePair) &&
     purchase.dimension !== 'container' &&
     purchase.dimension !== 'serving' &&
     consumption.dimension !== 'container' &&
@@ -434,12 +445,14 @@ export function validateInsumoConversion(
     purchase.dimension !== consumption.dimension
   ) {
     throw new UnconfiguredConversionError(
-      `No existe conversión universal "${purchaseUom}" → "${consumptionUom}" (dimensiones distintas: ${purchase.dimension} vs ${consumption.dimension}). Declara la densidad/contenido del insumo usando una unidad de la misma dimensión o un envase.`,
+      `No existe conversión universal "${purchaseUom}" → "${consumptionUom}" (dimensiones distintas: ${purchase.dimension} vs ${consumption.dimension}). Declara la densidad/contenido del insumo usando una unidad de la misma dimensión, un envase o activando la conversión por densidad.`,
     );
   }
 
-  // Universal same-dimension pairs must match the platform anchor exactly.
-  // A tenant-declared unit has no anchor, so it is never checked here.
+  // Universal same-dimension pairs must match the platform anchor within the
+  // friendly rounding tolerance (0.5% relative or numeric(12,4) precision,
+  // whichever is larger). Example: `454` for `lb -> g` (0.09%) passes, while
+  // `0.45` for `lb -> kg` (0.79%) and `460` for `lb -> g` (1.4%) still fail.
   if (
     purchase.dimension === consumption.dimension &&
     purchase.dimension !== 'container' &&
@@ -448,7 +461,7 @@ export function validateInsumoConversion(
     !sameUnit
   ) {
     const expected = purchase.factorToAnchor / consumption.factorToAnchor;
-    const tolerance = ANCHOR_FACTOR_TOLERANCE;
+    const tolerance = Math.max(ANCHOR_FACTOR_TOLERANCE, expected * 0.005);
     if (Math.abs(factor - expected) > tolerance) {
       throw new UnconfiguredConversionError(
         `Factor inválido para "${purchaseUom}" → "${consumptionUom}": el catálogo establece ${expected} (recibido ${factor}).`,

@@ -30,6 +30,18 @@ vi.mock("@/features/entitlements/use-entitlements", () => ({
 }));
 
 vi.mock("@/features/inventory/use-inventory-reports", () => ({
+  useRecordManualShrinkage: vi.fn(() => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  })),
+  useCreateManualCountSession: vi.fn(() => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  })),
+  useRecordManualAdjustment: vi.fn(() => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  })),
   useValuation: vi.fn(() => ({
     data: {
       totalValuationNio: 245000.75,

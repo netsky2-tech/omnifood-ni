@@ -96,17 +96,37 @@ describe('uom-catalog (platform)', () => {
       ).not.toThrow();
     });
 
-    it('enforces the platform anchor for universal same-dimension pairs', () => {
+    it('enforces the platform anchor with friendly 0.5% tolerance for universal same-dimension pairs', () => {
       expect(() =>
         validateInsumoConversion('libra', 'gramos', 453.59237),
       ).not.toThrow();
       expect(() => validateInsumoConversion('litro', 'ml', 1000)).not.toThrow();
 
-      // The seeded "454" approximation is no longer silently accepted: the
-      // catalog is authoritative and exact.
-      expect(() => validateInsumoConversion('libra', 'gramos', 454)).toThrow(
+      // Friendly rounding (0.09% delta) is accepted for daily operations.
+      expect(() =>
+        validateInsumoConversion('libra', 'gramos', 454),
+      ).not.toThrow();
+
+      // Materially inaccurate factors (> 0.5% delta) are still rejected.
+      expect(() => validateInsumoConversion('libra', 'gramos', 460)).toThrow(
         /el catálogo establece 453\.59237/,
       );
+    });
+
+    it('allows mass <-> volume conversion only when allowDensityConversion is enabled', () => {
+      expect(() => validateInsumoConversion('libra', 'ml', 320)).toThrow(
+        UnconfiguredConversionError,
+      );
+      expect(() =>
+        validateInsumoConversion('libra', 'ml', 320, {
+          allowDensityConversion: true,
+        }),
+      ).not.toThrow();
+      expect(() =>
+        validateInsumoConversion('libra', 'ml', 1, {
+          allowDensityConversion: true,
+        }),
+      ).toThrow(/Conversión no configurada/);
     });
 
     it('accepts the four-decimal storage rounding of the anchor (numeric(12,4))', () => {

@@ -48,6 +48,8 @@ export interface Product {
   sellPrice: number;
   is_active: boolean;
   image_url?: string | null;
+  purchaseUom?: string | null;
+  conversionFactor?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -65,6 +67,8 @@ export interface CreateProductInput {
   sellPrice?: number;
   is_active?: boolean;
   image_url?: string | null;
+  purchaseUom?: string;
+  conversionFactor?: number;
 }
 
 export interface UpdateProductInput {
@@ -78,6 +82,8 @@ export interface UpdateProductInput {
   sellPrice?: number;
   is_active?: boolean;
   image_url?: string | null;
+  purchaseUom?: string;
+  conversionFactor?: number;
 }
 
 // --- Product dialog form validation (Unit B, form sweep) ---

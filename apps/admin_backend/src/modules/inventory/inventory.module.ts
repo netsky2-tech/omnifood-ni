@@ -76,6 +76,7 @@ import { InventoryDivergenceService } from './services/inventory-divergence.serv
 import { InventoryDivergenceController } from './controllers/inventory-divergence.controller';
 import { ForensicAlert } from './entities/forensic-alert.entity';
 import { ForensicAlertLifecycleEvent } from './entities/forensic-alert-lifecycle-event.entity';
+import { InventoryAdjustmentService } from './services/inventory-adjustment.service';
 import { ForensicAlertLifecycleSyncService } from './services/forensic-alert-lifecycle-sync.service';
 import { ForensicAlertLifecycleSyncController } from './controllers/forensic-alert-lifecycle-sync.controller';
 
@@ -162,6 +163,7 @@ import { ForensicAlertLifecycleSyncController } from './controllers/forensic-ale
     BatchCostingService,
     ProductionService,
     ShrinkageService,
+    InventoryAdjustmentService,
     CostCalculatorService,
     CountSessionService,
     CountSessionPrintableService,
@@ -195,6 +197,7 @@ import { ForensicAlertLifecycleSyncController } from './controllers/forensic-ale
     BatchCostingService,
     ProductionService,
     ShrinkageService,
+    InventoryAdjustmentService,
     CostCalculatorService,
     CountSessionService,
     ForensicAlertService,

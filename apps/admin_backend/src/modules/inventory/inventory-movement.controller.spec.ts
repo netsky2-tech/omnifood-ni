@@ -31,6 +31,7 @@ import { InventoryPurchaseService } from './inventory-purchase.service';
 import { RecipeService } from './recipe.service';
 import { CountSessionService } from './count-session.service';
 import { ProductionService } from './production.service';
+import { InventoryAdjustmentService } from './services/inventory-adjustment.service';
 import { InventoryReportsService } from './services/inventory-reports.service';
 import { EntitlementsService } from '../entitlements/entitlements.service';
 import { UserRole } from '../identity/entities/user.entity';
@@ -98,6 +99,10 @@ describe('InventoryMovementController device transport routes', () => {
         { provide: RecipeService, useValue: {} },
         { provide: CountSessionService, useValue: countSessionService },
         { provide: ProductionService, useValue: productionService },
+        {
+          provide: InventoryAdjustmentService,
+          useValue: { recordManualAdjustment: jest.fn() },
+        },
         { provide: InventoryReportsService, useValue: {} },
         AuthGuard,
         AuthoritativeCurrentUserGuard,

@@ -14,6 +14,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { formatFactor } from "@/lib/utils";
 import { usePlatformUomCatalog } from "@/features/inventory/use-inventory-reports";
 import type { PlatformUomEntry } from "@/features/inventory/types";
+import { ManualAdjustmentDialog } from "@/features/inventory/manual-adjustment-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,6 +50,7 @@ import {
   X,
   Power,
   PowerOff,
+  SlidersHorizontal,
 } from "lucide-react";
 
 function formatCurrency(amount: number): string {
@@ -89,6 +91,7 @@ interface InsumoFormState {
   parLevel: string;
   minStock: string;
   is_perishable: boolean;
+  allowDensityConversion: boolean;
   negativeStockPolicy: "ALLOW_TEMPORARY" | "RESTRICT";
   ivaRatePct: string;
 }
@@ -103,6 +106,7 @@ const DEFAULT_FORM: InsumoFormState = {
   parLevel: "",
   minStock: "",
   is_perishable: false,
+  allowDensityConversion: false,
   negativeStockPolicy: "RESTRICT",
   ivaRatePct: "",
 };
@@ -146,6 +150,7 @@ export function InsumosTab() {
   const allowCloseRef = useRef(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [deactivateTarget, setDeactivateTarget] = useState<Insumo | null>(null);
+  const [adjustmentTarget, setAdjustmentTarget] = useState<Insumo | null>(null);
 
   // UoM comes from the single shared units-of-measure catalog (UOM pool,
   // see admin_backend catalog-type.ts). Seeding populates it on first use.
@@ -305,6 +310,7 @@ export function InsumosTab() {
       parLevel: insumo.parLevel != null ? String(insumo.parLevel) : "",
       minStock: insumo.minStock != null ? String(insumo.minStock) : "",
       is_perishable: insumo.is_perishable ?? false,
+      allowDensityConversion: false,
       negativeStockPolicy: (insumo.negativeStockPolicy === "ALLOW_TEMPORARY"
         ? "ALLOW_TEMPORARY"
         : "RESTRICT"),
@@ -337,6 +343,16 @@ export function InsumosTab() {
   // 453.59237"). Pairs the platform does not relate (container/serving, or
   // a unit the tenant declared) render the hint instead of a dead-end
   // control (§33.2) — their content is business data the operator declares.
+  const isMassVolumePair = useMemo(() => {
+    const purchase = platformEntryFor(form.purchaseUom);
+    const consumption = platformEntryFor(form.consumptionUom);
+    if (!purchase || !consumption) return false;
+    return (
+      (purchase.dimension === "mass" && consumption.dimension === "volume") ||
+      (purchase.dimension === "volume" && consumption.dimension === "mass")
+    );
+  }, [form.purchaseUom, form.consumptionUom, platformEntryFor]);
+
   const factorPresets = useMemo(() => {
     const purchase = platformEntryFor(form.purchaseUom);
     const consumption = platformEntryFor(form.consumptionUom);
@@ -398,6 +414,9 @@ export function InsumosTab() {
       parLevel: form.parLevel.trim() === "" ? undefined : Number(form.parLevel),
       minStock: form.minStock.trim() === "" ? undefined : Number(form.minStock),
       is_perishable: form.is_perishable,
+      ...(isMassVolumePair && form.allowDensityConversion
+        ? { allowDensityConversion: true }
+        : {}),
       negativeStockPolicy: form.negativeStockPolicy,
       ivaRatePct:
         form.ivaRatePct.trim() === "" ? null : Number(form.ivaRatePct),
@@ -637,6 +656,17 @@ export function InsumosTab() {
                           <Button
                             variant="ghost"
                             size="sm"
+                            data-testid={`adjust-insumo-${ins.id}`}
+                            aria-label="Stock inicial o ajuste"
+                            onClick={() => setAdjustmentTarget(ins)}
+                            className="h-8 w-8 p-0 text-muted-foreground hover:text-primary"
+                            title="Stock inicial / Ajuste"
+                          >
+                            <SlidersHorizontal className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             data-testid={`edit-insumo-${ins.id}`}
                             aria-label="Editar insumo"
                             onClick={() => handleOpenEdit(ins)}
@@ -695,7 +725,7 @@ export function InsumosTab() {
         }}
       >
         <DialogContent
-          className="max-w-md"
+          className="max-w-md max-h-[90vh] overflow-y-auto"
           onEscapeKeyDown={(e) => {
             if (isDirty) {
               e.preventDefault();
@@ -940,6 +970,32 @@ export function InsumosTab() {
                 </div>
               </div>
 
+              {isMassVolumePair && (
+                <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50/50 p-3">
+                  <input
+                    type="checkbox"
+                    id="allow_density_conversion"
+                    data-testid="insumo-form-density-toggle"
+                    checked={form.allowDensityConversion}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        allowDensityConversion: e.target.checked,
+                      })
+                    }
+                    className="mt-0.5 rounded border-border text-primary focus:ring-primary h-4 w-4"
+                  />
+                  <Label
+                    htmlFor="allow_density_conversion"
+                    className="text-xs font-normal cursor-pointer leading-relaxed"
+                  >
+                    <strong>Declarar densidad (masa ↔ volumen)</strong> — Habilita
+                    conversión entre {form.purchaseUom} y {form.consumptionUom} con
+                    el factor que indicaste (ej. 1 lb de miel = 320 ml).
+                  </Label>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label htmlFor="par_level" className="text-xs">
@@ -1150,6 +1206,14 @@ export function InsumosTab() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ManualAdjustmentDialog
+        insumo={adjustmentTarget}
+        open={adjustmentTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setAdjustmentTarget(null);
+        }}
+      />
     </div>
   );
 }

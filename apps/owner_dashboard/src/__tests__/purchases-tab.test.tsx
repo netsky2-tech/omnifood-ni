@@ -42,6 +42,18 @@ vi.mock("@/features/inventory/use-inventory-reports", () => ({
   useCreateManualPurchase: vi.fn(),
   useCreateManualPurchaseBatch: vi.fn(),
   useCorrectPurchase: vi.fn(),
+  useRecordManualAdjustment: vi.fn(() => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  })),
+  useRecordManualShrinkage: vi.fn(() => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  })),
+  useCreateManualCountSession: vi.fn(() => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  })),
   // The insumo form derives its conversion-factor presets from the PLATFORM
   // UoM catalog (protocol data with the physical anchor factors).
   usePlatformUomCatalog: vi.fn(() => ({ data: [], isLoading: false })),
@@ -61,6 +73,7 @@ vi.mock("@/features/inventory/inventory-api", () => ({
 
 vi.mock("@/hooks/use-toast", () => ({
   toast: vi.fn(),
+  useToast: () => ({ toast: vi.fn() }),
 }));
 
 vi.mock("@/lib/api", () => ({

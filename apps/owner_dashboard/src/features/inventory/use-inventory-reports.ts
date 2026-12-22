@@ -13,6 +13,9 @@ import {
   createManualPurchase,
   createManualPurchaseBatch,
   correctPurchase,
+  recordManualShrinkage,
+  createManualCountSession,
+  recordManualAdjustment,
   fetchCountSessions,
   fetchShrinkageSummary,
   fetchLotExpirations,
@@ -27,6 +30,9 @@ import type {
   ManualPurchaseBatchInput,
   PurchaseCorrectionInput,
   CountSessionFilters,
+  ManualShrinkageInput,
+  CreateManualCountSessionInput,
+  ManualInventoryAdjustmentInput,
 } from "./types";
 
 export function useValuation() {
@@ -203,6 +209,47 @@ export function useCorrectPurchase() {
       queryClient.invalidateQueries({
         queryKey: ["inventory", tenantId, "cogs"],
       });
+    },
+  });
+}
+
+export function useRecordManualShrinkage() {
+  const queryClient = useQueryClient();
+  const tenantId = useTenantId();
+
+  return useMutation({
+    mutationFn: (input: ManualShrinkageInput) => recordManualShrinkage(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["inventory", tenantId] });
+      queryClient.invalidateQueries({ queryKey: ["recipes", tenantId, "insumos"] });
+    },
+  });
+}
+
+export function useCreateManualCountSession() {
+  const queryClient = useQueryClient();
+  const tenantId = useTenantId();
+
+  return useMutation({
+    mutationFn: (input: CreateManualCountSessionInput) =>
+      createManualCountSession(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["inventory", tenantId] });
+      queryClient.invalidateQueries({ queryKey: ["recipes", tenantId, "insumos"] });
+    },
+  });
+}
+
+export function useRecordManualAdjustment() {
+  const queryClient = useQueryClient();
+  const tenantId = useTenantId();
+
+  return useMutation({
+    mutationFn: (input: ManualInventoryAdjustmentInput) =>
+      recordManualAdjustment(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["inventory", tenantId] });
+      queryClient.invalidateQueries({ queryKey: ["recipes", tenantId, "insumos"] });
     },
   });
 }

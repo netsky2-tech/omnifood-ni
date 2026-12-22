@@ -10,6 +10,14 @@ const toastMock = vi.fn();
 
 vi.mock("@/features/inventory/use-inventory-reports", () => ({
   useCountSessions: vi.fn(),
+  useCreateManualCountSession: vi.fn(() => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  })),
+}));
+
+vi.mock("@/features/recipes/use-recipes", () => ({
+  useInsumos: vi.fn(() => ({ data: [], isLoading: false })),
 }));
 
 vi.mock("@/features/inventory/inventory-api", () => ({

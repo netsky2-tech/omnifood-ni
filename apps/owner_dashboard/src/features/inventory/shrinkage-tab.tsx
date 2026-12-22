@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Plus } from "lucide-react";
 import { FreshnessBadge } from "@/components/freshness-badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -8,6 +9,7 @@ import { localize, mermaReasonLabels } from "@/lib/labels";
 import { toFiniteNumber } from "@/lib/numeric";
 import type { ShrinkageReasonCode } from "./types";
 import { useShrinkageSummary } from "./use-inventory-reports";
+import { RecordShrinkageDialog } from "./record-shrinkage-dialog";
 
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat("es-NI", {
@@ -48,6 +50,7 @@ export function ShrinkageTab({
   const [selectedReason, setSelectedReason] = useState<ShrinkageReasonCode | null>(
     null,
   );
+  const [createOpen, setCreateOpen] = useState(false);
 
   const filteredInsumos = useMemo(() => {
     if (!data?.byInsumo) return [];
@@ -85,7 +88,21 @@ export function ShrinkageTab({
 
   if (!data || data.totalMovementsCount === 0) {
     return (
-      <EmptyState message="No se registraron mermas en el período seleccionado" />
+      <div className="space-y-4">
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setCreateOpen(true)}
+            data-testid="open-record-shrinkage-btn"
+          >
+            <Plus className="h-4 w-4 mr-1.5" aria-hidden="true" />
+            Registrar merma
+          </Button>
+        </div>
+        <EmptyState message="No se registraron mermas en el período seleccionado" />
+        <RecordShrinkageDialog open={createOpen} onOpenChange={setCreateOpen} />
+      </div>
     );
   }
 
@@ -99,6 +116,17 @@ export function ShrinkageTab({
 
   return (
     <div className="space-y-6">
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => setCreateOpen(true)}
+          data-testid="open-record-shrinkage-btn"
+        >
+          <Plus className="h-4 w-4 mr-1.5" aria-hidden="true" />
+          Registrar merma
+        </Button>
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
           label="Costo Total de Mermas"
@@ -271,6 +299,7 @@ export function ShrinkageTab({
       </div>
 
       <FreshnessBadge generatedAt={data.generatedAt} />
+      <RecordShrinkageDialog open={createOpen} onOpenChange={setCreateOpen} />
     </div>
   );
 }

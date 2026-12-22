@@ -38,6 +38,10 @@ import {
 } from './dto/supplier.dto';
 import { SyncRecipeVersionDocumentDto } from './dto/sync-recipe-version-document.dto';
 import { GetTenantId } from '../../core/decorators/tenant.decorator';
+import {
+  CurrentUser,
+  type CurrentUserPayload,
+} from '../../core/decorators/current-user.decorator';
 import { TenantInterceptor } from '../../core/database/rls.interceptor';
 import { SyncTransportGuard } from '../identity/guards/sync-transport.guard';
 import type { RequestWithDevicePrincipal } from '../identity/guards/sync-transport.guard';
@@ -59,6 +63,9 @@ import {
   serializePurchaseDocuments,
 } from './purchase-document-response';
 import { CreateShrinkageDto } from './dto/create-shrinkage.dto';
+import { CreateManualCountSessionDto } from './dto/create-manual-count-session.dto';
+import { CreateManualInventoryAdjustmentDto } from './dto/create-manual-inventory-adjustment.dto';
+import { InventoryAdjustmentService } from './services/inventory-adjustment.service';
 import { CountSessionService } from './count-session.service';
 import { CountSessionDocumentDto } from './dto/count-session-document.dto';
 import { ProductionOrderDocumentDto } from './dto/production-order-document.dto';
@@ -136,6 +143,7 @@ export class InventoryMovementController {
     private readonly recipeService: RecipeService,
     private readonly countSessionService: CountSessionService,
     private readonly productionService: ProductionService,
+    private readonly inventoryAdjustmentService: InventoryAdjustmentService,
   ) {}
 
   /**
@@ -568,6 +576,70 @@ export class InventoryMovementController {
       ...result,
       correctionDocument: serializePurchaseDocument(result.correctionDocument),
     };
+  }
+
+  @Post('shrinkage/manual')
+  @UseGuards(AuthGuard, RolesGuard, CapabilitiesGuard)
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @RequireCapability('inventory.retail')
+  async recordManualShrinkage(
+    @Body() dto: CreateShrinkageDto,
+    @GetTenantId() tenantId: string | undefined,
+  ) {
+    const boundTenantId = this.requireTenant(tenantId);
+    if (dto.targetType === 'PRODUCT') {
+      return this.shrinkageService.recordProductShrinkage(boundTenantId, {
+        productId: dto.productId ?? '',
+        quantity: dto.quantity,
+        reason: dto.reason,
+        observation: dto.observation,
+        recipeVersionId: dto.recipeVersionId,
+      });
+    }
+
+    return this.shrinkageService.recordShrinkage(
+      boundTenantId,
+      dto.insumoId,
+      dto.quantity,
+      dto.reason,
+      dto.observation,
+    );
+  }
+
+  @Post('count-sessions/manual')
+  @UseGuards(AuthGuard, RolesGuard, CapabilitiesGuard)
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @RequireCapability('inventory.retail')
+  async createManualCountSession(
+    @Body() dto: CreateManualCountSessionDto,
+    @GetTenantId() tenantId: string | undefined,
+    @CurrentUser() user?: CurrentUserPayload,
+  ) {
+    const boundTenantId = this.requireTenant(tenantId);
+    const actorLabel = user?.email?.trim() || user?.sub?.trim() || 'WEB_ADMIN';
+    return this.countSessionService.createManualCountSession({
+      tenantId: boundTenantId,
+      actorLabel,
+      dto,
+    });
+  }
+
+  @Post('adjustments/manual')
+  @UseGuards(AuthGuard, RolesGuard, CapabilitiesGuard)
+  @Roles(UserRole.OWNER, UserRole.MANAGER)
+  @RequireCapability('inventory.retail')
+  async recordManualAdjustment(
+    @Body() dto: CreateManualInventoryAdjustmentDto,
+    @GetTenantId() tenantId: string | undefined,
+    @CurrentUser() user?: CurrentUserPayload,
+  ) {
+    const boundTenantId = this.requireTenant(tenantId);
+    const actorLabel = user?.email?.trim() || user?.sub?.trim() || 'WEB_ADMIN';
+    return this.inventoryAdjustmentService.recordManualAdjustment(
+      boundTenantId,
+      dto,
+      actorLabel,
+    );
   }
 
   @Post('shrinkage')
