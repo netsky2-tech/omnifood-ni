@@ -2128,8 +2128,27 @@ class _ProductOptionsDialogState extends State<ProductOptionsDialog> {
                     children: group.options
                         .map(
                           (option) => CheckboxListTile(
-                            title: Text(
-                              '${option.name} (+C\$ ${_formatDelta(option.priceDelta)})',
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                            ),
+                            controlAffinity: ListTileControlAffinity.trailing,
+                            title: Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Expanded(child: Text(option.name)),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '+C\$ ${_formatDelta(option.priceDelta)}',
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
                             subtitle: _effectSubtitle(option),
                             value: _checkedOptions[option.id] ?? false,
@@ -3731,7 +3750,7 @@ class _PromotionCodeEntryState extends State<_PromotionCodeEntry> {
                 textCapitalization: TextCapitalization.characters,
                 decoration: const InputDecoration(
                   isDense: true,
-                  labelText: 'Código de promoción',
+                  labelText: 'Código promo',
                   hintText: 'Ej: VERANO25',
                 ),
                 onSubmitted: (_) => _apply(),
@@ -3868,7 +3887,7 @@ class _VoucherCodeEntryState extends State<_VoucherCodeEntry> {
                   textCapitalization: TextCapitalization.characters,
                   decoration: const InputDecoration(
                     isDense: true,
-                    labelText: 'Vale / cupón de evento',
+                    labelText: 'Vale / cupón',
                     hintText: 'Ej: ABCD-EFGH-JK',
                   ),
                   onSubmitted: (_) => _apply(),
