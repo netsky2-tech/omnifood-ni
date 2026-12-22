@@ -17,7 +17,7 @@ class HardwareSettingsView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ajustes de Hardware e Impresora'),
+        title: const Text('Hardware e Impresora'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -68,7 +68,7 @@ class HardwareSettingsView extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Controlador de Impresión (Driver)',
+                          'Tipo de Impresora',
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
@@ -150,7 +150,7 @@ class HardwareSettingsView extends StatelessWidget {
                                         MaterialTapTargetSize.shrinkWrap,
                                   ),
                                   child: const Text(
-                                    'Usar "Sin impresora (BYOD)"',
+                                    'Usar "Sin impresora"',
                                     style:
                                         TextStyle(fontWeight: FontWeight.w700),
                                   ),
@@ -170,7 +170,7 @@ class HardwareSettingsView extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Sin impresora (BYOD): operación solo digital sin impresora física (activa con advertencia).',
+                          'Sin impresora: operación solo digital sin impresora física (activa con advertencia).',
                           key: const Key('none_driver_hint'),
                           style: Theme.of(context)
                               .textTheme
@@ -471,8 +471,8 @@ class HardwareSettingsView extends StatelessWidget {
             const Text(
               'Este terminal nunca configuró su perfil de impresión. '
               'Mientras no lo confirme, el terminal no imprimirá '
-              'correctamente. Seleccione el controlador y el ancho de papel '
-              'y confirme para habilitar la impresión.',
+              'correctamente. Seleccione el tipo de impresora y el ancho de papel '
+              'y confirme para continuar.',
               style: TextStyle(fontSize: 12),
             ),
             const SizedBox(height: 12),
@@ -531,9 +531,10 @@ class HardwareSettingsView extends StatelessWidget {
       case PrinterStatus.offline:
       case PrinterStatus.error:
         statusColor = Colors.blueGrey;
-        statusTitle = 'Impresora No Detectada (Modo Simulado Activo)';
+        statusTitle = 'Impresora No Detectada';
         statusDescription =
-            'El terminal operará en modo simulado para no interrumpir ventas.';
+            'No se detectó una impresora activa en este dispositivo. Las ventas '
+            'continúan sin interrupciones, pero no se imprimirán tickets.';
         statusIcon = Icons.info;
         break;
     }
@@ -547,14 +548,14 @@ class HardwareSettingsView extends StatelessWidget {
       statusColor = Colors.blueGrey;
       statusTitle = 'Modo Simulador — Impresión simulada (solo pruebas / demo)';
       statusDescription =
-          'Este terminal no tiene una impresora física configurada: los '
-          'comprobantes no se imprimen y no es válida para activación en '
-          'producción. Elegí Sunmi V2s o Q80 / iPos cuando la impresora '
-          'esté conectada.';
+          'Este terminal está en modo simulador: los comprobantes no se '
+          'imprimen en papel y este modo no es válido para activación en '
+          'producción. Seleccioná una impresora integrada compatible o '
+          '"Sin impresora" según tu equipo.';
       statusIcon = Icons.info;
     } else if (viewModel.config.driverType == PrinterDriverType.none) {
       statusColor = Colors.blueGrey;
-      statusTitle = 'Modo sin impresora (BYOD)';
+      statusTitle = 'Modo sin impresora';
       statusDescription =
           'Operación solo digital sin impresora física. Las ventas y '
           'comprobantes se registran con normalidad en el terminal.';
@@ -951,7 +952,7 @@ class HardwareSettingsView extends StatelessWidget {
     const options = <({PrinterDriverType value, String label, IconData icon})>[
       (
         value: PrinterDriverType.sunmiV2s,
-        label: 'Sunmi V2s',
+        label: 'Portátil',
         icon: Icons.phone_android,
       ),
       (
@@ -961,7 +962,7 @@ class HardwareSettingsView extends StatelessWidget {
       ),
       (
         value: PrinterDriverType.iPosQ80,
-        label: 'Q80 / iPos',
+        label: 'Mostrador',
         icon: Icons.point_of_sale,
       ),
       (

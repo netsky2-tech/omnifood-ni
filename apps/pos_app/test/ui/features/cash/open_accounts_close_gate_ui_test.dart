@@ -31,7 +31,8 @@ Widget wrapCashShiftView(CashShiftViewModel vm) {
     () => configService.getSupervisionPolicy(),
   ).thenAnswer(
     (_) async =>
-        SupervisionPolicy.forOperationMode(TenantOperationMode.foodparkQsr),
+        SupervisionPolicy.forOperationMode(TenantOperationMode.foodparkQsr)
+            .copyWith(supervisorRequiredForPartialXReport: false),
   );
   return MultiProvider(
     providers: [

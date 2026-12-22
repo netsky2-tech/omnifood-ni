@@ -51,9 +51,9 @@ class SunmiPrinterAdapter implements PrinterPort {
       // Running on a device or platform without Sunmi hardware service (Desktop, Emulator, Test)
       _isHardwareDetected = false;
       debugPrint(
-        '[SunmiPrinterAdapter] Sunmi service not found on this platform. Fallback active.',
+        '[SunmiPrinterAdapter] Sunmi service not found on this platform. Reporting offline.',
       );
-      return PrinterStatus.ready;
+      return PrinterStatus.offline;
     } on PlatformException catch (e) {
       debugPrint(
         '[SunmiPrinterAdapter] PlatformException checking status: ${e.message}',
@@ -297,8 +297,11 @@ class SunmiPrinterAdapter implements PrinterPort {
       await _channel.invokeMethod('openDrawer');
       return PrinterResult.success();
     } on MissingPluginException {
-      debugPrint('[SunmiPrinterAdapter] openDrawer fallback simulation.');
-      return PrinterResult.success();
+      debugPrint('[SunmiPrinterAdapter] openDrawer service unavailable.');
+      return PrinterResult.failure(
+        PrinterStatus.offline,
+        'No hay una impresora conectada para abrir la gaveta.',
+      );
     } on PlatformException catch (e) {
       debugPrint(
         '[SunmiPrinterAdapter] Error opening cash drawer: ${e.message}',
@@ -359,13 +362,13 @@ class SunmiPrinterAdapter implements PrinterPort {
       );
       return PrinterResult.failure(
         PrinterStatus.error,
-        'Servicio de impresión Sunmi no disponible.',
+        'No se detectó una impresora compatible en este dispositivo.',
       );
     } on PlatformException catch (e) {
       debugPrint('[SunmiPrinterAdapter] Platform print error: ${e.message}');
       return PrinterResult.failure(
         PrinterStatus.error,
-        e.message ?? 'Error en servicio de impresión Sunmi',
+        e.message ?? 'No se pudo completar la impresión.',
       );
     } catch (e) {
       debugPrint('[SunmiPrinterAdapter] General print error: $e');

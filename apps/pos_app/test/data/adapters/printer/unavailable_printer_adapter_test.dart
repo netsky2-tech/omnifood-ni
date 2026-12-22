@@ -11,8 +11,8 @@ import 'package:pos_app/domain/ports/printer_port.dart';
 /// The exact operator-facing reason the network driver is unavailable. It
 /// must name the real drivers the operator can actually pick instead.
 const String expectedUnavailableMessage =
-    'El controlador de impresora de red (ESC/POS) no está disponible en esta '
-    'versión. Elegí Sunmi V2s o Q80 / iPos.';
+    'La impresión por red no está disponible en esta versión. '
+    'Seleccioná una impresora compatible o el modo sin impresora.';
 
 Invoice _sampleInvoice() => Invoice(
       id: 'inv-1',

@@ -809,7 +809,7 @@ class _BulkSanitizeOrphanShiftsDialogState
                 controller: _reasonController,
                 maxLines: 2,
                 decoration: const InputDecoration(
-                  hintText: 'Ej: Limpieza de turnos abandonados en terminal Q80',
+                  hintText: 'Ej: Limpieza de turnos abandonados en caja',
                   border: OutlineInputBorder(),
                   contentPadding:
                       EdgeInsets.symmetric(horizontal: 12, vertical: 10),

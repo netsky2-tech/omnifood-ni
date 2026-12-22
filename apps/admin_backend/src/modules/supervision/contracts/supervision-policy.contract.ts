@@ -155,8 +155,8 @@ export function defaultSupervisionPolicy(
     selfAuthorizationAllowedManualDiscount: isFoodParkQsr,
     supervisorRequiredForModifierQuantity: false,
     blindCountEnabled: true,
-    supervisorRequiredForPartialXReport: !isFoodParkQsr,
-    supervisorRequiredForVoid: !isFoodParkQsr,
+    supervisorRequiredForPartialXReport: true,
+    supervisorRequiredForVoid: true,
   };
 }
 

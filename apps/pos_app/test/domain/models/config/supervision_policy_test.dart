@@ -4,21 +4,21 @@ import 'package:pos_app/domain/models/config/tenant_operation_mode.dart';
 
 void main() {
   group('SupervisionPolicy - Presets por Tipo de Negocio', () {
-    test('foodparkQsr tiene Corte X libre y cierre ágil, con arqueo ciego protegido por defecto', () {
+    test('foodparkQsr protege saldos esperados, Corte X y anulaciones con supervisor por defecto', () {
       final policy = SupervisionPolicy.forOperationMode(TenantOperationMode.foodparkQsr);
 
       expect(policy.blindCountEnabled, isTrue,
           reason: 'Foodpark/QSR protege saldos esperados por defecto');
-      expect(policy.supervisorRequiredForPartialXReport, isFalse,
-          reason: 'Foodpark/QSR tiene Corte X libre sin trabas de PIN');
-      expect(policy.supervisorRequiredForVoid, isFalse,
-          reason: 'Foodpark/QSR permite anular facturas sin PIN de supervisor');
+      expect(policy.supervisorRequiredForPartialXReport, isTrue,
+          reason: 'Foodpark/QSR exige PIN de supervisor para Corte X por defecto');
+      expect(policy.supervisorRequiredForVoid, isTrue,
+          reason: 'Foodpark/QSR exige PIN de supervisor para anular facturas por defecto');
       expect(policy.selfAuthorizationAllowedCloseBox, isTrue);
       expect(policy.selfAuthorizationAllowedCashDrawer, isTrue);
       expect(policy.selfAuthorizationAllowedManualDiscount, isTrue);
 
-      // En QSR la anulación no exige supervisor a nadie
-      expect(policy.requiresSupervisorForVoid('CASHIER'), isFalse);
+      // Por defecto el cajero requiere supervisor para anular; el manager no
+      expect(policy.requiresSupervisorForVoid('CASHIER'), isTrue);
       expect(policy.requiresSupervisorForVoid('MANAGER'), isFalse);
 
       // Por defecto el cajero NO ve los saldos esperados en gaveta

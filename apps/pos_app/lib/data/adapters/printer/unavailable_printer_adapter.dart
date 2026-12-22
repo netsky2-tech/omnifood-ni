@@ -10,8 +10,8 @@ import '../../../domain/services/sales/post_paid_feedback_service.dart';
 /// Operator-facing reason for every failure of this adapter. It must be
 /// actionable: it names the real drivers the operator can pick instead.
 const String kNetworkPrinterUnavailableMessage =
-    'El controlador de impresora de red (ESC/POS) no está disponible en esta '
-    'versión. Elegí Sunmi V2s o Q80 / iPos.';
+    'La impresión por red no está disponible en esta versión. '
+    'Seleccioná una impresora compatible o el modo sin impresora.';
 
 /// Honest placeholder port for [PrinterDriverType.escPosNetwork] (#70 T1).
 ///

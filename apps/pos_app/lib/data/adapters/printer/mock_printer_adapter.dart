@@ -336,7 +336,7 @@ class MockPrinterAdapter implements PrinterPort {
         currentStatus == PrinterStatus.ready
             ? PrinterStatus.error
             : currentStatus,
-        failureMessage ?? 'Error enviando comandos ESC/POS',
+        failureMessage ?? 'No se pudo completar la impresión.',
       );
     }
     lastPrintedBytes = bytes;

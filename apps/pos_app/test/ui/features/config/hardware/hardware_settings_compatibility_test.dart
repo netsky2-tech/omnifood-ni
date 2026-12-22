@@ -58,7 +58,7 @@ void main() {
     await tester.pumpWidget(buildHarness(vm));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Q80 / iPos'));
+    await tester.tap(find.text('Mostrador'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
@@ -68,7 +68,7 @@ void main() {
       find.byKey(const Key('driver_hardware_incompatible_banner')),
       findsOneWidget,
     );
-    expect(find.textContaining('MIRAY/iPOS'), findsOneWidget);
+    expect(find.textContaining('impresora integrada'), findsWidgets);
     expect(
       find.byKey(const Key('switch_to_none_driver_button')),
       findsOneWidget,
@@ -99,7 +99,7 @@ void main() {
     await tester.pumpWidget(buildHarness(vm));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Q80 / iPos'));
+    await tester.tap(find.text('Mostrador'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
@@ -119,7 +119,7 @@ void main() {
     await tester.pumpWidget(buildHarness(vm));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Sunmi V2s'));
+    await tester.tap(find.text('Portátil'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
@@ -129,7 +129,7 @@ void main() {
       find.byKey(const Key('driver_hardware_incompatible_banner')),
       findsOneWidget,
     );
-    expect(find.textContaining('Sunmi OS'), findsOneWidget);
+    expect(find.textContaining('impresora integrada'), findsWidgets);
   });
 
   test(
@@ -144,6 +144,6 @@ void main() {
 
     expect(vm.isSelectedDriverHardwareCompatible, isFalse);
     expect(vm.selectedDriverCompatibilityWarning, isNotNull);
-    expect(vm.selectedDriverCompatibilityWarning, contains('MIRAY/iPOS'));
+    expect(vm.selectedDriverCompatibilityWarning, contains('impresora integrada'));
   });
 }

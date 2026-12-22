@@ -128,10 +128,10 @@ void main() {
       await tester.pumpWidget(buildTestWidget());
       await tester.pumpAndSettle();
 
-      expect(find.text('Ajustes de Hardware e Impresora'), findsOneWidget);
+      expect(find.text('Hardware e Impresora'), findsOneWidget);
       expect(find.text('Impresora Conectada y Lista'), findsOneWidget);
-      expect(find.text('Controlador de Impresión (Driver)'), findsOneWidget);
-      expect(find.text('Sunmi V2s'), findsOneWidget);
+      expect(find.text('Tipo de Impresora'), findsOneWidget);
+      expect(find.text('Portátil'), findsOneWidget);
       expect(find.text('Simulador'), findsOneWidget);
       expect(find.text('Reglas de Impresión Automática'), findsOneWidget);
       expect(find.byKey(const Key('test_print_button')), findsOneWidget);
@@ -649,9 +649,9 @@ void main() {
       // as a working printer.
       expect(find.textContaining('no está disponible'), findsWidgets);
       // The real drivers are still selectable.
-      expect(find.text('Sunmi V2s'), findsOneWidget);
+      expect(find.text('Portátil'), findsOneWidget);
       expect(find.text('Simulador'), findsOneWidget);
-      expect(find.text('Q80 / iPos'), findsOneWidget);
+      expect(find.text('Mostrador'), findsOneWidget);
 
       // The operator can pick a real driver; the selection persists.
       await tester.tap(find.text('Simulador'));
@@ -675,9 +675,9 @@ void main() {
 
         expect(tester.takeException(), isNull);
 
-        final sunmiFinder = find.text('Sunmi V2s');
+        final sunmiFinder = find.text('Portátil');
         final mockFinder = find.text('Simulador');
-        final iposFinder = find.text('Q80 / iPos');
+        final iposFinder = find.text('Mostrador');
         final noneFinder = find.text('Sin impresora');
 
         expect(sunmiFinder, findsOneWidget);

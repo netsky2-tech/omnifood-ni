@@ -60,10 +60,10 @@ void main() {
       expect(status, PrinterStatus.overheating);
     });
 
-    test('checkStatus falls back gracefully when MissingPluginException occurs', () async {
+    test('checkStatus reports offline when MissingPluginException occurs', () async {
       mockChannelResponse = MissingPluginException();
       final status = await adapter.checkStatus();
-      expect(status, PrinterStatus.ready);
+      expect(status, PrinterStatus.offline);
       expect(adapter.isHardwareDetected, isFalse);
     });
   });
@@ -164,7 +164,7 @@ void main() {
 
         expect(result.isSuccess, isFalse);
         expect(result.status, PrinterStatus.error);
-        expect(result.message, contains('no disponible'));
+        expect(result.message, contains('No se detectó una impresora'));
       });
 
       test('returns failure when the native transport rejects unavailable hardware', () async {
@@ -235,6 +235,15 @@ void main() {
 
       expect(result.isSuccess, isTrue);
       expect(channelLog.any((c) => c.method == 'openDrawer'), isTrue);
+    });
+
+    test('openCashDrawer returns failure when MissingPluginException occurs', () async {
+      mockChannelResponse = MissingPluginException();
+      final result = await adapter.openCashDrawer();
+
+      expect(result.isSuccess, isFalse);
+      expect(result.status, PrinterStatus.offline);
+      expect(result.message, contains('gaveta'));
     });
 
     test('printProductionBatchLabel sends raw bytes to channel', () async {

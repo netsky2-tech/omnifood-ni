@@ -167,8 +167,8 @@ void main() {
 
       expect(initialPolicy.blindCountEnabled, isTrue,
           reason: 'En Foodpark/QSR los saldos esperados están protegidos por defecto');
-      expect(initialPolicy.supervisorRequiredForPartialXReport, isFalse,
-          reason: 'En Foodpark/QSR la lectura Corte X es libre sin PIN para no trabar la fila');
+      expect(initialPolicy.supervisorRequiredForPartialXReport, isTrue,
+          reason: 'En Foodpark/QSR el Corte X exige PIN de supervisor por defecto');
       expect(initialPolicy.selfAuthorizationAllowedCloseBox, isTrue,
           reason: 'En Foodpark/QSR el cierre de caja no se bloquea');
 

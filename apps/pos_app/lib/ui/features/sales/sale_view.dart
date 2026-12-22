@@ -1018,10 +1018,19 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
         // field. Dismiss them on any tap outside the field.
         onTapOutside: (_) => _focusNode.unfocus(),
         onChanged: (val) => context.read<SaleViewModel>().setSearchQuery(val),
-        onSubmitted: (val) {
-          context.read<SaleViewModel>().searchAndAddToCart(val);
-          context.read<SaleViewModel>().setSearchQuery('');
+        onSubmitted: (val) async {
+          final vm = context.read<SaleViewModel>();
+          await vm.searchAndAddToCart(val);
+          vm.setSearchQuery('');
           _controller.clear();
+          if (!context.mounted) return;
+          final pending = vm.consumePendingOptionsProduct();
+          if (pending != null) {
+            showDialog<void>(
+              context: context,
+              builder: (context) => ProductOptionsDialog(product: pending),
+            );
+          }
         },
         decoration: InputDecoration(
           hintText: isHandheld
