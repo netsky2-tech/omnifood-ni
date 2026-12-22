@@ -247,11 +247,11 @@ class _BohDestinationCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
-        leading: Icon(enabled ? Icons.arrow_outward : Icons.lock_outline),
         title: Text(title),
         subtitle: Text(
           enabled ? description : 'Sin permiso para este módulo.',
         ),
+        trailing: Icon(enabled ? Icons.chevron_right : Icons.lock_outline),
         enabled: enabled,
         onTap: enabled ? () => Navigator.pushNamed(context, routeName) : null,
       ),

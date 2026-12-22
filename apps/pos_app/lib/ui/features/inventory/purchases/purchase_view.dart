@@ -73,13 +73,16 @@ class _PurchaseViewState extends State<PurchaseView> {
                 )
               : null;
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+          return Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                   _sectionCard(
                     title: 'Documento de recepción',
                     child: Column(
@@ -235,7 +238,7 @@ class _PurchaseViewState extends State<PurchaseView> {
                         TextFormField(
                           controller: _fiscalAuthorizationCodeController,
                           decoration: const InputDecoration(
-                            labelText: 'Fiscal authorization code',
+                            labelText: 'Código fiscal (opcional)',
                           ),
                           onChanged: (_) => setState(() {}),
                         ),
@@ -361,7 +364,7 @@ class _PurchaseViewState extends State<PurchaseView> {
                               .trim()
                               .isNotEmpty)
                             _reviewRow(
-                              'Fiscal authorization code',
+                              'Código de autorización fiscal',
                               _fiscalAuthorizationCodeController.text.trim(),
                             ),
                           _reviewRow(
@@ -497,18 +500,8 @@ class _PurchaseViewState extends State<PurchaseView> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: vm.isLoading
-                          ? null
-                          : () => _confirmAndSave(context, vm),
-                      child: const Text('REGISTRAR COMPRA'),
-                    ),
-                  ),
                   if (vm.errorMessage != null) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     Text(
                       vm.errorMessage!,
                       style: const TextStyle(color: Colors.red),
@@ -517,6 +510,32 @@ class _PurchaseViewState extends State<PurchaseView> {
                 ],
               ),
             ),
+          ),
+              ),
+              Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  border: Border(
+                    top: BorderSide(color: Theme.of(context).dividerColor),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: vm.isLoading
+                            ? null
+                            : () => _confirmAndSave(context, vm),
+                        child: const Text('REGISTRAR COMPRA'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -606,10 +625,13 @@ class _PurchaseViewState extends State<PurchaseView> {
 
     if (!confirmed) return;
 
+    final savedInvoice = _invoiceNumberController.text.trim();
+    final savedCpp = review.projectedCppNio.toStringAsFixed(4);
+
     await vm.recordPurchase(
       insumoId: _selectedInsumoId!,
       supplierId: _selectedSupplierId!,
-      invoiceNumber: _invoiceNumberController.text.trim(),
+      invoiceNumber: savedInvoice,
       fiscalAuthorizationCode: _fiscalAuthorizationCodeController.text.trim(),
       uomConversionId: _selectedUomId!,
       quantity: double.parse(_qtyController.text),
@@ -621,6 +643,27 @@ class _PurchaseViewState extends State<PurchaseView> {
       receivedDate: _receivedDate,
       expirationDate: _expirationDate,
     );
+
+    if (!mounted) return;
+    _invoiceNumberController.clear();
+    _fiscalAuthorizationCodeController.clear();
+    _qtyController.clear();
+    _costController.clear();
+    _lotCodeController.clear();
+    setState(() {
+      _receivedDate = null;
+      _expirationDate = null;
+    });
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            'Compra $savedInvoice registrada (CPP $savedCpp).',
+          ),
+        ),
+      );
+    }
   }
 
   PurchaseReviewData? _buildValidatedReview(PurchaseViewModel vm) {
