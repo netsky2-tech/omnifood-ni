@@ -19,6 +19,7 @@ import 'package:pos_app/domain/models/config/tenant_operation_mode.dart'
     as _i14;
 import 'package:pos_app/domain/models/customer/customer.dart' as _i6;
 import 'package:pos_app/domain/models/inventory/product.dart' as _i17;
+import 'package:pos_app/domain/models/inventory/purchase.dart' as _i33;
 import 'package:pos_app/domain/models/sales/cart_item.dart' as _i16;
 import 'package:pos_app/domain/models/sales/cashier_session.dart' as _i24;
 import 'package:pos_app/domain/models/sales/hold_ticket.dart' as _i8;
@@ -2410,6 +2411,21 @@ class MockSyncService extends _i1.Mock implements _i12.SyncService {
           ),
         )),
       ) as _i20.Future<_i12.SyncRunOutcome>);
+
+  @override
+  ({double quantity, double unitCost}) normalizePurchaseForCloudPayload(
+    _i33.Purchase? purchase, {
+    required double? conversionFactor,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #normalizePurchaseForCloudPayload,
+          [purchase],
+          {#conversionFactor: conversionFactor},
+        ),
+        returnValue: (quantity: 0.0, unitCost: 0.0),
+        returnValueForMissingStub: (quantity: 0.0, unitCost: 0.0),
+      ) as ({double quantity, double unitCost}));
 
   @override
   Map<String, Object> buildOrderedBatchEnvelopeForTest(

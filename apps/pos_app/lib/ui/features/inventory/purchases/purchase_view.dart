@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/utils/ni_number_format.dart';
 import 'purchase_view_model.dart';
 
 class PurchaseView extends StatefulWidget {
@@ -381,15 +382,15 @@ class _PurchaseViewState extends State<PurchaseView> {
                           ),
                           _reviewRow(
                             'Costo unitario NIO',
-                            review.unitCostNio.toStringAsFixed(4),
+                            formatNiUnitCost(review.unitCostNio),
                           ),
                           _reviewRow(
                             'CPP actual',
-                            review.previousCppNio.toStringAsFixed(4),
+                            formatNiUnitCost(review.previousCppNio),
                           ),
                           _reviewRow(
                             'CPP proyectado',
-                            review.projectedCppNio.toStringAsFixed(4),
+                            formatNiUnitCost(review.projectedCppNio),
                           ),
                           if (review.requiresBatchTracking) ...[
                             if (review.trackedByExistingBatches) ...[
@@ -468,7 +469,7 @@ class _PurchaseViewState extends State<PurchaseView> {
                                     Expanded(child: Text(row.batchNumber)),
                                     Expanded(
                                       child: Text(
-                                        row.remainingStock.toStringAsFixed(2),
+                                        formatNiQuantity(row.remainingStock),
                                         textAlign: TextAlign.end,
                                         style: const TextStyle(
                                           fontFeatures: [
@@ -604,7 +605,7 @@ class _PurchaseViewState extends State<PurchaseView> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Se registrará la compra revisada con CPP ${review.projectedCppNio.toStringAsFixed(4)}.',
+                    'Se registrará la compra revisada con CPP ${formatNiUnitCost(review.projectedCppNio)}.',
                   ),
                   const SizedBox(height: 16),
                   OutlinedButton(
@@ -626,7 +627,7 @@ class _PurchaseViewState extends State<PurchaseView> {
     if (!confirmed) return;
 
     final savedInvoice = _invoiceNumberController.text.trim();
-    final savedCpp = review.projectedCppNio.toStringAsFixed(4);
+    final savedCpp = formatNiUnitCost(review.projectedCppNio);
 
     await vm.recordPurchase(
       insumoId: _selectedInsumoId!,

@@ -102,6 +102,34 @@ void main() {
     );
 
     test(
+      'allowlists the suppliers outbound sync route as device-transported (Batch 3B/3C)',
+      () async {
+        when(
+          () => coordinator.getAccessToken(),
+        ).thenAnswer((_) async => 'device.access.jwt');
+
+        expect(
+          DeviceSyncAuthInterceptor.isDeviceTransportedRoute(
+            'inventory/suppliers/sync',
+          ),
+          isTrue,
+        );
+
+        final options = RequestOptions(
+          path: '/inventory/suppliers/sync',
+          baseUrl: 'https://api.test',
+        );
+        final handler = _TestRequestHandler();
+
+        await interceptor.onRequest(options, handler);
+
+        expect(handler.isNextCalled, isTrue);
+        expect(handler.isRejected, isFalse);
+        expect(options.headers['Authorization'], 'Bearer device.access.jwt');
+      },
+    );
+
+    test(
       'allowlists the customer outbound sync route as device-transported (D-1 #98 / FU-4)',
       () async {
         when(

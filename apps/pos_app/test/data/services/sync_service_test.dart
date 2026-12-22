@@ -468,7 +468,7 @@ class FakeInventoryRepository
   @override
   Future<List<Insumo>> getActiveInsumos() async => throw UnimplementedError();
   @override
-  Future<Insumo?> getInsumoById(String id) async => throw UnimplementedError();
+  Future<Insumo?> getInsumoById(String id) async => null;
   @override
   Future<List<Insumo>> getInsumosByIds(List<String> ids) async =>
       throw UnimplementedError();

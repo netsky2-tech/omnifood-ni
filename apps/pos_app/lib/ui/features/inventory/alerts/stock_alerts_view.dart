@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/utils/ni_number_format.dart';
 import 'stock_alerts_view_model.dart';
 
 class StockAlertsView extends StatefulWidget {
@@ -264,7 +265,7 @@ class _StockAlertsViewState extends State<StockAlertsView> {
     final total = vm.totalEstimatedReplenishmentCostNio;
     final hasMissing = vm.itemsWithoutCostCount > 0;
     final totalLabel =
-        total != null ? 'C\$ ${total.toStringAsFixed(2)}' : 'N/D';
+        total != null ? formatNiCurrency(total) : 'N/D';
     final note = hasMissing
         ? 'Estimación parcial: ${vm.itemsWithoutCostCount} insumo(s) sin CPP registrado (N/D). Basado en último CPP; no es orden de compra.'
         : vm.totalAlertsCount > 0
@@ -415,7 +416,7 @@ class _StockAlertsViewState extends State<StockAlertsView> {
                   ),
                 ),
                 Text(
-                  '${alert.stock.toStringAsFixed(2)} ${alert.consumptionUom}',
+                  '${formatNiQuantity(alert.stock)} ${alert.consumptionUom}',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     color: alert.stock <= 0 ? Colors.red : null,
@@ -435,16 +436,16 @@ class _StockAlertsViewState extends State<StockAlertsView> {
                   children: [
                     if (alert.minStock != null)
                       Text(
-                        'Mín: ${alert.minStock!.toStringAsFixed(2)}',
+                        'Mín: ${formatNiQuantity(alert.minStock!)}',
                         style: const TextStyle(fontSize: 12, color: Colors.grey),
                       ),
                     if (alert.parLevel != null)
                       Text(
-                        'Par: ${alert.parLevel!.toStringAsFixed(2)}',
+                        'Par: ${formatNiQuantity(alert.parLevel!)}',
                         style: const TextStyle(fontSize: 12, color: Colors.grey),
                       ),
                     Text(
-                      'Sugerido reorden: +${alert.suggestedReorderQuantity.toStringAsFixed(2)} ${alert.consumptionUom}',
+                      'Sugerido reorden: +${formatNiQuantity(alert.suggestedReorderQuantity)} ${alert.consumptionUom}',
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -452,7 +453,7 @@ class _StockAlertsViewState extends State<StockAlertsView> {
                       ),
                     ),
                     Text(
-                      'CPP: ${alert.unitCostNio != null ? 'C\$ ${alert.unitCostNio!.toStringAsFixed(2)}' : 'N/D'}',
+                      'CPP: ${alert.unitCostNio != null ? formatNiUnitCost(alert.unitCostNio!) : 'N/D'}',
                       style: TextStyle(
                         fontSize: 12,
                         color: alert.unitCostNio != null
@@ -461,7 +462,7 @@ class _StockAlertsViewState extends State<StockAlertsView> {
                       ),
                     ),
                     Text(
-                      'Est. reposición: ${alert.estimatedReplenishmentCostNio != null ? 'C\$ ${alert.estimatedReplenishmentCostNio!.toStringAsFixed(2)}' : 'N/D'}',
+                      'Est. reposición: ${alert.estimatedReplenishmentCostNio != null ? formatNiCurrency(alert.estimatedReplenishmentCostNio!) : 'N/D'}',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,

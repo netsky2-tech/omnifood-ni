@@ -120,10 +120,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Reposición Estimada'), findsOneWidget);
-    expect(find.text('C\$ 2404.00'), findsOneWidget);
+    expect(find.text('C\$ 2,404.00'), findsOneWidget);
     expect(find.textContaining('Estimación parcial: 1 insumo(s) sin CPP registrado'), findsOneWidget);
-    expect(find.text('CPP: C\$ 150.25'), findsOneWidget);
-    expect(find.text('Est. reposición: C\$ 2404.00'), findsOneWidget);
+    expect(find.text('CPP: C\$ 150.2500'), findsOneWidget);
+    expect(find.text('Est. reposición: C\$ 2,404.00'), findsOneWidget);
     expect(find.text('CPP: N/D'), findsOneWidget);
     expect(find.text('Est. reposición: N/D'), findsOneWidget);
   });

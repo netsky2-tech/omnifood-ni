@@ -9,6 +9,8 @@ class Insumo with _$Insumo {
     required String id,
     required String name,
     required String consumptionUom,
+    @JsonKey(name: 'purchase_uom') String? purchaseUom,
+    @Default(1.0) @JsonKey(name: 'conversion_factor') double conversionFactor,
     required double stock,
     required double averageCost,
     double? parLevel,

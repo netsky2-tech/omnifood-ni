@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import 'package:pos_app/core/localization/label_map.dart';
+import 'package:pos_app/core/utils/ni_number_format.dart';
 import 'package:pos_app/domain/models/inventory/batch.dart';
 import 'package:pos_app/domain/models/inventory/count_session_document.dart';
 import 'package:pos_app/ui/design_system/design_system.dart';
@@ -427,7 +428,7 @@ class _PhysicalCountViewState extends State<PhysicalCountView> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${line.theoreticalQuantity.toStringAsFixed(2)} ${line.uom}',
+                              '${formatNiQuantity(line.theoreticalQuantity)} ${line.uom}',
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
@@ -539,7 +540,7 @@ class _PhysicalCountViewState extends State<PhysicalCountView> {
                           return DropdownMenuItem<String>(
                             value: b.id,
                             child: Text(
-                              '${b.batchNumber} (Vence: $expStr) — ${b.remainingStock.toStringAsFixed(2)} ${line.uom}',
+                              '${b.batchNumber} (Vence: $expStr) — ${formatNiQuantity(b.remainingStock)} ${line.uom}',
                               overflow: TextOverflow.ellipsis,
                             ),
                           );
@@ -730,7 +731,7 @@ class _PhysicalCountViewState extends State<PhysicalCountView> {
                               if (context.mounted) {
                                 _showToast(
                                   context,
-                                  'Conteo registrado para ${line.insumoName} (${parsedCount.toStringAsFixed(2)} ${line.uom}).',
+                                  'Conteo registrado para ${line.insumoName} (${formatNiQuantity(parsedCount)} ${line.uom}).',
                                 );
                               }
                             },
@@ -1036,13 +1037,13 @@ class _VarianceBanner extends StatelessWidget {
       fg = NhilosColors.warning;
       border = NhilosColors.warningBorder;
       icon = Icons.trending_up_rounded;
-      statusText = 'Sobrante físico (+${v.toStringAsFixed(2)} $uom)';
+      statusText = 'Sobrante físico (+${formatNiQuantity(v)} $uom)';
     } else {
       bg = NhilosColors.dangerLight;
       fg = NhilosColors.danger;
       border = NhilosColors.dangerBorder;
       icon = Icons.trending_down_rounded;
-      statusText = 'Faltante físico (${v.toStringAsFixed(2)} $uom)';
+      statusText = 'Faltante físico (${formatNiQuantity(v)} $uom)';
     }
 
     return Container(
@@ -1061,7 +1062,7 @@ class _VarianceBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Variación: ${v.toStringAsFixed(2)} $uom',
+                  'Variación: ${formatNiQuantity(v)} $uom',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13,

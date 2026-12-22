@@ -604,7 +604,7 @@ export function InsumosTab() {
                         </div>
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
-                        <div className="flex items-center gap-1.5 font-mono">
+                        <div className="flex flex-wrap items-center gap-1.5 font-mono">
                           <Badge variant="outline" className="text-[10px] px-1.5 py-0">
                             {purchUom}
                           </Badge>
@@ -613,7 +613,7 @@ export function InsumosTab() {
                             {consUom}
                           </Badge>
                           {factor !== 1 && (
-                            <span className="text-[11px] text-muted-foreground/80">
+                            <span className="text-[11px] text-muted-foreground/80 whitespace-nowrap">
                               (1 {purchUom} = {factor} {consUom})
                             </span>
                           )}

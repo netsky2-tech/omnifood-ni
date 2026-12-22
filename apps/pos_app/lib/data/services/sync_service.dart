@@ -68,6 +68,7 @@ import '../models/human_authorization/ohac_terminal_snapshot_adapter.dart';
 import '../models/human_authorization/staff_policy_epoch_v1.dart';
 import '../models/human_authorization/terminal_state_machine.dart';
 import 'package:pos_app/data/models/inventory/authority_ingestion_verdict_entity.dart';
+import '../../domain/services/inventory/uom_conversion_calculator.dart';
 import 'network_connectivity_service.dart';
 
 const Map<String, String> syncRole = {
@@ -201,6 +202,36 @@ class SyncRunOutcome {
   const SyncRunOutcome.failed() : this(SyncRunStatus.failed);
 
   final SyncRunStatus status;
+}
+
+/// Batch 3C (P2-9): convert a locally stored POS [Purchase] (whose `quantity`
+/// is always in base `consumptionUom`) back into the cloud's `purchaseUom`
+/// units before calling `POST /inventory/purchases`, because the backend
+/// multiplies `input.quantity * insumo.conversionFactor` and divides
+/// `input.unitCost / insumo.conversionFactor`.
+({double quantity, double unitCost}) normalizePurchaseForCloudPayload(
+  Purchase purchase, {
+  required double conversionFactor,
+}) {
+  if (conversionFactor <= 0 || conversionFactor == 1.0) {
+    return (quantity: purchase.quantity, unitCost: purchase.unitCost);
+  }
+  final cloudQuantity = UomConversionCalculator.roundToInventoryScale(
+    purchase.quantity / conversionFactor,
+  );
+  double cloudUnitCost = purchase.unitCost;
+  if (purchase.unitCostNio != null && purchase.bcnRate > 0) {
+    final impliedBaseUnitCostNio =
+        (purchase.unitCost * purchase.bcnRate) / conversionFactor;
+    final alreadyPerPurchaseUom =
+        (impliedBaseUnitCostNio - purchase.unitCostNio!).abs() <= 0.005;
+    if (!alreadyPerPurchaseUom) {
+      cloudUnitCost = UomConversionCalculator.roundToInventoryScale(
+        (purchase.unitCostNio! * conversionFactor) / purchase.bcnRate,
+      );
+    }
+  }
+  return (quantity: cloudQuantity, unitCost: cloudUnitCost);
 }
 
 class SyncService {
@@ -2567,9 +2598,15 @@ class SyncService {
     for (final purchase in unsyncedPurchases) {
       try {
         _assertPurchaseDocumentReady(purchase);
+        final insumo = await _inventoryRepository.getInsumoById(
+          purchase.insumoId,
+        );
         final response = await _dio.post(
           '/inventory/purchases',
-          data: _buildPurchasePayload(purchase),
+          data: _buildPurchasePayload(
+            purchase,
+            conversionFactor: insumo?.conversionFactor ?? 1.0,
+          ),
         );
 
         if (response.statusCode == 200 || response.statusCode == 201) {
@@ -2814,14 +2851,21 @@ class SyncService {
     }
   }
 
-  Map<String, Object?> _buildPurchasePayload(Purchase purchase) {
+  Map<String, Object?> _buildPurchasePayload(
+    Purchase purchase, {
+    double conversionFactor = 1.0,
+  }) {
+    final normalized = normalizePurchaseForCloudPayload(
+      purchase,
+      conversionFactor: conversionFactor,
+    );
     final payload = <String, Object?>{
       'id': purchase.id,
       'insumoId': purchase.insumoId,
       'supplierId': purchase.supplierId,
       'invoiceNumber': purchase.invoiceNumber,
-      'quantity': purchase.quantity,
-      'unitCost': purchase.unitCost,
+      'quantity': normalized.quantity,
+      'unitCost': normalized.unitCost,
       'invoiceDate': purchase.invoiceDate.toIso8601String().split('T').first,
       'entryTimestamp': purchase.timestamp.toUtc().toIso8601String(),
       'currency': purchase.currency,
@@ -4467,12 +4511,21 @@ class SyncService {
               final pendingDelta = pendingStockDeltas[id] ?? 0.0;
               final cloudStock = asDouble(map['stock']) ?? 0.0;
               final cloudLotAvailable = asDouble(map['lotAvailableStock']);
+              final rawPurchaseUom = (map['purchaseUom'] as String?)?.trim();
+              final rawConversionFactor = asDouble(map['conversionFactor']);
               return InsumoEntity(
                 id: id,
                 name: map['name'] as String,
                 consumptionUom:
                     (map['consumptionUom'] ?? map['purchaseUom']) as String? ??
                     'UND',
+                purchaseUom: (rawPurchaseUom != null && rawPurchaseUom.isNotEmpty)
+                    ? rawPurchaseUom
+                    : null,
+                conversionFactor:
+                    (rawConversionFactor != null && rawConversionFactor > 0)
+                    ? rawConversionFactor
+                    : 1.0,
                 warehouseId: map['warehouseId'] as String?,
                 stock: applyPendingDeltaToCloudStock(
                   cloudStock: cloudStock,

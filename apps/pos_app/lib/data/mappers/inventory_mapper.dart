@@ -24,6 +24,10 @@ class InventoryMapper {
       consumptionUom: (entity.consumptionUom.isNotEmpty)
           ? entity.consumptionUom
           : 'UND',
+      purchaseUom: entity.purchaseUom,
+      conversionFactor: entity.conversionFactor > 0
+          ? entity.conversionFactor
+          : 1.0,
       stock: entity.stock,
       averageCost: entity.averageCost,
       parLevel: entity.parLevel,
@@ -41,6 +45,10 @@ class InventoryMapper {
       id: domain.id,
       name: domain.name,
       consumptionUom: domain.consumptionUom,
+      purchaseUom: domain.purchaseUom,
+      conversionFactor: domain.conversionFactor > 0
+          ? domain.conversionFactor
+          : 1.0,
       stock: domain.stock,
       averageCost: domain.averageCost,
       parLevel: domain.parLevel,

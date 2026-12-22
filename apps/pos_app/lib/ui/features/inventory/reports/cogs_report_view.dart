@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/utils/ni_number_format.dart';
 import '../../../design_system/design_system.dart';
 import 'cogs_report_view_model.dart';
 
@@ -78,21 +79,21 @@ class _CogsReportViewState extends State<CogsReportView> {
 
           final card1 = _SummaryCard(
             title: 'Total COGS',
-            value: 'C\$ ${viewModel.totalCogsNio.toStringAsFixed(2)}',
+            value: formatNiCurrency(viewModel.totalCogsNio),
             subtitle: 'Costo total consumido',
             color: colorScheme.primary,
             icon: Icons.monetization_on_outlined,
           );
           final card2 = _SummaryCard(
             title: 'Ventas Directas',
-            value: 'C\$ ${viewModel.salesCogsNio.toStringAsFixed(2)}',
+            value: formatNiCurrency(viewModel.salesCogsNio),
             subtitle: 'Consumo por recetas de venta',
             color: Colors.green.shade800,
             icon: Icons.point_of_sale_outlined,
           );
           final card3 = _SummaryCard(
             title: 'Mermas & Pérdidas',
-            value: 'C\$ ${viewModel.shrinkageCogsNio.toStringAsFixed(2)}',
+            value: formatNiCurrency(viewModel.shrinkageCogsNio),
             subtitle: 'Desechos y caducidades',
             color: Colors.orange.shade800,
             icon: Icons.delete_sweep_outlined,
@@ -311,10 +312,10 @@ class _CogsReportViewState extends State<CogsReportView> {
                                 ),
                                 subtitle: Text(
                                   costBasisMissing
-                                      ? 'Ventas: ${item.salesQuantity.toStringAsFixed(2)} ${item.consumptionUom} (sin costo registrado)'
-                                          '${item.shrinkageQuantity > 0 ? ' • Mermas: ${item.shrinkageQuantity.toStringAsFixed(2)} ${item.consumptionUom} (sin costo registrado)' : ''}'
-                                      : 'Ventas: ${item.salesQuantity.toStringAsFixed(2)} ${item.consumptionUom} (C\$ ${item.salesCostNio.toStringAsFixed(2)})'
-                                          '${item.shrinkageQuantity > 0 ? ' • Mermas: ${item.shrinkageQuantity.toStringAsFixed(2)} ${item.consumptionUom} (C\$ ${item.shrinkageCostNio.toStringAsFixed(2)})' : ''}',
+                                      ? 'Ventas: ${formatNiQuantity(item.salesQuantity)} ${item.consumptionUom} (sin costo registrado)'
+                                          '${item.shrinkageQuantity > 0 ? ' • Mermas: ${formatNiQuantity(item.shrinkageQuantity)} ${item.consumptionUom} (sin costo registrado)' : ''}'
+                                      : 'Ventas: ${formatNiQuantity(item.salesQuantity)} ${item.consumptionUom} (${formatNiCurrency(item.salesCostNio)})'
+                                          '${item.shrinkageQuantity > 0 ? ' • Mermas: ${formatNiQuantity(item.shrinkageQuantity)} ${item.consumptionUom} (${formatNiCurrency(item.shrinkageCostNio)})' : ''}',
                                   style: const TextStyle(fontSize: 11),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
@@ -326,7 +327,7 @@ class _CogsReportViewState extends State<CogsReportView> {
                                     Text(
                                       costBasisMissing
                                           ? '—'
-                                          : 'C\$ ${item.totalCostNio.toStringAsFixed(2)}',
+                                          : formatNiCurrency(item.totalCostNio),
                                       style: TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 13,
