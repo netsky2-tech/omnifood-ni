@@ -11,6 +11,7 @@ import {
   MovementType,
 } from '../../inventory/entities/inventory-movement.entity';
 import { Insumo } from '../../inventory/entities/insumo.entity';
+import { BatchOutflowTrace } from '../../inventory/entities/batch-outflow-trace.entity';
 import { InventorySyncReceipt } from '../../inventory/entities/inventory-sync-receipt.entity';
 import { InventorySyncOutbox } from '../../inventory/entities/inventory-sync-outbox.entity';
 import { RecipeService } from '../../inventory/recipe.service';
@@ -209,6 +210,9 @@ describe('InvoicesService.createAdminCreditNote', () => {
         if (target === SystemParametersConfigActiveView) return seriesViewRepo;
         if (target === InventoryMovement) return movementRepo;
         if (target === Insumo) return insumoRepo;
+        if (target === BatchOutflowTrace) {
+          return { find: jest.fn().mockResolvedValue([]) };
+        }
         return undefined;
       }),
       findOne: jest.fn(),

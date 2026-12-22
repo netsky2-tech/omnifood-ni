@@ -15,6 +15,7 @@ import { ConfigService } from '@nestjs/config';
 import { SalesReportsService } from '../services/sales-reports.service';
 import { FiscalReportsService } from '../services/fiscal-reports.service';
 import { SalesExportService } from '../services/sales-export.service';
+import { VetExonerationReportService } from '../services/vet-exoneration-report.service';
 import {
   CashierPerformanceReportDto,
   DailySeriesReportDto,
@@ -515,6 +516,13 @@ describe('ReportsController RBAC & Analytics & Fiscal & Export', () => {
         {
           provide: SalesExportService,
           useValue: mockSalesExportService,
+        },
+        {
+          provide: VetExonerationReportService,
+          useValue: {
+            generateReport: jest.fn(),
+            exportReport: jest.fn(),
+          },
         },
         {
           provide: ConfigService,
