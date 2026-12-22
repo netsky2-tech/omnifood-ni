@@ -409,9 +409,15 @@ class PurchaseViewModel with ChangeNotifier {
     final previousTotalCost = insumo.stock * insumo.averageCost;
     final purchaseTotalCost = quantityInBaseUnit * unitCostNio;
     final projectedStock = insumo.stock + quantityInBaseUnit;
-    final projectedCpp = projectedStock == 0
-        ? 0
-        : (previousTotalCost + purchaseTotalCost) / projectedStock;
+    // P0-3: never average negative debt stock or show 0/NaN/Infinity when stock <= 0.
+    final double projectedCpp;
+    if (insumo.stock <= 0 || projectedStock <= 0) {
+      projectedCpp = unitCostNio;
+    } else {
+      final computed = (previousTotalCost + purchaseTotalCost) / projectedStock;
+      projectedCpp =
+          computed.isFinite && computed >= 0 ? computed : unitCostNio;
+    }
 
     // The preview reads the lots already loaded for THIS insumo. When the
     // form has not loaded them yet the flag can under-report, and `
