@@ -745,8 +745,14 @@ export const TRANSPORT_DECLARATIONS: TransportDeclaration[] = [
         handlerPath: 'count-sessions',
         transport: 'device',
       },
+      {
+        httpMethod: 'POST',
+        handlerPath: 'suppliers/sync',
+        transport: 'device',
+      },
     ],
   },
+  { controller: 'WarehouseController', transport: 'human' },
   {
     controller: 'RegularizationController',
     transport: 'human',
