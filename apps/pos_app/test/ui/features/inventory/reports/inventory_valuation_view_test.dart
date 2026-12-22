@@ -54,7 +54,7 @@ void main() {
     expect(find.text('Reporte de Existencias & Valorización'), findsOneWidget);
     expect(find.text('VALORIZACIÓN TOTAL'), findsOneWidget);
     // (10 * 150 = 1500) + (2 * 35 = 70) = C$ 1570.00
-    expect(find.text('C\$ 1570.00'), findsOneWidget);
+    expect(find.text('C\$ 1,570.00'), findsOneWidget);
     expect(find.text('ÍTEMS TOTALES'), findsOneWidget);
     expect(find.text('2 ítems con existencias'), findsOneWidget);
 
@@ -86,7 +86,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('VALORIZACIÓN TOTAL'), findsOneWidget);
-    expect(find.text('C\$ 1570.00'), findsOneWidget);
+    expect(find.text('C\$ 1,570.00'), findsOneWidget);
     expect(find.text('ÍTEMS TOTALES'), findsOneWidget);
     expect(find.text('Café Grano Especial'), findsOneWidget);
     expect(find.text('Leche Deslactosada'), findsOneWidget);

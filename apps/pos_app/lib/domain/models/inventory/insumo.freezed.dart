@@ -23,6 +23,10 @@ mixin _$Insumo {
   String get id => throw _privateConstructorUsedError;
   String get name => throw _privateConstructorUsedError;
   String get consumptionUom => throw _privateConstructorUsedError;
+  @JsonKey(name: 'purchase_uom')
+  String? get purchaseUom => throw _privateConstructorUsedError;
+  @JsonKey(name: 'conversion_factor')
+  double get conversionFactor => throw _privateConstructorUsedError;
   double get stock => throw _privateConstructorUsedError;
   double get averageCost => throw _privateConstructorUsedError;
   double? get parLevel => throw _privateConstructorUsedError;
@@ -51,6 +55,8 @@ abstract class $InsumoCopyWith<$Res> {
       {String id,
       String name,
       String consumptionUom,
+      @JsonKey(name: 'purchase_uom') String? purchaseUom,
+      @JsonKey(name: 'conversion_factor') double conversionFactor,
       double stock,
       double averageCost,
       double? parLevel,
@@ -78,6 +84,8 @@ class _$InsumoCopyWithImpl<$Res, $Val extends Insumo>
     Object? id = null,
     Object? name = null,
     Object? consumptionUom = null,
+    Object? purchaseUom = freezed,
+    Object? conversionFactor = null,
     Object? stock = null,
     Object? averageCost = null,
     Object? parLevel = freezed,
@@ -101,6 +109,14 @@ class _$InsumoCopyWithImpl<$Res, $Val extends Insumo>
           ? _value.consumptionUom
           : consumptionUom // ignore: cast_nullable_to_non_nullable
               as String,
+      purchaseUom: freezed == purchaseUom
+          ? _value.purchaseUom
+          : purchaseUom // ignore: cast_nullable_to_non_nullable
+              as String?,
+      conversionFactor: null == conversionFactor
+          ? _value.conversionFactor
+          : conversionFactor // ignore: cast_nullable_to_non_nullable
+              as double,
       stock: null == stock
           ? _value.stock
           : stock // ignore: cast_nullable_to_non_nullable
@@ -152,6 +168,8 @@ abstract class _$$InsumoImplCopyWith<$Res> implements $InsumoCopyWith<$Res> {
       {String id,
       String name,
       String consumptionUom,
+      @JsonKey(name: 'purchase_uom') String? purchaseUom,
+      @JsonKey(name: 'conversion_factor') double conversionFactor,
       double stock,
       double averageCost,
       double? parLevel,
@@ -177,6 +195,8 @@ class __$$InsumoImplCopyWithImpl<$Res>
     Object? id = null,
     Object? name = null,
     Object? consumptionUom = null,
+    Object? purchaseUom = freezed,
+    Object? conversionFactor = null,
     Object? stock = null,
     Object? averageCost = null,
     Object? parLevel = freezed,
@@ -200,6 +220,14 @@ class __$$InsumoImplCopyWithImpl<$Res>
           ? _value.consumptionUom
           : consumptionUom // ignore: cast_nullable_to_non_nullable
               as String,
+      purchaseUom: freezed == purchaseUom
+          ? _value.purchaseUom
+          : purchaseUom // ignore: cast_nullable_to_non_nullable
+              as String?,
+      conversionFactor: null == conversionFactor
+          ? _value.conversionFactor
+          : conversionFactor // ignore: cast_nullable_to_non_nullable
+              as double,
       stock: null == stock
           ? _value.stock
           : stock // ignore: cast_nullable_to_non_nullable
@@ -247,6 +275,8 @@ class _$InsumoImpl implements _Insumo {
       {required this.id,
       required this.name,
       required this.consumptionUom,
+      @JsonKey(name: 'purchase_uom') this.purchaseUom,
+      @JsonKey(name: 'conversion_factor') this.conversionFactor = 1.0,
       required this.stock,
       required this.averageCost,
       this.parLevel,
@@ -266,6 +296,12 @@ class _$InsumoImpl implements _Insumo {
   final String name;
   @override
   final String consumptionUom;
+  @override
+  @JsonKey(name: 'purchase_uom')
+  final String? purchaseUom;
+  @override
+  @JsonKey(name: 'conversion_factor')
+  final double conversionFactor;
   @override
   final double stock;
   @override
@@ -291,7 +327,7 @@ class _$InsumoImpl implements _Insumo {
 
   @override
   String toString() {
-    return 'Insumo(id: $id, name: $name, consumptionUom: $consumptionUom, stock: $stock, averageCost: $averageCost, parLevel: $parLevel, stockMin: $stockMin, stockMax: $stockMax, warehouseId: $warehouseId, isPerishable: $isPerishable, isBatchManaged: $isBatchManaged, lotAvailableStock: $lotAvailableStock)';
+    return 'Insumo(id: $id, name: $name, consumptionUom: $consumptionUom, purchaseUom: $purchaseUom, conversionFactor: $conversionFactor, stock: $stock, averageCost: $averageCost, parLevel: $parLevel, stockMin: $stockMin, stockMax: $stockMax, warehouseId: $warehouseId, isPerishable: $isPerishable, isBatchManaged: $isBatchManaged, lotAvailableStock: $lotAvailableStock)';
   }
 
   @override
@@ -303,6 +339,10 @@ class _$InsumoImpl implements _Insumo {
             (identical(other.name, name) || other.name == name) &&
             (identical(other.consumptionUom, consumptionUom) ||
                 other.consumptionUom == consumptionUom) &&
+            (identical(other.purchaseUom, purchaseUom) ||
+                other.purchaseUom == purchaseUom) &&
+            (identical(other.conversionFactor, conversionFactor) ||
+                other.conversionFactor == conversionFactor) &&
             (identical(other.stock, stock) || other.stock == stock) &&
             (identical(other.averageCost, averageCost) ||
                 other.averageCost == averageCost) &&
@@ -329,6 +369,8 @@ class _$InsumoImpl implements _Insumo {
       id,
       name,
       consumptionUom,
+      purchaseUom,
+      conversionFactor,
       stock,
       averageCost,
       parLevel,
@@ -358,6 +400,8 @@ abstract class _Insumo implements Insumo {
       {required final String id,
       required final String name,
       required final String consumptionUom,
+      @JsonKey(name: 'purchase_uom') final String? purchaseUom,
+      @JsonKey(name: 'conversion_factor') final double conversionFactor,
       required final double stock,
       required final double averageCost,
       final double? parLevel,
@@ -377,6 +421,12 @@ abstract class _Insumo implements Insumo {
   String get name;
   @override
   String get consumptionUom;
+  @override
+  @JsonKey(name: 'purchase_uom')
+  String? get purchaseUom;
+  @override
+  @JsonKey(name: 'conversion_factor')
+  double get conversionFactor;
   @override
   double get stock;
   @override

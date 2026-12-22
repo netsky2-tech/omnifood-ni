@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/utils/ni_number_format.dart';
 import '../../../design_system/design_system.dart';
 import 'inventory_valuation_view_model.dart';
 
@@ -58,7 +59,7 @@ class _InventoryValuationViewState extends State<InventoryValuationView> {
 
           final card1 = _SummaryCard(
             title: 'Valorización Total',
-            value: 'C\$ ${viewModel.totalValuationNio.toStringAsFixed(2)}',
+            value: formatNiCurrency(viewModel.totalValuationNio),
             subtitle: '${viewModel.itemsWithStockCount} ítems con existencias',
             color: colorScheme.primary,
             icon: Icons.account_balance_wallet_outlined,
@@ -264,9 +265,9 @@ class _InventoryValuationViewState extends State<InventoryValuationView> {
                                   ],
                                 ),
                                 subtitle: Text(
-                                  'Existencia: ${item.stock.toStringAsFixed(2)} ${item.consumptionUom}'
-                                  '${item.stockMin != null ? ' • Mín: ${item.stockMin!.toStringAsFixed(2)}' : ''}'
-                                  ' • CPP: C\$ ${item.averageCostNio.toStringAsFixed(2)}',
+                                  'Existencia: ${formatNiQuantity(item.stock)} ${item.consumptionUom}'
+                                  '${item.stockMin != null ? ' • Mín: ${formatNiQuantity(item.stockMin!)}' : ''}'
+                                  ' • CPP: ${formatNiUnitCost(item.averageCostNio)}',
                                   style: const TextStyle(fontSize: 11),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
@@ -276,7 +277,7 @@ class _InventoryValuationViewState extends State<InventoryValuationView> {
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     Text(
-                                      'C\$ ${item.totalValuationNio.toStringAsFixed(2)}',
+                                      formatNiCurrency(item.totalValuationNio),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w800,
                                         fontSize: 13,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../../core/utils/ni_number_format.dart';
 import '../../../../domain/models/inventory/insumo.dart';
 import 'insumo_view_model.dart';
 import '../../../../domain/models/inventory/product.dart';
@@ -511,8 +512,8 @@ class _InsumoListRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Stock ${insumo.stock.toStringAsFixed(2)} ${insumo.consumptionUom}'
-                    '${insumo.parLevel != null ? ' · PAR ${insumo.parLevel!.toStringAsFixed(2)}' : ''}',
+                    'Stock ${formatNiQuantity(insumo.stock)} ${insumo.consumptionUom}'
+                    '${insumo.parLevel != null ? ' · PAR ${formatNiQuantity(insumo.parLevel!)}' : ''}',
                     style: TextStyle(
                       color: colorScheme.onSurfaceVariant,
                       fontSize: 12,
@@ -565,7 +566,7 @@ class _ProductListRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'SKU ${product.sku ?? "N/A"} · C\$${product.sellPrice.toStringAsFixed(2)}'
+                    'SKU ${product.sku ?? "N/A"} · ${formatNiCurrency(product.sellPrice)}'
                     '${product.category != null ? ' · ${product.category}' : ''}'
                     ' · ${_productTrackingLabel(product)}',
                     style: TextStyle(
@@ -665,6 +666,15 @@ class _InsumoAttributeGrid extends StatelessWidget {
 
   final Insumo insumo;
 
+  String _formatFactor(double factor) {
+    if (!factor.isFinite) return '1';
+    if (factor == factor.roundToDouble()) return factor.toInt().toString();
+    final fixed = factor.toStringAsFixed(4);
+    return fixed
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '');
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -680,23 +690,39 @@ class _InsumoAttributeGrid extends StatelessWidget {
         spacing: 24,
         runSpacing: 12,
         children: [
-          _Attr(label: 'Stock actual', value: insumo.stock.toStringAsFixed(2)),
+          _Attr(label: 'Stock actual', value: formatNiQuantity(insumo.stock)),
           _Attr(label: 'Unidad', value: insumo.consumptionUom),
+          if (insumo.purchaseUom != null &&
+              insumo.purchaseUom!.trim().isNotEmpty &&
+              (insumo.conversionFactor != 1.0 ||
+                  insumo.purchaseUom!.trim().toLowerCase() !=
+                      insumo.consumptionUom.trim().toLowerCase()))
+            _Attr(
+              label: 'Empaque de compra',
+              value:
+                  '1 ${insumo.purchaseUom!.trim()} = ${_formatFactor(insumo.conversionFactor)} ${insumo.consumptionUom}',
+            ),
           _Attr(
             label: 'PAR',
-            value: insumo.parLevel?.toStringAsFixed(2) ?? '—',
+            value: insumo.parLevel != null
+                ? formatNiQuantity(insumo.parLevel!)
+                : '—',
           ),
           _Attr(
             label: 'Stock mínimo',
-            value: insumo.stockMin?.toStringAsFixed(2) ?? '—',
+            value: insumo.stockMin != null
+                ? formatNiQuantity(insumo.stockMin!)
+                : '—',
           ),
           _Attr(
             label: 'Stock máximo',
-            value: insumo.stockMax?.toStringAsFixed(2) ?? '—',
+            value: insumo.stockMax != null
+                ? formatNiQuantity(insumo.stockMax!)
+                : '—',
           ),
           _Attr(
             label: 'Costo promedio',
-            value: 'C\$${insumo.averageCost.toStringAsFixed(2)}',
+            value: formatNiUnitCost(insumo.averageCost),
           ),
           _Attr(label: 'Perecedero', value: insumo.isPerishable ? 'Sí' : 'No'),
         ],

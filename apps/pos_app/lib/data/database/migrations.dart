@@ -3976,6 +3976,23 @@ final migration94_95 = Migration(94, 95, (database) async {
   }
 });
 
+/// Batch 3C (P2-9): persist purchase_uom and conversion_factor on insumos
+/// so POS reflects cloud packaging/UoM conversions (e.g. caja -> 24 unidad,
+/// lb -> 454 g, lb -> ml with density).
+final migration95_96 = Migration(95, 96, (database) async {
+  final cols = await database.rawQuery('PRAGMA table_info(insumos)');
+  final existing = cols.map((row) => row['name'] as String).toSet();
+  if (existing.isEmpty) return;
+  if (!existing.contains('purchase_uom')) {
+    await database.execute('ALTER TABLE insumos ADD COLUMN purchase_uom TEXT');
+  }
+  if (!existing.contains('conversion_factor')) {
+    await database.execute(
+      'ALTER TABLE insumos ADD COLUMN conversion_factor REAL NOT NULL DEFAULT 1.0',
+    );
+  }
+});
+
 final allMigrations = [
   migration10_11,
   migration11_12,
@@ -4062,6 +4079,7 @@ final allMigrations = [
   migration92_93,
   migration93_94,
   migration94_95,
+  migration95_96,
 ];
 
 /// B2e D-3 — reconciliation of rows invented at 15% by the old fail-open

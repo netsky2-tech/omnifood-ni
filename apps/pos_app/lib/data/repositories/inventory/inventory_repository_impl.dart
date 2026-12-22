@@ -128,12 +128,19 @@ class InventoryRepositoryImpl
         id: entity.id,
         name: entity.name,
         consumptionUom: entity.consumptionUom,
+        purchaseUom: entity.purchaseUom,
+        conversionFactor: entity.conversionFactor,
         warehouseId: entity.warehouseId,
         isPerishable: entity.isPerishable,
         stock: entity.stock,
         averageCost: newCost,
         parLevel: entity.parLevel,
+        stockMin: entity.stockMin,
+        stockMax: entity.stockMax,
         isActive: entity.isActive,
+        negativeStockPolicy: entity.negativeStockPolicy,
+        lotAvailableStock: entity.lotAvailableStock,
+        isBatchManaged: entity.isBatchManaged,
       );
       await insumoDao.updateInsumo(updated);
     }

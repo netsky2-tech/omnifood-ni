@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import '../../../../core/utils/ni_number_format.dart';
 import 'package:intl/intl.dart';
 
 import 'package:pos_app/core/localization/label_map.dart';
@@ -628,7 +629,7 @@ class _CountLineCard extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     Text(
-                      'Teórico: ${line.theoreticalQuantity.toStringAsFixed(2)} ${line.uom}',
+                      'Teórico: ${formatNiQuantity(line.theoreticalQuantity)} ${line.uom}',
                       style: const TextStyle(
                         fontSize: 13,
                         color: NhilosColors.textSecondary,
@@ -636,7 +637,7 @@ class _CountLineCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Variación aprobada: ${variance.toStringAsFixed(2)} ${line.uom}',
+                      'Variación aprobada: ${formatNiQuantity(variance)} ${line.uom}',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: hasEntries ? FontWeight.w600 : FontWeight.normal,

@@ -33,6 +33,7 @@ class DeviceSyncAuthInterceptor extends Interceptor {
   /// to avoid leaking device credentials to human surfaces.
   static const List<String> _deviceTransportedRoutes = [
     'inventory/purchases',
+    'inventory/suppliers/sync',
     'inventory/recipes/versions',
     'inventory/production-orders/close',
     'inventory/count-sessions',

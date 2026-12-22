@@ -186,7 +186,7 @@ class _$AppDatabase extends AppDatabase {
     Callback? callback,
   ]) async {
     final databaseOptions = sqflite.OpenDatabaseOptions(
-      version: 95,
+      version: 96,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
         await callback?.onConfigure?.call(database);
@@ -210,7 +210,7 @@ class _$AppDatabase extends AppDatabase {
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `local_configs` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, `description` TEXT, PRIMARY KEY (`key`))');
         await database.execute(
-            'CREATE TABLE IF NOT EXISTS `insumos` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `consumption_uom` TEXT NOT NULL, `warehouse_id` TEXT, `is_perishable` INTEGER NOT NULL, `stock` REAL NOT NULL, `average_cost` REAL NOT NULL, `par_level` REAL, `stock_min` REAL, `stock_max` REAL, `is_active` INTEGER NOT NULL, `negative_stock_policy` TEXT NOT NULL, `lot_available_stock` REAL, `is_batch_managed` INTEGER NOT NULL, PRIMARY KEY (`id`))');
+            'CREATE TABLE IF NOT EXISTS `insumos` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `consumption_uom` TEXT NOT NULL, `purchase_uom` TEXT, `conversion_factor` REAL NOT NULL, `warehouse_id` TEXT, `is_perishable` INTEGER NOT NULL, `stock` REAL NOT NULL, `average_cost` REAL NOT NULL, `par_level` REAL, `stock_min` REAL, `stock_max` REAL, `is_active` INTEGER NOT NULL, `negative_stock_policy` TEXT NOT NULL, `lot_available_stock` REAL, `is_batch_managed` INTEGER NOT NULL, PRIMARY KEY (`id`))');
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `authority_insumos` (`tenant_id` TEXT NOT NULL, `id` TEXT NOT NULL, `name` TEXT NOT NULL, `uom` TEXT NOT NULL, `isActive` INTEGER NOT NULL, `negative_stock_policy` TEXT NOT NULL, PRIMARY KEY (`tenant_id`, `id`))');
         await database.execute(
@@ -1226,6 +1226,8 @@ class _$InsumoDao extends InsumoDao {
                   'id': item.id,
                   'name': item.name,
                   'consumption_uom': item.consumptionUom,
+                  'purchase_uom': item.purchaseUom,
+                  'conversion_factor': item.conversionFactor,
                   'warehouse_id': item.warehouseId,
                   'is_perishable': item.isPerishable ? 1 : 0,
                   'stock': item.stock,
@@ -1246,6 +1248,8 @@ class _$InsumoDao extends InsumoDao {
                   'id': item.id,
                   'name': item.name,
                   'consumption_uom': item.consumptionUom,
+                  'purchase_uom': item.purchaseUom,
+                  'conversion_factor': item.conversionFactor,
                   'warehouse_id': item.warehouseId,
                   'is_perishable': item.isPerishable ? 1 : 0,
                   'stock': item.stock,
@@ -1276,6 +1280,8 @@ class _$InsumoDao extends InsumoDao {
             id: row['id'] as String,
             name: row['name'] as String,
             consumptionUom: row['consumption_uom'] as String,
+            purchaseUom: row['purchase_uom'] as String?,
+            conversionFactor: row['conversion_factor'] as double,
             warehouseId: row['warehouse_id'] as String?,
             isPerishable: (row['is_perishable'] as int) != 0,
             stock: row['stock'] as double,
@@ -1296,6 +1302,8 @@ class _$InsumoDao extends InsumoDao {
             id: row['id'] as String,
             name: row['name'] as String,
             consumptionUom: row['consumption_uom'] as String,
+            purchaseUom: row['purchase_uom'] as String?,
+            conversionFactor: row['conversion_factor'] as double,
             warehouseId: row['warehouse_id'] as String?,
             isPerishable: (row['is_perishable'] as int) != 0,
             stock: row['stock'] as double,
@@ -1322,6 +1330,8 @@ class _$InsumoDao extends InsumoDao {
             id: row['id'] as String,
             name: row['name'] as String,
             consumptionUom: row['consumption_uom'] as String,
+            purchaseUom: row['purchase_uom'] as String?,
+            conversionFactor: row['conversion_factor'] as double,
             warehouseId: row['warehouse_id'] as String?,
             isPerishable: (row['is_perishable'] as int) != 0,
             stock: row['stock'] as double,
@@ -4836,6 +4846,8 @@ class _$SalesTransactionDao extends SalesTransactionDao {
                   'id': item.id,
                   'name': item.name,
                   'consumption_uom': item.consumptionUom,
+                  'purchase_uom': item.purchaseUom,
+                  'conversion_factor': item.conversionFactor,
                   'warehouse_id': item.warehouseId,
                   'is_perishable': item.isPerishable ? 1 : 0,
                   'stock': item.stock,
@@ -4908,6 +4920,8 @@ class _$SalesTransactionDao extends SalesTransactionDao {
             id: row['id'] as String,
             name: row['name'] as String,
             consumptionUom: row['consumption_uom'] as String,
+            purchaseUom: row['purchase_uom'] as String?,
+            conversionFactor: row['conversion_factor'] as double,
             warehouseId: row['warehouse_id'] as String?,
             isPerishable: (row['is_perishable'] as int) != 0,
             stock: row['stock'] as double,

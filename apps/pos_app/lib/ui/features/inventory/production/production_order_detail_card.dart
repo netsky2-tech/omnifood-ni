@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/ni_number_format.dart';
 
 import '../../../../../domain/models/inventory/production_order_document.dart';
 
@@ -54,7 +55,7 @@ class ProductionOrderDetailCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text('Versión ${order.recipeVersionId} • Lote ${order.producedBatchNumber}'),
             Text(
-              'Plan ${order.plannedQuantity.toStringAsFixed(2)} • Real ${order.actualQuantity.toStringAsFixed(2)} • Variación ${order.varianceQuantity.toStringAsFixed(2)}',
+              'Plan ${formatNiQuantity(order.plannedQuantity)} • Real ${formatNiQuantity(order.actualQuantity)} • Variación ${formatNiQuantity(order.varianceQuantity)}',
               style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
             ),
             Text('Salida: ${order.producedInsumoName}'),

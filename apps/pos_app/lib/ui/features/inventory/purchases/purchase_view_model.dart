@@ -111,6 +111,58 @@ class PurchaseFifoRow {
   final bool isNearExpiry;
 }
 
+/// Formats a conversion factor cleanly for display (e.g. `24`, `454`, `453.5924`).
+String formatUomConversionFactor(double factor) {
+  if (!factor.isFinite) return '1';
+  if (factor == factor.roundToDouble()) return factor.toInt().toString();
+  final fixed = factor.toStringAsFixed(4);
+  return fixed.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+}
+
+/// Builds default purchase presentations from cloud-synced `purchaseUom` and
+/// `conversionFactor` on [insumo] so operators can buy in `caja (24 unidad)`,
+/// `lb (454 g)`, or density pairs without manually recreating local conversions.
+List<UomConversion> buildDefaultConversionsForInsumo(Insumo insumo) {
+  final purchaseUom = insumo.purchaseUom?.trim();
+  final consumptionUom = insumo.consumptionUom.trim();
+  final factor = insumo.conversionFactor > 0 ? insumo.conversionFactor : 1.0;
+  final hasDistinctPackaging =
+      purchaseUom != null &&
+      purchaseUom.isNotEmpty &&
+      (factor != 1.0 ||
+          purchaseUom.toLowerCase() != consumptionUom.toLowerCase());
+
+  if (hasDistinctPackaging) {
+    final formatted = formatUomConversionFactor(factor);
+    return [
+      UomConversion(
+        id: 'purchase-${insumo.id}',
+        insumoId: insumo.id,
+        unitName: '$purchaseUom ($formatted $consumptionUom)',
+        factor: factor,
+        isDefault: true,
+      ),
+      UomConversion(
+        id: 'base-${insumo.id}',
+        insumoId: insumo.id,
+        unitName: insumo.consumptionUom,
+        factor: 1.0,
+        isDefault: false,
+      ),
+    ];
+  }
+
+  return [
+    UomConversion(
+      id: 'base-${insumo.id}',
+      insumoId: insumo.id,
+      unitName: insumo.consumptionUom,
+      factor: 1.0,
+      isDefault: true,
+    ),
+  ];
+}
+
 class PurchaseViewModel with ChangeNotifier {
   final InventoryRepository repository;
   final MovementEngine movementEngine;
@@ -171,24 +223,26 @@ class PurchaseViewModel with ChangeNotifier {
     _fifoInsumoId = insumoId;
     if (insumoId != null) {
       final list = await repository.getConversionsByInsumoId(insumoId);
+      final insumo = _insumos.cast<Insumo?>().firstWhere(
+            (i) => i?.id == insumoId,
+            orElse: () => null,
+          );
       if (list.isEmpty) {
-        final insumo = _insumos.cast<Insumo?>().firstWhere(
-              (i) => i?.id == insumoId,
-              orElse: () => null,
+        _conversions = insumo != null
+            ? buildDefaultConversionsForInsumo(insumo)
+            : [];
+      } else if (insumo != null) {
+        final defaults = buildDefaultConversionsForInsumo(insumo);
+        final cloudPackaging = defaults.length > 1 ? defaults.first : null;
+        final alreadyPresent = cloudPackaging == null ||
+            list.any(
+              (c) =>
+                  (c.factor - cloudPackaging.factor).abs() <= 0.0001 &&
+                  c.unitName.toLowerCase().contains(
+                    (insumo.purchaseUom ?? '').trim().toLowerCase(),
+                  ),
             );
-        if (insumo != null) {
-          _conversions = [
-            UomConversion(
-              id: 'base-${insumo.id}',
-              insumoId: insumo.id,
-              unitName: insumo.consumptionUom,
-              factor: 1.0,
-              isDefault: true,
-            ),
-          ];
-        } else {
-          _conversions = [];
-        }
+        _conversions = alreadyPresent ? list : [cloudPackaging, ...list];
       } else {
         _conversions = list;
       }

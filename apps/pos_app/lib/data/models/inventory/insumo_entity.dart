@@ -7,6 +7,10 @@ class InsumoEntity {
   final String name;
   @ColumnInfo(name: 'consumption_uom')
   final String consumptionUom;
+  @ColumnInfo(name: 'purchase_uom')
+  final String? purchaseUom;
+  @ColumnInfo(name: 'conversion_factor')
+  final double conversionFactor;
   @ColumnInfo(name: 'warehouse_id')
   final String? warehouseId;
   @ColumnInfo(name: 'is_perishable')
@@ -44,6 +48,8 @@ class InsumoEntity {
     required this.id,
     required this.name,
     required this.consumptionUom,
+    this.purchaseUom,
+    this.conversionFactor = 1.0,
     this.warehouseId,
     this.isPerishable = false,
     required this.stock,

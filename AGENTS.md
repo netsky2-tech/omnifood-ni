@@ -53,6 +53,14 @@ This document provides essential context and instructions for AI agents working 
   - **Devices**: the S23 (`SM-S918B`, serial `R5CWB2LQJDJ`) is reached from WSL2 through the Windows adb at `/mnt/c/Android/Sdk/platform-tools/adb.exe` (export `ADB_MDNS=0`). If `adb devices` is empty while the phone is plugged in, USB debugging is off or the RSA prompt was not accepted — ask the operator; never substitute a mocked run for the device layer.
 - **Error Handling**: Differentiate between local persistence errors and synchronization errors.
 - **Validation**: Strict input validation using NestJS Pipes (backend) and robust casting in Flutter `fromJson`.
+- **Numeric & Currency Formatting (Nicaragua — Mandatory)**:
+  - **Separators (`es-NI`):** thousands separator is comma `,` (`9,992.00`, `10,000`), decimal separator is period `.` (`19.00`, `0.0475`) — NEVER use period `.` for thousands (avoid `es-ES`/`es-AR` locales).
+  - **Currency symbol:** always include explicit prefix (`C$ 1,234.56` for NIO, `US$ 1,234.56` for USD) — never bare financial amounts without currency context.
+  - **Storage & internal calculations (4 decimals — mandatory):** Inventory quantities, unit costs, CPP/WAC, UoM conversion factors, and BCN FX rates are stored and calculated at **4 decimals** (`NUMERIC(14,4)` / `round4`) to prevent *penny drift* and valuation divergence. Never compute extensions or totals from 2-decimal truncated unit costs.
+  - **UI display precision:**
+    - **4 decimals** (with currency prefix and unit context): inventory unit costs & CPP in technical inventory screens (Purchases, Kardex, Recipes — e.g. `C$ 19.0010`, `C$ 0.0475 / ml`), UoM conversion factors (`453.5924`), and BCN FX rates (`36.6241`).
+    - **2 decimals**: DGI invoices/DMI, sale prices, monetary line/document totals, cash close, executive reports, accounting postings (`C$ 1,234.56`), and stock list summaries (`9,992.00 g`).
+  - **Implementation:** Web uses `Intl.NumberFormat('es-NI', ...)`; Flutter POS uses `apps/pos_app/lib/core/utils/ni_number_format.dart` (`NumberFormat('#,##0.00', 'en_US')` / `'#,##0.0000'`), never raw `toStringAsFixed(...)` without thousands grouping or currency prefix on financial/stock displays.
 
 ---
 
