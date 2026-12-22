@@ -1,6 +1,9 @@
 import 'dart:developer' as developer;
 
+import '../../../data/models/inventory/batch_entity.dart';
+import '../../models/inventory/batch.dart';
 import '../../models/inventory/batch_deduction.dart';
+import 'local_fefo_batch_allocator.dart';
 import '../../models/inventory/forensic_alert.dart';
 import '../../models/inventory/insumo.dart';
 import '../../models/inventory/product.dart';
@@ -186,24 +189,31 @@ class MovementEngineImpl implements MovementEngine {
     final insumo = await repository.getInsumoById(insumoId);
     if (insumo == null) return;
 
+    final now = DateTime.now();
     final newStock = insumo.stock - quantity;
     await repository.updateInsumoStock(insumoId, newStock);
     await _checkParAlert(insumo, newStock);
+    final batchDeductions = await _deductActiveBatchesFefo(
+      insumoId: insumoId,
+      quantity: quantity,
+      todayIso: now.toIso8601String().substring(0, 10),
+    );
 
     await repository.saveMovement(
       InventoryMovement(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        id: now.millisecondsSinceEpoch.toString(),
         insumoId: insumoId,
         type: MovementType.shrinkage,
         quantity: -quantity,
         previousStock: insumo.stock,
         newStock: newStock,
-        timestamp: DateTime.now(),
+        timestamp: now,
         reason: reason,
         userId: userId,
         unitCostNio: insumo.averageCost,
         sourceDocumentType: 'INSUMO_MERMA',
         sourceDocumentId: insumoId,
+        batchDeductions: batchDeductions.isEmpty ? null : batchDeductions,
       ),
     );
   }
@@ -245,6 +255,11 @@ class MovementEngineImpl implements MovementEngine {
       final newStock = insumo.stock - entry.value;
       await repository.updateInsumoStock(insumo.id, newStock);
       await _checkParAlert(insumo, newStock);
+      final batchDeductions = await _deductActiveBatchesFefo(
+        insumoId: insumo.id,
+        quantity: entry.value,
+        todayIso: timestamp.toIso8601String().substring(0, 10),
+      );
 
       await repository.saveMovement(
         InventoryMovement(
@@ -260,9 +275,65 @@ class MovementEngineImpl implements MovementEngine {
           unitCostNio: insumo.averageCost,
           sourceDocumentType: 'PRODUCT_MERMA',
           sourceDocumentId: productId,
+          batchDeductions: batchDeductions.isEmpty ? null : batchDeductions,
         ),
       );
     }
+  }
+
+  Future<List<BatchDeduction>> _deductActiveBatchesFefo({
+    required String insumoId,
+    required double quantity,
+    required String todayIso,
+  }) async {
+    final batches = await repository.getBatchesByInsumoId(insumoId);
+    final active = batches.where((b) => b.remainingStock > 0).toList();
+    if (active.isEmpty) return const [];
+
+    final entities = active
+        .map(
+          (b) => BatchEntity(
+            id: b.id,
+            insumoId: b.insumoId,
+            batchNumber: b.batchNumber,
+            receivedDate: b.receivedDate?.toIso8601String(),
+            expirationDate: b.expirationDate.toIso8601String(),
+            remainingStock: b.remainingStock,
+            cost: b.cost,
+          ),
+        )
+        .toList(growable: false);
+
+    final allocation = LocalFefoBatchAllocator.allocate(
+      activeBatches: entities,
+      quantityToDeduct: quantity,
+      todayIso: todayIso,
+    );
+
+    for (final updated in allocation.updatedBatches) {
+      await repository.saveBatch(
+        Batch(
+          id: updated.id,
+          insumoId: updated.insumoId,
+          batchNumber: updated.batchNumber,
+          receivedDate: updated.receivedDate == null
+              ? null
+              : DateTime.parse(updated.receivedDate!),
+          expirationDate: DateTime.parse(updated.expirationDate),
+          remainingStock: updated.remainingStock,
+          cost: updated.cost,
+        ),
+      );
+    }
+
+    return allocation.deductions
+        .map(
+          (d) => BatchDeduction(
+            batchId: d.batchId,
+            quantity: d.deductedQuantity,
+          ),
+        )
+        .toList(growable: false);
   }
 
   @override

@@ -1,10 +1,14 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 
 const trimString = ({ value }: { value: unknown }) =>
@@ -92,4 +96,46 @@ export class ListSuppliersQueryDto {
   @IsBoolean()
   @Transform(toBoolean)
   includeInactive?: boolean;
+}
+
+export class SyncSupplierItemDto {
+  @IsUUID()
+  id: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @Transform(trimString)
+  name: string;
+
+  @IsOptional()
+  @ValidateIf((_obj, value) => value !== undefined && value !== null)
+  @IsString()
+  @Transform(trimString)
+  phone?: string;
+
+  @IsOptional()
+  @ValidateIf((_obj, value) => value !== undefined && value !== null)
+  @IsString()
+  @Transform(trimString)
+  contactPerson?: string;
+
+  @IsOptional()
+  @ValidateIf((_obj, value) => value !== undefined && value !== null)
+  @IsString()
+  @Transform(trimString)
+  creditTerms?: string;
+
+  @IsOptional()
+  @ValidateIf((_obj, value) => value !== undefined && value !== null)
+  @IsBoolean()
+  @Transform(toBoolean)
+  isActive?: boolean;
+}
+
+export class SyncSuppliersBatchDto {
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => SyncSupplierItemDto)
+  suppliers: SyncSupplierItemDto[];
 }

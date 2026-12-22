@@ -211,7 +211,8 @@ class _LockScreenViewState extends State<LockScreenView> {
                                     Text(
                                       _roleLabelEs(user.role),
                                       style: textTheme.bodySmall?.copyWith(
-                                        color: isSelected ? Colors.white70 : colorScheme.outline,
+                                        color: isSelected ? Colors.white70 : colorScheme.onSurfaceVariant,
+                                        fontWeight: FontWeight.w500,
                                       ),
                                     ),
                                   ],

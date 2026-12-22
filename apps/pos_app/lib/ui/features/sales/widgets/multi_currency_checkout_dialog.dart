@@ -464,12 +464,12 @@ class _MultiCurrencyCheckoutDialogState
             Row(
               children: [
                 Expanded(
-                  flex: 2,
+                  flex: 5,
                   child: TextField(
                     key: const Key('checkout_buzzer_input'),
                     controller: _buzzerController,
                     decoration: InputDecoration(
-                      labelText: isRequired ? 'Nº Buzzer *' : 'Nº Buzzer',
+                      labelText: isRequired ? 'Buzzer *' : 'Buzzer',
                       hintText: 'Ej: 15',
                       isDense: true,
                       filled: true,
@@ -499,7 +499,7 @@ class _MultiCurrencyCheckoutDialogState
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  flex: 3,
+                  flex: 6,
                   child: TextField(
                     key: const Key('checkout_customer_name_input'),
                     controller: _customerNameController,
@@ -1082,24 +1082,39 @@ class _MultiCurrencyCheckoutDialogState
       runSpacing: 4,
       children: [
         ChoiceChip(
+          showCheckmark: false,
           label: const Text('Efectivo'),
-          avatar: const Icon(Icons.money, size: 16),
+          avatar: Icon(
+            Icons.money,
+            size: 16,
+            color: selected == PaymentMethod.cash ? Colors.white : null,
+          ),
           selected: selected == PaymentMethod.cash,
           onSelected: (val) {
             if (val) onSelected(PaymentMethod.cash);
           },
         ),
         ChoiceChip(
+          showCheckmark: false,
           label: const Text('Tarjeta'),
-          avatar: const Icon(Icons.credit_card, size: 16),
+          avatar: Icon(
+            Icons.credit_card,
+            size: 16,
+            color: selected == PaymentMethod.card ? Colors.white : null,
+          ),
           selected: selected == PaymentMethod.card,
           onSelected: (val) {
             if (val) onSelected(PaymentMethod.card);
           },
         ),
         ChoiceChip(
+          showCheckmark: false,
           label: const Text('QR / Transfer'),
-          avatar: const Icon(Icons.qr_code, size: 16),
+          avatar: Icon(
+            Icons.qr_code,
+            size: 16,
+            color: selected == PaymentMethod.qr ? Colors.white : null,
+          ),
           selected: selected == PaymentMethod.qr,
           onSelected: (val) {
             if (val) onSelected(PaymentMethod.qr);

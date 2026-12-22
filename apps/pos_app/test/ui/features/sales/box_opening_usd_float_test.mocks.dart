@@ -368,6 +368,13 @@ class MockSaleViewModel extends _i1.Mock implements _i12.SaleViewModel {
       ) as List<_i8.HoldTicket>);
 
   @override
+  bool get isManualTaxExemptionDisabled => (super.noSuchMethod(
+        Invocation.getter(#isManualTaxExemptionDisabled),
+        returnValue: false,
+        returnValueForMissingStub: false,
+      ) as bool);
+
+  @override
   bool get isGlobalTaxExempt => (super.noSuchMethod(
         Invocation.getter(#isGlobalTaxExempt),
         returnValue: false,
@@ -502,6 +509,13 @@ class MockSaleViewModel extends _i1.Mock implements _i12.SaleViewModel {
   @override
   Set<String> get presentedPromotionCodes => (super.noSuchMethod(
         Invocation.getter(#presentedPromotionCodes),
+        returnValue: <String>{},
+        returnValueForMissingStub: <String>{},
+      ) as Set<String>);
+
+  @override
+  Set<String> get pendingValidationPromotionCodes => (super.noSuchMethod(
+        Invocation.getter(#pendingValidationPromotionCodes),
         returnValue: <String>{},
         returnValueForMissingStub: <String>{},
       ) as Set<String>);
@@ -916,6 +930,16 @@ class MockSaleViewModel extends _i1.Mock implements _i12.SaleViewModel {
       ) as _i19.Future<void>);
 
   @override
+  _i19.Future<void> refreshVatExonerationCampaigns() => (super.noSuchMethod(
+        Invocation.method(
+          #refreshVatExonerationCampaigns,
+          [],
+        ),
+        returnValue: _i19.Future<void>.value(),
+        returnValueForMissingStub: _i19.Future<void>.value(),
+      ) as _i19.Future<void>);
+
+  @override
   _i19.Future<void> loadExchangeRates() => (super.noSuchMethod(
         Invocation.method(
           #loadExchangeRates,
@@ -980,6 +1004,16 @@ class MockSaleViewModel extends _i1.Mock implements _i12.SaleViewModel {
         returnValue: 0.0,
         returnValueForMissingStub: 0.0,
       ) as double);
+
+  @override
+  bool isPromotionCodeValidationPending(String? rawCode) => (super.noSuchMethod(
+        Invocation.method(
+          #isPromotionCodeValidationPending,
+          [rawCode],
+        ),
+        returnValue: false,
+        returnValueForMissingStub: false,
+      ) as bool);
 
   @override
   void setTip({
@@ -1076,7 +1110,8 @@ class MockSaleViewModel extends _i1.Mock implements _i12.SaleViewModel {
       ) as _i19.Future<void>);
 
   @override
-  _i19.Future<String?> applyPromotionCode(String? rawCode) => (super.noSuchMethod(
+  _i19.Future<String?> applyPromotionCode(String? rawCode) =>
+      (super.noSuchMethod(
         Invocation.method(
           #applyPromotionCode,
           [rawCode],
@@ -1084,16 +1119,6 @@ class MockSaleViewModel extends _i1.Mock implements _i12.SaleViewModel {
         returnValue: _i19.Future<String?>.value(),
         returnValueForMissingStub: _i19.Future<String?>.value(),
       ) as _i19.Future<String?>);
-
-  @override
-  bool isPromotionCodeValidationPending(String? rawCode) => (super.noSuchMethod(
-        Invocation.method(
-          #isPromotionCodeValidationPending,
-          [rawCode],
-        ),
-        returnValue: false,
-        returnValueForMissingStub: false,
-      ) as bool);
 
   @override
   void removePromotionCode(String? rawCode) => super.noSuchMethod(

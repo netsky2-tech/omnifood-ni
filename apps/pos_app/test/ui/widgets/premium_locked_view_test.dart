@@ -26,8 +26,8 @@ import 'package:pos_app/ui/widgets/premium_locked_view.dart';
 /// - the note is absent when the plan has not refused anything;
 /// - rendering without a SyncService in scope never throws.
 void main() {
-  const upgradeCopy = 'La función requiere el plan o el complemento que '
-      'incluye "inventory.retail". Actualice su plan para usarla.';
+  const upgradeCopy = 'Actualice su plan o active el complemento '
+      'correspondiente desde el panel de administración para usarla.';
 
   Widget buildHost({SyncService? syncService, Widget? child}) {
     return MaterialApp(

@@ -12,6 +12,8 @@ class SupplierEntity {
   final String? creditTerms;
   @ColumnInfo(name: 'is_active')
   final bool isActive;
+  @ColumnInfo(name: 'sync_status')
+  final String syncStatus;
 
   SupplierEntity({
     required this.id,
@@ -20,5 +22,6 @@ class SupplierEntity {
     this.contactPerson,
     this.creditTerms,
     this.isActive = true,
+    this.syncStatus = 'pending',
   });
 }

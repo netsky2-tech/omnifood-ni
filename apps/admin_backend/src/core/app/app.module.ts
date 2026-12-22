@@ -58,6 +58,8 @@ import { InventorySyncOutbox } from '../../modules/inventory/entities/inventory-
 import { InventorySyncReceipt } from '../../modules/inventory/entities/inventory-sync-receipt.entity';
 import { Supplier } from '../../modules/inventory/entities/supplier.entity';
 import { Warehouse } from '../../modules/inventory/entities/warehouse.entity';
+import { WarehouseInsumoBalance } from '../../modules/inventory/entities/warehouse-insumo-balance.entity';
+import { WarehouseTransfer } from '../../modules/inventory/entities/warehouse-transfer.entity';
 import { UomConversion } from '../../modules/inventory/entities/uom-conversion.entity';
 import { UomCatalogEntry } from '../../modules/inventory/entities/uom-catalog-entry.entity';
 import { Batch } from '../../modules/inventory/entities/batch.entity';
@@ -178,6 +180,8 @@ export const createTypeOrmOptions = (configService: ConfigService) => ({
     InventorySyncReceipt,
     Supplier,
     Warehouse,
+    WarehouseInsumoBalance,
+    WarehouseTransfer,
     UomConversion,
     UomCatalogEntry,
     Batch,

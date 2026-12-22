@@ -35,6 +35,7 @@ import {
   CreateSupplierDto,
   UpdateSupplierDto,
   ListSuppliersQueryDto,
+  SyncSuppliersBatchDto,
 } from './dto/supplier.dto';
 import { SyncRecipeVersionDocumentDto } from './dto/sync-recipe-version-document.dto';
 import { GetTenantId } from '../../core/decorators/tenant.decorator';
@@ -395,6 +396,20 @@ export class InventoryMovementController {
       ...result,
       purchaseDocument: serializePurchaseDocument(result.purchaseDocument),
     };
+  }
+
+  @Post('suppliers/sync')
+  @UseGuards(SyncTransportGuard, CapabilitiesGuard)
+  @RequireSyncScopes('sync:push')
+  @RequireCapability('inventory.retail')
+  async syncSuppliers(
+    @Body() dto: SyncSuppliersBatchDto,
+    @GetTenantId() tenantId: string | undefined,
+  ) {
+    return this.purchaseService.syncSuppliersFromPos(
+      this.requireTenant(tenantId),
+      dto.suppliers,
+    );
   }
 
   /**

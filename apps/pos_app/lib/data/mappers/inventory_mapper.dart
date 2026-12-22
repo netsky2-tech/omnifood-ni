@@ -64,7 +64,10 @@ class InventoryMapper {
     );
   }
 
-  static SupplierEntity toSupplierEntity(Supplier domain) {
+  static SupplierEntity toSupplierEntity(
+    Supplier domain, {
+    String syncStatus = 'pending',
+  }) {
     return SupplierEntity(
       id: domain.id,
       name: domain.name,
@@ -72,6 +75,7 @@ class InventoryMapper {
       contactPerson: domain.contactPerson,
       creditTerms: domain.creditTerms,
       isActive: domain.isActive,
+      syncStatus: syncStatus,
     );
   }
 

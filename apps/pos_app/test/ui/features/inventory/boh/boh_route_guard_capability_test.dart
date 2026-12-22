@@ -118,9 +118,13 @@ void main() {
     expect(find.byType(PremiumLockedView), findsOneWidget);
     expect(find.byKey(const Key('premium-child')), findsNothing);
     expect(
-      find.textContaining('"$capability". Actualice su plan para usarla.'),
+      find.text(
+        'Actualice su plan o active el complemento correspondiente '
+        'desde el panel de administración para usarla.',
+      ),
       findsOneWidget,
     );
+    expect(find.textContaining(capability), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
