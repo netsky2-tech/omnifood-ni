@@ -365,3 +365,38 @@ export interface LotExpirationAlertsReport {
   generatedAt: string;
   lots: LotExpirationAlertItem[];
 }
+
+export interface ManualShrinkageInput {
+  targetType?: "INSUMO" | "PRODUCT";
+  insumoId?: string;
+  productId?: string;
+  quantity: number;
+  reason: string;
+  observation: string;
+}
+
+export interface ManualCountSessionEntryInput {
+  insumoId: string;
+  physicalQuantity: number;
+  notes?: string;
+}
+
+export interface CreateManualCountSessionInput {
+  countedBy?: string;
+  notes?: string;
+  warehouseName?: string;
+  entries: ManualCountSessionEntryInput[];
+}
+
+export type ManualAdjustmentType = "INITIAL_STOCK" | "MANUAL_IN" | "MANUAL_OUT";
+
+export interface ManualInventoryAdjustmentInput {
+  insumoId: string;
+  adjustmentType: ManualAdjustmentType;
+  quantity: number;
+  unitCostNio?: number;
+  observation?: string;
+  lotCode?: string;
+  receivedDate?: string;
+  expirationDate?: string;
+}

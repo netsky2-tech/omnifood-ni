@@ -3,11 +3,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
 import { bindTenantContext } from '../../core/database/tenant-transaction';
 import { drawBatchOutflow } from './batch-allocation';
 import { toCalendarDay } from '../../core/database/calendar-day';
-import { CountSessionDocumentDto } from './dto/count-session-document.dto';
+import {
+  COUNT_SESSION_STATUS,
+  CountSessionDocumentDto,
+} from './dto/count-session-document.dto';
+import { CreateManualCountSessionDto } from './dto/create-manual-count-session.dto';
 import {
   ForensicAlertService,
   shouldCreateHighValueInventoryAlert,
@@ -98,6 +103,105 @@ export class CountSessionService {
         input.tenantId,
         input.document,
       );
+
+      return {
+        sessionId,
+        movementsCreated,
+        skippedExisting: false,
+      };
+    });
+  }
+
+  /**
+   * Web-authored physical count session (Batch 3A / P2-9).
+   * Freezes each insumo's theoretical stock and consumption UoM at the moment
+   * of counting, then reuses the exact same variance-movement + document
+   * persistence pipeline as POS sync so R-05/R-06 signed PDF sheets work
+   * identically.
+   */
+  async createManualCountSession(input: {
+    tenantId: string;
+    actorLabel: string;
+    dto: CreateManualCountSessionDto;
+  }): Promise<ReplayCountSessionResult> {
+    const sessionId = input.dto.id?.trim() || randomUUID();
+    const nowIso = new Date().toISOString();
+    const actorLabel =
+      input.dto.countedBy?.trim() || input.actorLabel.trim() || 'WEB_ADMIN';
+
+    return this.dataSource.transaction(async (manager) => {
+      await bindTenantContext(manager, input.tenantId);
+
+      const existing = await manager
+        .getRepository(InventoryMovement)
+        .findOneBy({
+          tenant_id: input.tenantId,
+          sourceDocumentType: COUNT_ADJUSTMENT_DOCUMENT_TYPE,
+          sourceDocumentId: sessionId,
+        });
+
+      if (existing) {
+        return {
+          sessionId,
+          movementsCreated: 0,
+          skippedExisting: true,
+        };
+      }
+
+      const insumoRepo = manager.getRepository(Insumo);
+      const lines: CountSessionDocumentDto['lines'] = [];
+
+      for (let i = 0; i < input.dto.entries.length; i++) {
+        const entry = input.dto.entries[i];
+        const insumo = await insumoRepo.findOne({
+          where: { id: entry.insumoId, tenant_id: input.tenantId },
+        });
+        if (!insumo) {
+          throw new NotFoundException(`Insumo ${entry.insumoId} not found`);
+        }
+
+        lines.push({
+          id: `${sessionId}-L${i + 1}`,
+          insumoId: insumo.id,
+          insumoName: insumo.name,
+          uom: insumo.consumptionUom,
+          theoreticalQuantity: round4(Number(insumo.stock)),
+          approvedEntryIndex: 0,
+          entries: [
+            {
+              countedQuantity: round4(entry.physicalQuantity),
+              batchId: entry.batchId,
+              batchNumber: entry.batchNumber,
+              countedAt: nowIso,
+              notes: entry.notes,
+              actorLabel,
+              disputed: false,
+            },
+          ],
+        });
+      }
+
+      const document: CountSessionDocumentDto = {
+        id: sessionId,
+        warehouseId: input.dto.warehouseId?.trim() || 'WEB_MAIN',
+        warehouseName: input.dto.warehouseName?.trim() || 'Bodega Principal',
+        cutoffAt: nowIso,
+        status: COUNT_SESSION_STATUS.POSTED,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        postedAt: nowIso,
+        notes: input.dto.notes,
+        lines,
+      };
+
+      const movementsCreated = await this.createVarianceMovements(
+        manager,
+        input.tenantId,
+        document,
+        sessionId,
+      );
+
+      await this.persistSessionDocument(manager, input.tenantId, document);
 
       return {
         sessionId,

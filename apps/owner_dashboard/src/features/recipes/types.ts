@@ -126,6 +126,7 @@ export interface CreateInsumoInput {
   negativeStockPolicy?: 'ALLOW_TEMPORARY' | 'RESTRICT';
   warehouse_id?: string;
   ivaRatePct?: number | null;
+  allowDensityConversion?: boolean;
 }
 
 export interface UpdateInsumoInput extends Partial<CreateInsumoInput> {

@@ -79,6 +79,10 @@ export class UpdateInsumoDto {
   negativeStockPolicy?: NegativeStockPolicy;
 
   @IsOptional()
+  @IsBoolean()
+  allowDensityConversion?: boolean;
+
+  @IsOptional()
   @IsString()
   @MaxLength(64)
   warehouse_id?: string;

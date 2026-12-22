@@ -52,7 +52,7 @@ const parseBoundaryDate = (
   const trimmed = value.trim();
   if (!trimmed) return null;
   const iso = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
-    ? `${trimmed}${boundary === 'start' ? 'T00:00:00.000Z' : 'T23:59:59.999Z'}`
+    ? `${trimmed}${boundary === 'start' ? 'T00:00:00.000-06:00' : 'T23:59:59.999-06:00'}`
     : trimmed;
   const parsed = new Date(iso);
   return Number.isNaN(parsed.getTime()) ? null : parsed;

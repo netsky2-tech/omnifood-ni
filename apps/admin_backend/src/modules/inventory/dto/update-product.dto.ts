@@ -4,6 +4,7 @@ import {
   IsEnum,
   IsNumber,
   IsOptional,
+  IsPositive,
   IsString,
   MaxLength,
   Min,
@@ -68,4 +69,17 @@ export class UpdateProductDto {
   @IsOptional()
   @IsString()
   image_url?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(32)
+  purchaseUom?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @IsPositive()
+  conversionFactor?: number;
 }

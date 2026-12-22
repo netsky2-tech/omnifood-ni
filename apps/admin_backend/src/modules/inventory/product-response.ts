@@ -17,6 +17,8 @@ export type ProductResponse = Omit<
   averageCost: number;
   sellPrice: number;
   tax_rate: number;
+  purchaseUom?: string | null;
+  conversionFactor?: number | null;
 };
 
 function toFiniteNumber(value: unknown): number {
@@ -24,13 +26,29 @@ function toFiniteNumber(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export function serializeProduct(product: Product): ProductResponse {
+export function serializeProduct(
+  product: Product & {
+    purchaseUom?: string | null;
+    conversionFactor?: number | null;
+  },
+): ProductResponse {
   return {
     ...product,
     stock: toFiniteNumber(product.stock),
     averageCost: toFiniteNumber(product.averageCost),
     sellPrice: toFiniteNumber(product.sellPrice),
     tax_rate: toFiniteNumber(product.tax_rate),
+    ...(product.purchaseUom !== undefined
+      ? { purchaseUom: product.purchaseUom }
+      : {}),
+    ...(product.conversionFactor !== undefined
+      ? {
+          conversionFactor:
+            product.conversionFactor === null
+              ? null
+              : toFiniteNumber(product.conversionFactor),
+        }
+      : {}),
   };
 }
 

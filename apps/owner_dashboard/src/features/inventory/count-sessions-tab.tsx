@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { ClipboardCheck, Printer } from "lucide-react";
+import { ClipboardCheck, Plus, Printer } from "lucide-react";
 import { useCountSessions } from "./use-inventory-reports";
 import { downloadCountSessionPrintablePdf } from "./inventory-api";
 import type { CountSessionSummary } from "./types";
+import { CreateCountSessionDialog } from "./create-count-session-dialog";
 import { StatCard } from "@/components/ui/stat-card";
 import { LoadingState } from "@/components/ui/loading-state";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -59,6 +60,7 @@ function formatDateTime(iso: string): string {
 export function CountSessionsTab({ startDate, endDate }: CountSessionsTabProps) {
   const { toast } = useToast();
   const [pendingSessionId, setPendingSessionId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const filters = useMemo(
     () => ({
@@ -130,16 +132,41 @@ export function CountSessionsTab({ startDate, endDate }: CountSessionsTabProps) 
 
   if (sessions.length === 0) {
     return (
-      <EmptyState
-        icon={ClipboardCheck}
-        title="Sin conteos físicos en este período"
-        description="Las sesiones de conteo físico sincronizadas desde el POS aparecerán aquí para descargar e imprimir sus listas firmables (Reglamento Ley 822, art. 33)."
-      />
+      <div className="space-y-4">
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setCreateOpen(true)}
+            data-testid="open-create-count-session-btn"
+          >
+            <Plus className="h-4 w-4 mr-1.5" aria-hidden="true" />
+            Nuevo conteo físico
+          </Button>
+        </div>
+        <EmptyState
+          icon={ClipboardCheck}
+          title="Sin conteos físicos en este período"
+          description="Las sesiones de conteo físico registradas aquí o sincronizadas desde el POS aparecerán para descargar e imprimir sus listas firmables (Reglamento Ley 822, art. 33)."
+        />
+        <CreateCountSessionDialog open={createOpen} onOpenChange={setCreateOpen} />
+      </div>
     );
   }
 
   return (
     <div className="space-y-6">
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => setCreateOpen(true)}
+          data-testid="open-create-count-session-btn"
+        >
+          <Plus className="h-4 w-4 mr-1.5" aria-hidden="true" />
+          Nuevo conteo físico
+        </Button>
+      </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard label="Sesiones de Conteo" value={String(sessions.length)} />
         <StatCard label="Registros Contados" value={String(totalEntries)} />
@@ -245,6 +272,7 @@ export function CountSessionsTab({ startDate, endDate }: CountSessionsTabProps) 
         institucional, fecha de corte y líneas de firma para quienes realizaron
         el recuento físico.
       </p>
+      <CreateCountSessionDialog open={createOpen} onOpenChange={setCreateOpen} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import {
   Product,
   ProductInventoryPolicy,
@@ -13,12 +13,23 @@ import {
 import { Insumo, InsumoCatalogKind } from './entities/insumo.entity';
 import { Recipe } from './entities/recipe.entity';
 import { RecipeVersion } from './entities/recipe-version.entity';
+import { CatalogValue } from '../catalog/entities/catalog-value.entity';
+import { CATALOG_TYPE } from '../catalog/catalog-type';
+import {
+  UnconfiguredConversionError,
+  validateInsumoConversion,
+} from './uom-catalog';
 import { ProductInventoryMappingService } from './services/product-inventory-mapping.service';
 import { ProductInventoryMappingVersion } from './entities/product-inventory-mapping-version.entity';
 import { UpdateProductInventoryMappingDto } from './dto/update-product-inventory-mapping.dto';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ChangeLogService } from '../audit/change-log.service';
+
+export type ProductWithResalePackaging = Product & {
+  purchaseUom?: string | null;
+  conversionFactor?: number | null;
+};
 
 export interface AuditUser {
   userId: string;
@@ -99,8 +110,8 @@ export class ProductService {
     tenantId: string,
     productType?: ProductType,
     includeInactive = false,
-  ): Promise<Product[]> {
-    return this.withTenantContext(tenantId, (repo) => {
+  ): Promise<ProductWithResalePackaging[]> {
+    return this.withTenantContext(tenantId, async (repo, manager) => {
       const where: Record<string, unknown> = {
         tenant_id: this.requireTenant(tenantId),
       };
@@ -110,10 +121,15 @@ export class ProductService {
       if (!includeInactive) {
         where.is_active = true;
       }
-      return repo.find({
+      const rows = await repo.find({
         where,
         order: { name: 'ASC' },
       });
+      return this.attachResalePackaging(
+        manager,
+        this.requireTenant(tenantId),
+        rows,
+      );
     });
   }
 
@@ -133,7 +149,7 @@ export class ProductService {
     pageSize: number;
     totalPages: number;
   }> {
-    return this.withTenantContext(params.tenantId, async (repo) => {
+    return this.withTenantContext(params.tenantId, async (repo, manager) => {
       const qb = repo.createQueryBuilder('p');
       qb.where('p.tenant_id = :tenantId', {
         tenantId: this.requireTenant(params.tenantId),
@@ -175,7 +191,12 @@ export class ProductService {
       const skip = (params.page - 1) * params.pageSize;
       qb.skip(skip).take(params.pageSize);
 
-      const [data, total] = await qb.getManyAndCount();
+      const [rawData, total] = await qb.getManyAndCount();
+      const data = await this.attachResalePackaging(
+        manager,
+        this.requireTenant(params.tenantId),
+        rawData,
+      );
       const totalPages = Math.max(1, Math.ceil(total / params.pageSize));
 
       return {
@@ -188,18 +209,69 @@ export class ProductService {
     });
   }
 
-  async findOne(id: string, tenantId: string): Promise<Product> {
-    return this.withTenantContext(tenantId, async (repo) => {
+  async findOne(
+    id: string,
+    tenantId: string,
+  ): Promise<ProductWithResalePackaging> {
+    return this.withTenantContext(tenantId, async (repo, manager) => {
+      const normalizedTenantId = this.requireTenant(tenantId);
       const row = await repo.findOne({
         where: {
           id,
-          tenant_id: this.requireTenant(tenantId),
+          tenant_id: normalizedTenantId,
         },
       });
       if (!row) {
         throw new NotFoundException(`Product ${id} not found`);
       }
-      return row;
+      const [hydrated] = await this.attachResalePackaging(
+        manager,
+        normalizedTenantId,
+        [row],
+      );
+      return hydrated;
+    });
+  }
+
+  private async attachResalePackaging(
+    manager: EntityManager,
+    tenantId: string,
+    products: Product[],
+  ): Promise<ProductWithResalePackaging[]> {
+    const directIds = products
+      .filter((p) => p.inventory_policy === ProductInventoryPolicy.DIRECT_STOCK)
+      .map((p) => p.id);
+    if (directIds.length === 0) {
+      return products;
+    }
+
+    const backingInsumos = await manager.getRepository(Insumo).find({
+      where: {
+        tenant_id: tenantId,
+        managedProductId: In(directIds),
+      },
+      select: {
+        managedProductId: true,
+        purchaseUom: true,
+        conversionFactor: true,
+      },
+    });
+    const byProductId = new Map(
+      backingInsumos
+        .filter((i): i is typeof i & { managedProductId: string } =>
+          Boolean(i.managedProductId),
+        )
+        .map((i) => [i.managedProductId, i]),
+    );
+
+    return products.map((product) => {
+      const backing = byProductId.get(product.id);
+      if (!backing) return product;
+      return {
+        ...product,
+        purchaseUom: backing.purchaseUom,
+        conversionFactor: Number(backing.conversionFactor ?? 1),
+      };
     });
   }
 
@@ -207,6 +279,7 @@ export class ProductService {
     manager: EntityManager,
     tenantId: string,
     product: Product,
+    packaging?: { purchaseUom?: string; conversionFactor?: number },
   ): Promise<Insumo> {
     const insumoRepo = manager.getRepository(Insumo);
     let insumo = await insumoRepo.findOne({
@@ -216,15 +289,54 @@ export class ProductService {
       },
     });
 
+    const isPreviouslyDefaultOneToOne =
+      insumo !== null &&
+      insumo.purchaseUom === insumo.consumptionUom &&
+      Number(insumo.conversionFactor ?? 1) === 1;
+    const effectivePurchaseUom =
+      packaging?.purchaseUom?.trim() ||
+      (insumo && !isPreviouslyDefaultOneToOne
+        ? insumo.purchaseUom
+        : product.uom);
+    const effectiveConversionFactor =
+      packaging?.conversionFactor !== undefined
+        ? Number(packaging.conversionFactor)
+        : insumo
+          ? Number(insumo.conversionFactor ?? 1)
+          : 1;
+
+    const hasExplicitPackaging =
+      packaging?.purchaseUom !== undefined ||
+      packaging?.conversionFactor !== undefined;
+    if (hasExplicitPackaging) {
+      const tenantUoms = await manager.getRepository(CatalogValue).find({
+        where: { tenant_id: tenantId, catalog_type: CATALOG_TYPE.UOM },
+        select: { code: true },
+      });
+      try {
+        validateInsumoConversion(
+          effectivePurchaseUom,
+          product.uom,
+          effectiveConversionFactor,
+          { tenantUomCodes: tenantUoms.map((u) => u.code) },
+        );
+      } catch (error) {
+        if (error instanceof UnconfiguredConversionError) {
+          throw new BadRequestException(error.message);
+        }
+        throw error;
+      }
+    }
+
     if (!insumo) {
       insumo = insumoRepo.create({
         tenant_id: tenantId,
         managedProductId: product.id,
         catalogKind: InsumoCatalogKind.PRODUCT_RESALE,
         name: product.name,
-        purchaseUom: product.uom,
+        purchaseUom: effectivePurchaseUom,
         consumptionUom: product.uom,
-        conversionFactor: 1,
+        conversionFactor: effectiveConversionFactor,
         is_perishable: product.is_perishable,
         warehouse_id: product.warehouse_id ?? null,
         is_active: product.is_active,
@@ -235,9 +347,9 @@ export class ProductService {
     } else {
       insumo.catalogKind = InsumoCatalogKind.PRODUCT_RESALE;
       insumo.name = product.name;
-      insumo.purchaseUom = product.uom;
+      insumo.purchaseUom = effectivePurchaseUom;
       insumo.consumptionUom = product.uom;
-      insumo.conversionFactor = 1;
+      insumo.conversionFactor = effectiveConversionFactor;
       insumo.is_perishable = product.is_perishable;
       insumo.warehouse_id = product.warehouse_id ?? null;
       insumo.is_active = product.is_active;
@@ -250,7 +362,7 @@ export class ProductService {
     tenantId: string,
     dto: CreateProductDto,
     user?: AuditUser,
-  ): Promise<Product> {
+  ): Promise<ProductWithResalePackaging> {
     const requestedPolicy =
       dto.inventory_policy ??
       dto.inventoryPolicy ??
@@ -287,11 +399,16 @@ export class ProductService {
         });
         let saved = await repo.save(row);
 
+        let backingInsumo: Insumo | null = null;
         if (saved.inventory_policy === ProductInventoryPolicy.DIRECT_STOCK) {
-          const backingInsumo = await this.provisionOrSyncBackingResaleInsumo(
+          backingInsumo = await this.provisionOrSyncBackingResaleInsumo(
             manager,
             normalizedTenantId,
             saved,
+            {
+              purchaseUom: dto.purchaseUom,
+              conversionFactor: dto.conversionFactor,
+            },
           );
           if (this.mappingService) {
             await this.mappingService.supersede(
@@ -316,7 +433,13 @@ export class ProductService {
           }
         }
 
-        return saved;
+        return backingInsumo
+          ? {
+              ...saved,
+              purchaseUom: backingInsumo.purchaseUom,
+              conversionFactor: Number(backingInsumo.conversionFactor ?? 1),
+            }
+          : saved;
       },
     );
 
@@ -344,7 +467,7 @@ export class ProductService {
     tenantId: string,
     dto: UpdateProductDto,
     user?: AuditUser,
-  ): Promise<Product> {
+  ): Promise<ProductWithResalePackaging> {
     const result = await this.withTenantContext(
       tenantId,
       async (repo, manager) => {
@@ -454,11 +577,16 @@ export class ProductService {
 
         let saved = await repo.save(row);
 
+        let backingInsumo: Insumo | null = null;
         if (saved.inventory_policy === ProductInventoryPolicy.DIRECT_STOCK) {
-          const backingInsumo = await this.provisionOrSyncBackingResaleInsumo(
+          backingInsumo = await this.provisionOrSyncBackingResaleInsumo(
             manager,
             normalizedTenantId,
             saved,
+            {
+              purchaseUom: dto.purchaseUom,
+              conversionFactor: dto.conversionFactor,
+            },
           );
           if (this.mappingService) {
             await this.mappingService.supersede(
@@ -493,7 +621,16 @@ export class ProductService {
           );
         }
 
-        return { saved, changes };
+        return {
+          saved: backingInsumo
+            ? {
+                ...saved,
+                purchaseUom: backingInsumo.purchaseUom,
+                conversionFactor: Number(backingInsumo.conversionFactor ?? 1),
+              }
+            : saved,
+          changes,
+        };
       },
     );
 

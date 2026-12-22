@@ -43,6 +43,10 @@ vi.mock("@/features/inventory/use-inventory-reports", async (importOriginal) => 
   ...(await importOriginal<
     typeof import("@/features/inventory/use-inventory-reports")
   >()),
+  useRecordManualAdjustment: vi.fn(() => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  })),
   usePlatformUomCatalog: vi.fn(() => ({
     data: MOCK_PLATFORM_UOM_CATALOG,
     isLoading: false,
@@ -55,6 +59,7 @@ vi.mock("@/lib/api", () => ({
 
 vi.mock("@/hooks/use-toast", () => ({
   toast: vi.fn(),
+  useToast: () => ({ toast: vi.fn() }),
 }));
 
 function TestWrapper({ children }: { children: React.ReactNode }) {

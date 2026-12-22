@@ -22,6 +22,9 @@ import type {
   CountSessionFilters,
   ShrinkageSummaryReport,
   LotExpirationAlertsReport,
+  ManualShrinkageInput,
+  CreateManualCountSessionInput,
+  ManualInventoryAdjustmentInput,
 } from "./types";
 import {
   normalizeInventoryCoverage,
@@ -184,6 +187,36 @@ export function correctPurchase(id: string, input: PurchaseCorrectionInput) {
     `/inventory/purchases/${encodeURIComponent(id)}/correction`,
     input,
   );
+}
+
+/** Batch 3A (P2-9): Web-authored shrinkage registration. */
+export function recordManualShrinkage(input: ManualShrinkageInput) {
+  return api.post<Record<string, unknown>>("/inventory/shrinkage/manual", input);
+}
+
+/** Batch 3A (P2-9): Web-authored physical count session (R-05/R-06). */
+export function createManualCountSession(input: CreateManualCountSessionInput) {
+  return api.post<{
+    sessionId: string;
+    movementsCreated: number;
+    skippedExisting: boolean;
+  }>("/inventory/count-sessions/manual", input);
+}
+
+/** Batch 3A (P2-9): Initial stock or manual inventory adjustment. */
+export function recordManualAdjustment(input: ManualInventoryAdjustmentInput) {
+  return api.post<{
+    movementId: string;
+    sourceDocumentId: string;
+    sourceDocumentType: string;
+    insumoId: string;
+    previousStock: number;
+    newStock: number;
+    unitCostNio: number;
+    totalCostNio: number;
+    averageCostAfterNio: number;
+    batchId: string | null;
+  }>("/inventory/adjustments/manual", input);
 }
 
 export function fetchCountSessions(

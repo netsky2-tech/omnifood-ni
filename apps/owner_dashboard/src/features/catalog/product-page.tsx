@@ -447,6 +447,14 @@ function ProductDialog({
   const [trackDirectStock, setTrackDirectStock] = useState(
     isEdit ? product?.inventory_policy === "DIRECT_STOCK" : false,
   );
+  const [purchaseUom, setPurchaseUom] = useState(
+    isEdit ? product?.purchaseUom ?? "" : "",
+  );
+  const [conversionFactor, setConversionFactor] = useState(
+    isEdit && product?.conversionFactor != null
+      ? String(product.conversionFactor)
+      : "1",
+  );
   const [editType, setEditType] = useState<StoredProductType>(
     product?.product_type ?? productType,
   );
@@ -507,7 +515,12 @@ function ProductDialog({
       sellPrice !== (product ? toFiniteNumber(product.sellPrice) : 0) ||
       isPerishable !== (product?.is_perishable ?? false) ||
       (editType === "SIMPLE" &&
-        trackDirectStock !== (product?.inventory_policy === "DIRECT_STOCK")) ||
+        (trackDirectStock !== (product?.inventory_policy === "DIRECT_STOCK") ||
+          purchaseUom !== (product?.purchaseUom ?? "") ||
+          conversionFactor !==
+            (product?.conversionFactor != null
+              ? String(product.conversionFactor)
+              : "1"))) ||
       editType !== (product?.product_type ?? productType) ||
       imageUrl !== (product?.image_url ?? null)
     : name.trim() !== "" ||
@@ -570,6 +583,12 @@ function ProductDialog({
             category_code: categoryCode || undefined,
             sellPrice: toFiniteNumber(values.sellPrice),
             is_perishable: isPerishable,
+            ...(editType === "SIMPLE" && trackDirectStock && purchaseUom.trim()
+              ? {
+                  purchaseUom: purchaseUom.trim(),
+                  conversionFactor: Number(conversionFactor) || 1,
+                }
+              : {}),
             ...(imageUrl ? { image_url: imageUrl } : (product.image_url ? { image_url: null } : {})),
           },
         });
@@ -597,6 +616,14 @@ function ProductDialog({
           category_code: categoryCode || undefined,
           sellPrice: toFiniteNumber(values.sellPrice),
           is_perishable: isPerishable,
+          ...(createTypeAnswer === "SIMPLE" &&
+          trackDirectStock &&
+          purchaseUom.trim()
+            ? {
+                purchaseUom: purchaseUom.trim(),
+                conversionFactor: Number(conversionFactor) || 1,
+              }
+            : {}),
           ...(imageUrl ? { image_url: imageUrl } : {}),
         };
         await createMutation.mutateAsync(input);
@@ -917,6 +944,58 @@ function ProductDialog({
                 Descuenta 1 a 1 de su propio stock en cada venta y permite
                 registrar compras directas sin crear un insumo aparte.
               </p>
+              {trackDirectStock && (
+                <div className="mt-2 pt-2 border-t border-border/60 pl-6 space-y-2">
+                  <p className="text-[11px] font-medium text-foreground">
+                    Empaque de compra (opcional)
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label
+                        htmlFor="product-purchase-uom"
+                        className="mb-1 block text-[11px] text-muted-foreground"
+                      >
+                        Unidad de compra
+                      </label>
+                      <Input
+                        id="product-purchase-uom"
+                        data-testid="product-purchase-uom-input"
+                        placeholder="Ej. caja"
+                        value={purchaseUom}
+                        onChange={(e) => setPurchaseUom(e.target.value)}
+                        disabled={isPending}
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="product-conversion-factor"
+                        className="mb-1 block text-[11px] text-muted-foreground"
+                      >
+                        Unidades por empaque
+                      </label>
+                      <Input
+                        id="product-conversion-factor"
+                        data-testid="product-conversion-factor-input"
+                        type="number"
+                        step="any"
+                        min="0.0001"
+                        placeholder="24"
+                        value={conversionFactor}
+                        onChange={(e) => setConversionFactor(e.target.value)}
+                        disabled={isPending}
+                        className="h-9 text-sm"
+                      />
+                    </div>
+                  </div>
+                  {purchaseUom.trim() && Number(conversionFactor) > 0 && (
+                    <p className="text-[11px] text-muted-foreground">
+                      1 {purchaseUom.trim()} = {conversionFactor}{" "}
+                      {uom?.trim() || "unidad"}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
