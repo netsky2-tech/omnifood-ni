@@ -19,6 +19,11 @@ import {
   fetchCountSessions,
   fetchShrinkageSummary,
   fetchLotExpirations,
+  fetchWarehouses,
+  createWarehouse,
+  fetchWarehouseBalances,
+  fetchWarehouseTransfers,
+  createWarehouseTransfer,
 } from "./inventory-api";
 import type {
   KardexFilters,
@@ -33,6 +38,8 @@ import type {
   ManualShrinkageInput,
   CreateManualCountSessionInput,
   ManualInventoryAdjustmentInput,
+  CreateWarehouseInput,
+  CreateWarehouseTransferInput,
 } from "./types";
 
 export function useValuation() {
@@ -279,5 +286,75 @@ export function useLotExpirations(windowDays = 15, enabled = true) {
     queryFn: ({ signal }) => fetchLotExpirations(windowDays, { signal }),
     enabled,
     staleTime: 2 * 60 * 1000,
+  });
+}
+
+export function useWarehouses(includeInactive = false) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: ["inventory", tenantId, "warehouses", includeInactive],
+    queryFn: ({ signal }) => fetchWarehouses(includeInactive, { signal }),
+    staleTime: 2 * 60 * 1000,
+  });
+}
+
+export function useCreateWarehouse() {
+  const queryClient = useQueryClient();
+  const tenantId = useTenantId();
+
+  return useMutation({
+    mutationFn: (input: CreateWarehouseInput) => createWarehouse(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "warehouses"],
+      });
+    },
+  });
+}
+
+export function useWarehouseBalances(warehouseId?: string) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: ["inventory", tenantId, "warehouse-balances", warehouseId ?? "all"],
+    queryFn: ({ signal }) => fetchWarehouseBalances(warehouseId, { signal }),
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useWarehouseTransfers(
+  filters: { insumoId?: string; warehouseId?: string; limit?: number } = {},
+) {
+  const tenantId = useTenantId();
+  return useQuery({
+    queryKey: ["inventory", tenantId, "warehouse-transfers", filters],
+    queryFn: ({ signal }) => fetchWarehouseTransfers(filters, { signal }),
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useCreateWarehouseTransfer() {
+  const queryClient = useQueryClient();
+  const tenantId = useTenantId();
+
+  return useMutation({
+    mutationFn: (input: CreateWarehouseTransferInput) =>
+      createWarehouseTransfer(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "warehouses"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "warehouse-balances"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "warehouse-transfers"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "kardex"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["inventory", tenantId, "valuation"],
+      });
+    },
   });
 }

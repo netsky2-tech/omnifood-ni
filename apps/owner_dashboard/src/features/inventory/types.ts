@@ -400,3 +400,61 @@ export interface ManualInventoryAdjustmentInput {
   receivedDate?: string;
   expirationDate?: string;
 }
+
+export interface WarehouseItem {
+  id: string;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateWarehouseInput {
+  name: string;
+  description?: string;
+}
+
+export interface WarehouseBalanceItem {
+  id: string;
+  warehouseId: string;
+  warehouseName: string;
+  insumoId: string;
+  insumoName: string;
+  consumptionUom: string;
+  stock: number;
+  updatedAt: string;
+}
+
+export interface WarehouseTransferItem {
+  id: string;
+  insumoId: string;
+  insumoName: string;
+  consumptionUom: string;
+  fromWarehouseId: string;
+  fromWarehouseName: string;
+  toWarehouseId: string;
+  toWarehouseName: string;
+  quantity: number;
+  unitCostNio: number;
+  totalCostNio: number;
+  notes: string | null;
+  performedBy: string | null;
+  occurredAt: string;
+}
+
+export interface CreateWarehouseTransferInput {
+  insumoId: string;
+  fromWarehouseId: string;
+  toWarehouseId: string;
+  quantity: number;
+  notes?: string;
+}
+
+export interface WarehouseTransferResult {
+  transfer: WarehouseTransferItem;
+  fromBalanceStock: number;
+  toBalanceStock: number;
+  outMovementId: string;
+  inMovementId: string;
+}

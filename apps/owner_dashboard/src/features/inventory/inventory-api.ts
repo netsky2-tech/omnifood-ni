@@ -25,6 +25,12 @@ import type {
   ManualShrinkageInput,
   CreateManualCountSessionInput,
   ManualInventoryAdjustmentInput,
+  WarehouseItem,
+  CreateWarehouseInput,
+  WarehouseBalanceItem,
+  WarehouseTransferItem,
+  CreateWarehouseTransferInput,
+  WarehouseTransferResult,
 } from "./types";
 import {
   normalizeInventoryCoverage,
@@ -301,5 +307,46 @@ export async function downloadDishMarginsExport(
   await downloadBinaryFile(
     `/inventory/reports/dish-margins/export${query}`,
     `margen-por-plato.${format}`,
+  );
+}
+
+/** Batch 3B (P2-9): Warehouses and inter-warehouse stock transfers. */
+export function fetchWarehouses(
+  includeInactive = false,
+  opts?: ApiClientMethodOptions,
+) {
+  const query = includeInactive ? "?includeInactive=true" : "";
+  const url = `/inventory/warehouses${query}`;
+  return opts ? api.get<WarehouseItem[]>(url, opts) : api.get<WarehouseItem[]>(url);
+}
+
+export function createWarehouse(input: CreateWarehouseInput) {
+  return api.post<WarehouseItem>("/inventory/warehouses", input);
+}
+
+export function fetchWarehouseBalances(
+  warehouseId?: string,
+  opts?: ApiClientMethodOptions,
+) {
+  const url = `/inventory/warehouses/balances${toQueryParams({ warehouseId })}`;
+  return opts
+    ? api.get<WarehouseBalanceItem[]>(url, opts)
+    : api.get<WarehouseBalanceItem[]>(url);
+}
+
+export function fetchWarehouseTransfers(
+  filters: { insumoId?: string; warehouseId?: string; limit?: number } = {},
+  opts?: ApiClientMethodOptions,
+) {
+  const url = `/inventory/warehouses/transfers${toQueryParams(filters)}`;
+  return opts
+    ? api.get<WarehouseTransferItem[]>(url, opts)
+    : api.get<WarehouseTransferItem[]>(url);
+}
+
+export function createWarehouseTransfer(input: CreateWarehouseTransferInput) {
+  return api.post<WarehouseTransferResult>(
+    "/inventory/warehouses/transfers",
+    input,
   );
 }

@@ -99,6 +99,7 @@ class _WarehouseViewState extends State<WarehouseView> {
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Nombre')),
+            const SizedBox(height: 12),
             TextField(controller: descController, decoration: const InputDecoration(labelText: 'Descripción')),
           ],
         ),

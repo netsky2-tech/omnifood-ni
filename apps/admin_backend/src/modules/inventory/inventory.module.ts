@@ -7,6 +7,8 @@ import { Recipe } from './entities/recipe.entity';
 import { InventoryMovement } from './entities/inventory-movement.entity';
 import { Supplier } from './entities/supplier.entity';
 import { Warehouse } from './entities/warehouse.entity';
+import { WarehouseInsumoBalance } from './entities/warehouse-insumo-balance.entity';
+import { WarehouseTransfer } from './entities/warehouse-transfer.entity';
 import { UomConversion } from './entities/uom-conversion.entity';
 import { Batch } from './entities/batch.entity';
 import { BatchOutflowTrace } from './entities/batch-outflow-trace.entity';
@@ -77,6 +79,8 @@ import { InventoryDivergenceController } from './controllers/inventory-divergenc
 import { ForensicAlert } from './entities/forensic-alert.entity';
 import { ForensicAlertLifecycleEvent } from './entities/forensic-alert-lifecycle-event.entity';
 import { InventoryAdjustmentService } from './services/inventory-adjustment.service';
+import { WarehouseService } from './services/warehouse.service';
+import { WarehouseController } from './controllers/warehouse.controller';
 import { ForensicAlertLifecycleSyncService } from './services/forensic-alert-lifecycle-sync.service';
 import { ForensicAlertLifecycleSyncController } from './controllers/forensic-alert-lifecycle-sync.controller';
 
@@ -107,6 +111,8 @@ import { ForensicAlertLifecycleSyncController } from './controllers/forensic-ale
       InventoryMovement,
       Supplier,
       Warehouse,
+      WarehouseInsumoBalance,
+      WarehouseTransfer,
       UomConversion,
       Batch,
       // R3: the outflow trace a sale records and a cancellation reads back.
@@ -149,6 +155,7 @@ import { ForensicAlertLifecycleSyncController } from './controllers/forensic-ale
     RemediationController,
     InventoryReportsController,
     InventoryDivergenceController,
+    WarehouseController,
     ProductController,
     RecipeController,
     InsumoController,
@@ -164,6 +171,7 @@ import { ForensicAlertLifecycleSyncController } from './controllers/forensic-ale
     ProductionService,
     ShrinkageService,
     InventoryAdjustmentService,
+    WarehouseService,
     CostCalculatorService,
     CountSessionService,
     CountSessionPrintableService,
@@ -198,6 +206,7 @@ import { ForensicAlertLifecycleSyncController } from './controllers/forensic-ale
     ProductionService,
     ShrinkageService,
     InventoryAdjustmentService,
+    WarehouseService,
     CostCalculatorService,
     CountSessionService,
     ForensicAlertService,

@@ -29,6 +29,7 @@ import { SuppliersTab } from "./suppliers-tab";
 import { PurchasesTab } from "./purchases-tab";
 import { CountSessionsTab } from "./count-sessions-tab";
 import { ShrinkageTab } from "./shrinkage-tab";
+import { WarehousesTab } from "./warehouses-tab";
 import { LotExpirationsSection } from "./lot-expirations-section";
 import { useEntitlements } from "@/features/entitlements/use-entitlements";
 import { PremiumLocked } from "@/features/entitlements/premium-locked";
@@ -43,6 +44,7 @@ type TabId =
   | "insumos"
   | "suppliers"
   | "purchases"
+  | "warehouses"
   | "cogs"
   | "shrinkage"
   | "kardex"
@@ -55,6 +57,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "insumos", label: "Insumos" },
   { id: "purchases", label: "Compras" },
   { id: "suppliers", label: "Proveedores" },
+  { id: "warehouses", label: "Bodegas" },
   { id: "cogs", label: "COGS / Margen" },
   { id: "shrinkage", label: "Mermas" },
   { id: "kardex", label: "Kardex" },
@@ -956,6 +959,15 @@ export function InventoryPage() {
             />
           ) : (
             <PurchasesTab startDate={range.startDate} endDate={range.endDate} />
+          ))}
+        {activeTab === "warehouses" &&
+          (purchasesLocked ? (
+            <PremiumLocked
+              capability={surfacePremiumCapability("inventory.purchases")}
+              featureName="Bodegas y traslados"
+            />
+          ) : (
+            <WarehousesTab />
           ))}
         {activeTab === "cogs" && (
           <CogsTab startDate={range.startDate} endDate={range.endDate} />

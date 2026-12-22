@@ -94,7 +94,7 @@ describe("ProtectedRoute premium gating (ENT-05b)", () => {
     await waitFor(() => {
       expect(
         screen.getByText(
-          'La función requiere el plan o el complemento que incluye "loyalty". Actualice su plan para usarla.',
+          'Actualice su plan o active el complemento correspondiente desde el panel de administración para usarla.',
         ),
       ).toBeInTheDocument();
     });

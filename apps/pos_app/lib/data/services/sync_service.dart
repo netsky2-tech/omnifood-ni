@@ -21,6 +21,8 @@ import '../../domain/models/inventory/production_order_document.dart';
 import '../../domain/security/cloud_auth_unavailable_exception.dart';
 import '../../domain/security/device_sync_exceptions.dart';
 import '../../domain/services/inventory/authority_hydration_status.dart';
+import '../../domain/services/inventory/inbound_stock_protector.dart';
+import '../../domain/services/inventory/local_fefo_batch_allocator.dart';
 import '../../domain/services/entitlements/entitlement_snapshot_service.dart';
 import '../../domain/services/licensing/offline_license_service.dart';
 import '../../domain/services/sync/sync_failure_classification.dart';
@@ -30,6 +32,7 @@ import '../models/inventory/product_entity.dart';
 import '../models/catalog/catalog_value_entity.dart';
 import '../models/inventory/authority_projection_entities.dart';
 import '../models/inventory/insumo_entity.dart';
+import '../models/inventory/movement_entity.dart';
 import '../models/inventory/supplier_entity.dart';
 import '../models/inventory/batch_entity.dart';
 import '../models/inventory/recipe_entity.dart';
@@ -1001,6 +1004,16 @@ class SyncService {
       }
 
       // 2. Sync inventory outbox deltas
+      // Batch 3B (P2-9): push locally authored suppliers BEFORE purchases so
+      // foreign keys (`supplierId`) resolve cleanly on the cloud.
+      final supplierSyncSuccess = await _runDomain(
+        'suppliers',
+        _syncOutboundSuppliers,
+      );
+      if (!supplierSyncSuccess) {
+        hasFailure = true;
+        domainErrors.add('Proveedores');
+      }
       var productionLinkedMovementIds = const <String>{};
       final purchaseSuccess = await _runDomain(
         'purchase',
@@ -2147,6 +2160,58 @@ class SyncService {
   }
 
   /// D-1 (backlog #98 / FU-4): pushes pending customers created locally on the
+  /// Batch 3B (P2-9): pushes locally created/updated suppliers to the cloud
+  /// BEFORE purchase sync so `supplierId` UUID references resolve cleanly.
+  Future<void> _syncOutboundSuppliers() async {
+    final database = _database;
+    if (database == null) return;
+    final supplierDao = database.supplierDao;
+    final pending = await supplierDao.getPendingSyncSuppliers();
+    if (pending.isEmpty) return;
+
+    final batch = pending.take(_batchEnvelopeLimit).toList(growable: false);
+    developer.log(
+      'Supplier sync: posting ${batch.length} outbound suppliers',
+      name: 'SyncService',
+    );
+    final response = await _dio.post(
+      '/inventory/suppliers/sync',
+      data: {
+        'suppliers': batch
+            .map(
+              (s) => {
+                'id': s.id,
+                'name': s.name,
+                if (s.phone != null && s.phone!.trim().isNotEmpty)
+                  'phone': s.phone!.trim(),
+                if (s.contactPerson != null &&
+                    s.contactPerson!.trim().isNotEmpty)
+                  'contactPerson': s.contactPerson!.trim(),
+                if (s.creditTerms != null && s.creditTerms!.trim().isNotEmpty)
+                  'creditTerms': s.creditTerms!.trim(),
+                'isActive': s.isActive,
+              },
+            )
+            .toList(growable: false),
+      },
+    );
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final data = response.data;
+      final acceptedIds = <String>[];
+      if (data is Map && data['acceptedIds'] is List) {
+        for (final id in data['acceptedIds'] as List) {
+          if (id is String && id.trim().isNotEmpty) {
+            acceptedIds.add(id.trim());
+          }
+        }
+      }
+      if (acceptedIds.isNotEmpty) {
+        await supplierDao.markSuppliersSynced(acceptedIds);
+      }
+    }
+  }
+
   /// terminal via quick creation to the cloud. Rows stay 'pending' on failure
   /// and are retried on the next sync pass. Server-side ingestion upserts by
   /// id, so retrying an accepted customer is idempotent.
@@ -4387,26 +4452,45 @@ class SyncService {
           await _database!.catalogValueDao.insertCatalogValues(catalogEntities);
         }
 
-        // 3. Insumos
+        // 3. Insumos (Batch 3B P2-9: protect pending local stock deltas on pull)
         final rawInsumos = rawDeltas['insumos'] as List<dynamic>? ?? const [];
+        final unsyncedForStockProtection = rawInsumos.isNotEmpty
+            ? await _database!.movementDao.findUnsyncedMovements()
+            : const <MovementEntity>[];
+        final pendingStockDeltas = computePendingStockDeltas(
+          unsyncedForStockProtection,
+        );
         final insumoEntities = rawInsumos
             .map<InsumoEntity>((i) {
               final map = Map<String, dynamic>.from(i as Map);
+              final id = map['id'] as String;
+              final pendingDelta = pendingStockDeltas[id] ?? 0.0;
+              final cloudStock = asDouble(map['stock']) ?? 0.0;
+              final cloudLotAvailable = asDouble(map['lotAvailableStock']);
               return InsumoEntity(
-                id: map['id'] as String,
+                id: id,
                 name: map['name'] as String,
                 consumptionUom:
                     (map['consumptionUom'] ?? map['purchaseUom']) as String? ??
                     'UND',
-                stock: asDouble(map['stock']) ?? 0.0,
+                warehouseId: map['warehouseId'] as String?,
+                stock: applyPendingDeltaToCloudStock(
+                  cloudStock: cloudStock,
+                  pendingDelta: pendingDelta,
+                ),
                 averageCost: asDouble(map['averageCost']) ?? 0.0,
                 isActive: map['isActive'] as bool? ?? true,
                 isPerishable: map['isPerishable'] as bool? ?? false,
+                negativeStockPolicy:
+                    (map['negativeStockPolicy'] as String?) ?? 'RESTRICT',
                 // FD-02: the LOT availability the cloud published. It is the
                 // number the cloud will actually draw from, so the terminal
                 // can apply the SAME availability rule (see
                 // `availableQuantityFor`).
-                lotAvailableStock: asDouble(map['lotAvailableStock']),
+                lotAvailableStock: applyPendingDeltaToCloudLotAvailable(
+                  cloudLotAvailable: cloudLotAvailable,
+                  pendingDelta: pendingDelta,
+                ),
                 isBatchManaged: map['isBatchManaged'] as bool? ?? false,
                 // Issue #521 S1: stock alert thresholds from the backend
                 // delta; coerced safely via asDouble (numeric/decimal columns
@@ -4422,23 +4506,33 @@ class SyncService {
           await _database!.insumoDao.insertInsumos(insumoEntities);
         }
 
-        // 3a. Suppliers. The purchase form needs a supplier to register a
-        // receipt, and the cloud used to send none: a freshly linked terminal
-        // opened `Registro de Compras` with an empty dropdown and the operator
-        // had to create the supplier by hand.
+        // 3a. Suppliers. Skip overwriting locally edited/created suppliers
+        // whose `syncStatus == 'pending'` so unpushed changes are preserved.
         final rawSuppliers =
             rawDeltas['suppliers'] as List<dynamic>? ?? const [];
-        final supplierEntities = rawSuppliers.map<SupplierEntity>((s) {
+        final pendingLocalSuppliers = rawSuppliers.isNotEmpty
+            ? await _database!.supplierDao.getPendingSyncSuppliers()
+            : const <SupplierEntity>[];
+        final pendingSupplierIds = pendingLocalSuppliers
+            .map((s) => s.id)
+            .toSet();
+        final supplierEntities = <SupplierEntity>[];
+        for (final s in rawSuppliers) {
           final map = Map<String, dynamic>.from(s as Map);
-          return SupplierEntity(
-            id: map['id'] as String,
-            name: map['name'] as String,
-            phone: map['phone'] as String?,
-            contactPerson: map['contactPerson'] as String?,
-            creditTerms: map['creditTerms'] as String?,
-            isActive: map['isActive'] as bool? ?? true,
+          final id = map['id'] as String;
+          if (pendingSupplierIds.contains(id)) continue;
+          supplierEntities.add(
+            SupplierEntity(
+              id: id,
+              name: map['name'] as String,
+              phone: map['phone'] as String?,
+              contactPerson: map['contactPerson'] as String?,
+              creditTerms: map['creditTerms'] as String?,
+              isActive: map['isActive'] as bool? ?? true,
+              syncStatus: 'synced',
+            ),
           );
-        }).toList(growable: false);
+        }
 
         if (supplierEntities.isNotEmpty) {
           await _database!.supplierDao.insertSuppliers(supplierEntities);
@@ -4518,8 +4612,9 @@ class SyncService {
           );
         }
 
-        // 3c. Batches (A-01: lot traceability synchronization)
+        // 3c. Batches (A-01: lot traceability synchronization + Batch 3B FEFO pending delta protection)
         final rawBatches = rawDeltas['batches'] as List<dynamic>? ?? const [];
+        final pulledBatchesByInsumo = <String, List<BatchEntity>>{};
         for (final b in rawBatches) {
           if (b is! Map) continue;
           final map = Map<String, dynamic>.from(b);
@@ -4530,18 +4625,42 @@ class SyncService {
           if (id.isEmpty || insumoId.isEmpty || batchNumber.isEmpty || expirationDate.isEmpty) {
             continue;
           }
-          await _database!.batchDao.insertBatch(
-            BatchEntity(
-              id: id,
-              insumoId: insumoId,
-              batchNumber: batchNumber,
-              receivedDate: map['receivedDate'] as String?,
-              expirationDate: expirationDate,
-              remainingStock: asDouble(map['remainingStock']) ?? 0.0,
-              cost: asDouble(map['cost']) ?? 0.0,
-              isSynced: true,
-            ),
-          );
+          pulledBatchesByInsumo
+              .putIfAbsent(insumoId, () => <BatchEntity>[])
+              .add(
+                BatchEntity(
+                  id: id,
+                  insumoId: insumoId,
+                  batchNumber: batchNumber,
+                  receivedDate: map['receivedDate'] as String?,
+                  expirationDate: expirationDate,
+                  remainingStock: asDouble(map['remainingStock']) ?? 0.0,
+                  cost: asDouble(map['cost']) ?? 0.0,
+                  isSynced: true,
+                ),
+              );
+        }
+        final todayIso = DateTime.now().toIso8601String().substring(0, 10);
+        for (final entry in pulledBatchesByInsumo.entries) {
+          final batchesForInsumo = entry.value;
+          final pendingDelta = pendingStockDeltas[entry.key] ?? 0.0;
+          if (pendingDelta < 0) {
+            final allocation = LocalFefoBatchAllocator.allocate(
+              activeBatches: batchesForInsumo,
+              quantityToDeduct: -pendingDelta,
+              todayIso: todayIso,
+            );
+            final updatedById = {
+              for (final b in allocation.updatedBatches) b.id: b,
+            };
+            for (final b in batchesForInsumo) {
+              await _database!.batchDao.insertBatch(updatedById[b.id] ?? b);
+            }
+          } else {
+            for (final b in batchesForInsumo) {
+              await _database!.batchDao.insertBatch(b);
+            }
+          }
         }
 
         // 4. Recipes

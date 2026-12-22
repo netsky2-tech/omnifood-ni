@@ -186,7 +186,7 @@ class _$AppDatabase extends AppDatabase {
     Callback? callback,
   ]) async {
     final databaseOptions = sqflite.OpenDatabaseOptions(
-      version: 94,
+      version: 95,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
         await callback?.onConfigure?.call(database);
@@ -256,7 +256,7 @@ class _$AppDatabase extends AppDatabase {
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `kardex_corrections` (`id` TEXT NOT NULL, `insumo_id` TEXT NOT NULL, `origin_movement_id` TEXT NOT NULL, `trigger_movement_id` TEXT NOT NULL, `previous_unit_cost_nio` REAL NOT NULL, `recalculated_unit_cost_nio` REAL NOT NULL, `delta_unit_cost_nio` REAL NOT NULL, `total_delta_cost_nio` REAL NOT NULL, `affected_quantity` REAL NOT NULL, `lineage_hash` TEXT NOT NULL, `authorized_by_user_id` TEXT, `authorized_by_role` TEXT, `authorization_method` TEXT, `created_at` TEXT NOT NULL, PRIMARY KEY (`id`))');
         await database.execute(
-            'CREATE TABLE IF NOT EXISTS `suppliers` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `phone` TEXT, `contact_person` TEXT, `credit_terms` TEXT, `is_active` INTEGER NOT NULL, PRIMARY KEY (`id`))');
+            'CREATE TABLE IF NOT EXISTS `suppliers` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `phone` TEXT, `contact_person` TEXT, `credit_terms` TEXT, `is_active` INTEGER NOT NULL, `sync_status` TEXT NOT NULL, PRIMARY KEY (`id`))');
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `warehouses` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `description` TEXT, `is_active` INTEGER NOT NULL, PRIMARY KEY (`id`))');
         await database.execute(
@@ -2675,7 +2675,8 @@ class _$SupplierDao extends SupplierDao {
                   'phone': item.phone,
                   'contact_person': item.contactPerson,
                   'credit_terms': item.creditTerms,
-                  'is_active': item.isActive ? 1 : 0
+                  'is_active': item.isActive ? 1 : 0,
+                  'sync_status': item.syncStatus
                 }),
         _supplierEntityUpdateAdapter = UpdateAdapter(
             database,
@@ -2687,7 +2688,8 @@ class _$SupplierDao extends SupplierDao {
                   'phone': item.phone,
                   'contact_person': item.contactPerson,
                   'credit_terms': item.creditTerms,
-                  'is_active': item.isActive ? 1 : 0
+                  'is_active': item.isActive ? 1 : 0,
+                  'sync_status': item.syncStatus
                 });
 
   final sqflite.DatabaseExecutor database;
@@ -2710,7 +2712,8 @@ class _$SupplierDao extends SupplierDao {
             phone: row['phone'] as String?,
             contactPerson: row['contact_person'] as String?,
             creditTerms: row['credit_terms'] as String?,
-            isActive: (row['is_active'] as int) != 0));
+            isActive: (row['is_active'] as int) != 0,
+            syncStatus: row['sync_status'] as String));
   }
 
   @override
@@ -2722,8 +2725,36 @@ class _$SupplierDao extends SupplierDao {
             phone: row['phone'] as String?,
             contactPerson: row['contact_person'] as String?,
             creditTerms: row['credit_terms'] as String?,
-            isActive: (row['is_active'] as int) != 0),
+            isActive: (row['is_active'] as int) != 0,
+            syncStatus: row['sync_status'] as String),
         arguments: [id]);
+  }
+
+  @override
+  Future<List<SupplierEntity>> getPendingSyncSuppliers() async {
+    return _queryAdapter.queryList(
+        'SELECT * FROM suppliers WHERE sync_status != \'synced\'',
+        mapper: (Map<String, Object?> row) => SupplierEntity(
+            id: row['id'] as String,
+            name: row['name'] as String,
+            phone: row['phone'] as String?,
+            contactPerson: row['contact_person'] as String?,
+            creditTerms: row['credit_terms'] as String?,
+            isActive: (row['is_active'] as int) != 0,
+            syncStatus: row['sync_status'] as String));
+  }
+
+  @override
+  Future<void> markSuppliersSynced(List<String> ids) async {
+    const offset = 1;
+    final _sqliteVariablesForIds =
+        Iterable<String>.generate(ids.length, (i) => '?${i + offset}')
+            .join(',');
+    await _queryAdapter.queryNoReturn(
+        'UPDATE suppliers SET sync_status = \'synced\' WHERE id IN (' +
+            _sqliteVariablesForIds +
+            ')',
+        arguments: [...ids]);
   }
 
   @override
@@ -4816,6 +4847,20 @@ class _$SalesTransactionDao extends SalesTransactionDao {
                   'negative_stock_policy': item.negativeStockPolicy,
                   'lot_available_stock': item.lotAvailableStock,
                   'is_batch_managed': item.isBatchManaged ? 1 : 0
+                }),
+        _batchEntityUpdateAdapter = UpdateAdapter(
+            database,
+            'batches',
+            ['id'],
+            (BatchEntity item) => <String, Object?>{
+                  'id': item.id,
+                  'insumo_id': item.insumoId,
+                  'batch_number': item.batchNumber,
+                  'received_date': item.receivedDate,
+                  'expiration_date': item.expirationDate,
+                  'remaining_stock': item.remainingStock,
+                  'cost': item.cost,
+                  'is_synced': item.isSynced ? 1 : 0
                 });
 
   final sqflite.DatabaseExecutor database;
@@ -4854,6 +4899,8 @@ class _$SalesTransactionDao extends SalesTransactionDao {
 
   final UpdateAdapter<InsumoEntity> _insumoEntityUpdateAdapter;
 
+  final UpdateAdapter<BatchEntity> _batchEntityUpdateAdapter;
+
   @override
   Future<InsumoEntity?> getInsumoById(String id) async {
     return _queryAdapter.query('SELECT * FROM insumos WHERE id = ?1',
@@ -4873,6 +4920,14 @@ class _$SalesTransactionDao extends SalesTransactionDao {
             lotAvailableStock: row['lot_available_stock'] as double?,
             isBatchManaged: (row['is_batch_managed'] as int) != 0),
         arguments: [id]);
+  }
+
+  @override
+  Future<List<BatchEntity>> getActiveBatchesByInsumoId(String insumoId) async {
+    return _queryAdapter.queryList(
+        'SELECT * FROM batches WHERE insumo_id = ?1 AND remaining_stock > 0 ORDER BY expiration_date ASC, id ASC',
+        mapper: (Map<String, Object?> row) => BatchEntity(id: row['id'] as String, insumoId: row['insumo_id'] as String, batchNumber: row['batch_number'] as String, receivedDate: row['received_date'] as String?, expirationDate: row['expiration_date'] as String, remainingStock: row['remaining_stock'] as double, cost: row['cost'] as double, isSynced: (row['is_synced'] as int) != 0),
+        arguments: [insumoId]);
   }
 
   @override
@@ -5202,6 +5257,11 @@ class _$SalesTransactionDao extends SalesTransactionDao {
   @override
   Future<void> updateInsumo(InsumoEntity insumo) async {
     await _insumoEntityUpdateAdapter.update(insumo, OnConflictStrategy.replace);
+  }
+
+  @override
+  Future<void> updateBatch(BatchEntity batch) async {
+    await _batchEntityUpdateAdapter.update(batch, OnConflictStrategy.replace);
   }
 
   @override

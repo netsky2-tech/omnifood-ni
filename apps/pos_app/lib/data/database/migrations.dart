@@ -3965,6 +3965,17 @@ final migration93_94 = Migration(93, 94, (database) async {
   );
 });
 
+/// Batch 3B (P2-9): track POS→cloud sync state on locally authored suppliers.
+final migration94_95 = Migration(94, 95, (database) async {
+  final cols = await database.rawQuery('PRAGMA table_info(suppliers)');
+  final existing = cols.map((row) => row['name'] as String).toSet();
+  if (existing.isNotEmpty && !existing.contains('sync_status')) {
+    await database.execute(
+      "ALTER TABLE suppliers ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'pending'",
+    );
+  }
+});
+
 final allMigrations = [
   migration10_11,
   migration11_12,
@@ -4050,6 +4061,7 @@ final allMigrations = [
   migration91_92,
   migration92_93,
   migration93_94,
+  migration94_95,
 ];
 
 /// B2e D-3 — reconciliation of rows invented at 15% by the old fail-open

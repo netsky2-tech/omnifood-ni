@@ -9,17 +9,18 @@ import 'package:mockito/mockito.dart' as _i1;
 import 'package:mockito/src/dummies.dart' as _i6;
 import 'package:pos_app/data/daos/sales/sales_transaction_dao.dart' as _i30;
 import 'package:pos_app/data/database/app_database.dart' as _i3;
-import 'package:pos_app/data/models/audit_log_entity.dart' as _i37;
+import 'package:pos_app/data/models/audit_log_entity.dart' as _i38;
 import 'package:pos_app/data/models/customer/customer_point_transaction_entity.dart'
-    as _i38;
-import 'package:pos_app/data/models/fulfillment/fulfillment_persistence_entities.dart'
     as _i39;
+import 'package:pos_app/data/models/fulfillment/fulfillment_persistence_entities.dart'
+    as _i40;
+import 'package:pos_app/data/models/inventory/batch_entity.dart' as _i36;
 import 'package:pos_app/data/models/inventory/insumo_entity.dart' as _i35;
 import 'package:pos_app/data/models/inventory/kardex_correction_entity.dart'
     as _i25;
 import 'package:pos_app/data/models/inventory/kardex_recalculate_queue_entity.dart'
     as _i26;
-import 'package:pos_app/data/models/inventory/movement_entity.dart' as _i36;
+import 'package:pos_app/data/models/inventory/movement_entity.dart' as _i37;
 import 'package:pos_app/data/models/sales/invoice_entity.dart' as _i31;
 import 'package:pos_app/data/models/sales/invoice_item_entity.dart' as _i32;
 import 'package:pos_app/data/models/sales/invoice_item_modifier_entity.dart'
@@ -29,9 +30,9 @@ import 'package:pos_app/domain/models/audit_log.dart' as _i8;
 import 'package:pos_app/domain/models/auth/terminal_linking.dart' as _i5;
 import 'package:pos_app/domain/models/catalog/catalog_type.dart' as _i21;
 import 'package:pos_app/domain/models/catalog/catalog_value.dart' as _i20;
-import 'package:pos_app/domain/models/config/supervision_policy.dart' as _i44;
+import 'package:pos_app/domain/models/config/supervision_policy.dart' as _i45;
 import 'package:pos_app/domain/models/inventory/batch.dart' as _i18;
-import 'package:pos_app/domain/models/inventory/batch_deduction.dart' as _i41;
+import 'package:pos_app/domain/models/inventory/batch_deduction.dart' as _i42;
 import 'package:pos_app/domain/models/inventory/count_session_document.dart'
     as _i14;
 import 'package:pos_app/domain/models/inventory/forensic_alert.dart' as _i23;
@@ -49,14 +50,14 @@ import 'package:pos_app/domain/models/inventory/supplier.dart' as _i16;
 import 'package:pos_app/domain/models/inventory/uom_conversion.dart' as _i19;
 import 'package:pos_app/domain/models/inventory/warehouse.dart' as _i17;
 import 'package:pos_app/domain/models/sales/invoice_item.dart' as _i28;
-import 'package:pos_app/domain/models/user.dart' as _i43;
+import 'package:pos_app/domain/models/user.dart' as _i44;
 import 'package:pos_app/domain/repositories/audit_repository.dart' as _i2;
-import 'package:pos_app/domain/repositories/auth_repository.dart' as _i42;
+import 'package:pos_app/domain/repositories/auth_repository.dart' as _i43;
 import 'package:pos_app/domain/repositories/inventory/inventory_repository.dart'
     as _i9;
 import 'package:pos_app/domain/services/inventory/movement_engine.dart' as _i4;
 import 'package:pos_app/domain/services/sales/dgi_numbering_service.dart'
-    as _i40;
+    as _i41;
 import 'package:pos_app/domain/usecases/inventory/process_sale_inventory_use_case.dart'
     as _i27;
 import 'package:pos_app/domain/usecases/inventory/reverse_sale_inventory_use_case.dart'
@@ -1153,7 +1154,29 @@ class MockSalesTransactionDao extends _i1.Mock
       ) as _i7.Future<void>);
 
   @override
-  _i7.Future<void> insertMovement(_i36.MovementEntity? movement) =>
+  _i7.Future<List<_i36.BatchEntity>> getActiveBatchesByInsumoId(
+          String? insumoId) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getActiveBatchesByInsumoId,
+          [insumoId],
+        ),
+        returnValue:
+            _i7.Future<List<_i36.BatchEntity>>.value(<_i36.BatchEntity>[]),
+      ) as _i7.Future<List<_i36.BatchEntity>>);
+
+  @override
+  _i7.Future<void> updateBatch(_i36.BatchEntity? batch) => (super.noSuchMethod(
+        Invocation.method(
+          #updateBatch,
+          [batch],
+        ),
+        returnValue: _i7.Future<void>.value(),
+        returnValueForMissingStub: _i7.Future<void>.value(),
+      ) as _i7.Future<void>);
+
+  @override
+  _i7.Future<void> insertMovement(_i37.MovementEntity? movement) =>
       (super.noSuchMethod(
         Invocation.method(
           #insertMovement,
@@ -1176,7 +1199,7 @@ class MockSalesTransactionDao extends _i1.Mock
       ) as _i7.Future<void>);
 
   @override
-  _i7.Future<void> insertAuditLog(_i37.AuditLogEntity? log) =>
+  _i7.Future<void> insertAuditLog(_i38.AuditLogEntity? log) =>
       (super.noSuchMethod(
         Invocation.method(
           #insertAuditLog,
@@ -1286,19 +1309,19 @@ class MockSalesTransactionDao extends _i1.Mock
       ) as _i7.Future<void>);
 
   @override
-  _i7.Future<List<_i36.MovementEntity>> getMovementsBySaleId(String? saleId) =>
+  _i7.Future<List<_i37.MovementEntity>> getMovementsBySaleId(String? saleId) =>
       (super.noSuchMethod(
         Invocation.method(
           #getMovementsBySaleId,
           [saleId],
         ),
-        returnValue: _i7.Future<List<_i36.MovementEntity>>.value(
-            <_i36.MovementEntity>[]),
-      ) as _i7.Future<List<_i36.MovementEntity>>);
+        returnValue: _i7.Future<List<_i37.MovementEntity>>.value(
+            <_i37.MovementEntity>[]),
+      ) as _i7.Future<List<_i37.MovementEntity>>);
 
   @override
   _i7.Future<void> insertPointTransaction(
-          _i38.CustomerPointTransactionEntity? transaction) =>
+          _i39.CustomerPointTransactionEntity? transaction) =>
       (super.noSuchMethod(
         Invocation.method(
           #insertPointTransaction,
@@ -1383,7 +1406,7 @@ class MockSalesTransactionDao extends _i1.Mock
       ) as _i7.Future<String?>);
 
   @override
-  _i7.Future<_i39.OutboxEventEntity?> findReplay(
+  _i7.Future<_i40.OutboxEventEntity?> findReplay(
     String? tenantId,
     String? idempotencyKey,
   ) =>
@@ -1395,8 +1418,8 @@ class MockSalesTransactionDao extends _i1.Mock
             idempotencyKey,
           ],
         ),
-        returnValue: _i7.Future<_i39.OutboxEventEntity?>.value(),
-      ) as _i7.Future<_i39.OutboxEventEntity?>);
+        returnValue: _i7.Future<_i40.OutboxEventEntity?>.value(),
+      ) as _i7.Future<_i40.OutboxEventEntity?>);
 
   @override
   _i7.Future<void> executeSaleTransaction(
@@ -1404,8 +1427,8 @@ class MockSalesTransactionDao extends _i1.Mock
     List<_i32.InvoiceItemEntity>? items,
     List<_i33.InvoiceItemModifierEntity>? modifiers,
     List<_i34.PaymentEntity>? payments,
-    List<_i36.MovementEntity>? movements,
-    _i37.AuditLogEntity? auditLog,
+    List<_i37.MovementEntity>? movements,
+    _i38.AuditLogEntity? auditLog,
     bool? shouldFail,
   ) =>
       (super.noSuchMethod(
@@ -1431,8 +1454,8 @@ class MockSalesTransactionDao extends _i1.Mock
     List<_i32.InvoiceItemEntity>? items,
     List<_i33.InvoiceItemModifierEntity>? modifiers,
     List<_i34.PaymentEntity>? payments,
-    List<_i36.MovementEntity>? movements,
-    _i37.AuditLogEntity? auditLog,
+    List<_i37.MovementEntity>? movements,
+    _i38.AuditLogEntity? auditLog,
     String? nextDgiSequence,
     bool? shouldFail,
   ) =>
@@ -1460,8 +1483,8 @@ class MockSalesTransactionDao extends _i1.Mock
     List<_i32.InvoiceItemEntity>? items,
     List<_i33.InvoiceItemModifierEntity>? modifiers,
     List<_i34.PaymentEntity>? payments,
-    List<_i36.MovementEntity>? movements,
-    _i37.AuditLogEntity? auditLog,
+    List<_i37.MovementEntity>? movements,
+    _i38.AuditLogEntity? auditLog,
     String? nextDgiSequence,
     String? holdTicketId,
     bool? shouldFail,
@@ -1491,11 +1514,11 @@ class MockSalesTransactionDao extends _i1.Mock
     List<_i32.InvoiceItemEntity>? items,
     List<_i33.InvoiceItemModifierEntity>? modifiers,
     List<_i34.PaymentEntity>? payments,
-    List<_i36.MovementEntity>? movements,
-    _i37.AuditLogEntity? auditLog,
-    _i39.FulfillmentRecordEntity? fulfillment,
-    List<_i39.PrintJobEntity>? printJobs,
-    _i39.OutboxEventEntity? outbox,
+    List<_i37.MovementEntity>? movements,
+    _i38.AuditLogEntity? auditLog,
+    _i40.FulfillmentRecordEntity? fulfillment,
+    List<_i40.PrintJobEntity>? printJobs,
+    _i40.OutboxEventEntity? outbox,
     bool? shouldFail,
   ) =>
       (super.noSuchMethod(
@@ -1524,11 +1547,11 @@ class MockSalesTransactionDao extends _i1.Mock
     List<_i32.InvoiceItemEntity>? items,
     List<_i33.InvoiceItemModifierEntity>? modifiers,
     List<_i34.PaymentEntity>? payments,
-    List<_i36.MovementEntity>? movements,
-    _i37.AuditLogEntity? auditLog,
-    _i39.FulfillmentRecordEntity? fulfillment,
-    List<_i39.PrintJobEntity>? printJobs,
-    _i39.OutboxEventEntity? outbox,
+    List<_i37.MovementEntity>? movements,
+    _i38.AuditLogEntity? auditLog,
+    _i40.FulfillmentRecordEntity? fulfillment,
+    List<_i40.PrintJobEntity>? printJobs,
+    _i40.OutboxEventEntity? outbox,
     String? holdTicketId,
     bool? shouldFail,
   ) =>
@@ -1555,7 +1578,7 @@ class MockSalesTransactionDao extends _i1.Mock
 
   @override
   _i7.Future<void> insertFulfillment(
-          _i39.FulfillmentRecordEntity? fulfillment) =>
+          _i40.FulfillmentRecordEntity? fulfillment) =>
       (super.noSuchMethod(
         Invocation.method(
           #insertFulfillment,
@@ -1566,7 +1589,7 @@ class MockSalesTransactionDao extends _i1.Mock
       ) as _i7.Future<void>);
 
   @override
-  _i7.Future<void> insertPrintJob(_i39.PrintJobEntity? job) =>
+  _i7.Future<void> insertPrintJob(_i40.PrintJobEntity? job) =>
       (super.noSuchMethod(
         Invocation.method(
           #insertPrintJob,
@@ -1577,7 +1600,7 @@ class MockSalesTransactionDao extends _i1.Mock
       ) as _i7.Future<void>);
 
   @override
-  _i7.Future<void> insertOutboxEvent(_i39.OutboxEventEntity? outbox) =>
+  _i7.Future<void> insertOutboxEvent(_i40.OutboxEventEntity? outbox) =>
       (super.noSuchMethod(
         Invocation.method(
           #insertOutboxEvent,
@@ -1589,11 +1612,11 @@ class MockSalesTransactionDao extends _i1.Mock
 
   @override
   _i7.Future<void> executeVoidTransaction(
-    List<_i36.MovementEntity>? movements,
+    List<_i37.MovementEntity>? movements,
     _i31.InvoiceEntity? canceledInvoice,
-    _i37.AuditLogEntity? auditLog,
+    _i38.AuditLogEntity? auditLog,
     bool? shouldFail,
-    List<_i38.CustomerPointTransactionEntity>? loyaltyReversals,
+    List<_i39.CustomerPointTransactionEntity>? loyaltyReversals,
     int? loyaltyReversalUpdatedAt,
   ) =>
       (super.noSuchMethod(
@@ -1617,7 +1640,7 @@ class MockSalesTransactionDao extends _i1.Mock
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockDgiNumberingService extends _i1.Mock
-    implements _i40.DgiNumberingService {
+    implements _i41.DgiNumberingService {
   MockDgiNumberingService() {
     _i1.throwOnMissingStub(this);
   }
@@ -1960,7 +1983,7 @@ class MockMovementEngine extends _i1.Mock implements _i4.MovementEngine {
       ) as _i7.Future<List<_i15.InventoryMovement>>);
 
   @override
-  _i7.Future<List<_i41.BatchDeduction>> getBatchesForConsumption(
+  _i7.Future<List<_i42.BatchDeduction>> getBatchesForConsumption(
     String? insumoId,
     double? quantity,
   ) =>
@@ -1972,15 +1995,15 @@ class MockMovementEngine extends _i1.Mock implements _i4.MovementEngine {
             quantity,
           ],
         ),
-        returnValue: _i7.Future<List<_i41.BatchDeduction>>.value(
-            <_i41.BatchDeduction>[]),
-      ) as _i7.Future<List<_i41.BatchDeduction>>);
+        returnValue: _i7.Future<List<_i42.BatchDeduction>>.value(
+            <_i42.BatchDeduction>[]),
+      ) as _i7.Future<List<_i42.BatchDeduction>>);
 }
 
 /// A class which mocks [AuthRepository].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockAuthRepository extends _i1.Mock implements _i42.AuthRepository {
+class MockAuthRepository extends _i1.Mock implements _i43.AuthRepository {
   MockAuthRepository() {
     _i1.throwOnMissingStub(this);
   }
@@ -2007,7 +2030,7 @@ class MockAuthRepository extends _i1.Mock implements _i42.AuthRepository {
       );
 
   @override
-  _i7.Future<_i43.User?> loginOnline(
+  _i7.Future<_i44.User?> loginOnline(
     String? email,
     String? password, {
     String? tenantSlug,
@@ -2021,8 +2044,8 @@ class MockAuthRepository extends _i1.Mock implements _i42.AuthRepository {
           ],
           {#tenantSlug: tenantSlug},
         ),
-        returnValue: _i7.Future<_i43.User?>.value(),
-      ) as _i7.Future<_i43.User?>);
+        returnValue: _i7.Future<_i44.User?>.value(),
+      ) as _i7.Future<_i44.User?>);
 
   @override
   _i7.Future<_i5.TerminalLinking> claimLinkingCode(
@@ -2135,7 +2158,7 @@ class MockAuthRepository extends _i1.Mock implements _i42.AuthRepository {
       ) as _i7.Future<void>);
 
   @override
-  _i7.Future<_i43.User?> loginOffline(
+  _i7.Future<_i44.User?> loginOffline(
     String? userId,
     String? pin,
   ) =>
@@ -2147,8 +2170,8 @@ class MockAuthRepository extends _i1.Mock implements _i42.AuthRepository {
             pin,
           ],
         ),
-        returnValue: _i7.Future<_i43.User?>.value(),
-      ) as _i7.Future<_i43.User?>);
+        returnValue: _i7.Future<_i44.User?>.value(),
+      ) as _i7.Future<_i44.User?>);
 
   @override
   _i7.Future<bool> authorizeOverride({
@@ -2170,9 +2193,9 @@ class MockAuthRepository extends _i1.Mock implements _i42.AuthRepository {
       ) as _i7.Future<bool>);
 
   @override
-  _i7.Future<List<_i42.CredentialMatch>> identifyByCredential({
+  _i7.Future<List<_i43.CredentialMatch>> identifyByCredential({
     required String? credential,
-    required _i44.SupervisionPolicy? policy,
+    required _i45.SupervisionPolicy? policy,
     String? userId,
   }) =>
       (super.noSuchMethod(
@@ -2185,18 +2208,18 @@ class MockAuthRepository extends _i1.Mock implements _i42.AuthRepository {
             #userId: userId,
           },
         ),
-        returnValue: _i7.Future<List<_i42.CredentialMatch>>.value(
-            <_i42.CredentialMatch>[]),
-      ) as _i7.Future<List<_i42.CredentialMatch>>);
+        returnValue: _i7.Future<List<_i43.CredentialMatch>>.value(
+            <_i43.CredentialMatch>[]),
+      ) as _i7.Future<List<_i43.CredentialMatch>>);
 
   @override
-  _i7.Future<_i43.User?> getCurrentUser() => (super.noSuchMethod(
+  _i7.Future<_i44.User?> getCurrentUser() => (super.noSuchMethod(
         Invocation.method(
           #getCurrentUser,
           [],
         ),
-        returnValue: _i7.Future<_i43.User?>.value(),
-      ) as _i7.Future<_i43.User?>);
+        returnValue: _i7.Future<_i44.User?>.value(),
+      ) as _i7.Future<_i44.User?>);
 
   @override
   _i7.Future<String?> getAccessToken() => (super.noSuchMethod(
@@ -2218,17 +2241,17 @@ class MockAuthRepository extends _i1.Mock implements _i42.AuthRepository {
       ) as _i7.Future<void>);
 
   @override
-  _i7.Future<List<_i43.User>> getAllUsers() => (super.noSuchMethod(
+  _i7.Future<List<_i44.User>> getAllUsers() => (super.noSuchMethod(
         Invocation.method(
           #getAllUsers,
           [],
         ),
-        returnValue: _i7.Future<List<_i43.User>>.value(<_i43.User>[]),
-      ) as _i7.Future<List<_i43.User>>);
+        returnValue: _i7.Future<List<_i44.User>>.value(<_i44.User>[]),
+      ) as _i7.Future<List<_i44.User>>);
 
   @override
   _i7.Future<void> saveUser(
-    _i43.User? user, {
+    _i44.User? user, {
     String? pin,
   }) =>
       (super.noSuchMethod(

@@ -5,7 +5,9 @@ import 'package:uuid/uuid.dart';
 import '../../models/sales/invoice_entity.dart';
 import '../../models/sales/invoice_item_entity.dart';
 import '../../models/sales/payment_entity.dart';
+import '../../models/inventory/batch_entity.dart';
 import '../../models/inventory/insumo_entity.dart';
+import '../../../domain/services/inventory/local_fefo_batch_allocator.dart';
 import '../../models/inventory/movement_entity.dart';
 import '../../models/inventory/kardex_recalculate_queue_entity.dart';
 import '../../models/sales/invoice_item_modifier_entity.dart';
@@ -37,6 +39,14 @@ abstract class SalesTransactionDao {
 
   @Update(onConflict: OnConflictStrategy.replace)
   Future<void> updateInsumo(InsumoEntity insumo);
+
+  @Query(
+    'SELECT * FROM batches WHERE insumo_id = :insumoId AND remaining_stock > 0 ORDER BY expiration_date ASC, id ASC',
+  )
+  Future<List<BatchEntity>> getActiveBatchesByInsumoId(String insumoId);
+
+  @Update(onConflict: OnConflictStrategy.replace)
+  Future<void> updateBatch(BatchEntity batch);
 
   /// Sale correlation IDs are immutable evidence; replacement could erase
   /// prior sale evidence after stock has changed.
@@ -462,6 +472,37 @@ abstract class SalesTransactionDao {
       }
       final newStock =
           insumo.stock + movement.quantity; // quantity is negative for sales
+      String? resolvedBatchDeductions = movement.batch_deductions;
+      double? nextLotAvailableStock = insumo.lotAvailableStock;
+      if (movement.quantity < 0) {
+        final activeBatches = await getActiveBatchesByInsumoId(
+          movement.insumoId,
+        );
+        if (activeBatches.isNotEmpty) {
+          final todayIso = movement.timestamp.length >= 10
+              ? movement.timestamp.substring(0, 10)
+              : DateTime.now().toIso8601String().substring(0, 10);
+          final allocation = LocalFefoBatchAllocator.allocate(
+            activeBatches: activeBatches,
+            quantityToDeduct: -movement.quantity,
+            todayIso: todayIso,
+          );
+          for (final updatedBatch in allocation.updatedBatches) {
+            await updateBatch(updatedBatch);
+          }
+          if (resolvedBatchDeductions == null ||
+              resolvedBatchDeductions.isEmpty) {
+            resolvedBatchDeductions = allocation.toDeductionsJson();
+          }
+          if (insumo.lotAvailableStock != null) {
+            final adjusted = insumo.lotAvailableStock! - allocation.totalDeducted;
+            nextLotAvailableStock = adjusted < 0 ? 0.0 : adjusted;
+          }
+        } else if (insumo.lotAvailableStock != null) {
+          final adjusted = insumo.lotAvailableStock! + movement.quantity;
+          nextLotAvailableStock = adjusted < 0 ? 0.0 : adjusted;
+        }
+      }
       await updateInsumo(
         InsumoEntity(
           id: insumo.id,
@@ -472,7 +513,12 @@ abstract class SalesTransactionDao {
           stock: newStock,
           averageCost: insumo.averageCost,
           parLevel: insumo.parLevel,
+          stockMin: insumo.stockMin,
+          stockMax: insumo.stockMax,
           isActive: insumo.isActive,
+          negativeStockPolicy: insumo.negativeStockPolicy,
+          lotAvailableStock: nextLotAvailableStock,
+          isBatchManaged: insumo.isBatchManaged,
         ),
       );
       // #601 (R1): a sale occurring with zero or negative stock cannot carry
@@ -505,7 +551,7 @@ abstract class SalesTransactionDao {
           originMovementId: movement.originMovementId,
           originInvoiceItemId: movement.originInvoiceItemId,
           // ignore: non_constant_identifier_names
-          batch_deductions: movement.batch_deductions,
+          batch_deductions: resolvedBatchDeductions,
           estadoCosteo: estadoCosteo,
           intentosCount: movement.intentosCount,
           bloqueoMotivo: movement.bloqueoMotivo,

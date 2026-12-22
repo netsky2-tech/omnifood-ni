@@ -102,9 +102,9 @@ class PremiumLockedView extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
-              Text(
-                'La función requiere el plan o el complemento que incluye '
-                '"$capability". Actualice su plan para usarla.',
+              const Text(
+                'Actualice su plan o active el complemento correspondiente '
+                'desde el panel de administración para usarla.',
                 textAlign: TextAlign.center,
               ),
               if (pending) ...[

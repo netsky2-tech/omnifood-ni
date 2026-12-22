@@ -1276,6 +1276,28 @@ class MockSupplierDao extends _i1.Mock implements _i23.SupplierDao {
       ) as _i61.Future<_i69.SupplierEntity?>);
 
   @override
+  _i61.Future<List<_i69.SupplierEntity>> getPendingSyncSuppliers() =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getPendingSyncSuppliers,
+          [],
+        ),
+        returnValue: _i61.Future<List<_i69.SupplierEntity>>.value(
+            <_i69.SupplierEntity>[]),
+      ) as _i61.Future<List<_i69.SupplierEntity>>);
+
+  @override
+  _i61.Future<void> markSuppliersSynced(List<String>? ids) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #markSuppliersSynced,
+          [ids],
+        ),
+        returnValue: _i61.Future<void>.value(),
+        returnValueForMissingStub: _i61.Future<void>.value(),
+      ) as _i61.Future<void>);
+
+  @override
   _i61.Future<void> insertSuppliers(List<_i69.SupplierEntity>? suppliers) =>
       (super.noSuchMethod(
         Invocation.method(

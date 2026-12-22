@@ -20,6 +20,7 @@ import {
   resolvePurchaseFxRateMode,
 } from './dto/purchase-document.dto';
 import { Supplier } from './entities/supplier.entity';
+import type { SyncSupplierItemDto } from './dto/supplier.dto';
 import { PurchaseDocument } from './entities/purchase-document.entity';
 import { CostCalculatorService } from './cost-calculator.service';
 import { mirrorManagedResaleProductStock } from './services/product-resale-stock-mirror';
@@ -213,6 +214,68 @@ export class InventoryPurchaseService {
 
       return manager.save(Supplier, supplier);
     });
+  }
+
+  /**
+   * Idempotent POS→cloud supplier sync. Preserves the POS-generated UUID `id`
+   * so subsequent purchase documents referencing `supplierId` resolve cleanly.
+   */
+  async syncSuppliersFromPos(
+    tenantId: string,
+    suppliers: SyncSupplierItemDto[],
+  ): Promise<{ acceptedIds: string[]; syncedCount: number }> {
+    const boundTenantId = this.requireTenantId(tenantId);
+    if (!suppliers || suppliers.length === 0) {
+      return { acceptedIds: [], syncedCount: 0 };
+    }
+
+    return runInTenantTransaction(
+      this.dataSource,
+      boundTenantId,
+      async (manager) => {
+        const repo = manager.getRepository(Supplier);
+        const acceptedIds: string[] = [];
+
+        for (const item of suppliers) {
+          const name = item.name?.trim();
+          if (!item.id?.trim() || !name) {
+            continue;
+          }
+
+          const existing = await repo.findOne({
+            where: { id: item.id, tenant_id: boundTenantId },
+          });
+
+          if (existing) {
+            existing.name = name;
+            existing.phone = item.phone?.trim() || existing.phone || null;
+            existing.contact_person =
+              item.contactPerson?.trim() || existing.contact_person || null;
+            existing.credit_terms =
+              item.creditTerms?.trim() || existing.credit_terms || null;
+            if (item.isActive !== undefined) {
+              existing.is_active = item.isActive;
+            }
+            await repo.save(existing);
+          } else {
+            const created = repo.create({
+              id: item.id,
+              tenant_id: boundTenantId,
+              name,
+              phone: item.phone?.trim() || null,
+              contact_person: item.contactPerson?.trim() || null,
+              credit_terms: item.creditTerms?.trim() || null,
+              is_active: item.isActive ?? true,
+            });
+            await repo.save(created);
+          }
+
+          acceptedIds.push(item.id);
+        }
+
+        return { acceptedIds, syncedCount: acceptedIds.length };
+      },
+    );
   }
 
   /**

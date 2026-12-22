@@ -9,14 +9,14 @@ describe("PremiumLocked", () => {
 
     expect(
       screen.getByText(
-        'La función requiere el plan o el complemento que incluye "promotions.convenio". Actualice su plan para usarla.',
+        'Actualice su plan o active el complemento correspondiente desde el panel de administración para usarla.',
       ),
     ).toBeInTheDocument();
   });
 
   it("builds the exact message for any key", () => {
     expect(premiumLockedMessage("inventory.retail")).toBe(
-      'La función requiere el plan o el complemento que incluye "inventory.retail". Actualice su plan para usarla.',
+      'Actualice su plan o active el complemento correspondiente desde el panel de administración para usarla.',
     );
   });
 
