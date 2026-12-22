@@ -380,11 +380,9 @@ void main() {
     );
     expect(prep.invoice.inventoryOutcome, 'APPLIED');
     final snapshot = prep.items.single.inventorySnapshot!;
-    // Backend formula (recipe.service.ts createNewVersion):
-    // net = gross × (1 − shrink/100) ÷ yield = 800 × 0.95 ÷ 4 = 190.
-    // The pre-fix hydration froze the gross 800 here, deducting the whole
-    // batch per sold unit.
-    expect(snapshot.bindings.single.quantityPerSaleUnit, 190.0);
+    // P0-1 (#1199): physical stock consumption uses gross per sold unit
+    // (gross ÷ yield = 800 ÷ 4 = 200) so stock and theoretical COGS align.
+    expect(snapshot.bindings.single.quantityPerSaleUnit, 200.0);
 
     final repository = buildSalesRepository(database, '001-001-01-00000002');
     await repository.saveSale(
@@ -402,7 +400,7 @@ void main() {
 
     final movements = await kardexRows(database, 'inv-lote-1');
     expect(movements, hasLength(1));
-    expect(movements.single.quantity, -190.0);
+    expect(movements.single.quantity, -200.0);
   });
 
   test(

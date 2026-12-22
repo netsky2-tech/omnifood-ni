@@ -177,26 +177,29 @@ void main() {
     );
 
     // Multiple options can be selected together.
-    await tester.tap(find.text('Crema (+C\$ 10)'));
+    await tester.tap(find.text('Crema'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Canela (+C\$ 3)'));
+    await tester.tap(find.text('Canela'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Nuez (+C\$ 4)'));
+    await tester.tap(find.text('Nuez'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Crema (+C\$ 10)'));
+    await tester.tap(find.text('Crema'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Nuez (+C\$ 4)'));
+    await tester.tap(find.text('Nuez'));
     await tester.pumpAndSettle();
-    bool checked(String name) => tester
-        .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
-        .firstWhere((tile) => (tile.title as Text?)!.data!.startsWith(name))
-        .value!;
+    bool checked(String name) {
+      final tile = find.ancestor(
+        of: find.text(name),
+        matching: find.byType(CheckboxListTile),
+      );
+      return tester.widget<CheckboxListTile>(tile).value!;
+    }
     expect(checked('Crema'), false);
     expect(checked('Canela'), true);
     expect(checked('Nuez'), true);
-    await tester.tap(find.text('Nuez (+C\$ 4)'));
+    await tester.tap(find.text('Nuez'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Crema (+C\$ 10)'));
+    await tester.tap(find.text('Crema'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('AGREGAR'));
