@@ -511,8 +511,7 @@ describe('VAT Exoneration Campaigns & VET Report (#1042, real PG + NOSUPERUSER N
 
       // Update first campaign's agreement — and prove the revision bumps
       // on PATCH too (D2: every campaign mutation records a revision).
-      const afterCreateRevision =
-        afterCreateSnapshot.configVersion.revision;
+      const afterCreateRevision = afterCreateSnapshot.configVersion.revision;
       const patchRes = await auth(tenantGeneralId)
         .patch(`/onboarding/fiscal-exoneration-campaigns/${createdId}`)
         .send({
@@ -593,10 +592,9 @@ describe('VAT Exoneration Campaigns & VET Report (#1042, real PG + NOSUPERUSER N
     });
 
     it('orders fiscal payload campaigns by startsAt ASC when created out of order', async () => {
-      const before =
-        await fiscalConfigVersionService.getFiscalConfigSnapshot(
-          tenantGeneralPricesExclId,
-        );
+      const before = await fiscalConfigVersionService.getFiscalConfigSnapshot(
+        tenantGeneralPricesExclId,
+      );
       expect(before.vatExonerationCampaigns).toEqual([]);
 
       // Created FIRST but starting LATER (non-overlapping windows).
@@ -622,13 +620,12 @@ describe('VAT Exoneration Campaigns & VET Report (#1042, real PG + NOSUPERUSER N
         .expect(201);
       const earlierId = (earlierRes.body as { id: string }).id;
 
-      const snapshot =
-        await fiscalConfigVersionService.getFiscalConfigSnapshot(
-          tenantGeneralPricesExclId,
-        );
-      expect(
-        (snapshot.vatExonerationCampaigns ?? []).map((c) => c.id),
-      ).toEqual([earlierId, laterId]);
+      const snapshot = await fiscalConfigVersionService.getFiscalConfigSnapshot(
+        tenantGeneralPricesExclId,
+      );
+      expect((snapshot.vatExonerationCampaigns ?? []).map((c) => c.id)).toEqual(
+        [earlierId, laterId],
+      );
 
       // Leave the tenant without active campaigns for the VET report cases.
       await auth(tenantGeneralPricesExclId)
