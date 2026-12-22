@@ -23,7 +23,7 @@ const completePolicy = (
 
 describe('SupervisionPolicy contract', () => {
   describe('defaultSupervisionPolicy', () => {
-    it('gives a food park a policy with no manager on the floor', () => {
+    it('gives a food park agile cash/discount self-auth with supervised Corte X and void', () => {
       const policy = defaultSupervisionPolicy(true);
 
       expect(policy.selfAuthorizationAllowedCloseBox).toBe(true);
@@ -31,8 +31,8 @@ describe('SupervisionPolicy contract', () => {
       expect(policy.selfAuthorizationAllowedManualDiscount).toBe(true);
       expect(policy.supervisorRequiredForModifierQuantity).toBe(false);
       expect(policy.blindCountEnabled).toBe(true);
-      expect(policy.supervisorRequiredForPartialXReport).toBe(false);
-      expect(policy.supervisorRequiredForVoid).toBe(false);
+      expect(policy.supervisorRequiredForPartialXReport).toBe(true);
+      expect(policy.supervisorRequiredForVoid).toBe(true);
       expect(policy.authorizingRoles).toEqual([
         UserRole.MANAGER,
         UserRole.OWNER,

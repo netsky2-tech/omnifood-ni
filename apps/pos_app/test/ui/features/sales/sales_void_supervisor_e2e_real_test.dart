@@ -232,12 +232,15 @@ void main() {
         'Ciclo E2E completo: Factura QSR libre -> Factura Restaurante con PIN -> Hash Forense Encadenado Inmutable',
         () async {
       // -----------------------------------------------------------------------
-      // ETAPA 1: Modo Foodpark QSR (Anulación Ágil en SQLite)
+      // ETAPA 1: Modo Foodpark QSR (Default exige PIN; anulación libre solo con opt-out)
       // -----------------------------------------------------------------------
       await configService.setOperationMode(TenantOperationMode.foodparkQsr);
       final qsrPolicy = await configService.getSupervisionPolicy();
-      expect(qsrPolicy.supervisorRequiredForVoid, isFalse,
-          reason: 'En Foodpark QSR la anulación es ágil sin PIN');
+      expect(qsrPolicy.supervisorRequiredForVoid, isTrue,
+          reason: 'Por defecto Foodpark QSR exige PIN de supervisor para anular');
+      await configService.setSupervisionPolicy(
+        qsrPolicy.copyWith(supervisorRequiredForVoid: false),
+      );
 
       await seedRealInvoice(id: 'inv-qsr-001', number: '001-001-01-00000001');
 

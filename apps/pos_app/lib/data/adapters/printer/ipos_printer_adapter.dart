@@ -60,9 +60,9 @@ class IPosPrinterAdapter implements PrinterPort {
       // Running on a device or platform without iPos hardware service (Desktop, Emulator, Test)
       _isHardwareDetected = false;
       debugPrint(
-        '[IPosPrinterAdapter] iPos service not found on this platform. Fallback active.',
+        '[IPosPrinterAdapter] iPos service not found on this platform. Reporting offline.',
       );
-      return PrinterStatus.ready;
+      return PrinterStatus.offline;
     } on PlatformException catch (e) {
       debugPrint(
         '[IPosPrinterAdapter] PlatformException checking status: ${e.message}',
@@ -169,13 +169,13 @@ class IPosPrinterAdapter implements PrinterPort {
       debugPrint('[IPosPrinterAdapter] iPos print service unavailable.');
       return PrinterResult.failure(
         PrinterStatus.error,
-        'Servicio de impresión iPos no disponible.',
+        'No se detectó una impresora compatible en este dispositivo.',
       );
     } on PlatformException catch (e) {
       debugPrint('[IPosPrinterAdapter] Platform print error: ${e.message}');
       return PrinterResult.failure(
         PrinterStatus.error,
-        e.message ?? 'Error en servicio de impresión iPos',
+        e.message ?? 'No se pudo completar la impresión.',
       );
     } catch (e) {
       debugPrint('[IPosPrinterAdapter] General print error: $e');
@@ -215,12 +215,12 @@ class IPosPrinterAdapter implements PrinterPort {
     } on MissingPluginException {
       return PrinterResult.failure(
         PrinterStatus.error,
-        'Servicio de impresión iPos no disponible.',
+        'No se detectó una impresora compatible en este dispositivo.',
       );
     } on PlatformException catch (e) {
       return PrinterResult.failure(
         PrinterStatus.error,
-        e.message ?? 'Error en servicio de impresión iPos',
+        e.message ?? 'No se pudo completar la impresión.',
       );
     } catch (e) {
       return PrinterResult.failure(PrinterStatus.error, e.toString());
@@ -355,8 +355,11 @@ class IPosPrinterAdapter implements PrinterPort {
       await _channel.invokeMethod('openDrawer');
       return PrinterResult.success();
     } on MissingPluginException {
-      debugPrint('[IPosPrinterAdapter] openDrawer fallback simulation.');
-      return PrinterResult.success();
+      debugPrint('[IPosPrinterAdapter] openDrawer service unavailable.');
+      return PrinterResult.failure(
+        PrinterStatus.offline,
+        'No hay una impresora conectada para abrir la gaveta.',
+      );
     } on PlatformException catch (e) {
       debugPrint(
         '[IPosPrinterAdapter] Error opening cash drawer: ${e.message}',
@@ -431,13 +434,13 @@ class IPosPrinterAdapter implements PrinterPort {
       debugPrint('[IPosPrinterAdapter] iPos print service unavailable.');
       return PrinterResult.failure(
         PrinterStatus.error,
-        'Servicio de impresión iPos no disponible.',
+        'No se detectó una impresora compatible en este dispositivo.',
       );
     } on PlatformException catch (e) {
       debugPrint('[IPosPrinterAdapter] Platform print error: ${e.message}');
       return PrinterResult.failure(
         PrinterStatus.error,
-        e.message ?? 'Error en servicio de impresión iPos',
+        e.message ?? 'No se pudo completar la impresión.',
       );
     } catch (e) {
       debugPrint('[IPosPrinterAdapter] General print error: $e');

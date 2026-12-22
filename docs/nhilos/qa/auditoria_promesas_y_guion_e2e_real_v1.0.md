@@ -173,7 +173,7 @@ Desde el navegador vivo contra backend + Postgres reales, descargar y abrir real
 - [x] Documentar en `guion_respuestas_cta_dm_v1.0.md` la exclusión de **iPad/iOS para POS** e **impresoras térmicas externas Bluetooth/USB/genéricas** hasta cerrar `#983`.
 
 ### B. Fixes de Código Prioritarios (Fuera de Inventario — ver Doc 2 para P0 de Inventario)
-- [ ] Revisar defaults de `foodparkQsr` en `supervision_policy.dart` (`supervisorRequiredForVoid` debe evaluarse según promesa comercial).
-- [ ] Mejorar `searchAndAddToCart` (`sale_view_model.dart:2530`): `.trim()`, case-insensitive, excluir `sellPrice <= 0`, y abrir selector si el producto tiene modificadores.
-- [ ] Eliminar falso éxito de `openCashDrawer()` / `checkStatus()` ante `MissingPluginException` en adaptadores Sunmi/iPOS.
+- [x] Revisar defaults de `foodparkQsr` en `supervision_policy.dart` (`supervisorRequiredForVoid` y `supervisorRequiredForPartialXReport` ahora son `true` por defecto, en paridad POS/backend).
+- [x] Mejorar `searchAndAddToCart` (`sale_view_model.dart:2530`): `.trim()`, case-insensitive, excluir `sellPrice <= 0`, y abrir selector si el producto tiene modificadores.
+- [x] Eliminar falso éxito de `openCashDrawer()` / `checkStatus()` ante `MissingPluginException` en adaptadores Sunmi/iPOS (y limpiar textos técnicos/marcas visibles al usuario).
 - [ ] Definir plan y fecha para sincronización de **Notas de Crédito emitidas en POS** (`DEC-3`) e impresoras externas (`#983`).

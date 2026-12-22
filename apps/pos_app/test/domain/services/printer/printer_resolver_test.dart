@@ -94,9 +94,9 @@ void main() {
         result.message,
         contains('no está disponible'),
       );
-      // The reason must be actionable: it names the real drivers.
-      expect(result.message, contains('Sunmi V2s'));
-      expect(result.message, contains('Q80'));
+      // The reason must be actionable without exposing vendor/driver jargon.
+      expect(result.message, contains('impresora compatible'));
+      expect(result.message, contains('sin impresora'));
     });
 
     test('escPosNetwork status check never reports ready', () async {

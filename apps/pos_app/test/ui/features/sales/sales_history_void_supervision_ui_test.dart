@@ -173,9 +173,13 @@ void main() {
 
   group('SalesHistoryView - Anulaciones con PIN de Supervisor Configurable', () {
     testWidgets(
-        'Bajo Foodpark QSR (supervisorRequiredForVoid: false), cajero anula directamente sin pedir PIN',
+        'Bajo Foodpark QSR con supervisorRequiredForVoid: false explícito, cajero anula directamente sin pedir PIN',
         (tester) async {
       await configService.setOperationMode(TenantOperationMode.foodparkQsr);
+      await configService.setSupervisionPolicy(
+        SupervisionPolicy.forOperationMode(TenantOperationMode.foodparkQsr)
+            .copyWith(supervisorRequiredForVoid: false),
+      );
       arrangeUser(UserRole.cashier);
 
       final invoice = testInvoice();

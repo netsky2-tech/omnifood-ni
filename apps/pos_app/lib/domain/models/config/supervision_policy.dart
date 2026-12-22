@@ -133,8 +133,8 @@ class SupervisionPolicy with _$SupervisionPolicy {
       selfAuthorizationAllowedManualDiscount: isQsr,
       supervisorRequiredForModifierQuantity: false,
       blindCountEnabled: true,
-      supervisorRequiredForPartialXReport: !isQsr,
-      supervisorRequiredForVoid: !isQsr,
+      supervisorRequiredForPartialXReport: true,
+      supervisorRequiredForVoid: true,
     );
   }
 }

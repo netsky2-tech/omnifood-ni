@@ -130,7 +130,7 @@ void main() {
       expect(find.text('Oculto por política de control'), findsNothing);
     });
 
-    testWidgets('Bajo modo foodparkQsr, saldos esperados están protegidos por defecto pero Corte X es libre sin PIN', (tester) async {
+    testWidgets('Bajo modo foodparkQsr, saldos esperados y Corte X están protegidos por defecto', (tester) async {
       final qsrPolicy = SupervisionPolicy.forOperationMode(TenantOperationMode.foodparkQsr);
       viewModel.setUserRole(UserRole.cashier);
       await viewModel.init();
@@ -145,13 +145,32 @@ void main() {
       expect(find.text('C\$ ••••••'), findsOneWidget);
       expect(find.text('\$ ••••'), findsOneWidget);
 
-      // Pero el Corte X es libre: no pide PIN de supervisor
+      // El Corte X exige PIN de supervisor por defecto
       final xReportButton = find.text('Lectura Parcial (Corte X)');
       expect(xReportButton, findsOneWidget);
       await tester.tap(xReportButton);
       await tester.pumpAndSettle();
 
-      // No abre el modal de supervisor; abre el diálogo de Corte X directamente
+      expect(find.byType(SupervisorOverrideModal), findsOneWidget);
+    });
+
+    testWidgets('Bajo modo foodparkQsr, si el manager desactiva supervisorRequiredForPartialXReport el Corte X es libre', (tester) async {
+      final qsrPolicy = SupervisionPolicy.forOperationMode(TenantOperationMode.foodparkQsr)
+          .copyWith(supervisorRequiredForPartialXReport: false);
+      viewModel.setUserRole(UserRole.cashier);
+      await viewModel.init();
+
+      await tester.pumpWidget(buildApp(
+        child: const CashShiftView(),
+        policy: qsrPolicy,
+      ));
+      await tester.pumpAndSettle();
+
+      final xReportButton = find.text('Lectura Parcial (Corte X)');
+      expect(xReportButton, findsOneWidget);
+      await tester.tap(xReportButton);
+      await tester.pumpAndSettle();
+
       expect(find.byType(SupervisorOverrideModal), findsNothing);
       expect(find.byType(XReportDialog), findsOneWidget);
     });

@@ -5,6 +5,7 @@ import 'package:pos_app/domain/models/config/tax_regime.dart';
 import 'package:pos_app/domain/models/sales/invoice.dart';
 import 'package:pos_app/domain/models/sales/invoice_item.dart';
 import 'package:pos_app/domain/models/sales/payment.dart';
+import 'package:pos_app/domain/ports/printer_port.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -40,7 +41,32 @@ void main() {
     final result = await adapter.printRawEscPos([0x1B, 0x40]);
 
     expect(result.isSuccess, isFalse);
-    expect(result.message, contains('no disponible'));
+    expect(result.message, contains('No se detectó una impresora'));
+  });
+
+  test('checkStatus reports offline when MissingPluginException occurs', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          throw MissingPluginException();
+        });
+
+    final status = await adapter.checkStatus();
+
+    expect(status, PrinterStatus.offline);
+    expect(adapter.isHardwareDetected, isFalse);
+  });
+
+  test('openCashDrawer returns failure when MissingPluginException occurs', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          throw MissingPluginException();
+        });
+
+    final result = await adapter.openCashDrawer();
+
+    expect(result.isSuccess, isFalse);
+    expect(result.status, PrinterStatus.offline);
+    expect(result.message, contains('gaveta'));
   });
 
   test(

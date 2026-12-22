@@ -2526,17 +2526,46 @@ class SaleViewModel extends ChangeNotifier {
         .toList();
   }
 
+  Product? _pendingOptionsProduct;
+
+  /// Returns and clears the product selected via [searchAndAddToCart] when it
+  /// requires variant/modifier configuration before entering the cart.
+  Product? consumePendingOptionsProduct() {
+    final product = _pendingOptionsProduct;
+    _pendingOptionsProduct = null;
+    return product;
+  }
+
   Future<void> searchAndAddToCart(String code) async {
+    final trimmed = code.trim();
+    if (trimmed.isEmpty) {
+      _pendingOptionsProduct = null;
+      _errorMessage = null;
+      return;
+    }
+
+    final normalized = trimmed.toLowerCase();
     try {
-      final product = _products.firstWhere(
+      final product = _sellableProducts.firstWhere(
         (p) =>
-            (p.sku != null && p.sku == code) ||
-            (p.barcode != null && p.barcode == code),
+            (p.sku != null && p.sku!.trim().toLowerCase() == normalized) ||
+            (p.barcode != null &&
+                p.barcode!.trim().toLowerCase() == normalized),
       );
+      if (product.variants.isNotEmpty ||
+          product.availableModifiers.isNotEmpty ||
+          product.availableModifierGroups.isNotEmpty) {
+        _pendingOptionsProduct = product;
+        _errorMessage = null;
+        notifyListeners();
+        return;
+      }
+      _pendingOptionsProduct = null;
       addToCart(product);
       _errorMessage = null;
     } catch (e) {
-      _errorMessage = 'Producto no encontrado: $code';
+      _pendingOptionsProduct = null;
+      _errorMessage = 'Producto no encontrado: $trimmed';
       notifyListeners();
     }
   }

@@ -218,15 +218,15 @@ class TerminalIdentityViewModel extends ChangeNotifier {
   static String driverLabelFor(PrinterDriverType driverType) {
     switch (driverType) {
       case PrinterDriverType.sunmiV2s:
-        return 'Sunmi V2s';
+        return 'Portátil';
       case PrinterDriverType.mock:
         return 'Simulador';
       case PrinterDriverType.escPosNetwork:
-        return 'Red TCP/IP';
+        return 'Impresora de red';
       case PrinterDriverType.iPosQ80:
-        return 'Q80 / iPos';
+        return 'Mostrador';
       case PrinterDriverType.none:
-        return 'Sin impresora (BYOD)';
+        return 'Sin impresora';
     }
   }
 

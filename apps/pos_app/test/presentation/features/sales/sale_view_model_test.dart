@@ -2100,8 +2100,8 @@ void main() {
       expect(vm.cart, isEmpty);
       expect(vm.lastPrintError, isNotNull);
       expect(vm.lastPrintError, contains('no está disponible'));
-      expect(vm.lastPrintError, contains('Sunmi V2s'));
-      expect(vm.lastPrintError, contains('Q80'));
+      expect(vm.lastPrintError, contains('impresora compatible'));
+      expect(vm.lastPrintError, contains('sin impresora'));
       vm.dispose();
     });
   });
@@ -2671,6 +2671,71 @@ void main() {
         );
       },
     );
+  });
+
+  group('searchAndAddToCart', () {
+    test('trims whitespace, matches SKU/barcode case-insensitively, ignores blank input, excludes non-sellable, and defers products with options', () async {
+      final simple = const Product(
+        id: 'p-search-1',
+        sku: 'CAF-01',
+        barcode: '7441000123456',
+        name: 'Café Americano',
+        uom: 'unidad',
+        sellPrice: 65,
+        stock: 10,
+        averageCost: 20,
+      );
+      final subRecipe = const Product(
+        id: 'p-search-sub',
+        sku: 'SUB-01',
+        name: 'Base Salsa',
+        uom: 'g',
+        sellPrice: 0,
+        stock: 500,
+        averageCost: 0.1,
+      );
+      final withModifiers = const Product(
+        id: 'p-search-mod',
+        sku: 'LAT-01',
+        name: 'Latte',
+        uom: 'unidad',
+        sellPrice: 95,
+        stock: 10,
+        averageCost: 30,
+        availableModifiers: [
+          Modifier(id: 'm1', name: 'Leche de almendra', extraPrice: 20),
+        ],
+      );
+
+      when(mockInventoryRepo.getActiveProducts()).thenAnswer(
+        (_) async => [simple, subRecipe, withModifiers],
+      );
+      await viewModel.loadProducts();
+
+      // Blank/whitespace input is ignored without setting an error.
+      await viewModel.searchAndAddToCart('   ');
+      expect(viewModel.cart, isEmpty);
+      expect(viewModel.errorMessage, isNull);
+      expect(viewModel.consumePendingOptionsProduct(), isNull);
+
+      // Case-insensitive + trimmed SKU match adds simple product.
+      await viewModel.searchAndAddToCart('  caf-01  ');
+      expect(viewModel.cart.length, 1);
+      expect(viewModel.cart.first.productId, 'p-search-1');
+      expect(viewModel.errorMessage, isNull);
+
+      // Non-sellable sub-recipe (sellPrice <= 0) is rejected.
+      await viewModel.searchAndAddToCart('SUB-01');
+      expect(viewModel.cart.length, 1);
+      expect(viewModel.errorMessage, 'Producto no encontrado: SUB-01');
+
+      // Product with modifiers is deferred to options dialog instead of added directly.
+      await viewModel.searchAndAddToCart(' lat-01 ');
+      expect(viewModel.cart.length, 1);
+      expect(viewModel.errorMessage, isNull);
+      expect(viewModel.consumePendingOptionsProduct()?.id, 'p-search-mod');
+      expect(viewModel.consumePendingOptionsProduct(), isNull);
+    });
   });
 }
 

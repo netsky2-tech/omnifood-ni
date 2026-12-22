@@ -110,9 +110,8 @@ class HardwareSettingsViewModel extends ChangeNotifier {
     if (_selectedDriverHardwareCompatible != false) return null;
     switch (_effectiveSelectedDriver) {
       case PrinterDriverType.iPosQ80:
-        return 'El perfil Q80/iPOS requiere el servicio de impresión integrado de terminales MIRAY/iPOS (Nyx), que no está disponible en este dispositivo. No podrás imprimir ni activar con este perfil aquí; si operás desde teléfono/tablet BYOD sin impresora integrada, seleccioná "Sin impresora".';
       case PrinterDriverType.sunmiV2s:
-        return 'El perfil Sunmi V2s requiere hardware integrado Sunmi OS, que no está disponible en este dispositivo. No podrás imprimir ni activar con este perfil aquí; si operás desde teléfono/tablet BYOD sin impresora integrada, seleccioná "Sin impresora".';
+        return 'Este dispositivo no cuenta con la impresora integrada requerida por el perfil seleccionado. No podrás imprimir ni activar con este perfil aquí; si operás desde un teléfono o tablet sin impresora integrada, seleccioná "Sin impresora".';
       default:
         return null;
     }

@@ -160,10 +160,11 @@ void main() {
     test('maps every driver type to the label shown on the hardware screen',
         () async {
       final expectedLabels = {
-        PrinterDriverType.sunmiV2s: 'Sunmi V2s',
+        PrinterDriverType.sunmiV2s: 'Portátil',
         PrinterDriverType.mock: 'Simulador',
-        PrinterDriverType.escPosNetwork: 'Red TCP/IP',
-        PrinterDriverType.iPosQ80: 'Q80 / iPos',
+        PrinterDriverType.escPosNetwork: 'Impresora de red',
+        PrinterDriverType.iPosQ80: 'Mostrador',
+        PrinterDriverType.none: 'Sin impresora',
       };
 
       for (final entry in expectedLabels.entries) {
