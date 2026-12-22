@@ -22,7 +22,7 @@ Feature: `fix/inventory-p0-batch1`. Resolves all 4 P0 findings from `docs/nhilos
 | --- | --- | --- |
 | Backend — HTTP real + PostgreSQL (`*.db.e2e-spec.ts`) | sí | `apps/admin_backend/test/inventory/inventory-p0-batch1.db.e2e-spec.ts` · `cd apps/admin_backend && npx jest --config ./test/jest-e2e.json --runInBand test/inventory/inventory-p0-batch1.db.e2e-spec.ts` · **4/4 PASS** (full `AppModule`, `createMigrationBuiltSchemaFixture()`, `NOSUPERUSER NOBYPASSRLS`, RLS cross-tenant isolation, `eslint`: 0 errors) |
 | Owner Dashboard — navegador vivo (`e2e/*.live.spec.ts`) | N/A | Batch 1 touches only backend domain services and POS local domain/repository logic; no Owner Dashboard UI surface was modified. |
-| POS — dispositivo físico S23 (`integration_test/*_s23_hardware_e2e_test.dart`) | sí | `apps/pos_app/integration_test/inventory_p0_batch1_s23_hardware_e2e_test.dart` · `flutter build apk --debug -t integration_test/inventory_p0_batch1_s23_hardware_e2e_test.dart` + `adb -s R5CWB2LQJDJ install -r` + `am start -n com.nhilos.pos_app/.MainActivity` · **`[S23_E2E_INV_P0] SUMMARY: 3/3 PASS`** on SM-S918B (`R5CWB2LQJDJ`) |
+| POS — dispositivo físico S23 (`integration_test/*_s23_hardware_e2e_test.dart` + app oficial `lib/main.dart`) | sí | (1) `apps/pos_app/integration_test/inventory_p0_batch1_s23_hardware_e2e_test.dart` · **`[S23_E2E_INV_P0] SUMMARY: 3/3 PASS`** on SM-S918B (`R5CWB2LQJDJ`). (2) App oficial `lib/main.dart` (`com.nhilos.pos_app`) con taps reales en S23 (`R5CWB2LQJDJ`): Login PIN `1111` (`CAJERO`) → `Latte 12oz` (`C$ 110.00`) → Cart (`EN ESPERA`/`COBRAR` visibles sin scroll) → Checkout (Factura **36**, auto-cierre al catálogo, badge `3 → 4 pendiente(s)`) → `Historial de Ventas` → `ANULAR FACTURA` (`Error de captura`) → **`ANULADA`**, cero `StateError`/`RangeError`/`NaN`/`Infinity` en `logcat`. |
 
 ## Additional verification
 
@@ -45,3 +45,4 @@ Feature: `fix/inventory-p0-batch1`. Resolves all 4 P0 findings from `docs/nhilos
 
 - L1: "En la nueva sesión solo decime que arrancamos con el Batch 1 (P0) de docs/nhilos/qa/guion_e2e_profundo_compras_inventario_recetas_costos_v1.0.md en una rama nueva (fix/inventory-p0-batch1) para abrir PR."
 - L2: "Recuerda E2E real zero mocks y con dispositivo para cad cosa que desarrollemos"
+- L3: "Perfecto, faltaría hagas el E2E con taps en la app oficial para terminar el coverage de pruebas y ver que todo funcione bien." — ejecutado en `lib/main.dart` (`com.nhilos.pos_app`) sobre S23 `R5CWB2LQJDJ`: Factura **36** (`Latte 12oz`, `C$ 110.00`) cobrada y anulada (`ANULADA`) con taps reales; cero excepciones de dominio/inventario en `logcat`.
