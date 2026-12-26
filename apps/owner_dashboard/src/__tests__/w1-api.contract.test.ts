@@ -677,11 +677,11 @@ describe("W1 — API integration (fetch-level)", () => {
             { status: 200, headers: { "Content-Type": "application/json" } },
           ),
         )
-        .mockResolvedValueOnce(
-          new Response(new Blob(["pdf-content"], { type: "application/pdf" }), {
-            status: 200,
-          }),
-        );
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          blob: async () => new Blob(["pdf-content"], { type: "application/pdf" }),
+        } as unknown as Response);
 
       const blob = await apiModule.apiFetchBlob("/reports/export.pdf");
       expect(blob.size).toBeGreaterThan(0);
