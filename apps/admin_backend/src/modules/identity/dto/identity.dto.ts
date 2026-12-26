@@ -3,6 +3,7 @@ import {
   IsEmail,
   IsNotEmpty,
   IsArray,
+  IsBoolean,
   ValidateNested,
   IsOptional,
   IsUUID,
@@ -92,6 +93,17 @@ export class RefreshTokenDto {
   @Matches(/\S/, { message: 'El tenant es requerido' })
   @MaxLength(50)
   tenantSlug: string;
+}
+
+export class LogoutDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  refreshToken?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  allSessions?: boolean;
 }
 
 export class CreateAuditLogDto {

@@ -45,6 +45,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { Tenant } from '../../modules/tenant/entities/tenant.entity';
 import { TenantBrandAsset } from '../../modules/tenant/entities/tenant-brand-asset.entity';
 import { User } from '../../modules/identity/entities/user.entity';
+import { UserSession } from '../../modules/identity/entities/user-session.entity';
 import { AuditLog } from '../../modules/identity/entities/audit-log.entity';
 import { AuditIntegrityAlert } from '../../modules/identity/entities/audit-integrity-alert.entity';
 import { SecurityProfile } from '../../modules/identity/entities/security-profile.entity';
@@ -167,6 +168,7 @@ export const createTypeOrmOptions = (configService: ConfigService) => ({
     Tenant,
     TenantBrandAsset,
     User,
+    UserSession,
     SecurityProfile,
     AuditLog,
     AuditIntegrityAlert,

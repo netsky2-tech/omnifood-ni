@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './entities/user.entity';
+import { UserSession } from './entities/user-session.entity';
 import { AuditLog } from './entities/audit-log.entity';
 import { SecurityProfile } from './entities/security-profile.entity';
 import { AuditIntegrityAlert } from './entities/audit-integrity-alert.entity';
@@ -60,6 +61,7 @@ import { TenantQuotaService } from '../entitlements/tenant-quota.service';
   imports: [
     TypeOrmModule.forFeature([
       User,
+      UserSession,
       AuditLog,
       SecurityProfile,
       AuditIntegrityAlert,

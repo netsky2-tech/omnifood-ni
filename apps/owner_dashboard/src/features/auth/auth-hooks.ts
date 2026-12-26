@@ -1,6 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { api, clearTokens, hasFreshAccessToken, hasStoredRefreshToken, refreshAccessToken, setTokens } from "@/lib/api";
+import {
+  api,
+  clearTokens,
+  getRefreshToken,
+  hasFreshAccessToken,
+  hasStoredRefreshToken,
+  refreshAccessToken,
+  setTokens,
+} from "@/lib/api";
 import { useAuthStore } from "@/features/auth/auth-store";
 import { useTenantContext } from "@/lib/tenant";
 import { getDefaultRouteForRole } from "@/lib/rbac";
@@ -67,6 +75,14 @@ export function useLogout() {
   const clearTenant = useTenantContext((s) => s.clear);
 
   return async () => {
+    const currentRefresh = getRefreshToken();
+    try {
+      await api.post("/identity/logout", {
+        refreshToken: currentRefresh ?? undefined,
+      });
+    } catch {
+      // Best-effort server revocation: offline logout still clears local state.
+    }
     clearTokens();
     logout();
     clearTenant();

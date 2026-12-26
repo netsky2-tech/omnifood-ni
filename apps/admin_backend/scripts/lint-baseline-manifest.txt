@@ -30,7 +30,6 @@
 1 0 src/modules/entitlements/entitlement-overrides.controller.spec.ts
 1 0 src/modules/fulfillment/services/fulfillment-retention.service.ts
 1 0 src/modules/identity/services/audit-integrity.service.spec.ts
-1 0 src/modules/identity/services/auth-audit.service.ts
 42 0 src/modules/identity/services/auth.service.ts
 0 1 src/modules/identity/services/device-sync-credential.service.spec.ts
 0 3 src/modules/identity/services/user.service.spec.ts

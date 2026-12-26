@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { AuditLog } from '../entities/audit-log.entity';
 import { SecurityProfile } from '../entities/security-profile.entity';
 import { User, UserRole } from '../entities/user.entity';
+import { UserSession } from '../entities/user-session.entity';
 import { Tenant } from '../../tenant/entities/tenant.entity';
 import { UserService } from './user.service';
 import { AuthService } from './auth.service';
@@ -66,6 +67,19 @@ async function createMarkerTable(
         marked_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
         published_at timestamptz NULL,
         updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
+  await bootstrap.query(`CREATE TABLE "${schema}".user_sessions (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id uuid NOT NULL,
+        user_id uuid NOT NULL,
+        family_id uuid UNIQUE NOT NULL,
+        hashed_refresh_token varchar NOT NULL,
+        expires_at timestamptz NOT NULL,
+        revoked_at timestamptz,
+        last_used_at timestamptz,
+        user_agent varchar(512),
+        ip_address varchar(64),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now())`);
 }
 
 async function createClient(schema: string): Promise<DataSource> {
@@ -73,7 +87,7 @@ async function createClient(schema: string): Promise<DataSource> {
     type: 'postgres',
     ...connection,
     schema,
-    entities: [User, AuditLog, SecurityProfile, Tenant],
+    entities: [User, UserSession, AuditLog, SecurityProfile, Tenant],
     extra: { max: 1 },
   });
   await dataSource.initialize();

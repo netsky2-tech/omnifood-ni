@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Eye, EyeOff } from "lucide-react";
 import { useLogin } from "@/features/auth/auth-hooks";
+import { isApiError } from "@/lib/api";
 import { resolveTenantSlug } from "@/lib/auth";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,22 @@ const loginSchema = z.object({
 });
 
 type LoginForm = z.infer<typeof loginSchema>;
+
+function formatLoginError(error: unknown): string {
+  if (error instanceof Error && error.message === "Session expired") {
+    return "Sesión expirada. Iniciá sesión nuevamente.";
+  }
+  if (isApiError(error)) {
+    if (error.status === 429) {
+      return "Demasiados intentos de inicio de sesión. Esperá un minuto e intentá de nuevo.";
+    }
+    if (error.status >= 500) {
+      return "No se pudo conectar con el servidor. Verificá tu conexión e intentá de nuevo.";
+    }
+    return "Credenciales incorrectas. Intente de nuevo.";
+  }
+  return "No se pudo conectar con el servidor. Verificá tu conexión e intentá de nuevo.";
+}
 
 export function LoginPage() {
   const loginMutation = useLogin();
@@ -156,9 +173,7 @@ export function LoginPage() {
           {loginMutation.isError && (
             <div className="rounded-md border border-destructive/20 bg-destructive/10 p-3" role="alert">
               <p className="text-sm text-destructive">
-                {loginMutation.error.message === "Session expired"
-                  ? "Sesión expirada. Inicie sesión nuevamente."
-                  : "Credenciales incorrectas. Intente de nuevo."}
+                {formatLoginError(loginMutation.error)}
               </p>
             </div>
           )}

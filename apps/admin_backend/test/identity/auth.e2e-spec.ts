@@ -15,6 +15,7 @@ import * as request from 'supertest';
 import { App } from 'supertest/types';
 import { IdentityModule } from '../../src/modules/identity/identity.module';
 import { User } from '../../src/modules/identity/entities/user.entity';
+import { UserSession } from '../../src/modules/identity/entities/user-session.entity';
 import { AuditLog } from '../../src/modules/identity/entities/audit-log.entity';
 import { SecurityProfile } from '../../src/modules/identity/entities/security-profile.entity';
 import { AuditIntegrityAlert } from '../../src/modules/identity/entities/audit-integrity-alert.entity';
@@ -77,6 +78,8 @@ describe('AuthController (e2e)', () => {
       })
       .overrideProvider(getRepositoryToken(User))
       .useValue(userRepository)
+      .overrideProvider(getRepositoryToken(UserSession))
+      .useValue({})
       .overrideProvider(getRepositoryToken(AuditLog))
       .useValue({ save: jest.fn() })
       .overrideProvider(getRepositoryToken(SecurityProfile))

@@ -18,6 +18,7 @@ export function useSalesDashboard(startDate?: string, endDate?: string) {
     queryFn: ({ signal }) => fetchSalesDashboard(startDate, endDate, { signal }),
     staleTime: 30_000,
     refetchInterval: SALES_DASHBOARD_POLLING_INTERVAL_MS,
+    refetchOnWindowFocus: true,
   });
 }
 

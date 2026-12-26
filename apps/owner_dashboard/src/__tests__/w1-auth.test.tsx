@@ -11,17 +11,23 @@ import { useAuthStore } from "@/features/auth/auth-store";
 import { useTenantContext } from "@/lib/tenant";
 import * as apiModule from "@/lib/api";
 
-vi.mock("@/lib/api", () => ({
-  api: {
-    post: vi.fn(),
-    get: vi.fn(),
-  },
-  clearTokens: vi.fn(),
-  hasFreshAccessToken: vi.fn(),
-  hasStoredRefreshToken: vi.fn(),
-  refreshAccessToken: vi.fn(),
-  setTokens: vi.fn(),
-}));
+vi.mock("@/lib/api", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
+  return {
+    api: {
+      post: vi.fn(),
+      get: vi.fn(),
+    },
+    ApiError: actual.ApiError,
+    isApiError: actual.isApiError,
+    clearTokens: vi.fn(),
+    getRefreshToken: vi.fn(() => "mock-refresh-token"),
+    hasFreshAccessToken: vi.fn(),
+    hasStoredRefreshToken: vi.fn(),
+    refreshAccessToken: vi.fn(),
+    setTokens: vi.fn(),
+  };
+});
 
 function TestWrapper({ children }: { children: React.ReactNode }) {
   const client = new QueryClient({
@@ -162,9 +168,11 @@ describe("W1 — LoginPage error states", () => {
     restoreLocation();
   });
 
-  it("shows credential error on login failure", async () => {
+  it("shows credential error on 401 login failure", async () => {
     const user = userEvent.setup();
-    vi.mocked(apiModule.api.post).mockRejectedValue(new Error("Invalid credentials"));
+    vi.mocked(apiModule.api.post).mockRejectedValue(
+      new apiModule.ApiError("Credenciales inválidas", { status: 401 }),
+    );
 
     render(<LoginPage />, { wrapper: TestWrapper });
 
@@ -174,6 +182,44 @@ describe("W1 — LoginPage error states", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Credenciales incorrectas. Intente de nuevo.")).toBeInTheDocument();
+    });
+  });
+
+  it("shows rate-limit message on 429 login failure", async () => {
+    const user = userEvent.setup();
+    vi.mocked(apiModule.api.post).mockRejectedValue(
+      new apiModule.ApiError("Too Many Requests", { status: 429 }),
+    );
+
+    render(<LoginPage />, { wrapper: TestWrapper });
+
+    await user.type(screen.getByLabelText(/correo electrónico/i), "test@test.com");
+    await user.type(screen.getByLabelText(/^contraseña$/i), "123456");
+    await user.click(screen.getByRole("button", { name: /iniciar sesión/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Demasiados intentos de inicio de sesión. Esperá un minuto e intentá de nuevo."),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("shows server connection error on 500 or network failure", async () => {
+    const user = userEvent.setup();
+    vi.mocked(apiModule.api.post).mockRejectedValue(
+      new apiModule.ApiError("Internal Server Error", { status: 500 }),
+    );
+
+    render(<LoginPage />, { wrapper: TestWrapper });
+
+    await user.type(screen.getByLabelText(/correo electrónico/i), "test@test.com");
+    await user.type(screen.getByLabelText(/^contraseña$/i), "123456");
+    await user.click(screen.getByRole("button", { name: /iniciar sesión/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("No se pudo conectar con el servidor. Verificá tu conexión e intentá de nuevo."),
+      ).toBeInTheDocument();
     });
   });
 
@@ -188,7 +234,7 @@ describe("W1 — LoginPage error states", () => {
     await user.click(screen.getByRole("button", { name: /iniciar sesión/i }));
 
     await waitFor(() => {
-      expect(screen.getByText("Sesión expirada. Inicie sesión nuevamente.")).toBeInTheDocument();
+      expect(screen.getByText("Sesión expirada. Iniciá sesión nuevamente.")).toBeInTheDocument();
     });
   });
 });
@@ -413,13 +459,17 @@ describe("W1 — useLogout hook", () => {
     useTenantContext.setState({ tenant: { id: "t1", name: "T", slug: "t", ruc: "001", active: true }, resolvedFrom: "login" });
   });
 
-  it("clears tokens and resets auth state", () => {
+  it("revokes session on server, clears tokens, and resets auth state", async () => {
+    vi.mocked(apiModule.api.post).mockResolvedValue(undefined);
     const { result } = renderHook(() => useLogout(), { wrapper: TestWrapper });
 
-    act(() => {
-      result.current();
+    await act(async () => {
+      await result.current();
     });
 
+    expect(vi.mocked(apiModule.api.post)).toHaveBeenCalledWith("/identity/logout", {
+      refreshToken: "mock-refresh-token",
+    });
     expect(vi.mocked(apiModule.clearTokens)).toHaveBeenCalled();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(useAuthStore.getState().user).toBeNull();

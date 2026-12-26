@@ -305,35 +305,34 @@ describe("W1 — API integration (fetch-level)", () => {
     );
   });
 
-  describe("Storage isolation — no localStorage token write/read fallback", () => {
-    it("setTokens writes only to sessionStorage and never to localStorage", () => {
+  describe("Storage persistence — origin-scoped localStorage for multi-tab support", () => {
+    it("setTokens persists tokens to localStorage and not sessionStorage", () => {
       apiModule.setTokens({ accessToken: "access-token-1", refreshToken: "refresh-token-1" });
 
-      expect(sessionStorage.getItem("oc_access_token")).toBe("access-token-1");
-      expect(sessionStorage.getItem("oc_refresh_token")).toBe("refresh-token-1");
-      expect(localStorage.getItem("oc_access_token")).toBeNull();
-      expect(localStorage.getItem("oc_refresh_token")).toBeNull();
+      expect(localStorage.getItem("oc_access_token")).toBe("access-token-1");
+      expect(localStorage.getItem("oc_refresh_token")).toBe("refresh-token-1");
+      expect(sessionStorage.getItem("oc_access_token")).toBeNull();
+      expect(sessionStorage.getItem("oc_refresh_token")).toBeNull();
     });
 
-    it("does not fall back to localStorage tokens when sessionStorage is empty", () => {
+    it("reads tokens persisted by another tab in localStorage", () => {
       apiModule.clearTokens();
-      sessionStorage.clear();
-      localStorage.setItem("oc_access_token", "leaked-access");
-      localStorage.setItem("oc_refresh_token", "leaked-refresh");
+      localStorage.setItem("oc_access_token", "tab2-access");
+      localStorage.setItem("oc_refresh_token", "tab2-refresh");
 
-      expect(apiModule.getAccessToken()).toBeNull();
-      expect(apiModule.hasStoredRefreshToken()).toBe(false);
-      expect(apiModule.isAuthenticated()).toBe(false);
+      expect(apiModule.getAccessToken()).toBe("tab2-access");
+      expect(apiModule.hasStoredRefreshToken()).toBe(true);
+      expect(apiModule.isAuthenticated()).toBe(true);
     });
 
-    it("clearTokens removes tokens from sessionStorage without touching localStorage", () => {
+    it("clearTokens removes tokens from localStorage without touching unrelated keys", () => {
       apiModule.setTokens({ accessToken: "token-a", refreshToken: "token-r" });
       localStorage.setItem("unrelated_app_setting", "theme-dark");
 
       apiModule.clearTokens();
 
-      expect(sessionStorage.getItem("oc_access_token")).toBeNull();
-      expect(sessionStorage.getItem("oc_refresh_token")).toBeNull();
+      expect(localStorage.getItem("oc_access_token")).toBeNull();
+      expect(localStorage.getItem("oc_refresh_token")).toBeNull();
       expect(localStorage.getItem("unrelated_app_setting")).toBe("theme-dark");
     });
   });
@@ -353,8 +352,8 @@ describe("W1 — API integration (fetch-level)", () => {
 
       expect(refreshed).toBe("snake-new-access");
       expect(apiModule.getAccessToken()).toBe("snake-new-access");
-      expect(sessionStorage.getItem("oc_access_token")).toBe("snake-new-access");
-      expect(sessionStorage.getItem("oc_refresh_token")).toBe("snake-new-refresh");
+      expect(localStorage.getItem("oc_access_token")).toBe("snake-new-access");
+      expect(localStorage.getItem("oc_refresh_token")).toBe("snake-new-refresh");
     });
 
     it("accepts camelCase response shape and updates tokens", async () => {
@@ -371,8 +370,8 @@ describe("W1 — API integration (fetch-level)", () => {
 
       expect(refreshed).toBe("camel-new-access");
       expect(apiModule.getAccessToken()).toBe("camel-new-access");
-      expect(sessionStorage.getItem("oc_access_token")).toBe("camel-new-access");
-      expect(sessionStorage.getItem("oc_refresh_token")).toBe("camel-new-refresh");
+      expect(localStorage.getItem("oc_access_token")).toBe("camel-new-access");
+      expect(localStorage.getItem("oc_refresh_token")).toBe("camel-new-refresh");
     });
 
     it("accepts mixed snake_case and camelCase response shapes", async () => {
@@ -389,8 +388,8 @@ describe("W1 — API integration (fetch-level)", () => {
 
       expect(refreshed).toBe("mixed-access-token");
       expect(apiModule.getAccessToken()).toBe("mixed-access-token");
-      expect(sessionStorage.getItem("oc_access_token")).toBe("mixed-access-token");
-      expect(sessionStorage.getItem("oc_refresh_token")).toBe("mixed-refresh-token");
+      expect(localStorage.getItem("oc_access_token")).toBe("mixed-access-token");
+      expect(localStorage.getItem("oc_refresh_token")).toBe("mixed-refresh-token");
     });
   });
 
@@ -405,8 +404,8 @@ describe("W1 — API integration (fetch-level)", () => {
       await expect(apiModule.refreshAccessToken()).rejects.toThrow("Malformed refresh response");
       expect(apiModule.getAccessToken()).toBeNull();
       expect(apiModule.hasStoredRefreshToken()).toBe(false);
-      expect(sessionStorage.getItem("oc_access_token")).toBeNull();
-      expect(sessionStorage.getItem("oc_refresh_token")).toBeNull();
+      expect(localStorage.getItem("oc_access_token")).toBeNull();
+      expect(localStorage.getItem("oc_refresh_token")).toBeNull();
     });
 
     it("clears state and throws deterministic error when access token is whitespace only", async () => {
@@ -526,7 +525,7 @@ describe("W1 — API integration (fetch-level)", () => {
       apiModule.setTokens({ accessToken: "", refreshToken: "valid-rt" });
       expect(apiModule.getAccessToken()).toBeNull();
       expect(apiModule.hasStoredRefreshToken()).toBe(false);
-      expect(sessionStorage.getItem("oc_access_token")).toBeNull();
+      expect(localStorage.getItem("oc_access_token")).toBeNull();
 
       apiModule.setTokens({ accessToken: "valid-at", refreshToken: "" });
       expect(apiModule.getAccessToken()).toBeNull();
@@ -603,6 +602,118 @@ describe("W1 — API integration (fetch-level)", () => {
           expect(error.responseBody).toEqual({ error: "Service unavailable" });
         }
       }
+    });
+  });
+
+  describe("Session resilience — retry errors, transient refresh failures, blob retry", () => {
+    it("does NOT clear tokens or log out when a retried request after refresh returns 400/422/500", async () => {
+      const listener = vi.fn();
+      const unsub = apiModule.onAuthExpired(listener);
+      apiModule.setTokens({ accessToken: "expired-at", refreshToken: "valid-rt" });
+
+      vi.mocked(globalThis.fetch)
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ message: "Unauthorized" }), {
+            status: 401,
+            headers: { "Content-Type": "application/json" },
+          }),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ access_token: "fresh-at", refresh_token: "fresh-rt" }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ message: "Validation failed" }), {
+            status: 422,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+
+      try {
+        await expect(apiModule.apiFetch("/vouchers", { method: "POST", body: {} })).rejects.toMatchObject({
+          status: 422,
+          message: "Validation failed",
+        });
+        expect(listener).not.toHaveBeenCalled();
+        expect(apiModule.getAccessToken()).toBe("fresh-at");
+        expect(apiModule.getRefreshToken()).toBe("fresh-rt");
+      } finally {
+        unsub();
+      }
+    });
+
+    it("does NOT clear tokens when /identity/refresh fails with transient 503 or 429", async () => {
+      const listener = vi.fn();
+      const unsub = apiModule.onAuthExpired(listener);
+      apiModule.setTokens({ accessToken: "expired-at", refreshToken: "valid-rt" });
+
+      vi.mocked(globalThis.fetch).mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: "Service unavailable" }), {
+          status: 503,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+
+      try {
+        await expect(apiModule.refreshAccessToken()).rejects.toThrow();
+        expect(listener).not.toHaveBeenCalled();
+        expect(apiModule.getAccessToken()).toBe("expired-at");
+        expect(apiModule.getRefreshToken()).toBe("valid-rt");
+      } finally {
+        unsub();
+      }
+    });
+
+    it("retries apiFetchBlob once after 401 by refreshing the access token", async () => {
+      apiModule.setTokens({ accessToken: "expired-at", refreshToken: "valid-rt" });
+
+      vi.mocked(globalThis.fetch)
+        .mockResolvedValueOnce(new Response("Unauthorized", { status: 401 }))
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ access_token: "fresh-at", refresh_token: "fresh-rt" }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(new Blob(["pdf-content"], { type: "application/pdf" }), {
+            status: 200,
+          }),
+        );
+
+      const blob = await apiModule.apiFetchBlob("/reports/export.pdf");
+      expect(blob.size).toBeGreaterThan(0);
+      expect(apiModule.getAccessToken()).toBe("fresh-at");
+    });
+
+    it("does not clobber a newer session established by re-login while refresh was in flight", async () => {
+      apiModule.setTokens({ accessToken: "old-at", refreshToken: "old-rt" });
+
+      let resolveRefresh!: (value: Response) => void;
+      vi.mocked(globalThis.fetch).mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveRefresh = resolve;
+          }),
+      );
+
+      const inFlight = apiModule.refreshAccessToken();
+      // User logs in again with a brand-new session while the old refresh is pending.
+      apiModule.setTokens({ accessToken: "new-login-at", refreshToken: "new-login-rt" });
+
+      resolveRefresh(
+        new Response(
+          JSON.stringify({ access_token: "stale-refreshed-at", refresh_token: "stale-refreshed-rt" }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+      const result = await inFlight;
+      expect(result).toBe("new-login-at");
+      expect(apiModule.getAccessToken()).toBe("new-login-at");
+      expect(apiModule.getRefreshToken()).toBe("new-login-rt");
     });
   });
 });

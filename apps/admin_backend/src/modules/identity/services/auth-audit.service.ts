@@ -26,7 +26,11 @@ export type LoginAuditReason =
   (typeof LoginAuditReason)[keyof typeof LoginAuditReason];
 
 export type AuthAuditAction =
-  'LOGIN_SUCCESS' | 'LOGIN_FAILURE' | 'REFRESH_SUCCESS' | 'REFRESH_FAILURE';
+  | 'LOGIN_SUCCESS'
+  | 'LOGIN_FAILURE'
+  | 'REFRESH_SUCCESS'
+  | 'REFRESH_FAILURE'
+  | 'LOGOUT';
 
 interface AuthFailureInput {
   action: Extract<AuthAuditAction, 'LOGIN_FAILURE' | 'REFRESH_FAILURE'>;
@@ -96,6 +100,24 @@ export class AuthAuditService {
       'USER',
       userId,
       {},
+      manager,
+    );
+  }
+
+  /** Explicit user logout (single session or all sessions). */
+  async recordLogout(
+    tenantId: string,
+    userId: string,
+    metadata: { allSessions?: boolean },
+    manager?: EntityManager,
+  ): Promise<void> {
+    await this.recordEvent(
+      'LOGOUT',
+      tenantId,
+      userId,
+      'USER',
+      userId,
+      { all_sessions: Boolean(metadata.allSessions) },
       manager,
     );
   }

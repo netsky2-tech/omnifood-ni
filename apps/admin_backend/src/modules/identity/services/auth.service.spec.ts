@@ -11,6 +11,7 @@ import { AuthService, DUMMY_PASSWORD_HASH } from './auth.service';
 import { AuthAuditService, LoginAuditReason } from './auth-audit.service';
 import { TENANT_CONTEXT_SET_CONFIG_SQL } from '../../../core/database/tenant-transaction';
 import { User, UserRole } from '../entities/user.entity';
+import { UserSession } from '../entities/user-session.entity';
 import {
   IDENTITY_JWT_CONFIG,
   type IdentityJwtConfig,
@@ -64,6 +65,36 @@ const createRefreshJwt = (
     },
   );
 
+const createSessionQb = () => ({
+  delete: jest.fn().mockReturnThis(),
+  update: jest.fn().mockReturnThis(),
+  set: jest.fn().mockReturnThis(),
+  where: jest.fn().mockReturnThis(),
+  andWhere: jest.fn().mockReturnThis(),
+  whereInIds: jest.fn().mockReturnThis(),
+  execute: jest.fn().mockResolvedValue({ affected: 0 }),
+});
+
+const createMockSessionRepository = (
+  sessionOverrides: Record<string, unknown> = {},
+) => ({
+  create: jest.fn((data: Record<string, unknown>) => ({ ...data })),
+  save: jest.fn(async (data: Record<string, unknown>) => ({ ...data })),
+  find: jest.fn().mockResolvedValue([]),
+  findOne: jest.fn().mockResolvedValue({
+    id: 'session-1',
+    tenant_id: 'tenant-1',
+    user_id: 'refresh-user',
+    family_id: 'family-active',
+    hashed_refresh_token: 'active-hash',
+    expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    revoked_at: null,
+    last_used_at: new Date(),
+    ...sessionOverrides,
+  }),
+  createQueryBuilder: jest.fn(() => createSessionQb()),
+});
+
 const createLockedRepository = (overrides: Record<string, unknown>) => ({
   findOne: jest.fn().mockResolvedValue({
     id: 'refresh-user',
@@ -94,6 +125,7 @@ describe('AuthService', () => {
     findOne: jest.Mock;
     update: jest.Mock;
   };
+  let mockUserSessionRepository: ReturnType<typeof createMockSessionRepository>;
   let mockJwtService: {
     signAsync: jest.Mock;
     verifyAsync: jest.Mock;
@@ -104,13 +136,16 @@ describe('AuthService', () => {
   };
   const useLockedRepository = (
     repository: ReturnType<typeof createLockedRepository>,
+    sessionRepository: ReturnType<typeof createMockSessionRepository> = mockUserSessionRepository,
   ) =>
     mockDataSource.transaction.mockImplementation((callback) =>
       callback({
         // `query` accepts the tenant-context set_config binding issued at
         // the start of every tenant transaction.
         query: jest.fn().mockResolvedValue(undefined),
-        getRepository: jest.fn().mockReturnValue(repository),
+        getRepository: jest.fn((entity: unknown) =>
+          entity === UserSession ? sessionRepository : repository,
+        ),
       } as unknown as EntityManager),
     );
 
@@ -133,6 +168,7 @@ describe('AuthService', () => {
       findOne: jest.fn(),
       update: jest.fn(),
     };
+    mockUserSessionRepository = createMockSessionRepository();
     mockJwtService = {
       signAsync: jest.fn(),
       verifyAsync: jest.fn(),
@@ -148,7 +184,11 @@ describe('AuthService', () => {
     mockDataSource.transaction.mockImplementation((callback) =>
       callback({
         query: jest.fn().mockResolvedValue(undefined),
-        getRepository: jest.fn().mockReturnValue(mockUserRepository),
+        getRepository: jest.fn((entity: unknown) =>
+          entity === UserSession
+            ? mockUserSessionRepository
+            : mockUserRepository,
+        ),
       } as unknown as EntityManager),
     );
 
@@ -668,7 +708,13 @@ describe('AuthService', () => {
       role: UserRole.CASHIER,
       tenant_id: 'tenant-1',
     });
-    expect(mockUserRepository.update).toHaveBeenCalled();
+    expect(mockUserSessionRepository.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenant_id: 'tenant-1',
+        user_id: 'user-1',
+        hashed_refresh_token: 'hashed-refresh',
+      }),
+    );
     expect(mockJwtService.signAsync).toHaveBeenNthCalledWith(
       1,
       {
@@ -788,9 +834,9 @@ describe('AuthService', () => {
     );
 
     expect(hash).toHaveBeenCalledWith('login-refresh-token');
-    expect(mockUserRepository.update).toHaveBeenCalledWith(
-      'verifier-login-user',
+    expect(mockUserSessionRepository.save).toHaveBeenCalledWith(
       expect.objectContaining({
+        user_id: 'verifier-login-user',
         hashed_refresh_token: 'canonical-refresh-verifier',
       }),
     );
@@ -1016,7 +1062,15 @@ describe('AuthService', () => {
       tenant_id: 'tenant-1',
       role: UserRole.MANAGER,
       is_active: true,
+    });
+    mockUserSessionRepository.findOne.mockResolvedValue({
+      id: 'session-3',
+      tenant_id: 'tenant-1',
+      user_id: 'user-3',
+      family_id: 'family-3',
       hashed_refresh_token: 'stored-refresh',
+      expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      revoked_at: null,
     });
     jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
     jest.spyOn(bcrypt, 'hash').mockResolvedValue('new-hash' as never);
@@ -1024,7 +1078,9 @@ describe('AuthService', () => {
       .mockResolvedValueOnce('new-access')
       .mockResolvedValueOnce('new-refresh');
 
-    const refreshToken = await createRefreshJwt('user-3');
+    const refreshToken = await createRefreshJwt('user-3', {
+      refresh_token_family_id: 'family-3',
+    });
     useResolvedTenant();
     const tokens = await service.refreshTokens(
       'user-3',
@@ -1036,9 +1092,10 @@ describe('AuthService', () => {
       access_token: 'new-access',
       refresh_token: 'new-refresh',
     });
-    expect(mockUserRepository.update).toHaveBeenCalledWith(
-      'user-3',
+    expect(mockUserSessionRepository.save).toHaveBeenCalledWith(
       expect.objectContaining({
+        user_id: 'user-3',
+        family_id: 'family-3',
         hashed_refresh_token: 'new-hash',
       }),
     );
@@ -1048,7 +1105,12 @@ describe('AuthService', () => {
     useRealJwtVerification();
     useResolvedTenant();
     const lockedRepository = createLockedRepository({ id: 'modern-user' });
-    useLockedRepository(lockedRepository);
+    const sessionRepository = createMockSessionRepository({
+      user_id: 'modern-user',
+      family_id: 'family-active',
+      hashed_refresh_token: 'active-hash',
+    });
+    useLockedRepository(lockedRepository, sessionRepository);
     const compare = jest
       .spyOn(refreshTokenVerifier, 'compareRefreshTokenVerifier')
       .mockResolvedValue(true);
@@ -1071,9 +1133,9 @@ describe('AuthService', () => {
 
     expect(compare).toHaveBeenCalledWith(refreshToken, 'active-hash');
     expect(hash).toHaveBeenCalledWith('modern-successor-token');
-    expect(lockedRepository.update).toHaveBeenCalledWith(
-      'modern-user',
+    expect(sessionRepository.save).toHaveBeenCalledWith(
       expect.objectContaining({
+        user_id: 'modern-user',
         hashed_refresh_token: 'modern-successor-verifier',
       }),
     );
@@ -1085,10 +1147,13 @@ describe('AuthService', () => {
     const lockedRepository = createLockedRepository({
       id: 'legacy-user',
       security_version: 8,
-      hashed_refresh_token: 'legacy-hash',
-      refresh_token_family_id: 'family-active',
     });
-    useLockedRepository(lockedRepository);
+    const sessionRepository = createMockSessionRepository({
+      user_id: 'legacy-user',
+      family_id: 'family-active',
+      hashed_refresh_token: 'legacy-hash',
+    });
+    useLockedRepository(lockedRepository, sessionRepository);
     jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
     jest.spyOn(bcrypt, 'hash').mockResolvedValue('upgraded-hash' as never);
     mockJwtService.signAsync
@@ -1120,15 +1185,13 @@ describe('AuthService', () => {
         [{ refresh_token_family_id: string }],
       ]
     )[1][0];
-    const update = (
-      Reflect.get(lockedRepository.update.mock, 'calls') as [
-        [unknown, { refresh_token_family_id: string }],
+    const saved = (
+      Reflect.get(sessionRepository.save.mock, 'calls') as [
+        [{ family_id: string }],
       ]
-    )[0][1];
-    expect(refreshClaims.refresh_token_family_id).toBe(
-      update.refresh_token_family_id,
-    );
-    expect(update.refresh_token_family_id).toBe('family-active');
+    )[0][0];
+    expect(refreshClaims.refresh_token_family_id).toBe(saved.family_id);
+    expect(saved.family_id).toBe('family-active');
   });
 
   it('routes pre-jti bridge comparison and successor persistence through the canonical verifier', async () => {
@@ -1137,7 +1200,12 @@ describe('AuthService', () => {
     const lockedRepository = createLockedRepository({
       id: 'legacy-verifier-user',
     });
-    useLockedRepository(lockedRepository);
+    const sessionRepository = createMockSessionRepository({
+      user_id: 'legacy-verifier-user',
+      family_id: 'family-active',
+      hashed_refresh_token: 'active-hash',
+    });
+    useLockedRepository(lockedRepository, sessionRepository);
     const compare = jest
       .spyOn(refreshTokenVerifier, 'compareRefreshTokenVerifier')
       .mockResolvedValue(true);
@@ -1190,7 +1258,10 @@ describe('AuthService', () => {
     useRealJwtVerification();
     useResolvedTenant();
     const lockedRepository = createLockedRepository({ id: 'bound-user' });
-    useLockedRepository(lockedRepository);
+    const sessionRepository = createMockSessionRepository();
+    // Foreign family_id lookup returns no matching session row.
+    sessionRepository.findOne.mockResolvedValue(null);
+    useLockedRepository(lockedRepository, sessionRepository);
     jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
     await expect(
@@ -1203,6 +1274,7 @@ describe('AuthService', () => {
       ),
     ).rejects.toThrow('Acceso denegado');
 
+    expect(sessionRepository.save).not.toHaveBeenCalled();
     expect(lockedRepository.update).not.toHaveBeenCalled();
     expect(mockJwtService.signAsync).not.toHaveBeenCalled();
   });
@@ -1220,34 +1292,45 @@ describe('AuthService', () => {
     const lockedRepository = createLockedRepository({
       id: 'retry-user',
       security_version: 7,
+    });
+    let sessionState: Record<string, unknown> = {
+      id: 'session-retry',
+      tenant_id: 'tenant-1',
+      user_id: 'retry-user',
+      family_id: 'family-active',
       hashed_refresh_token:
         await refreshTokenVerifier.hashRefreshTokenVerifier(consumed),
-    });
-    let state = (await lockedRepository.findOne()) as Record<string, unknown>;
-    lockedRepository.findOne.mockImplementation(() => Promise.resolve(state));
+      expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      revoked_at: null,
+    };
+    const sessionRepository = createMockSessionRepository();
+    sessionRepository.findOne.mockImplementation(() =>
+      Promise.resolve({ ...sessionState }),
+    );
     mockDataSource.transaction.mockImplementation(async (callback) => {
-      const before = { ...state };
-      const staged = { ...state };
-      lockedRepository.update.mockImplementation((_id, update) =>
-        Promise.resolve(Object.assign(staged, update)),
-      );
+      const before = { ...sessionState };
+      let staged = { ...sessionState };
+      sessionRepository.save.mockImplementation((entity) => {
+        staged = { ...staged, ...entity };
+        return Promise.resolve(staged);
+      });
       try {
         const outcome = await callback({
-          // `query` accepts the tenant-context set_config binding issued at
-          // the start of every tenant transaction.
           query: jest.fn().mockResolvedValue(undefined),
-          getRepository: jest.fn().mockReturnValue(lockedRepository),
+          getRepository: jest.fn((entity: unknown) =>
+            entity === UserSession ? sessionRepository : lockedRepository,
+          ),
         } as unknown as EntityManager);
-        state = staged;
+        sessionState = staged;
         committed = true;
         return outcome;
       } catch (error: unknown) {
-        state = before;
+        sessionState = before;
         throw error;
       }
     });
     await service.refreshTokens('retry-user', consumed, 'mi-negocio');
-    expect(lockedRepository.findOne).toHaveBeenCalledWith(
+    expect(sessionRepository.findOne).toHaveBeenCalledWith(
       expect.objectContaining({ lock: { mode: 'pessimistic_write' } }),
     );
     expect(mockJwtService.signAsync).toHaveBeenNthCalledWith(
@@ -1265,11 +1348,7 @@ describe('AuthService', () => {
       expect.objectContaining({ refresh_token_family_id: 'family-active' }),
       expect.objectContaining({ jwtid: anyString }),
     );
-    expect(state).toMatchObject({
-      hashed_refresh_token: null,
-      refresh_token_family_id: null,
-    });
-    expect(state.refresh_token_revoked_at).toBeInstanceOf(Date);
+    expect(sessionState.revoked_at).toBeInstanceOf(Date);
   });
 
   it('rejects refresh when no stored refresh hash exists', async () => {
@@ -1370,12 +1449,22 @@ describe('AuthService', () => {
       tenant_id: 'tenant-1',
       role: UserRole.MANAGER,
       is_active: true,
+    });
+    mockUserSessionRepository.findOne.mockResolvedValue({
+      id: 'session-5',
+      tenant_id: 'tenant-1',
+      user_id: 'user-5',
+      family_id: 'family-5',
       hashed_refresh_token: 'stored-refresh',
+      expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      revoked_at: null,
     });
     const compare = jest
       .spyOn(refreshTokenVerifier, 'compareRefreshTokenVerifier')
       .mockResolvedValue(false);
-    const refreshToken = await createRefreshJwt('user-5');
+    const refreshToken = await createRefreshJwt('user-5', {
+      refresh_token_family_id: 'family-5',
+    });
 
     await expect(
       service.refreshTokens('user-5', refreshToken, 'mi-negocio'),
@@ -1598,16 +1687,29 @@ describe('AuthService tenant-slug login context (issue #556 slice 11)', () => {
   const boundManagerQueries: Array<{ sql: string; parameters?: unknown[] }> =
     [];
 
-  const useTenantBoundManager = () => {
+  const useTenantBoundManager = (
+    sessionOverrides: Record<string, unknown> = {},
+  ) => {
+    const sessionRepo = createMockSessionRepository({
+      tenant_id: 'tenant-resolved',
+      user_id: 'slug-user-1',
+      family_id: 'family-1',
+      hashed_refresh_token: 'active-hash',
+      ...sessionOverrides,
+    });
     const manager = {
       query: jest.fn((sql: string, parameters?: unknown[]) => {
         boundManagerQueries.push({ sql, parameters });
         return Promise.resolve([]);
       }),
-      getRepository: jest.fn().mockReturnValue({
-        findOne: boundFindOne,
-        update: boundUpdate,
-      }),
+      getRepository: jest.fn((entity: unknown) =>
+        entity === UserSession
+          ? sessionRepo
+          : {
+              findOne: boundFindOne,
+              update: boundUpdate,
+            },
+      ),
     } as unknown as EntityManager;
     mockDataSource.transaction.mockImplementation((callback) =>
       callback(manager),

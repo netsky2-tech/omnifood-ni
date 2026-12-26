@@ -6,6 +6,7 @@ import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { User } from '../entities/user.entity';
 import { UserRole } from '../entities/user.entity';
+import { UserSession } from '../entities/user-session.entity';
 import { AuthenticatedUserDto, StaffSyncUserDto } from '../dto/identity.dto';
 import { resolveInventoryBohPermissions } from '../guards/roles.guard';
 import {
@@ -25,6 +26,14 @@ import {
   PASSWORD_BCRYPT_COST,
   needsCostUpgrade,
 } from '../security/password.config';
+
+const MAX_ACTIVE_SESSIONS_PER_USER = 20;
+const SESSION_RETENTION_DAYS = 30;
+
+export interface SessionMetadata {
+  userAgent?: string;
+  ipAddress?: string;
+}
 
 const SYNC_SCOPE = {
   POS_AUTH_CONTINUITY: 'pos-auth-continuity',
@@ -92,7 +101,12 @@ export class AuthService {
     private readonly authAudit: AuthAuditService,
   ) {}
 
-  async login(email: string, pass: string, tenantSlug?: string) {
+  async login(
+    email: string,
+    pass: string,
+    tenantSlug?: string,
+    metadata?: SessionMetadata,
+  ) {
     // Issue #556 stage 12d (founder design): the migration window is CLOSED.
     // tenantSlug is REQUIRED pre-auth CONTEXT, never authority: the server
     // resolves slug -> tenant, binds the transaction context (SET LOCAL
@@ -133,6 +147,7 @@ export class AuthService {
           email,
           pass,
           resolvedTenantId,
+          metadata,
         ),
     );
   }
@@ -189,6 +204,7 @@ export class AuthService {
     rawEmail: string,
     pass: string,
     expectedTenantId: string,
+    metadata?: SessionMetadata,
   ) {
     let user: Pick<
       User,
@@ -297,11 +313,13 @@ export class AuthService {
       user.security_version ?? 1,
       refreshTokenFamilyId,
     );
-    await this.updateRefreshToken(
+    await this.createUserSession(
+      manager,
+      user.tenant_id,
       user.id,
       tokens.refresh_token,
       refreshTokenFamilyId,
-      repository,
+      metadata,
     );
 
     // Security audit remediation S4: successful logins join the hash-chained
@@ -525,10 +543,9 @@ export class AuthService {
       }
     | { tokens: null; failureReason: string }
   > {
-    const repository = manager.getRepository(User);
-    const user = await repository.findOne({
+    const userRepo = manager.getRepository(User);
+    const user = await userRepo.findOne({
       where: { id: userId, tenant_id: expectedTenantId },
-      lock: { mode: 'pessimistic_write' },
       select: [
         'id',
         'email',
@@ -536,40 +553,49 @@ export class AuthService {
         'role',
         'is_active',
         'security_version',
-        'hashed_refresh_token',
-        'refresh_token_family_id',
-        'refresh_token_revoked_at',
       ],
     });
 
-    if (
-      !user ||
-      !user.is_active ||
-      !user.hashed_refresh_token ||
-      user.refresh_token_revoked_at
-    ) {
+    if (!user || !user.is_active) {
       const failureReason = !user
         ? LoginAuditReason.UNKNOWN_USER
-        : !user.is_active
-          ? LoginAuditReason.INACTIVE_USER
-          : LoginAuditReason.INVALID_REFRESH;
+        : LoginAuditReason.INACTIVE_USER;
       return { tokens: null, failureReason };
     }
 
-    const isCurrentFamily =
-      (typeof user.refresh_token_family_id === 'string' &&
-        refreshPayload.refresh_token_family_id ===
-          user.refresh_token_family_id) ||
-      (refreshPayload.refresh_token_family_id === undefined &&
-        user.refresh_token_family_id == null);
+    const familyId = refreshPayload.refresh_token_family_id;
+    if (typeof familyId !== 'string' || familyId.trim().length === 0) {
+      return { tokens: null, failureReason: LoginAuditReason.INVALID_REFRESH };
+    }
+
+    const sessionRepo = manager.getRepository(UserSession);
+    const session = await sessionRepo.findOne({
+      where: {
+        family_id: familyId,
+        user_id: userId,
+        tenant_id: expectedTenantId,
+      },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    if (!session) {
+      return { tokens: null, failureReason: LoginAuditReason.INVALID_REFRESH };
+    }
+    if (session.revoked_at !== null) {
+      return { tokens: null, failureReason: LoginAuditReason.REUSED_REFRESH };
+    }
+    if (session.expires_at.getTime() <= Date.now()) {
+      return { tokens: null, failureReason: LoginAuditReason.INVALID_REFRESH };
+    }
+
     const refreshTokenMatches =
       await refreshTokenVerifier.compareRefreshTokenVerifier(
         refreshToken,
-        user.hashed_refresh_token,
+        session.hashed_refresh_token,
       );
 
-    if (isCurrentFamily && refreshTokenMatches) {
-      const familyId = user.refresh_token_family_id ?? randomUUID();
+    if (refreshTokenMatches) {
+      const now = new Date();
       const tokens = await this.getTokens(
         user.id,
         user.email,
@@ -577,29 +603,150 @@ export class AuthService {
         user.role,
         user.is_active,
         user.security_version,
-        familyId,
+        session.family_id,
       );
-      await this.updateRefreshToken(
-        user.id,
-        tokens.refresh_token,
-        familyId,
-        repository,
+      session.hashed_refresh_token =
+        await refreshTokenVerifier.hashRefreshTokenVerifier(
+          tokens.refresh_token,
+        );
+      session.expires_at = new Date(
+        now.getTime() + this.jwtConfig.refreshTokenTtlSeconds * 1000,
       );
+      session.last_used_at = now;
+      await sessionRepo.save(session);
       return { tokens };
     }
 
-    if (
-      typeof user.refresh_token_family_id === 'string' &&
-      refreshPayload.refresh_token_family_id === user.refresh_token_family_id
-    ) {
-      // Reuse detection: same family, different verifier. The family is
-      // revoked below and the attempt is audited by the caller (outside this
-      // transaction, so the audit write never waits on the row lock held
-      // here).
-      await this.revokeRefreshSessionForUser(manager, user.id, new Date());
-      return { tokens: null, failureReason: LoginAuditReason.REUSED_REFRESH };
+    // Reuse detection: same family, stale verifier. Revoke ONLY this session
+    // family so other active devices/tabs remain unaffected.
+    session.revoked_at = new Date();
+    await sessionRepo.save(session);
+    return { tokens: null, failureReason: LoginAuditReason.REUSED_REFRESH };
+  }
+
+  private async createUserSession(
+    manager: EntityManager,
+    tenantId: string,
+    userId: string,
+    refreshToken: string,
+    familyId: string,
+    metadata?: SessionMetadata,
+  ): Promise<void> {
+    const now = new Date();
+    const sessionRepo = manager.getRepository(UserSession);
+    const hashedRefreshToken =
+      await refreshTokenVerifier.hashRefreshTokenVerifier(refreshToken);
+
+    const session = sessionRepo.create({
+      tenant_id: tenantId,
+      user_id: userId,
+      family_id: familyId,
+      hashed_refresh_token: hashedRefreshToken,
+      expires_at: new Date(
+        now.getTime() + this.jwtConfig.refreshTokenTtlSeconds * 1000,
+      ),
+      revoked_at: null,
+      last_used_at: now,
+      user_agent: metadata?.userAgent?.slice(0, 512) ?? null,
+      ip_address: metadata?.ipAddress?.slice(0, 64) ?? null,
+    });
+    await sessionRepo.save(session);
+
+    // Prune long-expired / long-revoked sessions for this user.
+    const retentionCutoff = new Date(
+      now.getTime() - SESSION_RETENTION_DAYS * 24 * 60 * 60 * 1000,
+    );
+    await sessionRepo
+      .createQueryBuilder()
+      .delete()
+      .where('tenant_id = :tenantId AND user_id = :userId', {
+        tenantId,
+        userId,
+      })
+      .andWhere(
+        '(expires_at < :retentionCutoff OR revoked_at < :retentionCutoff)',
+        { retentionCutoff },
+      )
+      .execute();
+
+    // Enforce max concurrent active sessions per user: revoke oldest excess.
+    const activeSessions = await sessionRepo.find({
+      where: { tenant_id: tenantId, user_id: userId },
+      order: { created_at: 'DESC' },
+      select: ['id', 'revoked_at', 'expires_at'],
+    });
+    const stillValid = activeSessions.filter(
+      (s) => s.revoked_at === null && s.expires_at.getTime() > now.getTime(),
+    );
+    if (stillValid.length > MAX_ACTIVE_SESSIONS_PER_USER) {
+      const idsToRevoke = stillValid
+        .slice(MAX_ACTIVE_SESSIONS_PER_USER)
+        .map((s) => s.id);
+      await sessionRepo
+        .createQueryBuilder()
+        .update()
+        .set({ revoked_at: now })
+        .whereInIds(idsToRevoke)
+        .execute();
     }
-    return { tokens: null, failureReason: LoginAuditReason.INVALID_REFRESH };
+  }
+
+  async logout(
+    userId: string,
+    tenantId: string,
+    dto: { refreshToken?: string; allSessions?: boolean },
+  ): Promise<void> {
+    await runInTenantTransaction(this.dataSource, tenantId, async (manager) => {
+      const now = new Date();
+      if (dto.allSessions === true) {
+        await manager.query(
+          'UPDATE users SET security_version = security_version + 1 WHERE id = $1 AND tenant_id = $2',
+          [userId, tenantId],
+        );
+        await this.revokeRefreshSessionForUser(manager, userId, now);
+      } else if (dto.refreshToken?.trim()) {
+        try {
+          const payload = await this.jwtService.verifyAsync<
+            Record<string, unknown>
+          >(dto.refreshToken.trim(), {
+            secret: this.jwtConfig.secret,
+            algorithms: ['HS256'],
+            issuer: this.jwtConfig.issuer,
+            audience: this.jwtConfig.audience,
+            ignoreExpiration: true,
+          });
+          if (
+            isRefreshTokenPayloadForSubject(payload, userId) &&
+            typeof payload.refresh_token_family_id === 'string' &&
+            payload.refresh_token_family_id.trim().length > 0
+          ) {
+            await manager
+              .getRepository(UserSession)
+              .createQueryBuilder()
+              .update()
+              .set({ revoked_at: now })
+              .where(
+                'family_id = :familyId AND user_id = :userId AND tenant_id = :tenantId AND revoked_at IS NULL',
+                {
+                  familyId: payload.refresh_token_family_id,
+                  userId,
+                  tenantId,
+                },
+              )
+              .execute();
+          }
+        } catch {
+          // Idempotent logout: malformed/invalid refresh token must not 500.
+        }
+      }
+
+      await this.authAudit.recordLogout(
+        tenantId,
+        userId,
+        { allSessions: Boolean(dto.allSessions) },
+        manager,
+      );
+    });
   }
 
   async updateRefreshToken(
@@ -622,6 +769,14 @@ export class AuthService {
     userId: string,
     now: Date,
   ) {
+    await manager
+      .getRepository(UserSession)
+      .createQueryBuilder()
+      .update()
+      .set({ revoked_at: now })
+      .where('user_id = :userId AND revoked_at IS NULL', { userId })
+      .execute();
+
     await manager.getRepository(User).update(userId, {
       hashed_refresh_token: null,
       refresh_token_family_id: null,

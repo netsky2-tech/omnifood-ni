@@ -116,8 +116,8 @@ describe("Quality & Robustness Audit — Unit & Interaction Tests", () => {
       const listener = vi.fn();
       const unsubscribe = onAuthExpired(listener);
 
-      sessionStorage.setItem("oc_access_token", "expired-access-token");
-      sessionStorage.setItem("oc_refresh_token", "invalid-refresh-token");
+      localStorage.setItem("oc_access_token", "expired-access-token");
+      localStorage.setItem("oc_refresh_token", "invalid-refresh-token");
 
       let refreshFetchCount = 0;
       const originalFetch = globalThis.fetch;
@@ -149,8 +149,8 @@ describe("Quality & Robustness Audit — Unit & Interaction Tests", () => {
         expect(results.every((r) => r.status === "rejected")).toBe(true);
         expect(refreshFetchCount).toBe(1);
         expect(listener).toHaveBeenCalledTimes(1);
-        expect(sessionStorage.getItem("oc_access_token")).toBeNull();
-        expect(sessionStorage.getItem("oc_refresh_token")).toBeNull();
+        expect(localStorage.getItem("oc_access_token")).toBeNull();
+        expect(localStorage.getItem("oc_refresh_token")).toBeNull();
       } finally {
         globalThis.fetch = originalFetch;
         unsubscribe();
@@ -183,7 +183,7 @@ describe("Quality & Robustness Audit — Unit & Interaction Tests", () => {
     it("resets refreshPromise in finally so a failed refresh does not leave a rejected promise retained", async () => {
       clearTokens();
       resetAuthExpired();
-      sessionStorage.setItem("oc_refresh_token", "test-refresh-token");
+      localStorage.setItem("oc_refresh_token", "test-refresh-token");
 
       let refreshAttempts = 0;
       const originalFetch = globalThis.fetch;
@@ -205,7 +205,7 @@ describe("Quality & Robustness Audit — Unit & Interaction Tests", () => {
         expect(refreshAttempts).toBe(1);
 
         // Put a refresh token again to simulate a new attempt or retry
-        sessionStorage.setItem("oc_refresh_token", "new-attempt-refresh-token");
+        localStorage.setItem("oc_refresh_token", "new-attempt-refresh-token");
         resetAuthExpired();
 
         // Second call must make a fresh network attempt and not reuse the previous rejected promise

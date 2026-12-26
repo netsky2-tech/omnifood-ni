@@ -47,6 +47,7 @@ function useSalesRangeQuery(tenantId: string, start: string, end: string, enable
     queryFn: ({ signal }) => fetchDashboardReport(start, end, { signal }),
     staleTime: 30_000,
     refetchInterval: DASHBOARD_POLLING_INTERVAL_MS,
+    refetchOnWindowFocus: true,
     retry: false,
     enabled,
   });
