@@ -47,6 +47,7 @@ import { AuthAuditService } from '../../src/modules/identity/services/auth-audit
 import { getOptionsToken, getStorageToken } from '@nestjs/throttler';
 import { UserRole } from '../../src/modules/identity/entities/user.entity';
 import { User } from '../../src/modules/identity/entities/user.entity';
+import { UserSession } from '../../src/modules/identity/entities/user-session.entity';
 import { DataSource } from 'typeorm';
 import {
   closeEntitlementsFixture,
@@ -321,12 +322,30 @@ describe('authoritative remaining sensitive routes (e2e)', () => {
               .mockResolvedValue([
                 { id: 'tenant-A', slug: 'founder-slug', is_active: true },
               ]),
-            transaction: jest.fn((operation: (manager: unknown) => unknown) =>
-              operation({
+            transaction: jest.fn((operation: (manager: unknown) => unknown) => {
+              const sessionQb = {
+                delete: jest.fn().mockReturnThis(),
+                update: jest.fn().mockReturnThis(),
+                set: jest.fn().mockReturnThis(),
+                where: jest.fn().mockReturnThis(),
+                andWhere: jest.fn().mockReturnThis(),
+                whereInIds: jest.fn().mockReturnThis(),
+                execute: jest.fn().mockResolvedValue({ affected: 0 }),
+              };
+              const sessionRepo = {
+                create: jest.fn((data: unknown) => data),
+                save: jest.fn(async (data: unknown) => data),
+                find: jest.fn().mockResolvedValue([]),
+                findOne: jest.fn().mockResolvedValue(null),
+                createQueryBuilder: jest.fn().mockReturnValue(sessionQb),
+              };
+              return operation({
                 query: jest.fn().mockResolvedValue(undefined),
-                getRepository: jest.fn().mockReturnValue(users),
-              }),
-            ),
+                getRepository: jest.fn((entity: unknown) =>
+                  entity === UserSession ? sessionRepo : users,
+                ),
+              });
+            }),
           },
         },
       ],
