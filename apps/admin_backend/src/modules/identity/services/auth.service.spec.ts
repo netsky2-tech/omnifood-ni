@@ -136,7 +136,9 @@ describe('AuthService', () => {
   };
   const useLockedRepository = (
     repository: ReturnType<typeof createLockedRepository>,
-    sessionRepository: ReturnType<typeof createMockSessionRepository> = mockUserSessionRepository,
+    sessionRepository: ReturnType<
+      typeof createMockSessionRepository
+    > = mockUserSessionRepository,
   ) =>
     mockDataSource.transaction.mockImplementation((callback) =>
       callback({
