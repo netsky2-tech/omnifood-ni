@@ -3,7 +3,7 @@ import { Outlet, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/features/auth/auth-store";
 import { useTenantContext } from "@/lib/tenant";
-import { onAuthExpired } from "@/lib/api";
+import { onAuthExpired, refreshIfExpiringSoon } from "@/lib/api";
 import { ErrorBoundary } from "@/app/error-boundary";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
@@ -50,6 +50,23 @@ export function AppLayout() {
       queryClient.clear();
     });
   }, [logout, clearTenant, queryClient]);
+
+  useEffect(() => {
+    if (!hydrated || !isAuthenticated) return;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refreshIfExpiringSoon(300);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    const interval = window.setInterval(() => {
+      void refreshIfExpiringSoon(300);
+    }, 5 * 60 * 1000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.clearInterval(interval);
+    };
+  }, [hydrated, isAuthenticated]);
 
   if (hydrated && !isAuthenticated) {
     return <Navigate to="/login" replace />;

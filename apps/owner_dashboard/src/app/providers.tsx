@@ -10,7 +10,7 @@ export function createAppQueryClient() {
         staleTime: 30_000,
         retry: shouldRetryQuery,
         retryDelay: computeRetryDelay,
-        refetchOnWindowFocus: true,
+        refetchOnWindowFocus: false,
       },
     },
   });

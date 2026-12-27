@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, clearTokens, refreshAccessToken, setTokens } from "@/lib/api";
-import { login } from "@/lib/auth";
 
 const STAGING_ORIGIN = "https://api-staging.nhilospos.com";
 
@@ -41,13 +40,17 @@ describe("staging API routing", () => {
       }),
     );
 
-    await login({ email: "owner@example.com", password: "secret" });
+    await api.post(
+      "/identity/login",
+      { email: "owner@example.com", pass: "secret", tenantSlug: "soho" },
+      { auth: false },
+    );
 
     expect(fetchSpy).toHaveBeenCalledExactlyOnceWith(
       `${STAGING_ORIGIN}/api/identity/login`,
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ email: "owner@example.com", password: "secret" }),
+        body: JSON.stringify({ email: "owner@example.com", pass: "secret", tenantSlug: "soho" }),
       }),
     );
   });

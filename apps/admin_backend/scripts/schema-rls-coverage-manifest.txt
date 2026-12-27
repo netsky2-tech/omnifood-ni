@@ -241,3 +241,4 @@ cashier_sessions|direct:SIUD
 # proves the boundary: a valid foreign email is invisible to a slug-bound
 # connection.
 users|direct:SIUD
+user_sessions|direct:SIUD

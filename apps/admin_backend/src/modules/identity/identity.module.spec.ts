@@ -13,6 +13,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User, UserRole } from './entities/user.entity';
+import { UserSession } from './entities/user-session.entity';
 import { AuditIntegrityAlert } from './entities/audit-integrity-alert.entity';
 import { AuditLog } from './entities/audit-log.entity';
 import { TenantCapabilityEvent } from './entities/tenant-capability-event.entity';
@@ -91,6 +92,12 @@ describe('IdentityModule strict typed access-token ownership', () => {
   let authGuard: AuthGuard;
   let jwtService: JwtService;
   let userRepository: Pick<Repository<User>, 'findOne' | 'update'>;
+  let userSessionRepository: {
+    create: jest.Mock;
+    save: jest.Mock;
+    find: jest.Mock;
+    createQueryBuilder: jest.Mock;
+  };
   const originalJwtEnvironment = new Map<string, string | undefined>();
 
   beforeAll(async () => {
@@ -101,6 +108,21 @@ describe('IdentityModule strict typed access-token ownership', () => {
     userRepository = {
       findOne: jest.fn(),
       update: jest.fn(),
+    };
+    const mockQb = {
+      delete: jest.fn().mockReturnThis(),
+      update: jest.fn().mockReturnThis(),
+      set: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      whereInIds: jest.fn().mockReturnThis(),
+      execute: jest.fn().mockResolvedValue({ affected: 0 }),
+    };
+    userSessionRepository = {
+      create: jest.fn((data: unknown) => data),
+      save: jest.fn(async (data: unknown) => data),
+      find: jest.fn().mockResolvedValue([]),
+      createQueryBuilder: jest.fn().mockReturnValue(mockQb),
     };
 
     module = await Test.createTestingModule({
@@ -116,6 +138,8 @@ describe('IdentityModule strict typed access-token ownership', () => {
     })
       .overrideProvider(getRepositoryToken(User))
       .useValue(userRepository)
+      .overrideProvider(getRepositoryToken(UserSession))
+      .useValue(userSessionRepository)
       .overrideProvider(getRepositoryToken(AuditLog))
       .useValue({})
       .overrideProvider(getRepositoryToken(SecurityProfile))
@@ -187,7 +211,9 @@ describe('IdentityModule strict typed access-token ownership', () => {
       ) =>
         operation({
           query: jest.fn().mockResolvedValue(undefined),
-          getRepository: jest.fn().mockReturnValue(userRepository),
+          getRepository: jest.fn((entity: unknown) =>
+            entity === UserSession ? userSessionRepository : userRepository,
+          ),
         }),
     );
 
@@ -257,7 +283,7 @@ describe('IdentityModule strict typed access-token ownership', () => {
     expect(module.get(AuthGuard)).toBe(authGuard);
   });
 
-  it('does not expose a public identity logout route before 2A-L', () => {
+  it('exposes the authenticated identity logout route', () => {
     const controllerPrototype = AuthController.prototype as unknown as Record<
       string,
       object
@@ -275,12 +301,13 @@ describe('IdentityModule strict typed access-token ownership', () => {
     expect(routes).toEqual([
       'identity',
       'login',
+      'logout',
       'refresh',
       'auth/supervisor-override',
       'me',
       'staff',
     ]);
-    expect(routes).not.toContain('logout');
+    expect(routes).toContain('logout');
   });
 
   it('rejects a previously issued typeless access token', async () => {

@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { TENANT_CONTEXT_SET_CONFIG_SQL } from '../../src/core/database/tenant-transaction';
 import { User } from '../../src/modules/identity/entities/user.entity';
+import { UserSession } from '../../src/modules/identity/entities/user-session.entity';
 import { SecurityProfile } from '../../src/modules/identity/entities/security-profile.entity';
 import { Tenant } from '../../src/modules/tenant/entities/tenant.entity';
 import { AuthService } from '../../src/modules/identity/services/auth.service';
@@ -214,7 +215,7 @@ describe('users tenant RLS (Real PostgreSQL DB, migration-built schema)', () => 
       ...postgresConnection,
       username: fixture.runtimeRoleName,
       password: fixture.runtimeRolePassword,
-      entities: [User, SecurityProfile, Tenant],
+      entities: [User, UserSession, SecurityProfile, Tenant],
       ...poolCleanupExtra,
     });
     await runtime.initialize();

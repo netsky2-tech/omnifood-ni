@@ -97,9 +97,9 @@ describe("Owner Dashboard soft auto-refresh & Actualizar button (issue #1081)", 
     } as never);
   });
 
-  it("enables refetchOnWindowFocus globally and 60s foreground polling on dashboard queries", () => {
+  it("disables refetchOnWindowFocus globally while keeping 60s foreground polling on dashboard queries", () => {
     const client = createAppQueryClient();
-    expect(client.getDefaultOptions().queries?.refetchOnWindowFocus).toBe(true);
+    expect(client.getDefaultOptions().queries?.refetchOnWindowFocus).toBe(false);
     expect(DASHBOARD_POLLING_INTERVAL_MS).toBe(60_000);
     expect(SALES_DASHBOARD_POLLING_INTERVAL_MS).toBe(60_000);
   });

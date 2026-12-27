@@ -5,6 +5,8 @@ import {
   Get,
   Req,
   Headers,
+  HttpCode,
+  HttpStatus,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
@@ -24,7 +26,7 @@ import { AuthoritativeCurrentUserGuard } from '../guards/authoritative-current-u
 import { RolesGuard } from '../guards/roles.guard';
 import { TenantInterceptor } from '../../../core/database/rls.interceptor';
 import { GetTenantId } from '../../../core/decorators/tenant.decorator';
-import { LoginDto, RefreshTokenDto } from '../dto/identity.dto';
+import { LoginDto, LogoutDto, RefreshTokenDto } from '../dto/identity.dto';
 import { SupervisorOverrideRequestDto } from '../dto/supervisor-override.dto';
 
 @Controller('identity')
@@ -46,8 +48,40 @@ export class AuthController {
       ttl: THROTTLE_TTL_MS,
     },
   })
-  async login(@Body() body: LoginDto) {
-    return this.authService.login(body.email, body.pass, body.tenantSlug);
+  async login(
+    @Body() body: LoginDto,
+    @Req()
+    req: {
+      headers?: Record<string, string | string[] | undefined>;
+      ip?: string;
+    },
+  ) {
+    const rawUserAgent = req?.headers?.['user-agent'];
+    const userAgent =
+      typeof rawUserAgent === 'string'
+        ? rawUserAgent
+        : Array.isArray(rawUserAgent)
+          ? rawUserAgent[0]
+          : undefined;
+    return this.authService.login(body.email, body.pass, body.tenantSlug, {
+      userAgent,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @UseGuards(AuthGuard, AuthoritativeCurrentUserGuard, RolesGuard)
+  @UseInterceptors(TenantInterceptor)
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logout(
+    @Body() body: LogoutDto,
+    @Req() req: { user?: { sub?: string; tenant_id?: string } },
+  ): Promise<void> {
+    await this.authService.logout(
+      req.user?.sub || '',
+      req.user?.tenant_id || '',
+      body,
+    );
   }
 
   @Post('refresh')

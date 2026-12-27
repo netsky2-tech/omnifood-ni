@@ -21,6 +21,7 @@ export function useSyncFreshness() {
     queryKey: ["sync-freshness", tenantId],
     queryFn: ({ signal }) => fetchSyncFreshness({ signal }),
     refetchInterval: SYNC_FRESHNESS_REFETCH_INTERVAL_MS,
+    refetchOnWindowFocus: true,
     staleTime: SYNC_FRESHNESS_REFETCH_INTERVAL_MS,
   });
 }
