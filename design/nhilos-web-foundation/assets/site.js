@@ -582,7 +582,7 @@
         } catch (_) {}
       }
 
-      function trackEvent(eventType, ctaLabel) {
+      function trackEvent(eventType, ctaLabel, dataEvent) {
         if (navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
         sendFirstParty('/api/events', {
           event_type: eventType,
@@ -594,6 +594,17 @@
           cta_label: ctaLabel || '',
           device_type: deviceType()
         });
+        if (eventType !== 'page_view' && typeof window.gtag === 'function') {
+          try {
+            window.gtag('event', eventType, {
+              cta_label: ctaLabel || '',
+              data_event: dataEvent || '',
+              page_path: window.location.pathname || '/',
+              device_type: deviceType(),
+              transport_type: 'beacon'
+            });
+          } catch (_) {}
+        }
       }
 
       window.__nhilosTrackLead = function (lead) {
@@ -604,7 +615,7 @@
           utm_medium: utm.utm_medium || '',
           utm_campaign: utm.utm_campaign || ''
         }));
-        trackEvent('demo_form_submit', 'nhilosDemoForm');
+        trackEvent('demo_form_submit', 'nhilosDemoForm', 'demo_form_submit');
       };
 
       trackEvent('page_view', '');
@@ -614,10 +625,11 @@
         if (!link) return;
         var href = link.getAttribute('href') || '';
         var label = (link.textContent || '').trim().slice(0, 100);
+        var dataEvent = link.getAttribute('data-event') || '';
         if (href.indexOf('wa.me/') !== -1) {
-          trackEvent('whatsapp_click', label || 'whatsapp');
+          trackEvent('whatsapp_click', label || 'whatsapp', dataEvent);
         } else if (href === '#demo' || href.indexOf('/demo/') !== -1) {
-          trackEvent('demo_cta_click', label || href);
+          trackEvent('demo_cta_click', label || href, dataEvent);
         }
       }, { passive: true });
     })();
