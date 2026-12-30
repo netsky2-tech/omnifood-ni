@@ -18,6 +18,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = path.join(ROOT, "design/nhilos-web-foundation");
 const ENTRY = "05-home-geo.html";
 const ASSETS_DIR = "assets";
+const GA4_ID = "G-12P5HTE1RE";
+const CLARITY_ID = "1019xt57f65";
 // Una página por artboard público. `out` es la ruta del archivo; `url` es la
 // canónica, que además alimenta el sitemap.
 const PAGES = [
@@ -241,6 +243,9 @@ for (const page of ALL_PAGES) {
   html = html.replace(
     /<\/head>/i,
     '  <meta name="build" content="__NHILOS_BUILD__">\n' +
+      `  <script async src="https://www.googletagmanager.com/gtag/js?id=${GA4_ID}"></script>\n` +
+      `  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","${GA4_ID}");</script>\n` +
+      `  <script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","${CLARITY_ID}");</script>\n` +
       '  <script>document.documentElement.classList.add("js");document.addEventListener("DOMContentLoaded",function(){if(!document.documentElement.classList.contains("reveal-ready"))document.documentElement.classList.add("reveal-fallback")});</script>\n' +
       "</head>",
   );
@@ -372,14 +377,14 @@ for (const page of ALL_PAGES) {
 }
 const csp = [
   "default-src 'self'",
-  `script-src ${["'self'", ...inlineHashes].join(" ")}`,
+  `script-src ${["'self'", "https://www.googletagmanager.com", "https://www.clarity.ms", "https://scripts.clarity.ms", ...inlineHashes].join(" ")}`,
   // Cada página lleva su <style> propio; hashear esos bloques sería frágil delante
   // de cualquier ajuste tipográfico, así que los estilos quedan inline.
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com https://*.clarity.ms https://c.bing.com",
   "media-src 'self'",
   "font-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.clarity.ms https://c.bing.com",
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",
